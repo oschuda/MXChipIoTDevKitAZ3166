@@ -2476,7 +2476,7 @@ Jeder Schritt ist eine eigene Freigabe. Eine Freigabe für G-W3 gilt nicht für 
 
 **C. Nicht geprüft oder offen**
 
-- **OLED:** Die Sichtprüfung auf dem Display (Zeilen `ABBRUCH E2`, `HTS`, `Sensoren gestoppt`, `UART alle 10 s`) ist nicht von mir beobachtet. Eine Bestätigung durch den Nutzer steht aus.
+- **OLED: bestätigt.** Der Nutzer hat die Anzeige während des Teil-B-Laufs beobachtet und bestätigt: `ABBRUCH E2`, `HTS`, `Sensoren gestoppt`, `10-s`-Takt. Ich habe das Display nicht selbst gesehen.
 - Busverhalten nach dem Stopp (I²C1-Leitungen) nicht gemessen.
 - Watchdog aus, nicht geprüft.
 - Zeitstempel fehlen. Das 10-s-Intervall ist aus den Zeilenabständen geschätzt, nicht gemessen **[PLAUSIBEL]**.
@@ -2503,7 +2503,7 @@ Jeder Schritt ist eine eigene Freigabe. Eine Freigabe für G-W3 gilt nicht für 
 
 | # | Entscheidung | Aktueller Status | Vorteile | Nachteile / Risiko | Beschlussvorlage |
 |---|---|---|---|---|---|
-| 1 | Korrigierte ABBRUCH-Zeile | Im Feld belegt (2.46): `ABBRUCH E2 …` genau einmal, kein Doppelpräfix, `I2C1 stillgelegt` einmal, 10-s-Takt. OLED-Bestätigung für 2.46 **offen** | Text stimmt, Verhalten ist beobachtet | Nur mit simulierter Störung geprüft. Busverhalten nicht gemessen | **Beschluss:** Abbruchzeile gilt als geprüft, sobald die OLED-Bestätigung zu 2.46 vorliegt |
+| 1 | Korrigierte ABBRUCH-Zeile | Im Feld belegt (2.46): `ABBRUCH E2 …` genau einmal, kein Doppelpräfix, `I2C1 stillgelegt` einmal, 10-s-Takt. OLED-Bestätigung für 2.46 **liegt vor** (Nutzer, während des Laufs) | Text stimmt, Verhalten ist beobachtet | Nur mit simulierter Störung geprüft. Busverhalten nicht gemessen | **Beschluss:** Abbruchzeile gilt als geprüft, die OLED-Bestätigung zu 2.46 liegt vor (erfüllt) |
 | 2 | Watchdog `EDGE_IWDG_ENABLE` | Im Abbild **aus** (`OFF`). Nie auf dem Board getestet | Kein Reset-Schleifen-Risiko, kein unbemerkter Neustart | Ein Hänger bleibt liegen, bis jemand eingreift. Keine automatische Erholung | **Beschluss:** Watchdog aus für den ersten Dauerbetrieb. Risiko schriftlich festhalten. Aktivierung nur nach eigenem Hängertest (2.32 B.4) |
 | 3 | Standalone über VBUS ohne Pi-USB und ohne P2 | Einzige 5-V-Einspeisung ist VBUS (2.26 A). Strom und Temperatur **nicht gemessen**. 500 mA und 50 °C sind nicht belegt | Kein Pi im Aufbau, kein Debugger am Board | VBUS hat keine erkennbare Schutzschaltung. Rückspeisung, wenn Pi-USB angeschlossen bleibt | **Beschluss:** Dauerbetrieb erst nach Messung (siehe 4). Pi-USB abziehen, P2 frei lassen |
 | 4 | Strom- und Temperaturmessung | **Offen**: Messplan in 2.26 C/D steht, keine Messung | Belegt die Grenzen 500 mA und 50 °C | Ohne Messung gibt es keine Grundlage für den Dauerbetrieb | **Beschluss:** Messung vor dem Dauerbetrieb durchführen. Protokoll mit Messgerät, Ort und Dauer |
@@ -2520,7 +2520,7 @@ Jeder Schritt ist eine eigene Freigabe. Eine Freigabe für G-W3 gilt nicht für 
 
 **C. Abarbeitungs-Checkliste (alles erledigt, bevor geflasht wird)**
 
-- [ ] Beschluss zu Punkt 1 (OLED-Bestätigung zu 2.46 liegt vor).
+- [ ] Beschluss zu Punkt 1 (OLED-Bestätigung zu 2.46 liegt vor: **erfüllt**, Beschluss selbst offen).
 - [ ] Beschluss zu Punkt 2 (Watchdog aus, Risiko schriftlich).
 - [ ] Messung zu Punkt 4 durchgeführt, Protokoll mit Grenzen 500 mA und 50 °C abgelegt.
 - [ ] Standalone-Aufbau nach Punkt 3 beschrieben und umgesetzt (Pi-USB ab, P2 frei).
@@ -2537,7 +2537,7 @@ Jeder Schritt ist eine eigene Freigabe. Eine Freigabe für G-W3 gilt nicht für 
 
 **E. Empfehlung**
 
-Den dauerhaften Flash **noch nicht** freigeben. Vor dem Beschluss offen sind: OLED-Bestätigung zu 2.46, die Strom- und Temperaturmessung im Standalone-Aufbau und die Beschlüsse zu Watchdog, Beobachtbarkeit und Rückweg. Die Punkte 1 und 2 sind mit den vorliegenden Befunden entscheidbar. Die Punkte 3 bis 5 brauchen eine Messung oder eine Entscheidung des Nutzers.
+Den dauerhaften Flash **noch nicht** freigeben. Vor dem Beschluss offen sind: die Strom- und Temperaturmessung im Standalone-Aufbau und die Beschlüsse zu Watchdog, Beobachtbarkeit und Rückweg. Die Punkte 1 und 2 sind mit den vorliegenden Befunden entscheidbar. Die Punkte 3 bis 5 brauchen eine Messung oder eine Entscheidung des Nutzers.
 
 **F. Schutzregeln (eingehalten)**
 
@@ -2545,3 +2545,172 @@ Den dauerhaften Flash **noch nicht** freigeben. Vor dem Beschluss offen sind: OL
 - `<dienst-A>` (PID `<PID-A>`) und `<dienst-B>` (PID `<PID-B>`) nicht angefasst.
 - Kandidaten, Release-Abbild `736c657a…` und Restore-Abbild `495b6cf9…` unverändert.
 - `LPS22HB`, `NAU88C10`, `STSAFE-A100` unberührt. `D7` (WLAN) gesperrt. `E-065` bis Projektende zurückgestellt. MQTT nachgelagert. Kennwort-Rotation bis nach Projektende vorgemerkt.
+
+### 2.48 Festlegungen für den dauerhaften Flash: Messung, Beobachtbarkeit, Watchdog (Stand 2026-12-15)
+
+**Status: Festlegungen des Nutzers übernommen. Watchdog-Abbild gebaut und geprüft. Nichts geflasht, kein ST-LINK- oder SWD-Zugriff, kein Git-Commit, kein Eingriff in die Dienste.**
+
+**A. Festlegungen des Nutzers**
+
+1. **Strom und Temperatur: nicht gemessen.** Es ist keine Messung vorgesehen und keine Messtechnik verfügbar. Die Grenzen aus 2.26 (500 mA, 50 °C) bleiben **unbelegt**. Der Dauerbetrieb läuft ohne Nachweis dieser Grenzen. Das Risiko ist im Beschluss ausdrücklich festzuhalten.
+2. **Beobachtbarkeit: OLED akzeptiert.** Im Standalone-Betrieb ohne USB-Verbindung zum Pi entfallen diese Ausgaben im Feld: die vollständigen Rahmenzeilen mit `rc`-Werten, die ausgeschriebene ABBRUCH-Zeile auf der UART und die Start- und Reset-Zeilen. Sichtbar bleibt, was das OLED zeigt. Das ist die Abbruchanzeige aus 2.46 (`ABBRUCH E2`, `HTS`, `Sensoren gestoppt`, `UART alle 10 s`), vom Nutzer bestätigt.
+3. **Watchdog: aktivieren.** Ziel ist ein Abbild mit `EDGE_IWDG_ENABLE=ON`. Der IWDG ist nach dem Start nicht abschaltbar.
+
+**B. Watchdog-Abbild (neu gebaut, nicht geflasht)**
+
+| Merkmal | Wert |
+|---|---|
+| Build | `EDGE_PHASE2=ON`, Release, `EDGE_IWDG_ENABLE=ON`, `EDGE_IWDG_TEST_HANG_MS=0` (kein Hängertest) |
+| Größe | 14 836 B (bisher 14 700 B, +136 B) |
+| SHA-256 | `5b1c0705e00b0d6e4b0c816f47251611dacb4dc2a9670280e8423de5371661b4` |
+| Vektorkopf | SP `0x20020000`, Reset `0x08000481` |
+| Warnungen | 0 |
+| Symbolprüfung | keine verbotenen Libc-Symbole (`printf`, `malloc`, `_malloc_r`, `_write`, `_sbrk`: je 0) |
+| Sektor 0 | 16 384 B, Rest **1 548 B** (bisher 1 684 B) |
+| Kandidat | `~/edgenode-phase2-candidate/phase2-iwdg2000-5b1c0705.bin` |
+| Temporärer Build-Ordner | gelöscht |
+
+**C. Watchdog-Verhalten im Code**
+
+- Timeout: `board::watchdog_start(2000u)` in `phase2_main.cpp`, Start vor der Sensorinitialisierung.
+- Fütterung: `board::watchdog_kick()` in **jedem** Durchlauf der Hauptschleife, auch im ABBRUCH-Zustand. Nie in einem Sensorslot.
+- Die Rahmenperiode von 3 s spielt für den Watchdog keine Rolle, weil nicht pro Rahmen gefüttert wird.
+- Ein Hänger im Sensorpfad (Slot kehrt nicht zurück) stoppt die Fütterung und löst nach etwa 2 s einen Reset aus. Der Start danach läuft normal weiter, mit neuem Startlauf und Reset-Flag im Feld.
+
+**D. Offene Punkte für den Watchdog-Abbild**
+
+1. **Maximale Schleifenlaufzeit nicht gemessen.** Der Abstand zwischen zwei Fütterungen ist die Dauer des längsten einzelnen `app_step()`-Aufrufs. Das ist der OLED-Render (1 024 Datenbytes bei 100 kHz, Abschätzung ca. 0,1 s, ungemessen) oder ein Sensorzugriff mit begrenzten Wartezeiten. Die Reserve bis 2 000 ms ist damit rechnerisch, nicht belegt **[PLAUSIBEL]**.
+2. **Kein Hängertest** für das Abbild. Der Testmodus `EDGE_IWDG_TEST_HANG_MS` ist im Phase-2-Pfad nicht vorgesehen. Ein Test braucht ein eigenes Testabbild mit eigener SHA-256 und eigener Freigabe.
+3. **Reset-Schleife als Risiko.** Wenn ein Hänger bei jedem Start wieder auftritt, startet das Board im 2-s-Takt neu. Ohne UART ist das nur am OLED-Flackern erkennbar. Der ABBRUCH-Pfad fängt Sensorausfälle ab, bevor der Watchdog greift. Der Watchdog greift nur bei Hängern, die der Abbruch nicht abfängt.
+
+**E. Gegenüberstellung der Varianten**
+
+| Variante | Abbild | Vorteil | Nachteil |
+|---|---|---|---|
+| Watchdog aus | `db4d4e93…` (14 700 B) | kein Reset-Risiko, bekannter Stand | Hänger bleibt liegen, unbemerkt |
+| Watchdog an | `5b1c0705…` (14 836 B) | automatische Erholung bei Hängern | Reset-Schleife möglich, Maximalzeit ungemessen, ohne Hängertest |
+
+**F. Vor einem dauerhaften Flash des Watchdog-Abbilds (Vorschlag)**
+
+- [ ] Messung der maximalen Schleifenlaufzeit am Board mit Zeitstempeln (eigenes Testabbild, eigene Freigabe).
+- [ ] Hängertest am Board mit dem Testabbild, Reset-Verhalten dokumentiert.
+- [ ] Beschluss, dass die Strom-/Temperaturgrenzen unbelegt bleiben (A.1).
+- [ ] Ausdrückliche Freigabe für den dauerhaften Flash des Abbilds `5b1c0705…`, ohne Restore.
+
+**G. Schutzregeln (eingehalten)**
+
+- Kein Flash, kein ST-LINK- oder SWD-Zugriff. Kein Git-Commit, kein Push. Keine Scratch-Ordner auf dem Pi.
+- `<dienst-A>` (PID `<PID-A>`) und `<dienst-B>` (PID `<PID-B>`) nicht angefasst.
+- Kandidaten, Release-Abbild `736c657a…` und Restore-Abbild `495b6cf9…` unverändert.
+- `LPS22HB`, `NAU88C10`, `STSAFE-A100` unberührt. `D7` (WLAN) gesperrt. `E-065` bis Projektende zurückgestellt. MQTT nachgelagert. Kennwort-Rotation bis nach Projektende vorgemerkt.
+
+### 2.49 Stand für den dauerhaften Betrieb ohne Restore: Freigabepunkt und Ablauf (Stand 2026-12-15)
+
+**Status: vorbereitet, nicht ausgeführt.** Nichts geflasht. Kein ST-LINK- oder SWD-Zugriff. Kein Git-Commit. Der Flash braucht eine eigene, ausdrückliche Freigabe, die ausdrücklich „ohne Restore“ sagt.
+
+**A. Festgehalten**
+
+- **OLED-Bestätigung (Teil B):** Die Anzeige `ABBRUCH E2`, `HTS`, `Sensoren gestoppt`, `10-s`-Takt wurde beobachtet und bestätigt (Nutzer, siehe 2.46 C).
+- **Strom und Temperatur:** nicht gemessen, ohne Messtechnik. Die Grenzen 500 mA und 50 °C aus 2.26 sind unbelegt (siehe 2.48 A.1).
+- **Beobachtbarkeit:** Im Standalone-Betrieb ohne UART ist die OLED-Anzeige die einzige Ausgabe. Die vollständigen Rahmenzeilen, die ausgeschriebene ABBRUCH-Zeile auf der UART und die Start- und Reset-Zeilen sind im Feld nicht sichtbar. Das ist akzeptiert (2.48 A.2).
+- **Kein Restore:** Nach dem dauerhaften Flash folgt kein Restore. Das Restore-Abbild `495b6cf9…` bleibt auf dem Pi liegen, ist aber nicht der Rückweg. Ein späteres Neuflashen erfolgt bei Bedarf über ST-LINK mit eigener Freigabe.
+
+**B. Abbild für den dauerhaften Betrieb (Watchdog an)**
+
+| Merkmal | Wert |
+|---|---|
+| Datei | `~/edgenode-phase2-candidate/phase2-iwdg2000-5b1c0705.bin` |
+| Größe | 14 836 B, Sektor 0 Rest 1 548 B |
+| SHA-256 | `5b1c0705e00b0d6e4b0c816f47251611dacb4dc2a9670280e8423de5371661b4` |
+| Vektorkopf | SP `0x20020000`, Reset `0x08000481` |
+| Build | `EDGE_PHASE2=ON`, Release, `EDGE_IWDG_ENABLE=ON`, `EDGE_IWDG_TEST_HANG_MS=0` |
+| Neubau-Prüfung | Neubau auf dem Pi identisch (SHA und Größe), 0 Warnungen, keine verbotenen Libc-Symbole |
+| Host-Tests | 116 bestanden, 0 fehlgeschlagen (ASan/UBSan und `-O2`) |
+| Release-Regression | `edgenode.bin` 3 160 B, `736c657a…`, unverändert |
+
+**Hinweis zur Fütterung und Timeout:** Die Fütterung läuft in der Hauptschleife, bei **jedem** Durchlauf, auch im ABBRUCH-Zustand (`phase2_main.cpp`). Der Timeout ist 2 000 ms. Die 3-s-Rahmenperiode hat keinen Einfluss darauf, weil nicht pro Rahmen gefüttert wird. Die maximale Dauer eines einzelnen Schleifendurchlaufs ist **nicht gemessen** (2.48 D.1).
+
+**C. Voraussetzungen, die vor der Freigabe festzulegen sind**
+
+Diese Punkte sind offen. Der Nutzer entscheidet, ob er sie vor dem Flash erledigen oder das Risiko ausdrücklich annimmt.
+
+1. **Laufzeitmessung** der Hauptschleife mit Zeitstempeln am Board (eigenes Testabbild, eigene Freigabe). Ohne sie ist der 2-s-Timeout nicht belegt.
+2. **Hängertest** mit einem Testabbild, das Fütterung absichtlich anhält. Ohne ihn ist das Reset-Verhalten (Neustart und Neustart-Schleife) nicht belegt.
+3. **Risikoannahme**, dass Strom und Temperatur nicht gemessen wurden (A).
+
+**D. Schritt für den dauerhaften Flash (nach ausdrücklicher Freigabe, ohne Restore)**
+
+1. Sektor-0-Rücklese per OpenOCD (`dump_image`, 16 384 B). Erwartung SHA-256 der ersten 16 384 B: `ec647d4c…`. Abweichung: nicht flashen.
+2. Hash-Gate: Die Datei `~/edgenode-phase2-candidate/phase2-iwdg2000-5b1c0705.bin` muss 14 836 B groß sein und SHA-256 `5b1c0705…` haben. Abweichung: nicht flashen.
+3. Probelauf `tools/flash.sh` mit `sudo` (Kennwort als einzige Eingabezeile, `sudo -S -p ''`) **ohne** `EDGE_FLASH_EXECUTE`. Erwartung: alle Prüfungen OK, kein Halter auf dem Konsolenport oder dem ST-LINK.
+4. Schreiben: `sudo env EDGE_FLASH_EXECUTE=1 tools/flash.sh <Kandidat> 5b1c0705e00b0d6e4b0c816f47251611dacb4dc2a9670280e8423de5371661b4`. Erwartung: `Programming Finished`, `Verified OK`, Reset.
+5. Rücklese der ersten 14 836 B per OpenOCD. SHA-256 muss `5b1c0705…` sein. Der Rest bis 16 384 B muss `0xFF` sein (1 548 B).
+6. **Kein Restore.** Die Rücklese ist nur Kontrolle, keine Rückführung.
+7. Sichtprüfung durch den Nutzer am OLED nach dem Reset. Erwartung: Anzeige der vier Zeilen im 3-s-Takt, kein Dauer-Flackern (Neustart-Schleife).
+8. Temp-Ordner auf dem Pi prüfen und entfernen, Belege neben dem Backup ablegen.
+
+**E. Rückweg, wenn der Dauerbetrieb versagt**
+
+- Ein Neuflash über ST-LINK mit eigener Freigabe und eigenem Hash-Gate. Das Restore-Abbild wird dabei nicht automatisch wiederverwendet.
+- Ohne freigegebenen Zugang zum ST-LINK und ohne sudo gibt es keinen Rückweg vom Pi aus.
+
+**F. Freigabetext (Vorlage, nicht erteilt)**
+
+> Freigabe ausschließlich für den **dauerhaften** Flash von `phase2.bin` mit Watchdog, 14 836 B, SHA-256 `5b1c0705…`, auf Sektor 0. **Kein** Restore im Anschluss. Voraussetzung: C.1 bis C.3 sind erledigt oder vom Nutzer ausdrücklich als Risiko angenommen. Ablauf nach D.1 bis D.8. Nicht Teil dieser Freigabe: Restore, weitere Flashvorgänge, Testabbilder, Git-Commit, Push, Eingriffe in `<dienst-A>` oder `<dienst-B>`, Änderungen an `D7`.
+
+**G. Schutzregeln (eingehalten)**
+
+- Kein Flash, kein ST-LINK- oder SWD-Zugriff, kein Git-Commit, kein Push.
+- `<dienst-A>` (PID `<PID-A>`) und `<dienst-B>` (PID `<PID-B>`) nicht angefasst.
+- Release-Abbild `736c657a…` und Restore-Abbild `495b6cf9…` unverändert. Kandidaten unverändert.
+- `LPS22HB`, `NAU88C10`, `STSAFE-A100` unberührt. `D7` (WLAN) gesperrt. `E-065` bis Projektende zurückgestellt. MQTT nachgelagert. Kennwort-Rotation bis nach Projektende vorgemerkt.
+
+### 2.50 Dauerhafter Flash von `phase2.bin` mit Watchdog, ohne Restore (Stand 2026-12-15)
+
+**Status: durchgeführt. Das Board läuft seitdem dauerhaft mit dem Watchdog-Abbild `5b1c0705…`. Kein Restore.** Freigabe gemäß 2.49, mit Akzeptanz des Watchdog-Risikos ohne vorherige Laufzeitmessung und ohne Hängertest. Kein Git-Commit, kein Push, kein Eingriff in die Dienste.
+
+**A. Ablauf**
+
+| Schritt | Ergebnis |
+|---|---|
+| Sektor-0-Rücklese vor dem Flash | SHA-256 `ec647d4c…` (Ausgangszustand bestätigt) |
+| Neubau im temporären Ordner (`EDGE_PHASE2=ON`, `EDGE_IWDG_ENABLE=ON`, `EDGE_IWDG_TEST_HANG_MS=0`) | 0 Warnungen |
+| Hash-Gate | 14 836 B, SHA-256 `5b1c0705…`, identisch |
+| Probelauf `tools/flash.sh` ohne Schreibfreigabe | Vektorkopf SP `0x20020000`, Reset `0x08000481`, Backup `495b6cf9…` OK, kein Halter |
+| Schreiben `tools/flash.sh` mit `EDGE_FLASH_EXECUTE=1` | `Programming Finished`, **`Verified OK`**, Reset |
+| Rücklese nach dem Flash (16 384 B) | erste 14 836 B SHA-256 `5b1c0705…`, Rest 1 548 B vollständig `0xFF` |
+| Restore | **nicht durchgeführt** (gemäß Freigabe) |
+| Temporärer Ordner auf dem Pi | gelöscht |
+
+**B. Nicht durchgeführt (nicht Teil der Freigabe)**
+
+- Konsolenmitschnitt nach dem Reset. Die Freigabe nennt keinen UART-Lauf, deshalb ist der Startablauf (`IWDG start status=…`, `SETUP bits=…`, Rahmenzeilen) nicht protokolliert.
+- Laufzeitmessung der Hauptschleife und Hängertest (2.48 D, 2.49 C). Beide bleiben offen.
+- Messung von Strom und Temperatur (2.48 A.1). Nicht gemessen, ohne Messtechnik.
+
+**C. Betriebsprüfung**
+
+- Die OLED-Prüfung nach dem Reset (vier Zeilen, 3-s-Takt, kein Dauer-Flackern) ist **dem Nutzer zu überlassen**. Ich habe sie nicht beobachtet.
+- Hinweis: Ohne UART ist ein Neustart-Schleifen-Verhalten nur am OLED sichtbar (2.48 D.3).
+
+**D. Zustand nach dem Flash**
+
+- **Das Board ist nicht mehr im Restore-Zustand.** Die Angaben „Board bleibt im Restore-Zustand `ec647d4c…`“ aus den früheren Abschnitten gelten ab diesem Lauf nicht mehr.
+- Auf dem Board läuft `phase2.bin` mit IWDG, Timeout 2 000 ms, Fütterung in der Hauptschleife, auch im ABBRUCH-Zustand.
+- Das Restore-Abbild `495b6cf9…` (1 048 576 B) bleibt auf dem Pi unverändert. Es ist kein Rückweg.
+- Der Rückweg ist ein neuer Flash über ST-LINK mit eigener Freigabe.
+
+**E. Offene Punkte (Risiko, vom Nutzer akzeptiert)**
+
+1. Hauptschleifen-Laufzeit nicht gemessen. Der 2-s-Timeout ist damit nicht belegt (2.48 D.1).
+2. Hängertest nicht durchgeführt. Das Reset-Verhalten bei einem Hänger ist nicht belegt, eine Neustart-Schleife ist möglich (2.48 D.3).
+3. Strom und Temperatur nicht gemessen. Die Grenzen 500 mA und 50 °C sind unbelegt (2.48 A.1).
+4. Sichtprüfung des OLED nach dem Reset: ausstehend beim Nutzer.
+
+**F. Pi-Stand und Schutzregeln**
+
+- Kandidaten bleiben unverändert: `phase2-db4d4e93.bin`, `phase2-iwdg2000-5b1c0705.bin`, `phase2-testabbruch-f3c3561a.bin` in `~/edgenode-phase2-candidate/`.
+- Temporärer Ordner `~/edgenode-permflash` gelöscht.
+- `<dienst-A>` (PID `<PID-A>`) und `<dienst-B>` (PID `<PID-B>`) laufen unverändert und wurden nicht angefasst.
+- Release-Abbild `736c657a…` und Restore-Abbild `495b6cf9…` unverändert.
+- Kein Git-Commit, kein Push. `LPS22HB`, `NAU88C10`, `STSAFE-A100` unberührt. `D7` (WLAN) gesperrt. `E-065` bis Projektende zurückgestellt. MQTT nachgelagert. Kennwort-Rotation bis nach Projektende vorgemerkt.
