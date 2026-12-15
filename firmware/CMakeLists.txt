@@ -17,6 +17,12 @@ set(CMAKE_CXX_STANDARD 17)
 
 option(EDGE_IWDG_ENABLE "Independent Watchdog starten" OFF)
 option(EDGE_PHASE2 "Zusaetzliches Ziel phase2.elf (Phase-2-Sensorlogik) bauen" OFF)
+# WLAN (D7): Schalter, Standard OFF. Nur der abstrakte Zustandsautomat existiert (wifi_step.c).
+# Ein WLAN-Port ist nicht freigegeben (ADR-08 Regel 5), daher bricht ON den Build ab.
+option(EDGE_WLAN_ENABLE "WLAN (D7) einbinden. Nicht freigegeben, Standard OFF" OFF)
+if(EDGE_WLAN_ENABLE)
+    message(FATAL_ERROR "EDGE_WLAN_ENABLE=ON: kein WLAN-Port freigegeben (ADR-08 Regel 5, D7). Nur wifi_step.c existiert.")
+endif()
 set(EDGE_IWDG_TEST_HANG_MS 0 CACHE STRING "Nur Test: ab dieser Zeit (ms) nicht mehr fuettern, 0 = aus")
 if(EDGE_IWDG_TEST_HANG_MS GREATER 0 AND NOT EDGE_IWDG_ENABLE)
     message(FATAL_ERROR "EDGE_IWDG_TEST_HANG_MS braucht EDGE_IWDG_ENABLE=ON")

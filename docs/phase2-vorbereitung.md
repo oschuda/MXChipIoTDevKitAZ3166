@@ -307,7 +307,7 @@ Einzelframes des Ports (Byte):
 
 **Dienste auf dem Pi (rein lesend geprüft, kein Eingriff):**
 - `<dienst-B>` (PID <PID-B>): systemd-Unit, `active (running)` seit 2026-12-14 17:51 CET, Benutzer `<dienst-B>`. Auffälligkeit: keine.
-- `<dienst-A>` (PID <PID-A>): **keine systemd-Unit**. Der Prozess läuft als `<dienst-A-user>` (`/usr/bin/python3 /home/<dienst-A-user>/<dienst-A>/app.py`) mit PPID 1, ohne Unit-Verwaltung, ca. 15 h 28 min. Ein früherer Befund „inactive“ war falsch: `systemctl` kannte den Namen `<dienst-A>` gar nicht. Laut `/proc` hält der Prozess keinen TTY-Handle. Für `/dev/ttyACM0` (ST-LINK) gilt weiter: nicht anfassen, bis die Freigabe der Dustsensor-Klärung vorliegt. Die Einordnung als erwartet oder auffällig braucht die Herkunft des Starts (wer hat den Prozess ohne Unit gestartet). Diese Information liegt nicht im Repo.
+- `<dienst-A>` (PID <PID-A>): **keine systemd-Unit**. Der Prozess läuft als `<dienst-A-user>` (`/usr/bin/python3 /home/<dienst-A-user>/<dienst-A>/app.py`) mit PPID 1, ohne Unit-Verwaltung, ca. 15 h 28 min. Ein früherer Befund „inactive“ war falsch: `systemctl` kannte den Namen `<dienst-A>` gar nicht. Laut `/proc` hält der Prozess keinen TTY-Handle. Für `/dev/ttyACM0` (ST-LINK) gilt weiter: nicht anfassen, bis die Freigabe der Klärung zu `<dienst-A>` vorliegt. Die Einordnung als erwartet oder auffällig braucht die Herkunft des Starts (wer hat den Prozess ohne Unit gestartet). Diese Information liegt nicht im Repo.
 
 **Randnotiz E-071 (Wiedererscheinen des Ports nach Neustart):**
 - Nach einem Neustart können bis zum Wiedererscheinen des Ports rund 25 s vergehen. Das ist der bekannte Timing-Befund E-071 und kein Blocker für Phase 2 oder die 5-V-OLED-Demo.
@@ -2778,4 +2778,147 @@ Diese Punkte sind offen. Der Nutzer entscheidet, ob er sie vor dem Flash erledig
 - Kein Flash, kein Restore, kein ST-LINK- oder SWD-Zugriff. Kein Commit, kein Push.
 - `<dienst-A>` (PID `<PID-A>`) und `<dienst-B>` (PID `<PID-B>`) nicht angefasst.
 - Release-Abbild `736c657a…`, Restore-Abbild `495b6cf9…` und Kandidaten unverändert. Board bleibt bei `5b1c0705…`.
+- `LPS22HB`, `NAU88C10`, `STSAFE-A100` unberührt. `D7` (WLAN) gesperrt. `E-065` bis Projektende zurückgestellt. MQTT nachgelagert. Kennwort-Rotation bis nach Projektende vorgemerkt.
+
+### 2.52 Strommessung mit Funk und Provisionierung der Zugangsdaten: Festlegungen (Stand 2026-12-15)
+
+**Status: Festlegungen des Nutzers dokumentiert. Nichts gemessen, nichts gebaut, nichts geflasht.** `D7` bleibt gesperrt.
+
+**A. Strommessung mit aktivem Funk: nicht gemessen**
+
+- Die Messung wird als **„nicht gemessen / ohne Messaufbau“** geführt. Grund laut Nutzer: fehlende Messtechnik und fehlende Verfügbarkeit einer Fachperson für den Aufbau.
+- Bezugswert ist ausschließlich das Datenblatt des Moduls (EMW3166, Tabelle 8, 3,3-V-Seite, Easylink-Modus): **Spitze 342,20 mA**. Das ist eine Herstellerangabe und keine Messung am Board (2.25 D2, 2.26 C).
+- Folgen, die bestehen bleiben:
+  - Der Standalone-Betrieb über VBUS mit aktivem WLAN hat keinen belegten Strombedarf. Die 500-mA-Grenze aus 2.25 kann für den Funkbetrieb nicht geprüft werden.
+  - Die Messpunkte G-W4 (2.51 F.4) sind damit **nicht erledigt**.
+  - Die Wirkung des Funks auf die Erwärmung des Boards ist ebenfalls unbelegt.
+- Eine Freischaltung von `D7` mit Funk im Standalone-Betrieb braucht eine **ausdrückliche Risikoentscheidung des Nutzers** ohne Messwert.
+
+**B. Grundsatz zur Provisionierung der Zugangsdaten**
+
+- Die Zugangsdaten aus der WLAN-Zugangsdatei (ausgeschlossen vom Repo, siehe 2.51 A) landen **niemals** in Git, in Quelltexten, in Build-Skripten, in CMake-Konfigurationen, in Commit-Nachrichten oder in Dokumentation.
+- Sie landen auch **nicht im Build-Artefakt**. Ein Abbild mit eingebetteten Werten wäre ein Geheimnis, das auf dem Pi und in Kandidatenordnern liegt und bei jedem Flash mitwandert. Deshalb wird das ausgeschlossen.
+- Stattdessen werden sie **über eine lokale Schnittstelle auf dem Gerät** bereitgestellt: einmal eingegeben, dauerhaft im Gerätespeicher in einem eigenen Sektor abgelegt (außerhalb des Abbilds, Sektor 0 bleibt frei von Zugangsdaten).
+- Gilt auch für Laborläufe. Ein Testabbild mit eingebetteten Werten ist ausgeschlossen.
+- Logs und Anzeige geben keine Werte aus, nur Status (verbunden oder nicht verbunden).
+
+**C. Offen (Entscheidungen des Nutzers)**
+
+1. **Schnittstelle der Provisionierung:** Die lokale Schnittstelle ist noch nicht gewählt. Ein UART-Befehl braucht einen Konsolenweg, der im Standalone-Betrieb fehlt (2.48 A.2). Tasten sind laut 2.14 nicht geklärt (Taste A, PB0 gegen PA4). Eine Wahl ist nötig, bevor Code entsteht.
+2. **Speicherort im Flash:** Ein eigener Sektor außerhalb von Sektor 0. Das braucht das Schreibverfahren für mehr als 16 384 B (G-W3) und eine eigene Freigabe.
+3. **Löschverhalten:** Wie und wann die Werte gelöscht oder ersetzt werden, ist nicht entschieden.
+
+**D. Konsequenz für den Ablauf**
+
+- Der Funkpfad bleibt gesperrt, bis (1) die Schnittstelle gewählt, (2) der Speicherort entschieden und (3) die Strom-Risikoentscheidung aus A getroffen ist.
+- Bis dahin enthält kein Abbild und kein Repo-Stand Zugangsdaten.
+
+**E. Schutzregeln (eingehalten)**
+
+- Keine Zugangsdaten, Kennwörter, SSIDs, internen IPs, Hostnamen, Benutzernamen, Dienstnamen oder PIDs in diesem Abschnitt.
+- Kein Flash, kein Restore, kein ST-LINK- oder SWD-Zugriff. Kein Commit, kein Push.
+- `<dienst-A>` (PID `<PID-A>`) und `<dienst-B>` (PID `<PID-B>`) nicht angefasst.
+- Release-Abbild `736c657a…`, Restore-Abbild `495b6cf9…` und Kandidaten unverändert. Board bleibt bei `5b1c0705…`.
+- `LPS22HB`, `NAU88C10`, `STSAFE-A100` unberührt. `D7` (WLAN) gesperrt. `E-065` bis Projektende zurückgestellt. MQTT nachgelagert. Kennwort-Rotation bis nach Projektende vorgemerkt.
+
+### 2.53 WLAN-Zustandsautomat `wifi_step()` und Schalter `EDGE_WLAN_ENABLE` (Stand 2026-12-15)
+
+**Status: Code und Host-Tests fertig, Prüfbau auf dem Pi grün. Nicht geflasht, nicht committet, nicht gepusht. `D7` bleibt gesperrt.** Kein WLAN-Treiber im Repo.
+
+**A. ADR-08-Ergebnis zur WLAN-Firmware und WICED**
+
+| Komponente | Prüfergebnis | Bewertung nach ADR-08 |
+|---|---|---|
+| WLAN-Firmware (Binär, 213 732 B, `43362A2_bin.c`) | kein Lizenzhinweis im Blob | Regel 5: nicht übernehmen ohne Einzelfreigabe |
+| WICED SDK (WLAN-Treiber, `lib/wiced_sdk/inc/`) | keine LICENSE-Datei | nur mit Herstellerlizenz |
+| Vorkompilierte WICED-Bibliothek (492 828 B) | keine Lizenzdatei | Regel 5: nicht übernehmen ohne Einzelfreigabe |
+
+- **Ergebnis:** Die Lizenz ist nicht geklärt. Die Binärdateien sind **nicht** im Repo, nicht im Build und nicht in den Testdateien.
+- **Voraussetzungen für eine Einzelfreigabe (offen):** Herstellerlizenz oder schriftliche Freigabe für die Firmware und die Bibliothek, Herkunft und Prüfsumme der Dateien, Entscheidung des Nutzers nach ADR-08 Regel 5. Ohne diese Punkte gibt es keinen WLAN-Port.
+
+**B. Umgesetzt (ohne Herstellercode)**
+
+- `firmware/app/phase2/wifi_step.h` und `wifi_step.c`: reines C99, ohne Plattform- oder Herstellerabhängigkeit.
+- Abstrakter Port `wifi_port_t` mit fünf Funktionen: `init`, `join_start`, `join_poll`, `is_up`, `leave`. Alle Funktionen kehren sofort zurück.
+- Zustände: `DISABLED`, `NO_CRED`, `NO_PORT`, `INIT`, `START`, `JOINING`, `CONNECTED`, `BACKOFF`.
+- Backoff nach einem Fehlschlag: 1 s, dann 2, 4, 8, 16, 32, 60 s (Deckel). Nach einem Erfolg wird er zurückgesetzt.
+- Timeout für den Verbindungsaufbau: 15 s. Danach `leave()` und Backoff.
+- Verbindungsverlust: Backoff, kein Neustart.
+- Zeit kommt von außen (`now_ms`). Der Automat hat keine Schleife und keine Wartefunktion.
+
+**C. Zugangsdaten**
+
+- `wifi_set_credentials(ssid, psk)` nimmt die Werte zur Laufzeit an. Es gibt keine Standardwerte im Code. Länge: SSID 1 bis 32, Passphrase 8 bis 63 Zeichen.
+- Der Automat gibt keine Werte aus und schreibt sie nicht ins Log.
+- Die Provisionierung über eine lokale Schnittstelle ist nicht implementiert (2.52 C.1 offen).
+
+**D. Schalter `EDGE_WLAN_ENABLE`**
+
+- Standard `OFF` in `firmware/CMakeLists.txt`.
+- `ON` bricht die Konfiguration mit einer Meldung ab: kein WLAN-Port freigegeben (ADR-08 Regel 5). Damit kann kein unvollständiges WLAN-Abbild entstehen.
+- Die Quelle `wifi_step.c` ist **nicht** in `phase2.cmake` eingetragen. Das Phase-2-Abbild ist damit unverändert.
+
+**E. Prüfungen (Pi, temporärer Ordner, danach gelöscht)**
+
+| Prüfung | Ergebnis |
+|---|---|
+| Host-Tests `app_logic` (ASan/UBSan `-O1`, `-O2`) | 116 bestanden, 0 fehlgeschlagen, beide Läufe |
+| Host-Tests `wifi_step` (ASan/UBSan `-O1`, `-O2`) | 91 bestanden, 0 fehlgeschlagen, beide Läufe |
+| `wifi_step.c` für ARM Cortex-M4 (`-std=c99 -pedantic -Wall -Wextra -Werror`) | rc 0 |
+| `EDGE_WLAN_ENABLE=ON` | Konfiguration bricht ab (wie vorgesehen) |
+| Phase-2-Abbild, IWDG ON, WLAN OFF | 14 836 B, SHA-256 `5b1c0705…`, 0 Warnungen, unverändert |
+| Release (`EDGE_PHASE2=OFF`) | `edgenode.bin` SHA-256 `736c657a…`, unverändert |
+
+**F. Verbleibende Schritte (nicht Teil dieses Abschnitts)**
+
+- ADR-08 Regel 5: Einzelfreigabe der WLAN-Firmware und der WICED-Bibliothek.
+- Port-Implementierung auf dem Ziel: erst nach der Freigabe.
+- Provisionierung der Zugangsdaten über eine gewählte lokale Schnittstelle (2.52 C.1).
+- Einbindung des Automaten in die Hauptschleife und OLED-Zeile: erst zusammen mit dem Port. Bis dahin ist die Hauptschleife unverändert.
+- Messung des Laufzeitbudgets und Hängertest (2.48 D, 2.51 F.5).
+
+**G. Schutzregeln (eingehalten)**
+
+- Keine Zugangsdaten, WLAN-Firmware oder WICED-Quellen im Repo oder in der Dokumentation.
+- Kein Flash, kein Restore, kein ST-LINK- oder SWD-Zugriff. Kein Commit, kein Push.
+- `<dienst-A>` (PID `<PID-A>`) und `<dienst-B>` (PID `<PID-B>`) nicht angefasst.
+- Release-Abbild `736c657a…`, Restore-Abbild `495b6cf9…` und dauerhafter Stand `5b1c0705…` unverändert.
+- `LPS22HB`, `NAU88C10`, `STSAFE-A100` unberührt. `D7` (WLAN) gesperrt. `E-065` bis Projektende zurückgestellt. MQTT nachgelagert. Kennwort-Rotation bis nach Projektende vorgemerkt.
+
+### 2.54 Lizenzeinordnung: MIT-Wrapper des DevKits gegenüber proprietärer WICED-/Funk-Firmware (Stand 2026-12-15)
+
+**Status: Recherche und Einordnung dokumentiert. Keine Binärdatei übernommen, keine Rechtsberatung. Die Entscheidung liegt beim Nutzer (ADR-08 Regel 5).** `D7` bleibt gesperrt.
+
+**A. Lizenzlage im Repo (Quelle: `docs/abhaengigkeiten.md`)**
+
+- NetX Duo: MIT [BEWIESEN].
+- CMSIS Core: Apache-2.0 [BEWIESEN].
+- eclipse-threadx/iot-devkit: MIT, nur aus den GitHub-Metadaten [PLAUSIBEL].
+- WICED-SDK-Header (`lib/wiced_sdk/inc/`), WLAN-Firmware-Blob (`43362A2_bin.c`) und vorkompilierte Bibliothek (`libwiced_sdk_bin.a`): **keine Lizenzdatei** [BEWIESEN]. Ein Lizenzhinweis im Blob selbst fehlt ebenfalls [BEWIESEN].
+
+**B. Externe Recherche (Websuche, Standardmodus, 2026-12-15)**
+
+- Kein Lizenztext, der EMW3166 oder BCM43362 direkt nennt, wurde gefunden [UNBEKANNT].
+- Die MXCHIP-Portierung des WICED-SDK nennt EMW3162, EMW3165 und EMW3166 und verweist für das SDK auf den Herstellerdownload. Die SDK-Dateien stammen demnach vom Chiphersteller, nicht von MXCHIP [PLAUSIBEL].
+- Eine Lizenzdatenbank führt das „Broadcom WICED Development Kit License Agreement“ als proprietär. Der Volltext wurde nicht ausgewertet [PLAUSIBEL].
+- Die Broadcom-Firmware-Lizenz aus den Linux-Firmware-Paketen (brcmfmac) erlaubt die Weitergabe unverändert und nur für Broadcom-Chips. Ob sie für die BCM43362-Datei im Repo gilt, ist offen [UNBEKANNT].
+- Forumsbeiträge stellen den Lizenzstatus von WICED infrage. Das ist kein verbindlicher Befund [UNBEKANNT].
+
+**C. Einordnung**
+
+1. Der MIT-Teil des DevKits ist nur der Wrapper. Seine Lizenz gilt nicht für die Herstellerdateien, die er einbindet [BEWIESEN, aus A].
+2. Firmware und vorkompilierte WICED-Bibliothek fallen unter ADR-08 Regel 5. Ihre Lizenzlage ist nicht geklärt.
+3. **Bestätigung der Trennung über `wifi_port_t` und `wifi_step()`:** Der Automat in `wifi_step.c` enthält keinen Herstellercode und keine Herstellerdatei. Er wird ohne Herstellerdateien gebaut und getestet (91 Host-Prüfungen, Abschnitt 2.53 E). Ein späterer Port mit Herstellercode wäre eine eigene Datei, die separat freigegeben werden muss. Die Lizenzfrage betrifft damit nur den Port, nicht den Automaten. Das ist eine Eigenschaft des Entwurfs, durch Lesen des Codes und durch den Bau geprüft. Es klärt die Lizenzfrage nicht.
+4. Ergebnis: Eine Lizenzaussage für EMW3166 und BCM43362 ist nicht möglich. Bis zur schriftlichen Klärung gilt: kein WLAN-Port, keine Herstellerbinärdatei im Repo.
+
+**D. Offene Schritte (Nutzer)**
+
+- Schriftliche Klärung beim Hersteller (MXCHIP oder Infineon/Broadcom): Weitergabe und Nutzung der WLAN-Firmware im Produkt.
+- Lizenztext des tatsächlich verwendeten WICED-SDK-Pakets lesen und mit der Herkunft der Dateien abgleichen (Quelle, Version, Prüfsumme).
+- Entscheidung nach ADR-08 Regel 5, erst dann Port-Implementierung (2.53 F).
+
+**E. Schutzregeln (eingehalten)**
+
+- Keine Zugangsdaten, Kennwörter, internen IPs, Hostnamen, Benutzernamen, Dienstnamen oder PIDs in diesem Abschnitt.
+- Keine Herstellerdateien aus der Recherche übernommen. Kein Flash, kein Restore, kein ST-LINK- oder SWD-Zugriff. Lokaler Commit der Abschnitte 2.52 bis 2.54, kein Push.
 - `LPS22HB`, `NAU88C10`, `STSAFE-A100` unberührt. `D7` (WLAN) gesperrt. `E-065` bis Projektende zurückgestellt. MQTT nachgelagert. Kennwort-Rotation bis nach Projektende vorgemerkt.

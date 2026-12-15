@@ -22,4 +22,14 @@ COMMON="-std=c99 -pedantic -Wall -Wextra -Werror -I$LOGIC_DIR"
     "$LOGIC_DIR/app_logic.c" "$HERE/test_app_logic.c" -o "$WORK/host_test_O2"
 "$WORK/host_test_O2"
 
+# WLAN-Zustandsautomat (wifi_step.c): gleiche Zwei-Lauf-Regel
+WIFI_DIR="$HERE/../../firmware/app/phase2"
+"$CC_BIN" -std=c99 -pedantic -Wall -Wextra -Werror -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all \
+    -I"$WIFI_DIR" "$WIFI_DIR/wifi_step.c" "$HERE/test_wifi_step.c" -o "$WORK/wifi_test_san"
+"$WORK/wifi_test_san"
+
+"$CC_BIN" -std=c99 -pedantic -Wall -Wextra -Werror -O2 \
+    -I"$WIFI_DIR" "$WIFI_DIR/wifi_step.c" "$HERE/test_wifi_step.c" -o "$WORK/wifi_test_O2"
+"$WORK/wifi_test_O2"
+
 echo "tests/host: beide Laeufe ohne Fehler"
