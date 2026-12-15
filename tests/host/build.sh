@@ -32,4 +32,13 @@ WIFI_DIR="$HERE/../../firmware/app/phase2"
     -I"$WIFI_DIR" "$WIFI_DIR/wifi_step.c" "$HERE/test_wifi_step.c" -o "$WORK/wifi_test_O2"
 "$WORK/wifi_test_O2"
 
+# MQTT-Zustandsautomat (mqtt_step.c): gleiche Zwei-Lauf-Regel
+"$CC_BIN" -std=c99 -pedantic -Wall -Wextra -Werror -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all \
+    -I"$WIFI_DIR" "$WIFI_DIR/mqtt_step.c" "$HERE/test_mqtt_step.c" -o "$WORK/mqtt_test_san"
+"$WORK/mqtt_test_san"
+
+"$CC_BIN" -std=c99 -pedantic -Wall -Wextra -Werror -O2 \
+    -I"$WIFI_DIR" "$WIFI_DIR/mqtt_step.c" "$HERE/test_mqtt_step.c" -o "$WORK/mqtt_test_O2"
+"$WORK/mqtt_test_O2"
+
 echo "tests/host: beide Laeufe ohne Fehler"

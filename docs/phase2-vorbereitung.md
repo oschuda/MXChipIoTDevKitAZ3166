@@ -2922,3 +2922,153 @@ Diese Punkte sind offen. Der Nutzer entscheidet, ob er sie vor dem Flash erledig
 - Keine Zugangsdaten, Kennwörter, internen IPs, Hostnamen, Benutzernamen, Dienstnamen oder PIDs in diesem Abschnitt.
 - Keine Herstellerdateien aus der Recherche übernommen. Kein Flash, kein Restore, kein ST-LINK- oder SWD-Zugriff. Lokaler Commit der Abschnitte 2.52 bis 2.54, kein Push.
 - `LPS22HB`, `NAU88C10`, `STSAFE-A100` unberührt. `D7` (WLAN) gesperrt. `E-065` bis Projektende zurückgestellt. MQTT nachgelagert. Kennwort-Rotation bis nach Projektende vorgemerkt.
+
+### 2.55 Umsetzungsplan: echter WLAN-Betrieb (`D7`) und MQTT auf dem AZ3166 (Plan, Stand 2026-12-15)
+
+**Status: reiner Plan. Nichts gebaut, nichts geflasht, nichts angebunden. `D7` bleibt gesperrt.** Ziel: ein AZ3166 mit aktivem WLAN, das Sensor- und Gerätedaten per MQTT überträgt. Der Plan ist in Stufen gegliedert. Jede Stufe hat ein Gate, das vorher geschlossen sein muss.
+
+**A. Ausgangslage aus den Abschnitten 2.25 bis 2.54**
+
+- Der Automat `wifi_step()` mit dem Port `wifi_port_t` existiert und ist host-getestet (91 Prüfungen). Er ist nicht in `phase2.cmake` eingetragen und nicht in der Hauptschleife.
+- Der Schalter `EDGE_WLAN_ENABLE` (Standard OFF) bricht ON ab, solange kein Port freigegeben ist.
+- Die WLAN-Firmware (`43362A2_bin.c`, 213 732 B), die vorkompilierte WICED-Bibliothek (`libwiced_sdk_bin.a`, 492 828 B) und der WICED-Quellcode haben keine geklärte Lizenz (2.53 A, 2.54). Sie sind nicht im Repo.
+- Das aktuelle Phase-2-Abbild ist 14 836 B groß. Der Ziel-Budgetwert liegt bei 115,2 KB, die ADR-01-Schwelle bei 120 KB (2.25).
+- Strom mit aktivem Funk ist nicht gemessen (2.52 A). Die Zugangsdaten-Schnittstelle ist nicht gewählt (2.52 C.1).
+
+**B. Gates vor jeder Stufe**
+
+| Gate | Inhalt | Wer entscheidet |
+|---|---|---|
+| G1 | Schriftliche Lizenzklärung für WLAN-Firmware und WICED-Bibliothek (2.54 D) und Einzelfreigabe nach ADR-08 Regel 5 | Nutzer |
+| G2 | Lokale Schnittstelle für die Zugangsdaten gewählt (2.52 C.1) | Nutzer |
+| G3 | Flash-Layout entschieden: Speicherort für Zugangsdaten außerhalb von Sektor 0 und ein Schreibverfahren für mehr als 16 384 B (2.52 C.2, G-W3) | Nutzer und Freigabe |
+| G4 | Strom-Risikoentscheidung für Funk ohne Messwert (2.52 A) oder Messung nachgeholt | Nutzer |
+| G5 | Laufzeitmessung der Hauptschleife und Dauer jedes Port-Aufrufs gemessen (2.48 D) | Messung, dann Nutzer |
+
+**C. Zugangsdaten zur Laufzeit (`wifi_set_credentials()`)**
+
+1. Die Eingabe läuft über die in G2 gewählte lokale Schnittstelle. Sie nimmt SSID und Passphrase an und ruft `wifi_set_credentials()` auf. Der Automat prüft die Länge (SSID 1 bis 32, Passphrase 8 bis 63 Zeichen).
+2. Die Werte liegen nach der Eingabe in einem eigenen Flash-Sektor außerhalb von Sektor 0 (G3). Dort stehen sie mit Prüfsumme. Beim Start liest das Gerät sie aus.
+3. Es gibt keinen Standardwert im Code, keinen Testwert im Abbild und keinen Eintrag in Repo oder Doku.
+4. Logs und Anzeige geben nur den Status aus (`NO_CRED`, `CONNECTED` und so weiter), nie die Werte.
+5. Ein Löschbefehl über dieselbe Schnittstelle ist vorgesehen (2.52 C.3, noch offen).
+
+**D. Anbindung der herstellerabhängigen Schicht außerhalb des Repos (ADR-08 Regel 5)**
+
+1. Das Repo enthält nur die Schnittstelle (`wifi_step.h`, `wifi_port_t`), den Automaten und einen Stub-Port für die Tests. Es enthält keine Herstellerdatei.
+2. Der echte Port ist eine Datei `wifi_port_<ziel>.c` in einem Verzeichnis außerhalb des Repos. Der Pfad kommt aus einer CMake-Variable `EDGE_WLAN_PORT_DIR`, die nicht im Repo steht. Ohne diese Variable bleibt der Schalter OFF.
+3. Der Build läuft in einem separaten Verzeichnis außerhalb des Repos. Das Build-Artefakt mit eingebundener WLAN-Firmware ist ein eigener Freigabepunkt: Es entsteht erst nach G1, und es wird nicht im Repo abgelegt.
+4. Der Port setzt nur die fünf Funktionen `init`, `join_start`, `join_poll`, `is_up`, `leave` um. Jede Funktion kehrt sofort zurück und liefert einen Zustand, kein Warten.
+5. **Offener Punkt:** Ob die Firmware überhaupt in das Abbild muss oder ob sie anders auf das Gerät gelangt, ist nicht geklärt [UNBEKANNT]. Diese Frage geht an G1.
+
+**E. Speicher- und Budgetprüfung**
+
+1. **Flash:** Die WLAN-Firmware allein (213 732 B) und die Bibliothek (492 828 B) liegen zusammen bei rund 706 KB. Das überschreitet das Budget von 120 KB deutlich. Ein Abbild mit WLAN braucht deshalb eine ausdrückliche Budgetentscheidung nach ADR-01, sonst entsteht kein Abbild. Diese Zahl ist die Grundlage für G3 und G5.
+2. **RAM:** 128 KB SRAM, 8 KB Stack-Reserve. Der RAM-Bedarf des WLAN-Stacks und des MQTT-Stacks ist unbekannt [UNBEKANNT]. Er wird aus der Map-Datei nach dem Bau gemessen, nicht geschätzt.
+3. **Bauprüfung:** Das Symbolskript `check_phase2_symbols.sh` und die Map-Analyse (2.35) werden um die WLAN-Symbole erweitert. Das Abbild ohne WLAN muss unverändert bleiben: `5b1c0705…` und Release `736c657a…`.
+
+**F. Watchdog (IWDG, 2 000 ms)**
+
+1. Die Hauptschleife füttert den Watchdog in jedem Durchlauf (2.48). Ein Port-Aufruf, der länger als die Frist blockiert, führt zum Reset. Das ist die Hauptgefahr des Plans.
+2. Vorgabe: Jeder Port-Aufruf und jeder `mqtt_step()`-Aufruf muss messbar unter einer festen Obergrenze bleiben. Vorschlag: 50 ms je Aufruf, Messung in G5. Diese Zahl ist ein Vorschlag, keine Messung.
+3. Der Automat ruft pro Schritt höchstens einen Port-Aufruf auf (2.53 B). Die Dauer einer Netzwerkoperation im Herstellerstack wird gemessen, bevor WLAN in der Hauptschleife aktiv wird.
+4. Liegt ein Aufruf über der Grenze, wird der Port nicht eingebunden. Der Watchdog bleibt an.
+
+**G. MQTT-Schicht `mqtt_step()`**
+
+1. Gleiches Muster wie `wifi_step()`: nicht blockierend, ein Port-Aufruf je Schritt, Zeit von außen (`now_ms`).
+2. Zustände: `OFF`, `WAIT_WIFI`, `CONNECTING`, `CONNECTED`, `BACKOFF`. Der Backoff nutzt dieselbe Staffelung wie der WLAN-Automat.
+3. Der Transport-Port `mqtt_port_t` hat `connect_start`, `connect_poll`, `publish`, `is_connected`, `close`. Auch er ist ohne Herstellercode definiert und host-testbar.
+4. Die MQTT-Bibliothek ist nicht gewählt [UNBEKANNT]. Eine Eigenimplementierung ist nicht vorgesehen. Die Auswahl gehört zu G1, weil sie eine eigene Lizenzprüfung braucht.
+5. Nutzdaten: Nur Messwerte und Status. Keine Zugangsdaten, keine Netzwerkkennungen, keine Gerätekennungen, die auf die Umgebung schließen lassen.
+6. **Broker und Transportschutz:** Broker-Adresse und TLS-Pflicht sind nicht festgelegt [UNBEKANNT]. Broker-Zugangsdaten folgen derselben Regel wie die WLAN-Zugangsdaten (Abschnitt C).
+7. Das Veröffentlichungsintervall orientiert sich am Frame-Takt von 3 s. Die Rate wird erst mit der Messung in G5 festgelegt.
+
+**H. Testplan vor jeder Hardwarestufe**
+
+1. Host-Tests: Automat `mqtt_step()` mit Fake-Port, analog zu `test_wifi_step.c`. Dazu Tests für Ausfall, Backoff und Verbindungsverlust.
+2. ARM-Kompilierung der neuen Quellen mit `-Wall -Wextra -Werror`.
+3. Symbolprüfung und Map-Analyse für das Abbild mit WLAN, nur als Offline-Build.
+4. Kein Test auf dem Board ohne Freigabe.
+
+**I. Hardwarestufen (jeweils eigene Freigabe, nicht jetzt)**
+
+| Stufe | Inhalt | Rückweg | Vorbedingung |
+|---|---|---|---|
+| S1 | Schnittstelle für Zugangsdaten, ohne Funk | Restore-Abbild `495b6cf9…` | G2, G3 |
+| S2 | WLAN-Verbindung ohne MQTT, Messung der Port-Dauer | Abbild `5b1c0705…` | G1, G4, G5 |
+| S3 | MQTT-Veröffentlichung | Abbild `5b1c0705…` | S2 erfolgreich |
+
+- Jede Stufe braucht vorab eine Restore-Prüfung und die Freigabe des Nutzers. Der Rückweg ist im Plan beschrieben, aber nicht ausgeführt.
+- Die Strommessung für S2 ist die Vorbedingung G4 (2.52 A).
+
+**J. Entscheidungen des Nutzers (offen)**
+
+1. Lizenz und Einzelfreigabe der WLAN-Firmware (G1).
+2. Lokale Schnittstelle für die Zugangsdaten (G2) und Löschverhalten (2.52 C.3).
+3. Flash-Layout und Budgetausnahme für ein Abbild mit WLAN (G3, E.1).
+4. Strom-Risikoentscheidung oder Messung (G4).
+5. MQTT-Bibliothek, Broker und TLS-Pflicht (G.4, G.6).
+6. Obergrenze je Port-Aufruf (F.2, Vorschlag 50 ms).
+
+**K. Schutzregeln (eingehalten)**
+
+- Keine Zugangsdaten aus `WLAN-PALIS.pdf`, keine internen IPs, Hostnamen, Benutzernamen, Dienstnamen, PIDs oder `login.txt` in diesem Abschnitt.
+- Keine Herstellerdatei im Repo. Kein Flash, kein Restore, kein ST-LINK- oder SWD-Zugriff.
+- `<dienst-A>` (PID `<PID-A>`) und `<dienst-B>` (PID `<PID-B>`) nicht angefasst.
+- Release-Abbild `736c657a…`, Restore-Abbild `495b6cf9…` und Board-Abbild `5b1c0705…` unverändert.
+- `LPS22HB`, `NAU88C10`, `STSAFE-A100` unberührt. `E-065` bis Projektende zurückgestellt. MQTT ist in diesem Plan geplant, aber nicht umgesetzt. Kennwort-Rotation bis nach Projektende vorgemerkt.
+
+### 2.56 MQTT-Zustandsautomat `mqtt_step()`: Grundgerüst und Host-Tests (Stand 2026-12-15)
+
+**Status: Automat und Tests fertig, Prüfbau auf dem Pi grün. Nicht in `phase2.cmake` eingebunden, nicht in der Hauptschleife, nicht geflasht. `D7` bleibt gesperrt.** Ein Ziel-Port für WLAN oder MQTT ist nicht enthalten (siehe C).
+
+**A. Was umgesetzt wurde**
+
+- `firmware/app/phase2/mqtt_step.h` und `mqtt_step.c` (reines C99, ohne Herstellercode, ohne Netzwerkzugriff).
+- Zustände: `OFF`, `NO_PORT`, `WAIT_NET`, `CONNECTING`, `CONNECTED`, `BACKOFF`.
+- Port `mqtt_port_t` mit fünf Funktionen: `connect_start`, `connect_poll`, `is_connected`, `publish`, `close`. Jede kehrt sofort zurück.
+- Ein Schritt macht höchstens einen Port-Aufruf. Der Test prüft das über zufällige Folgen (T15).
+- Reconnect mit Backoff: 1 s, dann 2, 4, 8, 16, 32 s, Deckel 60 s. Gleiche Staffelung wie `wifi_step()`.
+- Verbindungs-Timeout 10 s. Prüfabstand für `is_connected()` 1 s, damit die Hauptschleife nicht bei jedem Durchlauf abfragt.
+- Ein Nachrichtenplatz mit höchstens 128 Byte. Eine neue Nachricht ersetzt eine noch nicht gesendete. Jeder Ersatz wird gezählt (`mqtt_dropped()`). Eine Nachricht bleibt während eines Backoffs gemerkt und wird nach dem Neuaufbau gesendet.
+- Broker-Daten (Host bis 63 Zeichen, Topic bis 64 Zeichen, Port) nur zur Laufzeit über `mqtt_set_broker()`. Nur im Zustand OFF änderbar.
+- Zeit kommt von außen (`now_ms`). Die Zeitdifferenzen sind überlaufsicher gerechnet (T12).
+
+**B. Prüfungen (Pi, temporärer Ordner, danach gelöscht)**
+
+| Prüfung | Ergebnis |
+|---|---|
+| Host-Tests `app_logic` (ASan/UBSan `-O1`, `-O2`) | 116 bestanden, 0 fehlgeschlagen, beide Läufe |
+| Host-Tests `wifi_step` (ASan/UBSan `-O1`, `-O2`) | 91 bestanden, 0 fehlgeschlagen, beide Läufe |
+| Host-Tests `mqtt_step` (ASan/UBSan `-O1`, `-O2`) | 90 bestanden, 0 fehlgeschlagen, beide Läufe |
+| `mqtt_step.c` für ARM Cortex-M4 (`-std=c99 -pedantic -Wall -Wextra -Werror`) | rc 0 |
+| `wifi_step.c` für ARM Cortex-M4 (gleiche Optionen) | rc 0 |
+
+Nicht gemessen: Objektgröße und RAM-Bedarf. Die Quellen sind nicht im Phase-2-Ziel eingebunden, daher gibt es noch kein Abbild, das man vermessen könnte.
+
+**C. Abweichung vom Auftrag: Ziel-Port nicht angelegt**
+
+- Der Auftrag sah einen Adapter-Entwurf für `wifi_port_t` vor. Die Schnittstelle dafür steht in 2.55 D und in `wifi_step.h`.
+- Eine Adapterdatei wurde **nicht** angelegt. Jede Datei, die den WICED-/Funk-Aufruf benennt, würde Herstellerwissen ins Repo bringen, das nach ADR-08 Regel 5 noch nicht freigegeben ist (2.53 A, 2.54). Der Adapter entsteht erst mit der Einzelfreigabe außerhalb des Repos.
+- Dasselbe gilt für den MQTT-Transport. Die Schnittstelle `mqtt_port_t` ist definiert, der Transport ist nicht vorhanden.
+
+**D. Verhältnis zum Watchdog und zur Flash-Grenze**
+
+- Die Hauptschleife füttert den Watchdog (2 000 ms) in jedem Durchlauf. Beide Automaten warten nie selbst und machen pro Aufruf höchstens einen Port-Aufruf. Ob der Port selbst unter der Frist bleibt, ist nicht gemessen. Das ist Punkt G5 in 2.55 B.
+- Der Vollflash-Rahmen (16 384 B Sektor 0, Rest 1 548 B bei 14 836 B Abbild) ist durch diesen Abschnitt nicht berührt. Die Automaten sind nicht eingebunden, daher ändert sich das Abbild nicht.
+- Die WLAN-Firmware allein (213 732 B) und die Bibliothek (492 828 B) sprengen den Rahmen (2.55 E.1). Das bleibt eine offene Budgetentscheidung nach ADR-01.
+
+**E. Verbleibende Schritte (nicht Teil dieses Abschnitts)**
+
+- G1 bis G5 aus 2.55 B. Ohne sie gibt es weder Port noch Einbindung.
+- Auswahl der MQTT-Bibliothek und Broker-Frage (2.55 G.4, G.6). TLS-Pflicht offen.
+- Einbindung beider Automaten in die Hauptschleife und in `phase2.cmake`: erst nach dem Port und einer Messung der Port-Dauer.
+
+**F. Schutzregeln (eingehalten)**
+
+- Keine Zugangsdaten aus `WLAN-PALIS.pdf`, keine Broker-Adresse, keine internen IPs, Hostnamen, Benutzernamen, Dienstnamen oder PIDs in Code und Doku. Die Tests verwenden nur Platzhalter wie `broker.example`.
+- Keine Herstellerdatei im Repo. Kein Flash, kein Restore, kein ST-LINK- oder SWD-Zugriff.
+- `<dienst-A>` (PID `<PID-A>`) und `<dienst-B>` (PID `<PID-B>`) nicht angefasst.
+- Release-Abbild `736c657a…`, Restore-Abbild `495b6cf9…` und Board-Abbild `5b1c0705…` unverändert.
+- `LPS22HB`, `NAU88C10`, `STSAFE-A100` unberührt. `E-065` bis Projektende zurückgestellt. Kennwort-Rotation bis nach Projektende vorgemerkt.
