@@ -3421,3 +3421,54 @@ Die Zahlen aus 2.57 E und 2.58 A.6 waren falsch eingeordnet:
 - `<dienst-A>` (PID `<PID-A>`) und `<dienst-B>` (PID `<PID-B>`) nicht angefasst.
 - Release-Abbild `736c657a…` und Restore-Abbild `495b6cf9…` unverändert.
 - `LPS22HB`, `NAU88C10`, `STSAFE-A100` unberührt. `E-065` bis Projektende zurückgestellt. Kennwort-Rotation bis nach Projektende vorgemerkt.
+
+### 2.62 Stand der Gates G-B bis G-H nach Prüfung (Stand 2026-12-15, nicht committet)
+
+**Status: G-E geschlossen (Festlegung, Sektor-Nummern noch gegen RM0402 zu bestätigen). G-B, G-C, G-F, G-G, G-H offen, jeweils mit Grund. Port-Einbindung nicht möglich, solange die Dateien fehlen. `D7` bleibt gesperrt.**
+
+**A. Flash-Layout des STM32F412 (G-E)**
+
+- Die Quelle nennt für den STM32F412 1 MB Hauptspeicher mit 4 Sektoren zu 16 KB, 1 Sektor zu 64 KB und 7 Sektoren zu 128 KB (insgesamt 12 Sektoren). Quelle: Referenzhandbuch RM0402, Tabelle „Flash Module Organization“ (Abschnitt „Embedded Flash Memory“, über manualslib und stm32.dirba.io verfügbar). [BEWIESEN als Quellenaussage, nicht am Dokument selbst geprüft.]
+- Die Sektornummern 0 bis 11 sind abgeleitet: Sektoren 0 bis 3 zu 16 KB, Sektor 4 zu 64 KB, Sektoren 5 bis 11 zu 128 KB [PLAUSIBEL, muss gegen RM0402 bestätigt werden].
+- Das Vollbackup des Chips hat 1 048 576 B. Das bestätigt 1 MB für dieses Board unabhängig von der Quelle.
+
+| Bereich | Adresse | Belegung |
+|---|---|---|
+| Sektor 0 bis 3 | `0x08000000`–`0x0800FFFF` | Basisabbild (Sektor 0), Rest frei |
+| Sektor 4 | `0x08010000`–`0x0801FFFF` | frei |
+| Sektor 5 bis 8 | `0x08020000`–`0x0809FFFF` | WLAN-Abbild |
+| Sektor 9 | `0x080A0000`–`0x080BFFFF` | WLAN-Abbild, Ende bei `0x080B01F4` |
+| **Sektor 10** | `0x080C0000`–`0x080DFFFF` | **Konfiguration, Kopie A** |
+| **Sektor 11** | `0x080E0000`–`0x080FFFFF` | **Konfiguration, Kopie B** |
+
+- Das ersetzt den Vorschlag „Sektor 1“ aus 2.57 B.2 und die Korrektur in 2.61 E.6. Sektor 1 liegt im WLAN-Abbild.
+- Zwei Kopien nach ADR-07, jeweils mit Version, Länge und CRC. Ein Schreibvorgang betrifft nur eine Kopie.
+- Der ADR-06-Befehl `program` löscht nur die Sektoren, die das Abbild belegt (Sektor 0 bis 9). Die Sektoren 10 und 11 bleiben unberührt, solange das Abbild unter `0x080C0000` bleibt. Das muss die Linker-Reservierung und ein ASSERT sicherstellen.
+
+**B. Offene Gates**
+
+| Gate | Stand | Grund |
+|---|---|---|
+| G-B Lizenznachweis (Quelle, Version, SHA-256) | **offen** | Die drei Dateien liegen nicht im Arbeitsverzeichnis. Ohne sie gibt es keine Prüfsumme. Ich habe nicht danach gesucht. Die Lizenzdatei-Inhalte kann nur der Nutzer bewerten. |
+| G-C Port außerhalb des Repos | **offen** | Der Port braucht die Herstellerschnittstelle aus den Dateien aus G-B. Ohne sie kann kein Port gebaut werden. Der Prüfbau ist deshalb nicht möglich. |
+| G-D ADR-01-Wortlaut, ADR-06-Nachtrag | **offen** | Textvorschlag ist in 2.61 D.5 und E.4. Die Übernahme in die ADR-Dateien braucht die Zustimmung des Nutzers. |
+| G-E Konfigurationsbereich | **geschlossen mit Vorbehalt** | Sektoren 10 und 11 (Abschnitt A). Sektornummern gegen RM0402 bestätigen. |
+| G-F Schreibweg mit 2 000-ms-Watchdog | **offen** | Schreiben über den Debugger läuft bei angehaltenem Kern. Für das Schreiben aus der Firmware fehlen gemessene Lösch- und Schreibzeiten. Ohne Messung am Chip kein Entscheid. |
+| G-G Strommessung / Labornetzteil | **offen** | Entscheidung des Nutzers. Mein Vorschlag steht in 2.61 F.4. |
+| G-H Rückweg auf Testkopie | **offen** | Braucht einen Schreibvorgang auf dem Board. Der ist ohne Freigabe nicht zulässig. |
+
+**C. Was für echten WLAN- und MQTT-Betrieb fehlt**
+
+1. Die drei Dateien (WLAN-Firmware, WICED-Bibliothek, Lizenzdatei) mit Pfad oder Herkunft. Dann kann ich Größen und SHA-256 prüfen, ohne sie in das Repo zu übernehmen.
+2. Ein Port-Adapter gegen diese Schnittstelle. Ohne die Dateien kann ich ihn nicht schreiben und nicht prüfen.
+3. Eine Freigabe für Flash und Rückweg auf dem Board. Ohne sie gibt es keinen WLAN-Betrieb auf dem Gerät. Das ist die harte Grenze dieser Sitzung.
+4. Die Strom-Entscheidung (G-G).
+5. Für die Konfiguration über Konsole (Eingabeweg, 2.57 A.1): die RX-Ansteuerung auf dem Ziel, die fehlt. Ich kann die Parser-Logik host-testen, die Ansteuerung nur auf dem Board.
+
+**D. Schutzregeln (eingehalten)**
+
+- Keine Zugangsdaten aus `WLAN-PALIS.pdf` gelesen oder geschrieben. Die Datei wurde nicht geöffnet.
+- Keine Herstellerdatei im Repo. Kein Flash, kein Restore, kein ST-LINK- oder SWD-Zugriff.
+- `<dienst-A>` (PID `<PID-A>`) und `<dienst-B>` (PID `<PID-B>`) nicht angefasst.
+- Release-Abbild `736c657a…` und Restore-Abbild `495b6cf9…` unverändert. Board-Abbild `5b1c0705…` unverändert.
+- `LPS22HB`, `NAU88C10`, `STSAFE-A100` unberührt. `E-065` bis Projektende zurückgestellt. Kennwort-Rotation bis nach Projektende vorgemerkt.
