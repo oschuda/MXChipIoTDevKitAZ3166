@@ -1,0 +1,178 @@
+# Plan: Firmware-Upload in den BCM43362 (Stufe 3, Schritt 2)
+
+Stand: 2026-12-15. **Nur Plan. Nichts davon ist gebaut oder ausgeführt.**
+
+**Ziel:** Die Chip-Firmware (213 732 Byte) einmal in das RAM des BCM43362 laden und vollständig zurücklesen. Der ARM-Kern des Chips bleibt dabei im Reset.
+
+**Nicht enthalten:** Start der Firmware, NVRAM, Funktion 2, Interrupts, DMA, Funk, WLAN-Join, MQTT.
+
+Grundlage: Basistest `../sdio_basis/README.md`, Treiber `firmware/drivers/bcm43362/bcm_drv.c`, Simulator `../../host/chip_sim/README.md`.
+
+## 1. Sperren vor der Ausführung
+
+| Punkt | Stand | Was fehlt |
+|---|---|---|
+| **Board-Zugriff (SWD)** | nicht erteilt | Eigene Freigabe **vor jedem** Zugriff, mit Umfang und Ziel. Die Freigabe für den Basistest ist verbraucht |
+| **Gate G-B, Lizenz** | **offen**, blockiert Schritt B nicht | Für `wiced_sdk` gibt es keinen Lizenztext des Herstellers; das Quell-Repo selbst steht unter MIT. Herkunft, Version und SHA-256 sind belegt. Reichweite siehe unten |
+| **Einzelfreigabe nach ADR-08 Regel 5** | erteilt, für Schritt B ergänzt | `docs/phase2-vorbereitung.md` 2.61 A deckt die Verwendung außerhalb des Repos, aber keinen Betrieb, keine Weitergabe, kein SWD und kein Flash. Den lokalen Test in Schritt B hat der Nutzer am 2026-12-15 zusätzlich abgedeckt |
+| **D7 / `EDGE_WLAN_ENABLE`** | gesperrt | Bleibt gesperrt. Das Testprogramm ist eigenständig und ändert daran nichts |
+
+Schritt A (Abschnitt 4) kommt ohne Herstellerdatei aus.
+
+### Reichweite von Gate G-B (Entscheidung des Nutzers, 2026-12-15)
+
+| Vorgang | Stand |
+|---|---|
+| **Schritt B:** Firmware flüchtig ins RAM laden, zweimal zurücklesen, ARM-Kern nicht starten. Lokal, ohne Veröffentlichung und ohne Weitergabe | **abgedeckt** |
+| Firmware oder Teile davon ins Repository aufnehmen, auch als Array, Archiv oder Testdatei | **blockiert durch G-B** |
+| Firmware ausliefern: Abbild, Release, Update oder Gerät mit enthaltener Chip-Firmware | **blockiert durch G-B** |
+
+- Die Firmware-Datei bleibt **strikt außerhalb des Git-Repositories**.
+- G-B bleibt für Aufnahme und Auslieferung ein zwingender Blocker, bis der Lizenztext des Herstellers vorliegt. Ein bestandener Schritt B ändert daran nichts.
+- Die Entscheidung ersetzt **nicht** die SWD-Freigabe für den Lauf.
+
+## 2. Herstellerdatei
+
+- **Quelle:** `eclipse-threadx/iot-devkit`, Commit `4d8a667098ad…`, `binary_build/src/43362A2_bin.c`.
+- **Prüfung:** SHA-256 der C-Datei `68cebdc6…`, der 213 732 Array-Bytes `bdda2ad3…`. Beide Werte vollständig abgleichen, bei Abweichung abbrechen.
+- **Ort:** nur in einem Ordner außerhalb von Repo und Build-Baum (`EDGE_WLAN_PORT_DIR`), auf dem Pi nur temporär. Danach löschen.
+- **Nie ins Protokoll:** Inhalt der Firmware. Bei Abweichungen nur Adresse, Anzahl und Prüfsumme ausgeben.
+- Das Testprogramm enthält die Firmware nicht. OpenOCD lädt sie als zweite Datei ins RAM des STM32.
+
+## 3. Speicher im STM32F412 (256 KB RAM, kein Flash)
+
+| Bereich | Adresse | Größe |
+|---|---|---|
+| Programm, Daten, Stack | `0x20000000`–`0x20009FFF` | 40 KB |
+| Chip-Firmware | `0x2000A000`–`0x2003E2E3` | 213 732 Byte |
+| Rest | `0x2003E2E4`–`0x2003FFFF` | 7 452 Byte |
+
+Die 64 KB Programmbereich des Basistests passen hier nicht: Dann fehlten 17 124 Byte. Das neue Linkerskript begrenzt das Programm auf 40 KB und bricht sonst den Bau ab.
+
+## 4. Ablauf auf dem Board
+
+Beide Schritte laufen wie der Basistest aus dem RAM, mit HSI 16 MHz, SDIO 8 MHz und 4 Bit, Polling und gesperrten Interrupts.
+
+### Gemeinsamer Anfang
+
+1. Programm-Prüfsumme, freie Schnittstelle und Dienste prüfen.
+2. `reset halt`, 1 MiB Flash lesen, Basisstand `5b1c0705…` prüfen.
+3. Programm ins RAM laden und starten. Es prüft seine eigene Prüfsumme.
+4. PA9 für 10 ms low, dann high. Kartensuche, erwartet nach rund 16 ms.
+5. Blockgröße 64, Funktion 1 ein, ALP anfordern (`0x1000E` = `0x29`), auf Bit `0x40` warten.
+6. Kennung lesen: untere 16 Bit = 43362.
+
+### Kernzustände
+
+| Zeitpunkt | ARM `0x18103000` (IOCTL / RESET) | RAM-Kern `0x18104000` (IOCTL / RESET) |
+|---|---|---|
+| nach dem Reset, gemessen | 0 / 1 | 0 / 1 |
+| vor dem Upload | **3 / 1**, angehalten | **1 / 0**, läuft |
+| nach Upload und Prüfung | 3 / 1, unverändert | 1 / 0 |
+
+- Register: IOCTL = Basis + `0x408`, RESET = Basis + `0x800`.
+- Anhalten: RESET lesen. Steht der Kern nicht im Reset, 10 ms warten, IOCTL = 3, RESET = 1. Danach immer IOCTL = 3.
+- RAM-Kern starten: anhalten, RESET = 0, IOCTL = 1, jeweils mit Rücklesen und 1 ms Pause.
+- Stimmt ein Wert nicht: Abbruch, kein Schreiben ins Chip-RAM.
+
+### Schritt A: ohne Herstellerdatei
+
+| Nr. | Prüfung | Bestanden, wenn |
+|---|---|---|
+| A1 | **Taktfrage:** Anforderung zurücknehmen (`0x1000E` = 0). Nach 2, 10, 50, 100 und 500 ms je CSR, Kennung und 1024 Byte RAM schreiben und lesen | alle Zugriffe ohne Fehler. Sonst gilt Variante 2 |
+| A2 | Blöcke zu **2048 Byte** (so lädt der Treiber), 50 Runden | kein Fehler. Bisher sind höchstens 1024 Byte geprüft |
+| A3 | Muster aus der Adresse über das ganze Chip-RAM (`0x00000`–`0x3BFFF`, 8 Fenster zu 32 KB, das letzte halb) schreiben, **danach** alles lesen | 0 Abweichungen. Findet auch vertauschte oder doppelt belegte Fenster |
+
+**Warum A1 nötig ist `[UNBEKANNT]`:** Treiber und NuttX nehmen die Taktanforderung vor dem Upload zurück. Am Chip ist ohne Anforderung nur ein Lesezugriff nach 1 ms belegt. Alle RAM-Tests liefen mit Anforderung.
+
+- **Variante 1:** A1 besteht. Schritt B läuft wie im Treiber ohne Anforderung.
+- **Variante 2:** A1 scheitert. Schritt B läuft mit angefordertem ALP, und der Treiber muss die Rücknahme hinter den Upload verschieben.
+
+### Schritt B: Upload und Prüfung
+
+Nur wenn A bestanden ist und die SWD-Freigabe für B vorliegt.
+
+| Nr. | Inhalt |
+|---|---|
+| B1 | Chip neu starten (PA9), Anfang und Kernzustände wie oben |
+| B2 | Prüfsumme der Firmware im RAM des STM32 bilden und mit dem Sollwert vergleichen, **vor** dem ersten Schreiben |
+| B3 | Upload ab Chip-Adresse 0: 104 Stücke zu 2048 Byte, dann 704 Byte, dann 36 Byte mit Nullen auf 64 aufgefüllt. Zusammen 106 Übertragungen und 213 760 Byte, 7 Fenster |
+| B4 | Alles in Stücken zu höchstens 1024 Byte zurücklesen und byteweise vergleichen. Zusätzlich die Prüfsumme über die gelesenen 213 732 Byte bilden |
+| B5 | 1 s warten, B4 wiederholen |
+| B6 | Kernzustände lesen: ARM weiter 3 / 1. Danach PA9 low |
+
+**Bestanden, wenn:** kein Busfehler, beide Prüfläufe mit 0 Abweichungen, Prüfsumme stimmt, ARM-Kern nie gestartet.
+
+Erwartete Dauer, hochgerechnet aus 1024-Byte-Messungen: Schreiben rund 75 ms, Lesen rund 70 ms.
+
+### Gemeinsames Ende
+
+PA9 low, Flash erneut lesen und 1 MiB vergleichen, `reset run`, Ausgabe der normalen Firmware und Dienste prüfen. Das Ende läuft auch nach einem Abbruch.
+
+## 5. Fehlerverhalten
+
+- Der erste Busfehler beendet den Schritt. Ausgabe: Fehlercode, Chip-Adresse, Nummer der Übertragung.
+- **Keine automatische Wiederholung.** Ein Lauf lädt die Firmware höchstens einmal. Das Programm zählt mit und gibt die Zahl aus.
+- Jede Warteschleife hat eine Frist.
+- Ein zweiter Lauf ist ein neuer Board-Zugriff und braucht eine neue Freigabe, wenn sie nicht ausdrücklich mehrere Läufe nennt.
+- Protokolle bleiben liegen, bis sie ausgewertet sind.
+
+## 6. FIFO-Regel bei 16 MHz
+
+**Das Sende-FIFO in einem Zug füllen.** Bei 8 MHz und 4 Bit verbraucht SDIO ein 32-Bit-Wort je 1 µs, also in 16 CPU-Takten.
+
+- Warten, bis 8 Worte frei sind, dann bis zu 8 Worte **ohne** Statusabfrage dazwischen schreiben. Beim Lesen ebenso in Gruppen zu 8.
+- Mit Abfrage nach jedem Wort scheiterten im Basistest 50 von 50 Übertragungen (`TXUNDERR`).
+- Während einer Übertragung bleiben Interrupts gesperrt. 2048 Byte dauern rund 0,7 ms.
+- **Folge für die Firmware:** Diese Sperre passt nur knapp in ein 1-ms-Raster. Für den Betrieb ist DMA vorzusehen, als eigener Schritt.
+
+## 7. Schutz vor wiederholtem Upload bei Reconnects
+
+`wifi_step` ruft `init()` nach **jeder** Wartezeit auf. Ohne Schutz kostet jeder Verbindungsabbruch einen neuen Upload.
+
+| Regel | Stand |
+|---|---|
+| Die Shim-Funktion `init()` initialisiert den Treiber nur beim ersten Aufruf | Im Host-Test umgesetzt (S18: nach Abbruch und Frist weiter nur 1 Start). In der echten Anbindung noch zu bauen |
+| Neuer Upload nur aus „aus“ oder „Fehler“, nie aus „bereit“ oder „verbunden“ | im Treiber umgesetzt |
+| Zähler für Uploads, sichtbar in der Ausgabe | **fehlt**, vorgesehen |
+| Feste Obergrenze bei dauerhaft defektem Chip | **fehlt im Code, im Entwurf festgelegt** (siehe unten). Nach einem Fehler startet heute jeder neue Join den Chip neu, also bis zu einmal je Wartezeit (1 bis 60 s) |
+
+### Obergrenze für Wiederanläufe (Treiberentwurf)
+
+Der Treiber bekommt eine feste Obergrenze. Noch nicht umgesetzt.
+
+- **Grenze:** höchstens **3 gescheiterte Starts in Folge**. Als Start zählt jeder Anlauf ab dem Einschalten des Chips, auch wenn er vor dem Upload scheitert. Der Wert 3 ist ein Vorschlag, als Konstante im Treiber.
+- **Danach:** Der Treiber bleibt gesperrt, der Chip stromlos. Neue Join-Aufrufe melden sofort einen Fehler, ohne Neustart und ohne Upload. Es gibt keinen Versuch nach Zeitablauf.
+- **Aufheben:** nur durch einen Neustart des STM32 oder einen ausdrücklichen Aufruf der Anwendung. `init()` aus `wifi_step` und ein neuer Join heben die Sperre nicht auf.
+- **Zurücksetzen:** Erreicht der Treiber „bereit“, beginnt die Zählung bei 0. Ein reiner Verbindungsabbruch zählt nicht.
+- **Offener Fall:** Ein Chip, der immer wieder „bereit“ wird und kurz danach ausfällt, erreicht die Grenze nie. Dafür dient der Upload-Zähler; eine zweite Grenze ist beim Umsetzen zu entscheiden.
+- **Host-Tests vor dem Einbau:** toter Chip führt zu genau 3 Starts; gesperrt bleibt gesperrt, auch über viele Wartezeiten; ein Erfolg nach 2 Fehlern setzt zurück; ausdrückliches Aufheben erlaubt einen neuen Anlauf. S18 und S19 erwarten heute die Erholung nach beliebig vielen Fehlern und sind anzupassen.
+
+Das Chip-RAM nutzt sich durch Uploads nicht ab. Es geht um Laufzeit und Stromspitzen. Nach einem Neustart des STM32 ist ein Upload immer nötig.
+
+## 8. Reihenfolge
+
+| Schritt | Inhalt | Board | Freigabe |
+|---|---|---|---|
+| 0 | Testprogramm, Linkerskript und Ablaufskript schreiben und bauen | nein | Auftrag genügt |
+| A | Takt, 2048-Byte-Blöcke, ganzes Chip-RAM mit Muster | **ja** | eigene SWD-Freigabe |
+| B | Upload und zweimal Rücklesen der Firmware | **ja** | eigene SWD-Freigabe. Lizenzseitig als lokaler Test abgedeckt |
+| offen | Obergrenze für Wiederanläufe im Treiber, mit Host-Tests | nein | Auftrag genügt |
+| später | NVRAM, Start des ARM-Kerns, Funktion 2 | ja | eigener Plan, eigene Freigabe |
+
+A und B getrennt auszuführen ist die Empfehlung: Ein Fehler in A zeigt sich dann ohne Herstellerdatei.
+
+## 9. Textvorschläge für die Freigaben
+
+**Schritt A:**
+> Freigabe für einen Lauf von Schritt A aus `tests/board/fw_upload/PLAN.md` auf dem AZ3166 über ST-LINK/SWD, nur im RAM, ohne Herstellerdatei. Flash nur lesen. Kein Löschen, Schreiben oder Restore.
+
+**Schritt B:**
+> Freigabe für einen Lauf von Schritt B aus `tests/board/fw_upload/PLAN.md` auf dem AZ3166 über ST-LINK/SWD, nur im RAM. Die WLAN-Firmware (213 732 Byte, SHA-256 `bdda2ad3…`) darf dafür außerhalb des Repos bereitgestellt und in das RAM des BCM43362 geladen werden. Lokaler Test ohne Veröffentlichung und Weitergabe; G-B bleibt für Repository und Auslieferung bestehen. Kein Start der Firmware, kein Funk. Flash nur lesen. Kein Löschen, Schreiben oder Restore.
+
+## 10. Schutzregeln
+
+- Board bleibt auf `5b1c0705…`. Kein Flash-Löschen, kein Flash-Schreiben, kein Restore.
+- `<dienst-A>` und `<dienst-B>` laufen ungestört weiter. Prüfung vorher und nachher.
+- Keine Herstellerdatei im Repo, auch nicht in Protokollen oder Testdaten.
+- Keine Zugangsdaten, internen Adressen, Gerätekennungen oder Dienstnamen im Repo. Das Ablaufskript bekommt Dienstnamen als Parameter.
