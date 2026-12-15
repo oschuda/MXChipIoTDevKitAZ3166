@@ -3328,3 +3328,96 @@ Die Einbindung ist ein eigener Freigabeschritt. Die folgenden Punkte müssen **a
 - `<dienst-A>` (PID `<PID-A>`) und `<dienst-B>` (PID `<PID-B>`) nicht angefasst.
 - Release-Abbild `736c657a…` und Restore-Abbild `495b6cf9…` unverändert.
 - `LPS22HB`, `NAU88C10`, `STSAFE-A100` unberührt. `E-065` bis Projektende zurückgestellt. Kennwort-Rotation bis nach Projektende vorgemerkt.
+
+### 2.61 Einzelfreigabe nach ADR-08 Regel 5, Lizenznachweis, ADR-01-Einordnung und Flash-Verfahren für Abbilder über 16 KB (Stand 2026-12-15)
+
+**Status: Freigabe dokumentiert. Lizenznachweis unvollständig (Prüfsummen fehlen). Flash-Verfahren entworfen, nicht ausgeführt. Nicht geflasht, nicht committet. Kein Port im Repo. `D7` bleibt gesperrt, bis der Port außerhalb des Repos existiert und die Gates aus 2.61 F geschlossen sind.**
+
+**A. Einzelfreigabe nach ADR-08 Regel 5 (erteilt durch den Nutzer, 2026-12-15)**
+
+- **Gegenstand:** die drei herstellerabhängigen Dateien: WLAN-Firmware (213 732 B), vorkompilierte WICED-Bibliothek (492 828 B) und die zugehörige Lizenzdatei.
+- **Umfang:** ausschließlich außerhalb des Git-Repositories. Die Einbindung erfolgt über `EDGE_WLAN_PORT_DIR`. Die Dateien dürfen nicht in das Repo.
+- **Nicht umfasst:** Flash, Restore, ST-LINK- oder SWD-Zugriff. Die Freigabe ist keine Freigabe für Betrieb oder Weitergabe. Die Einbindung braucht danach weitere Schritte (F0 bis F4, Abschnitt 2.60 D).
+- **Dokumentation:** Die Freigabe steht hier. Den Wortlaut der Freigabe selbst führt der Nutzer. Das Repo enthält keine Klartext-Zugangsdaten und keine Anmeldeinformationen.
+
+**B. Lizenznachweis (Pflichtfelder nach 2.60 C.2)**
+
+| Datei | Quelle | Version | SHA-256 | Lizenz |
+|---|---|---|---|---|
+| WLAN-Firmware `43362A2_bin.c` (213 732 B) | vom Nutzer zu nennen | vom Nutzer zu nennen | **nicht berechnet** | Lizenzdatei: vom Nutzer zu liefern |
+| WICED-Bibliothek `libwiced_sdk_bin.a` (492 828 B) | vom Nutzer zu nennen | vom Nutzer zu nennen | **nicht berechnet** | Lizenzdatei: vom Nutzer zu liefern |
+| Lizenzdatei (Hersteller) | vom Nutzer zu nennen | vom Nutzer zu nennen | **nicht berechnet** | Inhalt: vom Nutzer zu liefern |
+
+- Die Dateien liegen nicht im Arbeitsverzeichnis. Deshalb habe ich keine Prüfsummen berechnet und keine Dateien gesucht. Die Angaben bleiben offen [UNBEKANNT], bis sie vorliegen.
+- **Vor F0 notwendig:** die Prüfsummen und die Quelle jeder Datei, damit der Port gegen genau diese Dateien gebaut wird. Eine Abweichung in Größe oder Prüfsumme bricht den Prüfbau ab.
+- Die Lizenz muss den Einsatz im Projekt und die fehlende Weitergabe abdecken. Diese Bewertung liegt beim Nutzer, nicht bei dieser Dokumentation.
+
+**C. Anbindung des Port-Adapters über `EDGE_WLAN_PORT_DIR`**
+
+1. Der Port `wifi_port_<ziel>.c` und die Herstellerdateien liegen in einem Verzeichnis außerhalb des Git-Repos. Der Pfad wird beim Konfigurieren über `EDGE_WLAN_PORT_DIR` angegeben, nicht im Repo.
+2. Das Repo enthält nur `wifi_step.h`, `wifi_step.c` und die Schnittstelle. Es enthält keinen Herstellercode und keinen Pfad zu Herstellerdateien.
+3. Die bestehende Sperre `EDGE_WLAN_ENABLE` (FATAL) bleibt bis zu einem eigenen Commit (2.60 C.4). Dieser Commit verweist auf die Freigabe aus A, enthält aber keine Herstellerdatei.
+4. Der Build läuft in einem Arbeitsverzeichnis außerhalb des Repos. Ein Abbild mit Funk entsteht dort, nicht im Repo.
+
+**D. Korrektur: ADR-01 und die 120-KB-Zahl**
+
+Die Zahlen aus 2.57 E und 2.58 A.6 waren falsch eingeordnet:
+
+1. **ADR-01 Kriterium 2 ist ein RAM-Kriterium.** Es lautet: Netzwerk, Audio, KWS und Anwendung zusammen überschreiten 128 KB SRAM minus 8 KB Stack-Reserve (ADR-01, Revisionskriterien). Die 120 KB sind also SRAM, kein Flash.
+2. **Das Planungsbudget 115,2 KB** (2.25) ist ebenfalls ein SRAM-Budget (128 KB minus 12,8 KB). Es gilt nicht für das Flash-Abbild.
+3. **Flash:** Der Flash hat 1 MB (Backup `495b6cf9…`, 1 048 576 B). Ein Abbild von rund 721 KB liegt physisch darin. Es ist durch kein ADR-01-Kriterium begrenzt.
+4. **Die echte ADR-01-Frage liegt im RAM:** WICED-Treiber und NetX Duo in den 128 KB SRAM. Diese Messung fehlt noch (ADR-01 Messstufen S3 und S4). Sie ist die Grundlage für eine Revision von ADR-01, nicht die Flash-Größe.
+5. **Formale Anpassung:** Die Anpassung von ADR-01 wird hier festgehalten, aber nicht in der ADR-Datei umgesetzt. Vorschlag für den Wortlaut: „ADR-01 Kriterium 1 und 2 gelten für SRAM. Die Flash-Belegung durch WLAN-Firmware und Bibliothek (rund 721 KB von 1 MB) ist kein Revisionskriterium. Sie ist Gegenstand von ADR-06 (Flashweg) und ADR-08 (Lizenz).“ Die Änderung selbst ist ein eigener Schritt, den der Nutzer bestätigt.
+6. Die Aussagen in 2.57 E und 2.58 A.6 sind mit dieser Korrektur zu lesen. Die Freigabe der Speicherbelegung nach 2.58 A.6 bezieht sich damit auf den Flash, nicht auf ADR-01.
+
+**E. Flash-Verfahren für Abbilder über 16 384 B (Entwurf, nicht ausgeführt)**
+
+1. **Ausgangslage:** `tools/flash.sh` prüft die Größe auf höchstens 16 384 B und schreibt nur Sektor 0 (ADR-06, Option A). Ein Abbild über 16 KB wird damit abgelehnt. Das ist kein Fehler, sondern Schutz.
+2. **Adressbereich:** Das Abbild beginnt bei `0x08000000`. Bei 721 396 B (Summe aus Abbild 14 836 B, WLAN-Firmware 213 732 B und Bibliothek 492 828 B, ohne Linker-Overhead) endet es bei `0x080B01F4`. Die tatsächliche Größe steht erst nach dem Linken (F0). Die Sektorgrenzen müssen aus dem Referenzhandbuch RM0402 übernommen werden [UNBEKANNT, nicht im Repo geprüft].
+3. **Schreibweg:** Der ADR-06-Befehl `program <bin> 0x08000000 verify reset exit` über OpenOCD (kombinierte Konfigurationsdatei, ADR-06 Punkt 4). Laut ADR-06 löscht er nur die Sektoren, die das Abbild belegt. Der Schreibweg ist nicht am Board erprobt.
+4. **Änderung von `tools/flash.sh`:** Die 16-KB-Grenze wird nur für ein neues Verfahren angehoben. Neue Obergrenze: der Bereich bis zur Konfigurationsregion (Punkt 6). Die Prüfungen bleiben: SHA-256 des Abbilds, Vektor und Startadresse, Holder-Check für `ttyACM` und ST-LINK, Backup-Prüfsumme. Das braucht einen Nachtrag zu ADR-06 und eine eigene Freigabe.
+5. **Vorbedingungen vor dem Schreiben:** RDP-Level 0 bestätigt (ADR-06, „Aktueller Stand“). Vollbackup `495b6cf9…` geprüft. Probelauf mit `EDGE_FLASH_EXECUTE` nicht gesetzt.
+6. **Konfigurationsregion (korrigiert gegenüber 2.57 B.2):** Der Sektor 1 (`0x08004000`) liegt **innerhalb** des WLAN-Abbilds und scheidet damit aus. Die Zugangsdaten brauchen eine Region **oberhalb** von `0x080B01F4`, sektorgrenzengerecht, mit Linker-Reservierung und ASSERT, dass das Abbild sie nicht erreicht. Die Lage wird aus RM0402 bestimmt [UNBEKANNT].
+7. **Format nach ADR-07:** Version, Länge, CRC und zwei Kopien oder ein Commit-Marker. Ein unterbrochener Schreibvorgang darf die Konfiguration nicht unbrauchbar machen. Der Speicherort im externen SPI-Flash (ADR-07, Option 2) ist [PLAUSIBEL] und zu prüfen. Er ist keine Vorbedingung.
+8. **Rückweg:** `tools/restore-backup.sh --full` mit dem Vollbackup `495b6cf9…`. ADR-06 sagt, dass dieser Pfad nicht am Board erprobt ist. Vor dem ersten echten Schreiben ist er auf einer Testkopie zu prüfen (2.46 Teil B ist das Vorbild).
+
+**F. Watchdog (IWDG, 2 000 ms) und Strom**
+
+1. **Schreiben durch den Debugger (Punkt E.3):** Das Schreiben läuft über OpenOCD, während der Kern angehalten ist. Der IWDG der Firmware läuft in dieser Zeit nicht. Die Zeit für Löschen und Programmieren ist für das Watchdog-Fenster unerheblich. Der Watchdog wird erst nach dem Neustart aktiv und dann von der Hauptschleife gefüttert.
+2. **Schreiben aus der Firmware (Zugangsdaten):** Hier gilt das 2 000-ms-Fenster. Während Löschen und Programmieren läuft der Kern nicht und kann nicht füttern. Die Lösch- und Schreibzeiten des Herstellers sind nicht gemessen und stehen nicht im Repo [UNBEKANNT]. Deshalb gilt: Ein Schreiben aus der Firmware nur in einem Konfigurationsmodus vor dem Start des Watchdogs, oder mit Ausführung aus dem RAM und gemessener Dauer unter 2 000 ms. Die Entscheidung liegt bei F3.
+3. **Hauptschleife:** Port-Aufrufe bleiben unter 50 ms je Aufruf (Vorschlag 2.55 B, G5). Diese Obergrenze ist nicht gemessen.
+4. **Strom:** Es gibt keine Messung (2.52 A). Vorschlag zur Entscheidung des Nutzers: Vor F3 (Testabbild) wird der Stromverbrauch mit Funk gemessen. Bis dahin läuft der Funkbetrieb nur am Labornetzteil mit Messprotokoll, nicht standalone. Diese Festlegung ist **offen** und braucht die Zustimmung des Nutzers.
+
+**G. Gates vor einer Einbindung**
+
+| Gate | Inhalt | Status |
+|---|---|---|
+| G-A | Einzelfreigabe ADR-08 Regel 5 | **erteilt** (Abschnitt A) |
+| G-B | Lizenznachweis mit Quelle, Version, SHA-256 | **offen** (Abschnitt B) |
+| G-C | Port außerhalb des Repos, Prüfbau gegen die Dateien aus G-B | **offen** |
+| G-D | ADR-01 Wortlaut, ADR-06-Nachtrag für das Flash-Verfahren | **offen** (Abschnitte D.5, E.4) |
+| G-E | Konfigurationsregion oberhalb des Abbilds, Linker-Reservierung | **offen** (E.6) |
+| G-F | Schreibweg für Zugangsdaten: Konfigurationsmodus oder RAM-Ausführung, gemessen | **offen** (F.2) |
+| G-G | Strommessung oder Entscheidung des Nutzers | **offen** (F.4) |
+| G-H | Rückweg auf Testkopie geprüft | **offen** (E.8) |
+
+**H. Prüfbau und Ergebnis (Pi, temporärer Ordner, danach gelöscht; keine Codeänderung in diesem Abschnitt)**
+
+| Prüfung | Ergebnis |
+|---|---|
+| Host `app_logic` (ASan/UBSan `-O1`, `-O2`) | 116 / 0, beide Läufe |
+| Host `wifi_step` | 91 / 0, beide Läufe |
+| Host `mqtt_step` | 128 / 0, beide Läufe |
+| Host `net_step` | 52 / 0, beide Läufe |
+| ARM Cortex-M4, `-std=c99 -pedantic -Wall -Wextra -Werror`, `mqtt_step.c`, `net_step.c`, `wifi_step.c` | rc 0 |
+| `phase2.elf`, `EDGE_NET_ENABLE=OFF` | 0 Warnungen, **14 836 B, `5b1c0705…`** unverändert |
+| `phase2.elf`, `EDGE_NET_ENABLE=ON` | 0 Warnungen, **16 296 B, `270ae19c…`**, nur Prüfbau |
+
+**I. Schutzregeln (eingehalten)**
+
+- Keine Klartext-Zugangsdaten aus `WLAN-PALIS.pdf` gelesen, geschrieben oder in dieser Dokumentation. Die Datei `login.txt` wurde nur gelesen, um das SSH-Kennwort für den Pi-Zugang in eine Shell-Variable zu übernehmen. Der Wert wurde nicht ausgegeben und nicht gespeichert. Die Datei `WLAN-PALIS.pdf` wurde nicht geöffnet. Beide bleiben ungetrackt und werden nach Projektende entfernt.
+- Keine Herstellerdatei im Repo. Keine Prüfsumme errechnet, weil die Dateien nicht vorliegen.
+- Kein Flash, kein Restore, kein ST-LINK- oder SWD-Zugriff. Das Board bleibt bei `5b1c0705…`.
+- `<dienst-A>` (PID `<PID-A>`) und `<dienst-B>` (PID `<PID-B>`) nicht angefasst.
+- Release-Abbild `736c657a…` und Restore-Abbild `495b6cf9…` unverändert.
+- `LPS22HB`, `NAU88C10`, `STSAFE-A100` unberührt. `E-065` bis Projektende zurückgestellt. Kennwort-Rotation bis nach Projektende vorgemerkt.
