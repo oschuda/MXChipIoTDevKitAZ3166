@@ -9,9 +9,10 @@ Stand: 2026-12-15. Läuft auf dem AZ3166 **nur im RAM**. Polling ohne DMA und oh
 | Datei | Zweck |
 |---|---|
 | `sdio_basis.c` | Testprogramm, ohne Bibliotheken |
-| `ram.ld` | Linkerskript, alles ab `0x20000000` |
-| `build.sh` | Bau mit `arm-none-eabi-gcc`, Prüfung auf Flash-Adressen, Prüfsumme. Kein Board-Zugriff |
-| `run.sh` | Ablauf auf dem Board über OpenOCD |
+| `../common/sdio_*.h` | SDIO-Host, Kernsteuerung und Einsprung, gemeinsam mit `../fw_upload/schritt_a.c` |
+| `../common/ram.ld` | Linkerskript, alles ab `0x20000000` |
+| `../common/build.sh` | Bau mit `arm-none-eabi-gcc`, Prüfung auf Flash-Adressen, Prüfsumme. Kein Board-Zugriff |
+| `../common/run.sh` | Ablauf auf dem Board über OpenOCD |
 
 **Geprüftes Programm:** 15 056 Byte, gebaut mit arm-none-eabi-gcc 10.3.1.
 SHA-256 `9baa6f8cf593ae04d7673209a06c87ea31ee0292010480014bd96872d91f34ad`, Einsprung `0x20000290`.
@@ -20,8 +21,8 @@ SHA-256 `9baa6f8cf593ae04d7673209a06c87ea31ee0292010480014bd96872d91f34ad`, Eins
 
 `run.sh` greift über ST-LINK/SWD auf das Board zu und braucht **jedes Mal eine ausdrückliche Freigabe**. Während des Tests läuft die normale Firmware nicht.
 
-    sh build.sh <Ordner>
-    sudo bash run.sh <Ordner> <SHA-256 von sdio_basis.bin> <SHA-256 Basisstand> <Größe Basisstand> [Dienst ...]
+    sh ../common/build.sh sdio_basis.c <Ordner>
+    sudo bash ../common/run.sh <Ordner>/sdio_basis <SHA-256 von sdio_basis.bin> <SHA-256 Basisstand> <Größe Basisstand> [Dienst ...]
 
 1. Prüfsumme des Programms und freie Schnittstelle prüfen. Für die angegebenen systemd-Dienste wird der Zustand vorher und nachher angezeigt. Ihre Namen gehören nicht ins Repo.
 2. `reset halt`, 1 MiB Flash lesen. Abbruch, wenn der Basisstand nicht stimmt.

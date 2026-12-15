@@ -1,13 +1,13 @@
 #!/bin/bash
-# Fuehrt den SDIO-Basistest im RAM aus. Nur mit ausdruecklicher Freigabe, als root.
-#   run.sh <Ordner mit sdio_basis.elf> <SHA-256 von sdio_basis.bin> <SHA-256 Basisstand> <Groesse Basisstand> [Dienst ...]
+# Fuehrt ein RAM-Testprogramm auf dem Board aus. Nur mit ausdruecklicher Freigabe, als root.
+#   run.sh <Ordner>/<Programm> <SHA-256 von Programm.bin> <SHA-256 Basisstand> <Groesse Basisstand> [Dienst ...]
 # Dienste: systemd-Units, deren Zustand vorher und nachher nur angezeigt wird. Namen nicht im Repo ablegen.
 # Kein Schreiben, kein Loeschen im Flash, kein Restore. OpenOCD-Flashbefehle kommen nicht vor.
 set -euo pipefail
-D=$1; WANT=$2; BASE=$3; SIZE=$4; shift 4
+P=$1; D=$(dirname "$P"); WANT=$2; BASE=$3; SIZE=$4; shift 4
 SVC=("$@")
-DEV=/dev/ttyACM0
-OCD=(openocd -s /usr/share/openocd/scripts -f interface/stlink.cfg -f target/stm32f4x.cfg
+DEV=${DEV:-/dev/ttyACM0}                  # nur fuer den Trockenlauf aenderbar
+OCD=(timeout 300 openocd -s /usr/share/openocd/scripts -f interface/stlink.cfg -f target/stm32f4x.cfg
      -c "gdb_port disabled" -c "tcl_port disabled" -c "telnet_port disabled")
 fail() { echo "ABBRUCH: $*"; exit 1; }
 sha() { sha256sum "$1" | cut -d' ' -f1; }
@@ -18,12 +18,13 @@ services() {
 free() { ! fuser "$DEV" "$NODE" > /dev/null 2>&1; }
 
 [ "$(id -u)" = 0 ] || fail "braucht root fuer die Belegungspruefung"
-[ "$(sha "$D/sdio_basis.bin")" = "$WANT" ] || fail "Testprogramm hat eine andere Pruefsumme"
+[ "$(sha "$P.bin")" = "$WANT" ] || fail "Testprogramm hat eine andere Pruefsumme"
 ADDR=$(lsusb -d 0483:374b | sed -nE 's/^Bus ([0-9]+) Device ([0-9]+):.*/\1\/\2/p')
 NODE=/dev/bus/usb/$ADDR
 [ -c "$NODE" ] || fail "nicht genau ein ST-LINK gefunden"
-free || fail "ttyACM0 oder ST-LINK belegt"
-ENTRY=$(arm-none-eabi-nm "$D/sdio_basis.elf" | awk '$3=="entry"{print "0x"$1}')
+free || fail "$DEV oder ST-LINK belegt"
+SUM=$(python3 -c 'import struct,sys; b=open(sys.argv[1],"rb").read(); print("0x%08X" % (sum(struct.unpack("<%dI" % (len(b)//4), b)) & 0xFFFFFFFF))' "$P.bin")
+ENTRY=$(arm-none-eabi-nm "$P.elf" | awk '$3=="entry"{print "0x"$1}')
 echo "Dienste vorher: $(services)"
 
 TOUCHED=0
@@ -48,18 +49,21 @@ echo "--- 2 Testprogramm ins RAM laden und starten, Einsprung $ENTRY"
 stty -F $DEV 115200 raw -echo -crtscts
 timeout 170 cat $DEV > "$D/uart.log" & CAT=$!
 sleep 0.5
-"${OCD[@]}" -c init -c "reset halt" -c "load_image $D/sdio_basis.bin 0x20000000 bin" -c "resume $ENTRY" -c shutdown > "$D/ocd2.log" 2>&1 || { cat "$D/ocd2.log"; fail "Laden"; }
+"${OCD[@]}" -c init -c "reset halt" -c "load_image $P.bin 0x20000000 bin" -c "resume $ENTRY" -c shutdown > "$D/ocd2.log" 2>&1 || { cat "$D/ocd2.log"; fail "Laden"; }
 grep -E "halted|downloaded|written|Warn|Error" "$D/ocd2.log" || true
-for _ in $(seq 1 320); do grep -q "=== ENDE\|!!! Fault" "$D/uart.log" 2> /dev/null && break; sleep 0.5; done
+for _ in $(seq 1 320); do grep -aq "=== ENDE\|!!! Fault" "$D/uart.log" 2> /dev/null && break; sleep 0.5; done
 sleep 0.5
 kill $CAT 2> /dev/null || true; wait $CAT 2> /dev/null || true
 cat "$D/uart.log"
+OK=1
+grep -aq "Abbildsumme=$SUM" "$D/uart.log" || { echo "ABBILDSUMME FEHLT ODER FALSCH, erwartet $SUM"; OK=0; }
+grep -aq "=== ENDE: bestanden [0-9]* nicht bestanden 0" "$D/uart.log" || { echo "TEST NICHT BESTANDEN ODER NICHT BEENDET"; OK=0; }
 
 echo "--- 3 Reset, Halt, Flash erneut lesen"
 "${OCD[@]}" -c init -c "reset halt" -c "dump_image $D/nachher.bin 0x08000000 0x100000" -c shutdown > "$D/ocd3.log" 2>&1 || { cat "$D/ocd3.log"; fail "Lesen nachher"; }
 head -c "$SIZE" "$D/nachher.bin" > "$D/n.bin"
 echo "Flash nachher: erste $SIZE Byte = $(sha "$D/n.bin"), 1 MiB = $(sha "$D/nachher.bin")"
-[ "$(sha "$D/n.bin")" = "$BASE" ] && cmp "$D/vorher.bin" "$D/nachher.bin" && echo "FLASH UNVERAENDERT (1 MiB byteweise gleich)" || echo "FLASH WEICHT AB"
+[ "$(sha "$D/n.bin")" = "$BASE" ] && cmp "$D/vorher.bin" "$D/nachher.bin" && echo "FLASH UNVERAENDERT (1 MiB byteweise gleich)" || { echo "FLASH WEICHT AB"; OK=0; }
 
 timeout 15 cat $DEV > "$D/base.log" & CAT=$!
 sleep 0.5
@@ -67,3 +71,4 @@ finish; TOUCHED=0
 wait $CAT 2> /dev/null || true
 echo "--- 4 Ausgabe der normalen Firmware nach dem Reset"
 head -c 1500 "$D/base.log"
+[ "$OK" = 1 ]

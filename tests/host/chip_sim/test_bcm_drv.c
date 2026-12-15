@@ -83,6 +83,13 @@ static bcm_config_t make_cfg(void)
 
 static int g_cores_running;     /* 1: Kerne laufen nach dem Einschalten, Gegenfall zum echten Chip */
 
+/* wie nach einem Neustart des Mikrocontrollers: Speicher genullt */
+static int new_driver(const bcm_bus_t *b, const bcm_config_t *c)
+{
+    memset(&g_d, 0, sizeof g_d);
+    return bcm_drv_init(&g_d, b, c);
+}
+
 static void fresh(void)
 {
     bcm_bus_t    b = make_bus();
@@ -98,7 +105,7 @@ static void fresh(void)
     g_s.cores_running = g_cores_running;
     g_now = 1000u;
     chip_sim_time(&g_s, g_now);
-    (void)bcm_drv_init(&g_d, &b, &c);
+    (void)new_driver(&b, &c);
 }
 
 static void one_step(void)
@@ -208,7 +215,7 @@ static void s02_options(void)
     c.oob_irq = 1u;
     c.country[0] = 'D';
     c.country[1] = 'E';
-    CHECK("S02", bcm_drv_init(&g_d, &b, &c) == 0);
+    CHECK("S02", new_driver(&b, &c) == 0);
     (void)run_until(BCM_ST_READY, 5000);
     CHECK("S02", g_d.state == BCM_ST_READY && g_s.f0[0xF2] == 7u);
     CHECK("S02", g_s.trace_n == 10u && strcmp(g_s.trace[9].name, "country") == 0 && g_s.trace[9].data[0] == 'D');
@@ -258,7 +265,7 @@ static void s04_images(void)
         if (i == 3) c.nvram_len = BCM_NVRAM_MAX + 1u;
         if (i == 4) c.fw_len = BCM_RAM_SIZE - 4u - 768u + 1u;
         if (i == 5) c.fw_len = 0xFFFFFFFFu;
-        CHECK("S04", bcm_drv_init(&g_d, &b, &c) == 0);
+        CHECK("S04", new_driver(&b, &c) == 0);
         run(5);
         CHECK("S04", g_d.state == BCM_ST_FAILED && g_d.err == BCM_ERR_IMAGE && g_s.ops == 0u);
     }
@@ -266,7 +273,7 @@ static void s04_images(void)
     fresh();
     c = make_cfg();
     c.verify = 1u;
-    CHECK("S04", bcm_drv_init(&g_d, &b, &c) == 0);
+    CHECK("S04", new_driver(&b, &c) == 0);
     g_s.corrupt_ram_write = 50;
     (void)run_until(BCM_ST_FAILED, 10000);
     CHECK("S04", g_d.err == BCM_ERR_VERIFY && g_s.boots == 0u);
@@ -645,20 +652,17 @@ static void s17_time_wrap_and_off(void)
 
 /* --- Ganze Kette: wifi_step -> Port-Adapter -> Shim -> Treiber -> simulierter Chip --- */
 
-static int  g_inited;
+static uint32_t g_inits;
 
-/* wifi_step ruft init() nach JEDER Wartezeit auf. Nur der erste Aufruf darf den Chip starten,
- * sonst kostet jeder Verbindungsabbruch einen neuen Firmware-Upload. */
+/* wifi_step ruft init() nach JEDER Wartezeit auf. Dass nur der erste Aufruf den Chip startet,
+ * stellt bcm_drv_init() selbst sicher. */
 static int  sh_init(void)
 {
     bcm_bus_t    b = make_bus();
     bcm_config_t c = make_cfg();
 
-    if (g_inited) {
-        return 0;
-    }
-    g_inited = bcm_drv_init(&g_d, &b, &c) == 0;
-    return g_inited ? 0 : -1;
+    g_inits++;
+    return bcm_drv_init(&g_d, &b, &c) < 0 ? -1 : 0;
 }
 static int  sh_start(const char *s, const char *p) { return bcm_drv_join(&g_d, s, p); }
 static int  sh_poll(void)  { return bcm_drv_join_status(&g_d); }
@@ -673,7 +677,8 @@ static wlan_shim_t    g_shim;
 static void chain_begin(void)
 {
     fresh();
-    g_inited = 0;
+    memset(&g_d, 0, sizeof g_d);
+    g_inits = 0;
     memset(&g_shim, 0, sizeof g_shim);
     g_shim.init = sh_init;
     g_shim.join_start = sh_start;
@@ -724,18 +729,30 @@ static void s18_chain(void)
     violations("S18");
 
     chain_begin();                                      /* Chip tot, dann wieder da */
-    g_s.no_card = 1;
-    (void)chain_until(WIFI_ST_CONNECTED, 5000);
-    CHECK("S18", g_w.errors >= 2u);
+    g_s.no_card = 1;                                    /* zwei Fehlstarts, einer unter der Sperre */
+    (void)chain_until(WIFI_ST_BACKOFF, 5000);
+    CHECK("S18", g_w.errors == 1u && g_d.start_fails == BCM_LOCK_STARTS - 1u && g_d.state == BCM_ST_FAILED);
     g_s.no_card = 0;
     CHECK("S18", chain_until(WIFI_ST_CONNECTED, 30000) < 30000u && g_s.boots == 1u);
     violations("S18");
 }
 
+/* Die Sperre haelt ohne Auftrag und ohne Buszugriff, dann wird sie aufgehoben. 1 = wie erwartet */
+static int chain_unlock(void)
+{
+    uint32_t ops = g_s.ops, ups = g_s.power_ups;
+    int      ok;
+
+    (void)chain_until(WIFI_ST_CONNECTED, 70000);
+    ok = g_d.state == BCM_ST_LOCKED && g_s.ops == ops && g_s.power_ups == ups;
+    bcm_drv_lock_reset(&g_d);
+    return ok;
+}
+
 /* Zufaellige Stoerungen. Danach muss die Kette ohne Eingriff wieder verbinden. */
 static void s19_random(void)
 {
-    uint32_t seed, viol = 0, stuck = 0, first = 0;
+    uint32_t seed, viol = 0, stuck = 0, first = 0, locked = 0, late = 0;
 
     for (seed = 1; seed <= 300u; seed++) {
         uint8_t  junk[32];
@@ -771,20 +788,33 @@ static void s19_random(void)
             printf("  S19 Startwert %lu: %s\n", (unsigned long)seed, g_s.what);
         }
         g_s.violations = 0u;
+        /* Gesperrt: bleibt ohne Auftrag gesperrt und ohne Buszugriff, danach geht es weiter */
+        if (g_d.state == BCM_ST_LOCKED) {
+            locked++;
+            stuck += (uint32_t)!chain_unlock();
+        }
         /* Ein haengender Chip faellt erst bei einer Anfrage auf. Deshalb hier Verbindung abmelden. */
         if (bcm_drv_is_up(&g_d)) {
             chip_sim_event(&g_s, 6u, 0u, 1u, 0u);
             run(200);
             (void)chain_until(WIFI_ST_BACKOFF, 1000);
         }
-        if (chain_until(WIFI_ST_CONNECTED, 120000) >= 120000u || g_s.violations != 0u) {
+        i = chain_until(WIFI_ST_CONNECTED, 120000);
+        if (i >= 120000u && g_d.state == BCM_ST_LOCKED) {
+            late++;                                     /* ein noch gestoert begonnener Start war der letzte erlaubte */
+            stuck += (uint32_t)!chain_unlock();
+            i = chain_until(WIFI_ST_CONNECTED, 120000);
+        }
+        if (i >= 120000u || g_s.violations != 0u) {
             if (stuck++ == 0u) {
                 printf("  S19 Startwert %lu haengt: Treiber %d, Fehler %d, %s\n", (unsigned long)seed,
                        (int)g_d.state, (int)g_d.err, g_s.what);
             }
         }
     }
-    CHECK("S19", viol == 0u && stuck == 0u && first == 0u);
+    printf("  Zufallsfolgen: 300, davon %lu bis zur Sperre, %lu erst nach dem Beheben\n",
+           (unsigned long)(locked + late), (unsigned long)late);
+    CHECK("S19", viol == 0u && stuck == 0u && first == 0u && locked > 0u && locked < 300u);
 }
 
 /* --- Verhalten des Simulators nach dem Befund am echten Chip (tests/board/sdio_basis) --- */
@@ -892,6 +922,203 @@ static void s20_measured(void)
     violations("S20");
 }
 
+/* --- Sperre gegen endlose Neustarts --- */
+
+static void locked_stays(const char *n, bcm_lock_t why)
+{
+    bcm_bus_t    b = make_bus();
+    bcm_config_t c = make_cfg();
+    uint32_t     ops = g_s.ops, ups = g_s.power_ups, starts = g_d.starts;
+    uint8_t      eth[60] = { 0 };
+    uint32_t     i;
+
+    CHECK(n, g_d.state == BCM_ST_LOCKED && g_d.lock == why && g_d.err != BCM_ERR_NONE && !g_s.powered);
+    clear_faults();                                     /* Chip waere wieder in Ordnung */
+    for (i = 0; i < 20u; i++) {
+        CHECK(n, bcm_drv_join(&g_d, SSID, PSK) == -1 && bcm_drv_join_status(&g_d) == -1);
+        run(1000);
+    }
+    bcm_drv_leave(&g_d);
+    bcm_drv_off(&g_d);
+    CHECK(n, bcm_drv_init(&g_d, &b, &c) == 1);          /* zweites init() hebt nichts auf */
+    run(1000);
+    CHECK(n, bcm_drv_send(&g_d, eth, sizeof eth) == BCM_E_ARG && !bcm_drv_is_up(&g_d));
+    CHECK(n, g_d.state == BCM_ST_LOCKED && g_d.lock == why && !has_secret(&g_d, sizeof g_d));
+    CHECK(n, g_s.ops == ops && g_s.power_ups == ups && g_d.starts == starts);
+}
+
+static void unlock_works(const char *n)
+{
+    uint32_t ups = g_s.power_ups;
+
+    bcm_drv_lock_reset(&g_d);
+    CHECK(n, g_d.state == BCM_ST_OFF && g_d.lock == BCM_LOCK_NONE && g_d.err == BCM_ERR_NONE);
+    CHECK(n, g_d.start_fails == 0u && g_d.fails == 0u);
+    run(1000);
+    CHECK(n, g_s.power_ups == ups);                     /* Aufheben allein startet nichts */
+    CHECK(n, connect_now(8000) && g_s.power_ups == ups + 1u);
+    violations(n);
+}
+
+/* Ausfall im Betrieb: Bus fuer laengere Zeit gestoert */
+static void run_failure(void)
+{
+    g_s.bus_fail_at = g_s.ops + 1u;
+    g_s.bus_fail_n = 1000u;
+    while (!(g_d.state >= BCM_ST_FAILED)) {
+        run(1);
+    }
+    g_s.bus_fail_n = 0u;
+}
+
+static void start_failure(void)
+{
+    g_s.no_card = 1;
+    if (g_d.state == BCM_ST_FAILED) {
+        (void)bcm_drv_join(&g_d, SSID, PSK);
+    }
+    while (!(g_d.state >= BCM_ST_FAILED)) {
+        run(1);
+    }
+    g_s.no_card = 0;
+}
+
+static void s21_start_lock(void)
+{
+    struct { const char *n; int *flag; bcm_err_t err; uint32_t uploads; } t[3];
+    uint32_t i, k;
+
+    t[0].n = "S21 keine Karte";      t[0].flag = &g_s.no_card;           t[0].err = BCM_ERR_ENUM; t[0].uploads = 0u;
+    t[1].n = "S21 Upload kaputt";    t[1].flag = &g_s.corrupt_ram_write; t[1].err = BCM_ERR_FN2;  t[1].uploads = 3u;
+    t[2].n = "S21 Grundeinstellung"; t[2].flag = NULL;                   t[2].err = BCM_ERR_CTRL_STATUS; t[2].uploads = 3u;
+    for (i = 0; i < 3u; i++) {
+        fresh();
+        if (t[i].flag != NULL) *t[i].flag = 1; else { g_s.bad_cmd = 86u; g_s.bad_status = 1u; }
+        for (k = 1; k <= BCM_LOCK_STARTS; k++) {
+            CHECK(t[i].n, g_d.state != BCM_ST_LOCKED && bcm_drv_join(&g_d, SSID, PSK) == 0);
+            (void)run_until(k < BCM_LOCK_STARTS ? BCM_ST_FAILED : BCM_ST_LOCKED, 10000);
+            CHECK(t[i].n, g_d.start_fails == k && g_d.starts == k && g_d.err == t[i].err);
+        }
+        CHECK(t[i].n, g_d.uploads == t[i].uploads);
+        locked_stays(t[i].n, BCM_LOCK_START);
+        unlock_works(t[i].n);
+    }
+
+    /* Ein gelungener Start beendet die Folge */
+    fresh();
+    for (i = 1; i < BCM_LOCK_STARTS; i++) {
+        start_failure();
+    }
+    CHECK("S21", g_d.start_fails == BCM_LOCK_STARTS - 1u && connect_now(8000));
+    CHECK("S21", g_d.start_fails == 0u && g_d.fails == BCM_LOCK_STARTS - 1u && g_d.lock == BCM_LOCK_NONE);
+    violations("S21");
+
+    /* Ausschalten ist kein Ausfall, loescht aber auch keinen Zaehler */
+    fresh();
+    start_failure();
+    for (i = 0; i < 20u; i++) {
+        bcm_drv_off(&g_d);
+        CHECK("S21", bcm_drv_join(&g_d, SSID, PSK) == 0);
+        run(i * 7u);
+    }
+    CHECK("S21", g_d.start_fails == 1u && g_d.fails == 1u && connect_now(8000));
+    violations("S21");
+
+    /* Aufheben ohne Sperre stoert den Betrieb nicht */
+    bcm_drv_lock_reset(&g_d);
+    CHECK("S21", bcm_drv_is_up(&g_d) && g_d.fails == 0u);
+    bcm_drv_lock_reset(NULL);
+}
+
+static void s22_unstable_lock(void)
+{
+    static const uint32_t dwell[] = { 0u, 1000u, 60000u, BCM_STABLE_MS - 1000u };
+    uint32_t i, k, ups;
+
+    /* Chip startet jedes Mal und faellt danach wieder aus, auch langsam und trotz gueltiger Rahmen */
+    for (i = 0; i < sizeof dwell / sizeof dwell[0]; i++) {
+        fresh();
+        for (k = 1; k <= BCM_LOCK_FAILS; k++) {
+            CHECK("S22", connect_now(8000) && g_d.start_fails == 0u);
+            run(dwell[i]);
+            chip_sim_event(&g_s, 46u, 0u, 0u, 0u);
+            run(20);
+            run_failure();
+            CHECK("S22", g_d.fails == k && g_d.starts == k && g_d.uploads == k);
+        }
+        locked_stays("S22", BCM_LOCK_UNSTABLE);
+        unlock_works("S22");
+    }
+
+    /* Gemischt: Fehlstarts und Ausfaelle im Betrieb, nie drei Fehlstarts in Folge */
+    fresh();
+    start_failure();
+    start_failure();
+    CHECK("S22", connect_now(8000));
+    run_failure();
+    start_failure();
+    CHECK("S22", g_d.state == BCM_ST_FAILED && g_d.start_fails == 1u && g_d.fails == 4u);
+    start_failure();
+    CHECK("S22", g_d.state == BCM_ST_LOCKED && g_d.lock == BCM_LOCK_UNSTABLE && g_d.starts == 5u);
+
+    /* Nach stabilem Betrieb zaehlt ein Ausfall wieder als erster, auch ueber den Zeitueberlauf */
+    fresh();
+    g_now = 0xFFFFFFFFu - BCM_STABLE_MS / 2u;
+    chip_sim_time(&g_s, g_now);
+    for (k = 0; k < BCM_LOCK_FAILS + 2u; k++) {
+        CHECK("S22", connect_now(8000));
+        run(BCM_STABLE_MS);
+        CHECK("S22", g_d.fails == (k != 0u));           /* ohne neuen Rahmen noch nicht als stabil belegt */
+        chip_sim_event(&g_s, 46u, 0u, 0u, 0u);
+        run(20);
+        CHECK("S22", g_d.fails == 0u);
+        run_failure();
+        CHECK("S22", g_d.state == BCM_ST_FAILED && g_d.fails == 1u);
+    }
+    violations("S22");
+
+    /* Haengender Chip: lange Laufzeit ohne Lebenszeichen gilt nicht als stabil */
+    fresh();
+    for (k = 1; k <= BCM_LOCK_FAILS; k++) {
+        CHECK("S22", connect_now(8000));
+        g_s.hang = 1;
+        run(BCM_STABLE_MS + 1000u);
+        bcm_drv_leave(&g_d);
+        while (!(g_d.state >= BCM_ST_FAILED)) {
+            run(1);
+        }
+        g_s.hang = 0;
+    }
+    CHECK("S22", g_d.state == BCM_ST_LOCKED && g_d.lock == BCM_LOCK_UNSTABLE && g_s.power_ups == BCM_LOCK_FAILS);
+
+    /* Ganze Kette, zwei Stunden: der Automat versucht es weiter, der Chip bleibt aus */
+    for (i = 0; i < 2u; i++) {
+        uint32_t t;
+
+        chain_begin();
+        g_s.no_card = i == 0u;
+        for (t = 0; t < 7200000u / 200u; t++) {
+            if (wifi_step(&g_w, g_now, &g_wp) == WIFI_ST_CONNECTED && g_d.state == BCM_ST_UP) {
+                g_s.bus_fail_at = g_s.ops + 1u;
+                g_s.bus_fail_n = 1000u;
+            }
+            if (g_d.state >= BCM_ST_FAILED) {
+                g_s.bus_fail_n = 0u;
+            }
+            run(200);
+        }
+        ups = g_s.power_ups;
+        printf("  Kette, zwei Stunden, %s: %lu init-Aufrufe, %lu Chipstarts, %lu Uploads\n",
+               i == 0u ? "toter Chip" : "instabiler Chip", (unsigned long)g_inits, (unsigned long)ups,
+               (unsigned long)g_d.uploads);
+        CHECK("S22", g_d.state == BCM_ST_LOCKED && ups == (i == 0u ? BCM_LOCK_STARTS : BCM_LOCK_FAILS) && g_inits > 100u);
+        clear_faults();
+        bcm_drv_lock_reset(&g_d);
+        CHECK("S22", chain_until(WIFI_ST_CONNECTED, 70000) < 70000u && g_s.power_ups == ups + 1u);
+        violations("S22");
+    }
+}
+
 int main(void)
 {
     uint32_t i;
@@ -925,6 +1152,8 @@ int main(void)
     s18_chain();
     s19_random();
     s20_measured();
+    s21_start_lock();
+    s22_unstable_lock();
     printf("  Buszugriffe je Schritt: hoechstens %lu (Grenze %u)\n", (unsigned long)g_max_ops, BCM_STEP_BUS_MAX);
     CHECK("Schrittgrenze", g_max_ops <= BCM_STEP_BUS_MAX);
     printf("bcm_drv: %d bestanden, %d fehlgeschlagen\n", g_pass, g_fail);

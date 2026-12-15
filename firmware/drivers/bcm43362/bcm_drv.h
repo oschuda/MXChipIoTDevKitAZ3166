@@ -29,6 +29,11 @@
 #define BCM_BUS_ERR_MAX       3u      /* Busfehler in Folge im Betrieb */
 #define BCM_RX_ERR_MAX        8u      /* unlesbare Rahmen in Folge */
 
+/* Sperre gegen endlose Neustarts mit Firmware-Upload */
+#define BCM_LOCK_STARTS       3u      /* gescheiterte Starts in Folge */
+#define BCM_LOCK_FAILS        5u      /* Ausfaelle jeder Art ohne stabilen Betrieb dazwischen */
+#define BCM_STABLE_MS         600000u /* so lange nach "bereit" noch gueltige Rahmen = stabil */
+
 /* Bus zum Chip. Alle Funktionen kehren sofort zurueck. 0 = ok, sonst Fehler. */
 typedef struct {
     void *ctx;
@@ -58,8 +63,15 @@ typedef enum {
     BCM_ST_READY,                             /* bereit, nicht verbunden */
     BCM_ST_JOINING,
     BCM_ST_UP,
-    BCM_ST_FAILED                             /* err sagt warum; der naechste Join startet neu */
+    BCM_ST_FAILED,                            /* err sagt warum; der naechste Join startet neu */
+    BCM_ST_LOCKED                             /* zu viele Ausfaelle: kein Start mehr bis bcm_drv_lock_reset() */
 } bcm_state_t;
+
+typedef enum {
+    BCM_LOCK_NONE = 0,
+    BCM_LOCK_START,                           /* BCM_LOCK_STARTS Starts in Folge gescheitert */
+    BCM_LOCK_UNSTABLE                         /* BCM_LOCK_FAILS Ausfaelle ohne stabilen Betrieb */
+} bcm_lock_t;
 
 typedef enum {
     BCM_ERR_NONE = 0,
@@ -79,6 +91,7 @@ typedef enum {
 } bcm_err_t;
 
 typedef struct {
+    uint32_t     magic;                       /* gesetzt, sobald bcm_drv_init() gelaufen ist */
     bcm_bus_t    bus;
     bcm_config_t cfg;
     bcm_state_t  state;
@@ -115,23 +128,39 @@ typedef struct {
     uint32_t     resends;
     uint32_t     rx_bad;                      /* verworfene Rahmen */
     uint32_t     link_lost;
+
+    bcm_lock_t   lock;                        /* Grund der Sperre */
+    uint8_t      start_fails;                 /* gescheiterte Starts in Folge, 0 nach "bereit" */
+    uint8_t      fails;                       /* Ausfaelle seit dem letzten stabilen Betrieb */
+    uint8_t      ready_seen;                  /* t_ready gilt fuer den laufenden Start */
+    uint8_t      alive;                       /* gueltiger Rahmen in diesem Schritt */
+    uint32_t     t_ready;
+    uint32_t     starts;                      /* alle Chipstarts seit bcm_drv_init(), nur Anzeige */
+    uint32_t     uploads;                     /* davon mit begonnenem Firmware-Upload */
     uint8_t      buf[BCM_BUF_SIZE];
 } bcm_drv_t;
 
-/* Uebernimmt Bus und Einstellungen und beginnt den Chipstart mit dem naechsten Schritt. 0 oder -1. */
+/* Einmal je Neustart des Mikrocontrollers. Uebernimmt Bus und Einstellungen, der Chipstart beginnt mit dem
+ * naechsten Schritt. d muss vorher genullt sein (statischer Speicher).
+ * 0 = ok, 1 = war schon initialisiert: nichts geaendert, auch keine Sperre aufgehoben, -1 = falscher Aufruf. */
 int  bcm_drv_init(bcm_drv_t *d, const bcm_bus_t *bus, const bcm_config_t *cfg);
 
 /* Arbeit in kleinen Schritten. In jedem Durchlauf der Hauptschleife aufrufen. */
 void bcm_drv_step(bcm_drv_t *d, uint32_t now_ms);
 
-/* Verbindungswunsch (WPA2-PSK). Startet den Chip neu, falls er aus oder ausgefallen ist. 0 oder -1. */
+/* Verbindungswunsch (WPA2-PSK). Startet den Chip neu, falls er aus oder ausgefallen ist.
+ * 0, oder -1 bei falschen Angaben und im Zustand BCM_ST_LOCKED. */
 int  bcm_drv_join(bcm_drv_t *d, const char *ssid, const char *psk);
 
 /* 0 = verbunden, 1 = laeuft, -1 = fehlgeschlagen. Keine eigene Frist: die setzt der Aufrufer. */
 int  bcm_drv_join_status(const bcm_drv_t *d);
 int  bcm_drv_is_up(const bcm_drv_t *d);
 void bcm_drv_leave(bcm_drv_t *d);
-void bcm_drv_off(bcm_drv_t *d);
+void bcm_drv_off(bcm_drv_t *d);               /* im Zustand BCM_ST_LOCKED ohne Wirkung */
+
+/* Hebt die Sperre auf und setzt beide Fehlerzaehler zurueck. Nur fuer einen ausdruecklichen Auftrag der
+ * Anwendung oder des Nutzers, nicht fuer automatische Wiederholungen. Startet nichts: das tut der naechste Join. */
+void bcm_drv_lock_reset(bcm_drv_t *d);
 
 /* Sendet einen Ethernet-Rahmen. 0, oder BCM_E_* (BCM_E_CREDIT = spaeter erneut versuchen). */
 int  bcm_drv_send(bcm_drv_t *d, const uint8_t *eth, uint16_t len);

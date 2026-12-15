@@ -14,7 +14,7 @@ wifi_step ─► port_adapter ─► wlan_shim_t ─► bcm_drv.c ─► bcm_bus
 | Datei | Zweck |
 |---|---|
 | `chip_sim.c/.h` | simulierter BCM43362: Register, RAM, Kernsteuerung, Rahmen, Ereignisse, Access Point. Störungen einzeln einschaltbar |
-| `test_bcm_drv.c` | 20 Testgruppen (S01–S20) |
+| `test_bcm_drv.c` | 22 Testgruppen (S01–S22) |
 | `../nuttx_ref/build_sim.sh` | lässt den unveränderten NuttX-Treiber gegen denselben Simulator laufen |
 
 - Der Simulator nutzt `bcm_frame.c` absichtlich nicht. Sonst könnten sich Fehler gegenseitig aufheben.
@@ -50,6 +50,8 @@ wifi_step ─► port_adapter ─► wlan_shim_t ─► bcm_drv.c ─► bcm_bus
 | S18 | ganze Kette ab `wifi_step`: verbinden, Abmeldung, 15-s-Frist, toter Chip |
 | S19 | 300 Zufallsfolgen von Störungen; danach muss die Kette von selbst wieder verbinden |
 | S20 | Verhalten des Simulators gegen die Messwerte vom Board; Start, wenn der innere Bus eine Taktanforderung braucht |
+| S21 | Sperre nach drei gescheiterten Starts in Folge; hält gegen Join, Ausschalten und zweites `init()`; Aufheben |
+| S22 | Sperre bei instabilem Chip: Ausfall nach 0 s bis knapp 10 min, gemischte Fehler, hängender Chip, Rücksetzen nach stabilem Betrieb, ganze Kette über zwei Stunden |
 
 S01, S02 und S05 laufen zweimal: mit Kernen im Reset (wie am echten Chip) und mit laufenden Kernen (`cores_running`). So bleibt auch der Weg „laufenden Kern anhalten“ geprüft.
 
@@ -72,12 +74,12 @@ S01, S02 und S05 laufen zweimal: mit Kernen im Reset (wie am echten Chip) und mi
 
 ## Ergebnis
 
-- `bcm_drv: 1600 bestanden, 0 fehlgeschlagen`, mit ASan/UBSan (`-O1`) und mit `-O2`.
+- `bcm_drv: 1941 bestanden, 0 fehlgeschlagen`, mit ASan/UBSan (`-O1`) und mit `-O2`.
 - NuttX am selben Simulator: startet und verbindet mit **0 Regelverstößen** (`sim_nuttx: 63 bestanden, 0 fehlgeschlagen`). Gleich bei beiden Treibern: alle 16 Anfragen, das gesamte Chip-RAM nach dem Upload und die verglichenen Register.
-- Gegenprobe mit 25 absichtlich eingebauten Fehlern in Kopien von `bcm_drv.c`: Im ersten Durchgang blieben zwei unentdeckt (verbunden ohne Netz-Bestätigung, Zeitüberlauf in einer Wartezeit). Dafür sind Tests ergänzt (S06, S17), seitdem werden alle 25 erkannt. Nach dem Abgleich mit dem echten Chip kamen zehn weitere dazu (sieben im Simulator, drei im Treiber), alle erkannt. Die Gegenprobe liegt nicht als Skript im Repo.
-- Größe (Cortex-M4, `-Os`): `bcm_drv.c` 4 064 Byte, `bcm_frame.c` 952 Byte, RAM 1 880 Byte je Treiberinstanz. Firmware des Chips nicht mitgezählt.
+- Gegenprobe mit 25 absichtlich eingebauten Fehlern in Kopien von `bcm_drv.c`: Im ersten Durchgang blieben zwei unentdeckt (verbunden ohne Netz-Bestätigung, Zeitüberlauf in einer Wartezeit). Dafür sind Tests ergänzt (S06, S17), seitdem werden alle 25 erkannt. Nach dem Abgleich mit dem echten Chip kamen zehn weitere dazu (sieben im Simulator, drei im Treiber), alle erkannt, dann 15 für die Sperre, ebenfalls alle erkannt. Die Gegenprobe liegt nicht als Skript im Repo.
+- Größe (Cortex-M4, `-Os`): `bcm_drv.c` 4 320 Byte, `bcm_frame.c` 952 Byte, RAM 1 904 Byte je Treiberinstanz. Firmware des Chips nicht mitgezählt.
 
-Befund für die Anbindung: `wifi_step` ruft `init()` nach **jeder** Wartezeit auf. Die Shim-Funktion darf den Treiber nur beim ersten Aufruf initialisieren. Sonst kostet jeder Verbindungsabbruch einen neuen Firmware-Upload. Den Neustart nach einem Ausfall macht der Treiber selbst.
+Befund für die Anbindung: `wifi_step` ruft `init()` nach **jeder** Wartezeit auf. Nur der erste Aufruf von `bcm_drv_init()` startet den Chip, weitere ändern nichts. Sonst würde jeder Verbindungsabbruch einen neuen Firmware-Upload kosten. Die Shim-Funktion muss deshalb auch die Rückgabe 1 als Erfolg werten. Den Neustart nach einem Ausfall macht der Treiber selbst, bis die Sperre greift (`../../board/fw_upload/PLAN.md`, Abschnitt 7).
 
 ## Gewollte Unterschiede zu NuttX
 

@@ -35,6 +35,8 @@
 
 #define CHIP_43362     43362u
 
+#define DRV_MAGIC      0x42433632u
+
 /* --- Startablauf als Tabelle --- */
 
 enum {
@@ -151,16 +153,34 @@ static uint32_t nvram_size(const bcm_drv_t *d) { return (d->cfg.nvram_len + 63u)
 
 static void wipe_psk(bcm_drv_t *d) { memset(d->psk, 0, sizeof d->psk); }
 
-static void fail(bcm_drv_t *d, bcm_err_t e)
+static int failed(const bcm_drv_t *d) { return d->state >= BCM_ST_FAILED; }
+
+/* Chip aus, Auftraege verwerfen */
+static void stop(bcm_drv_t *d, bcm_state_t st, bcm_err_t e)
 {
     (void)d->bus.power(d->bus.ctx, 0);
-    d->state = BCM_ST_FAILED;
+    d->state = st;
     d->err = e;
     d->cmd = C_NONE;
     d->join_pending = 0u;
     d->leave_pending = 0u;
     d->join_rc = -1;
     wipe_psk(d);
+}
+
+/* Ausfall des Chips: zaehlen und entscheiden, ob ein weiterer Start erlaubt bleibt */
+static void fail(bcm_drv_t *d, bcm_err_t e)
+{
+    if (d->state < BCM_ST_READY) {
+        d->start_fails++;
+    }
+    d->fails++;
+    if (d->start_fails >= BCM_LOCK_STARTS) {
+        d->lock = BCM_LOCK_START;
+    } else if (d->fails >= BCM_LOCK_FAILS) {
+        d->lock = BCM_LOCK_UNSTABLE;
+    }
+    stop(d, d->lock != BCM_LOCK_NONE ? BCM_ST_LOCKED : BCM_ST_FAILED, e);
 }
 
 /* --- Registerzugriffe --- */
@@ -235,6 +255,8 @@ static void boot_begin(bcm_drv_t *d)
     d->assoc = 0u;
     d->keyed = 0u;
     d->ssid_sent = 0u;
+    d->ready_seen = 0u;
+    d->starts++;
     memset(d->version, 0, sizeof d->version);
 }
 
@@ -392,6 +414,9 @@ static void boot_step(bcm_drv_t *d, uint32_t now)
         }
         break;
     case OP_FW:
+        if (d->pos == 0u) {
+            d->uploads++;
+        }
         rc = fw_chunk(d, 0);
         wait = rc == 0;
         break;
@@ -622,6 +647,7 @@ static void on_answer(bcm_drv_t *d, const bcm_rx_t *rx)
         }
         if (c == C_CONFIG_END) {
             d->state = BCM_ST_READY;
+            d->start_fails = 0u;
         } else {
             start_cmd(d, c);
         }
@@ -715,7 +741,7 @@ static void rx_step(bcm_drv_t *d)
     }
     if (d->bus.read(d->bus.ctx, 2u, 0u, d->buf, 4u) != 0) {
         rx_abort(d);
-        if (d->state != BCM_ST_FAILED) {
+        if (!failed(d)) {
             bus_error(d);
         }
         return;
@@ -733,13 +759,14 @@ static void rx_step(bcm_drv_t *d)
     }
     if (d->bus.read(d->bus.ctx, 2u, 0u, d->buf + 4, bus_len((uint32_t)n - 4u)) != 0) {
         rx_abort(d);
-        if (d->state != BCM_ST_FAILED) {
+        if (!failed(d)) {
             bus_error(d);
         }
         return;
     }
     d->rx_errs = 0u;
     d->bus_errs = 0u;
+    d->alive = 1u;
     switch (bcm_rx_parse(&d->link, d->buf, (size_t)n, &rx)) {
     case BCM_RX_CONTROL:
         on_answer(d, &rx);
@@ -757,8 +784,24 @@ static void rx_step(bcm_drv_t *d)
         break;
     default:
         d->rx_bad++;
+        d->alive = 0u;
         break;
     }
+}
+
+/* Stabil heisst: Der Chip liefert lange nach "bereit" noch gueltige Rahmen. Reine Laufzeit zaehlt nicht,
+ * weil ein haengender Chip sonst als stabil gaelte. */
+static void stable_step(bcm_drv_t *d, uint32_t now)
+{
+    if (d->state >= BCM_ST_READY && !failed(d)) {
+        if (!d->ready_seen) {
+            d->ready_seen = 1u;
+            d->t_ready = now;
+        } else if (d->alive && now - d->t_ready >= BCM_STABLE_MS) {
+            d->fails = 0u;
+        }
+    }
+    d->alive = 0u;
 }
 
 static void irq_step(bcm_drv_t *d, uint32_t now)
@@ -786,7 +829,11 @@ int bcm_drv_init(bcm_drv_t *d, const bcm_bus_t *bus, const bcm_config_t *cfg)
         bus->write == NULL || bus->read == NULL || bus->irq == NULL) {
         return -1;
     }
+    if (d->magic == DRV_MAGIC) {
+        return 1;
+    }
     memset(d, 0, sizeof *d);
+    d->magic = DRV_MAGIC;
     d->bus = *bus;
     d->cfg = *cfg;
     d->join_rc = -1;
@@ -809,12 +856,13 @@ void bcm_drv_step(bcm_drv_t *d, uint32_t now_ms)
     if (!d->rx_more && (d->bus.irq(d->bus.ctx) != 0 || now_ms - d->t_poll >= BCM_POLL_MS)) {
         irq_step(d, now_ms);
     }
-    if (d->rx_more && d->state != BCM_ST_FAILED) {
+    if (d->rx_more && !failed(d)) {
         rx_step(d);
     }
-    if (d->state != BCM_ST_FAILED) {
+    if (!failed(d)) {
         cmd_step(d, now_ms);
     }
+    stable_step(d, now_ms);
 }
 
 int bcm_drv_join(bcm_drv_t *d, const char *ssid, const char *psk)
@@ -822,7 +870,7 @@ int bcm_drv_join(bcm_drv_t *d, const char *ssid, const char *psk)
     size_t ns;
     size_t np;
 
-    if (d == NULL || ssid == NULL || psk == NULL || d->bus.power == NULL) {
+    if (d == NULL || ssid == NULL || psk == NULL || d->bus.power == NULL || d->state == BCM_ST_LOCKED) {
         return -1;
     }
     ns = strlen(ssid);
@@ -862,11 +910,24 @@ void bcm_drv_leave(bcm_drv_t *d)
 
 void bcm_drv_off(bcm_drv_t *d)
 {
-    if (d == NULL || d->bus.power == NULL) {
+    if (d == NULL || d->bus.power == NULL || d->state == BCM_ST_LOCKED) {
         return;
     }
-    fail(d, BCM_ERR_NONE);
-    d->state = BCM_ST_OFF;
+    stop(d, BCM_ST_OFF, BCM_ERR_NONE);          /* gewollt: zaehlt nicht als Ausfall */
+}
+
+void bcm_drv_lock_reset(bcm_drv_t *d)
+{
+    if (d == NULL) {
+        return;
+    }
+    d->start_fails = 0u;
+    d->fails = 0u;
+    d->lock = BCM_LOCK_NONE;
+    if (d->state == BCM_ST_LOCKED) {
+        d->state = BCM_ST_OFF;
+        d->err = BCM_ERR_NONE;
+    }
 }
 
 int bcm_drv_send(bcm_drv_t *d, const uint8_t *eth, uint16_t len)

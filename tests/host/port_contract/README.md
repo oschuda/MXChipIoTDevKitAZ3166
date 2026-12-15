@@ -149,7 +149,8 @@ Treiber (geplant)   firmware/drivers/bcm43362/          WIE der Chip angesproche
 - Jede Schicht kennt nur die nächste darunter. Die Automaten wissen nichts vom Chip, der Treiber nichts von Backoff oder Discovery.
 - Wiederholungen und Wartezeiten beim Verbinden gehören in die Automaten. Der Treiber meldet nur „läuft“, „verbunden“ oder „Fehler“.
 - Die `mq_*`-Funktionen des Shims deckt der WLAN-Treiber **nicht** ab. Dafür braucht es zusätzlich einen TCP/IP-Stack und einen MQTT-Client.
-- `init()` des Shims wird nach jeder Wartezeit erneut aufgerufen. Die Anbindung darf den Treiber nur beim ersten Mal initialisieren (Befund aus Stufe 2).
+- `init()` des Shims wird nach jeder Wartezeit erneut aufgerufen. Nur der erste Aufruf von `bcm_drv_init()` wirkt, weitere geben 1 zurück. Die Anbindung muss 0 und 1 als Erfolg werten.
+- Nach zu vielen Ausfällen sperrt sich der Treiber (`BCM_ST_LOCKED`). Jeder Join meldet dann sofort einen Fehler, der Automat wartet mit seinem Backoff weiter. Aufheben nur mit `bcm_drv_lock_reset()` oder Neustart. Der Shim hat dafür noch keine Funktion.
 - `bcm_drv_step()` muss in jedem Durchlauf der Hauptschleife laufen, nicht nur im 100-ms-Takt. Das ist in `phase2_main.cpp` noch nicht eingebaut.
 - Der Shim bleibt gleich, egal ob darunter der eigene Treiber oder die WICED-Bibliothek liegt. Die Vertragstests T1–T11 gelten für beide.
 
@@ -174,4 +175,4 @@ Treiber (geplant)   firmware/drivers/bcm43362/          WIE der Chip angesproche
 - `[UNBEKANNT]` Die SDIO-Pins zwischen STM32F412 und WLAN-Modul sind nicht durch einen Schaltplan belegt.
 - Takt, Interrupts, DMA, Stromversorgung, Antenne und Funk sind auf dem Host nicht prüfbar.
 - Ein bestandener Vergleich zeigt nur: gleiches Verhalten wie NuttX. Er zeigt nicht, dass der Chip auf diesem Board antwortet.
-- Platzbedarf als Anhaltspunkt `[BEWIESEN]`: Das öffentliche Beispiel `eclipse-threadx/iot-devkit` (Commit `4d8a667`, ThreadX, NetX Duo und WICED) braucht im Release-Bau 308 640 Byte Flash, davon 213 732 Byte Chip-Firmware, und 74 688 Byte RAM. Gemessen am 2026-12-15 mit `arm-none-eabi-gcc` 10.3.1, nur gebaut, nicht geflasht. Der eigene Treiber belegt ohne SDIO-Teil, TCP/IP und Chip-Firmware 5 016 Byte Flash (`bcm_drv.c` 4 064, `bcm_frame.c` 952) und 1 880 Byte RAM (`-Os`, Cortex-M4).
+- Platzbedarf als Anhaltspunkt `[BEWIESEN]`: Das öffentliche Beispiel `eclipse-threadx/iot-devkit` (Commit `4d8a667`, ThreadX, NetX Duo und WICED) braucht im Release-Bau 308 640 Byte Flash, davon 213 732 Byte Chip-Firmware, und 74 688 Byte RAM. Gemessen am 2026-12-15 mit `arm-none-eabi-gcc` 10.3.1, nur gebaut, nicht geflasht. Der eigene Treiber belegt ohne SDIO-Teil, TCP/IP und Chip-Firmware 5 272 Byte Flash (`bcm_drv.c` 4 320, `bcm_frame.c` 952) und 1 904 Byte RAM (`-Os`, Cortex-M4).

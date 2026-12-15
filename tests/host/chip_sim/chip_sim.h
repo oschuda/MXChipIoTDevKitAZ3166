@@ -60,6 +60,7 @@ typedef struct {
     uint32_t violations;
     char     what[96];              /* erster Verstoss */
     uint32_t ops;                   /* Buszugriffe */
+    uint32_t power_ups;             /* Einschaltvorgaenge */
     uint32_t boots;                 /* erfolgreich gestartete Firmware */
     uint32_t requests;
     uint32_t data_frames;

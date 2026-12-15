@@ -1,0 +1,88 @@
+/* schritt_a_host.h - Ersatz fuer tests/board/common/sdio_hw.h auf dem Host: gleiche Funktionen, simulierter Chip. */
+#ifndef SCHRITT_A_HOST_H
+#define SCHRITT_A_HOST_H
+
+#include <stdio.h>
+#include <string.h>
+#include "chip_sim.h"
+
+#define E_SOFT   0x80000000u
+#define E_BUS    0x00000002u
+#define DIV_400K 38u
+
+static chip_sim_t g_sim;
+static uint32_t   g_a[BUFW], g_b[BUFW];
+static uint32_t   g_rca, g_seed, g_fail, g_pass, g_ocr;
+static uint32_t   g_cyc;            /* 16 Takte je us */
+static char       g_out[65536];
+static uint32_t   g_out_n;
+static uint32_t   g_big;            /* CMD53 mit 2048 Byte */
+static int        g_stuck_window;   /* Stoerung: Fensterregister 0x1000B bleibt stehen */
+static int        g_short_big;      /* Stoerung: 2048-Byte-Transfers scheitern */
+#define CYCCNT g_cyc
+
+static void tick(uint32_t us) { g_cyc += us * 16u; chip_sim_time(&g_sim, 1000u + (uint32_t)(g_cyc / 16000u)); }
+static void kick(void) { }
+static uint32_t us_since(uint32_t t) { return (g_cyc - t) / 16u; }
+static void wait_us(uint32_t us) { tick(us); }
+static void putch(char c) { if (g_out_n + 1u < sizeof g_out) g_out[g_out_n++] = c; }
+static void ps(const char *s) { while (*s) putch(*s++); }
+static void px(uint32_t v, int n) { while (n-- > 0) putch("0123456789ABCDEF"[(v >> (4 * n)) & 15u]); }
+static void pd(uint32_t v) { char b[12]; (void)snprintf(b, sizeof b, "%lu", (unsigned long)v); ps(b); }
+static void nl(void) { ps("\r\n"); }
+static void kv(const char *k, uint32_t v) { ps(k); pd(v); }
+static void kx(const char *k, uint32_t v, int n) { ps(k); ps("0x"); px(v, n); }
+static void check(const char *name, int ok)
+{
+    ps(ok ? "  OK    " : "  FEHLT "); ps(name); nl();
+    if (ok) g_pass++; else g_fail++;
+}
+static uint32_t rnd(void) { g_seed ^= g_seed << 13; g_seed ^= g_seed >> 17; g_seed ^= g_seed << 5; return g_seed; }
+
+static void sdio_pins(int on) { (void)on; }
+static void host_on(void) { }
+static void clk(uint32_t div, int wide) { (void)div; (void)wide; }
+static void chip_reset(int active) { (void)chip_sim_power(&g_sim, !active); }
+
+static uint32_t cmd52(int wr, uint32_t fn, uint32_t addr, uint32_t val, uint32_t *out)
+{
+    uint8_t b = (uint8_t)val;
+    int     rc;
+
+    tick(20);
+    if (wr && g_stuck_window && fn == 1u && addr == 0x1000Bu) return 0u;
+    rc = wr ? chip_sim_write(&g_sim, (uint8_t)fn, addr, &b, 1u) : chip_sim_read(&g_sim, (uint8_t)fn, addr, &b, 1u);
+    if (rc == 0 && out) *out = b;
+    return rc ? E_BUS : 0u;
+}
+static uint32_t rd1(uint32_t fn, uint32_t addr) { uint32_t v = 0; return cmd52(0, fn, addr, 0, &v) ? 0xFFFFu : v; }
+static uint32_t cmd53(int wr, uint32_t fn, uint32_t addr, uint32_t *buf, uint32_t len, int blk, int slow)
+{
+    uint8_t b[2048];
+    int     rc;
+
+    (void)slow;
+    if (len > sizeof b || (blk && (len % 64u) != 0u)) return E_SOFT;
+    tick(len / 3u);
+    if (len == 2048u) { g_big++; if (g_short_big) return E_BUS; }
+    memcpy(b, buf, len);
+    rc = wr ? chip_sim_write(&g_sim, (uint8_t)fn, addr, b, len) : chip_sim_read(&g_sim, (uint8_t)fn, addr, b, len);
+    if (rc == 0 && !wr) memcpy(buf, b, len);
+    return rc ? E_BUS : 0u;
+}
+static uint32_t enumerate(uint32_t limit_ms, uint32_t *ms, uint32_t *tries)
+{
+    uint32_t t = g_cyc;
+    int      rc;
+
+    for (*tries = 1u; ; ++*tries) {
+        tick(1000);
+        if (us_since(t) < 10000u) continue;
+        rc = chip_sim_enumerate(&g_sim);
+        *ms = us_since(t) / 1000u;
+        if (rc == 0) return 0u;
+        if (rc < 0 || *ms > limit_ms) return E_BUS;
+    }
+}
+
+#endif

@@ -1,6 +1,6 @@
 # Plan: Firmware-Upload in den BCM43362 (Stufe 3, Schritt 2)
 
-Stand: 2026-12-15. **Nur Plan. Nichts davon ist gebaut oder ausgeführt.**
+Stand: 2026-12-15. **Schritt A ist gebaut und auf dem Host geprüft (`SCHRITT_A.md`), nicht auf dem Board ausgeführt. Schritt B ist nur geplant.**
 
 **Ziel:** Die Chip-Firmware (213 732 Byte) einmal in das RAM des BCM43362 laden und vollständig zurücklesen. Der ARM-Kern des Chips bleibt dabei im Reset.
 
@@ -47,7 +47,7 @@ Schritt A (Abschnitt 4) kommt ohne Herstellerdatei aus.
 | Chip-Firmware | `0x2000A000`–`0x2003E2E3` | 213 732 Byte |
 | Rest | `0x2003E2E4`–`0x2003FFFF` | 7 452 Byte |
 
-Die 64 KB Programmbereich des Basistests passen hier nicht: Dann fehlten 17 124 Byte. Das neue Linkerskript begrenzt das Programm auf 40 KB und bricht sonst den Bau ab.
+Die 64 KB Programmbereich des Basistests passen hier nicht: Dann fehlten 17 124 Byte. Das Linkerskript für Schritt B begrenzt das Programm auf 40 KB und bricht sonst den Bau ab. Schritt A lädt keine Firmware und nutzt das Linkerskript des Basistests.
 
 ## 4. Ablauf auf dem Board
 
@@ -132,21 +132,29 @@ PA9 low, Flash erneut lesen und 1 MiB vergleichen, `reset run`, Ausgabe der norm
 
 | Regel | Stand |
 |---|---|
-| Die Shim-Funktion `init()` initialisiert den Treiber nur beim ersten Aufruf | Im Host-Test umgesetzt (S18: nach Abbruch und Frist weiter nur 1 Start). In der echten Anbindung noch zu bauen |
+| Nur der erste `init()`-Aufruf startet den Chip | im Treiber umgesetzt: Weitere Aufrufe ändern nichts und geben 1 zurück |
 | Neuer Upload nur aus „aus“ oder „Fehler“, nie aus „bereit“ oder „verbunden“ | im Treiber umgesetzt |
-| Zähler für Uploads, sichtbar in der Ausgabe | **fehlt**, vorgesehen |
-| Feste Obergrenze bei dauerhaft defektem Chip | **fehlt im Code, im Entwurf festgelegt** (siehe unten). Nach einem Fehler startet heute jeder neue Join den Chip neu, also bis zu einmal je Wartezeit (1 bis 60 s) |
+| Zähler für Chipstarts und Uploads | im Treiber umgesetzt (`starts`, `uploads`). Die Ausgabe auf dem Board fehlt noch |
+| Feste Obergrenze bei defektem oder instabilem Chip | im Treiber umgesetzt, siehe unten |
 
-### Obergrenze für Wiederanläufe (Treiberentwurf)
+### Sperre (`BCM_ST_LOCKED`)
 
-Der Treiber bekommt eine feste Obergrenze. Noch nicht umgesetzt.
+| Grund | Bedingung |
+|---|---|
+| `BCM_LOCK_START` | **3 gescheiterte Starts in Folge.** Als Start zählt jeder Anlauf bis „bereit“, auch wenn er vor dem Upload scheitert |
+| `BCM_LOCK_UNSTABLE` | **5 Ausfälle jeder Art**, ohne dass der Chip dazwischen stabil lief. Fängt Chips ab, die starten und wiederholt ausfallen, und gemischte Fehler |
 
-- **Grenze:** höchstens **3 gescheiterte Starts in Folge**. Als Start zählt jeder Anlauf ab dem Einschalten des Chips, auch wenn er vor dem Upload scheitert. Der Wert 3 ist ein Vorschlag, als Konstante im Treiber.
-- **Danach:** Der Treiber bleibt gesperrt, der Chip stromlos. Neue Join-Aufrufe melden sofort einen Fehler, ohne Neustart und ohne Upload. Es gibt keinen Versuch nach Zeitablauf.
-- **Aufheben:** nur durch einen Neustart des STM32 oder einen ausdrücklichen Aufruf der Anwendung. `init()` aus `wifi_step` und ein neuer Join heben die Sperre nicht auf.
-- **Zurücksetzen:** Erreicht der Treiber „bereit“, beginnt die Zählung bei 0. Ein reiner Verbindungsabbruch zählt nicht.
-- **Offener Fall:** Ein Chip, der immer wieder „bereit“ wird und kurz danach ausfällt, erreicht die Grenze nie. Dafür dient der Upload-Zähler; eine zweite Grenze ist beim Umsetzen zu entscheiden.
-- **Host-Tests vor dem Einbau:** toter Chip führt zu genau 3 Starts; gesperrt bleibt gesperrt, auch über viele Wartezeiten; ein Erfolg nach 2 Fehlern setzt zurück; ausdrückliches Aufheben erlaubt einen neuen Anlauf. S18 und S19 erwarten heute die Erholung nach beliebig vielen Fehlern und sind anzupassen.
+- **Stabil** heißt: Mindestens 10 Minuten nach „bereit“ kommt noch ein gültiger Rahmen vom Chip. Reine Laufzeit zählt nicht, weil ein hängender Chip sonst als stabil gälte. Danach beginnt die Zählung der Ausfälle bei 0.
+- **Gesperrt:** Chip stromlos, kein Buszugriff. Ein Join meldet sofort einen Fehler. Es gibt keinen Versuch nach Zeitablauf.
+- **Aufheben:** nur durch einen Neustart des STM32 oder `bcm_drv_lock_reset()`. Join, Trennen, Ausschalten und ein zweites `init()` heben sie nicht auf. Aufheben startet nichts, das tut erst der nächste Join.
+- **Verbindungsabbrüche** und gewolltes Ausschalten zählen nicht als Ausfall.
+- **Host-Test:** In zwei simulierten Stunden startet ein toter Chip 3-mal, ein instabiler 5-mal (S21, S22).
+
+**Grenzen:**
+- Die Werte 5 und 10 Minuten sind gewählt, nicht gemessen. Fällt ein Chip seltener als alle 10 Minuten aus, greift die Sperre nicht. Das kostet höchstens einen Upload je 10 Minuten.
+- Ein Neustart des STM32 setzt die Zähler zurück. Startet der STM32 selbst ständig neu, etwa durch den Watchdog, schützt die Sperre nicht.
+- Beim ersten Verbinden können zwei Fehlstarts direkt aufeinander folgen: einer durch `init()`, einer durch den Join.
+- Noch offen: Meldung der Sperre an Anzeige oder Konsole und ein Bedienweg zum Aufheben.
 
 Das Chip-RAM nutzt sich durch Uploads nicht ab. Es geht um Laufzeit und Stromspitzen. Nach einem Neustart des STM32 ist ein Upload immer nötig.
 
@@ -154,10 +162,11 @@ Das Chip-RAM nutzt sich durch Uploads nicht ab. Es geht um Laufzeit und Stromspi
 
 | Schritt | Inhalt | Board | Freigabe |
 |---|---|---|---|
-| 0 | Testprogramm, Linkerskript und Ablaufskript schreiben und bauen | nein | Auftrag genügt |
+| 0 | Testprogramm und Ablaufskript für A | nein | **erledigt**, siehe `SCHRITT_A.md` |
 | A | Takt, 2048-Byte-Blöcke, ganzes Chip-RAM mit Muster | **ja** | eigene SWD-Freigabe |
 | B | Upload und zweimal Rücklesen der Firmware | **ja** | eigene SWD-Freigabe. Lizenzseitig als lokaler Test abgedeckt |
-| offen | Obergrenze für Wiederanläufe im Treiber, mit Host-Tests | nein | Auftrag genügt |
+| – | Sperre im Treiber, mit Host-Tests | nein | **erledigt** |
+| offen | Testprogramm und Linkerskript für B | nein | Auftrag genügt |
 | später | NVRAM, Start des ARM-Kerns, Funktion 2 | ja | eigener Plan, eigene Freigabe |
 
 A und B getrennt auszuführen ist die Empfehlung: Ein Fehler in A zeigt sich dann ohne Herstellerdatei.
@@ -165,7 +174,7 @@ A und B getrennt auszuführen ist die Empfehlung: Ein Fehler in A zeigt sich dan
 ## 9. Textvorschläge für die Freigaben
 
 **Schritt A:**
-> Freigabe für einen Lauf von Schritt A aus `tests/board/fw_upload/PLAN.md` auf dem AZ3166 über ST-LINK/SWD, nur im RAM, ohne Herstellerdatei. Flash nur lesen. Kein Löschen, Schreiben oder Restore.
+> Freigabe für einen Lauf von Schritt A aus `tests/board/fw_upload/PLAN.md` auf dem AZ3166 über ST-LINK/SWD, nur im RAM, ohne Herstellerdatei, mit dem Programm SHA-256 `06f76fb9…`. Flash nur lesen. Kein Löschen, Schreiben oder Restore.
 
 **Schritt B:**
 > Freigabe für einen Lauf von Schritt B aus `tests/board/fw_upload/PLAN.md` auf dem AZ3166 über ST-LINK/SWD, nur im RAM. Die WLAN-Firmware (213 732 Byte, SHA-256 `bdda2ad3…`) darf dafür außerhalb des Repos bereitgestellt und in das RAM des BCM43362 geladen werden. Lokaler Test ohne Veröffentlichung und Weitergabe; G-B bleibt für Repository und Auslieferung bestehen. Kein Start der Firmware, kein Funk. Flash nur lesen. Kein Löschen, Schreiben oder Restore.

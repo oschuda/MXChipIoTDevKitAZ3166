@@ -343,6 +343,7 @@ int chip_sim_power(void *ctx, int on)
     uint32_t    i;
 
     if (on && !s->powered) {
+        s->power_ups++;
         s->t_power = s->now;
         s->present = 0;
         memset(s->f0, 0, sizeof s->f0);
