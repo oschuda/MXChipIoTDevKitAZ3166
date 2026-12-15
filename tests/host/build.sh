@@ -41,4 +41,15 @@ WIFI_DIR="$HERE/../../firmware/app/phase2"
     -I"$WIFI_DIR" "$WIFI_DIR/mqtt_step.c" "$HERE/test_mqtt_step.c" -o "$WORK/mqtt_test_O2"
 "$WORK/mqtt_test_O2"
 
+# Verbindungsschicht net_step.c (wifi_step + mqtt_step, ein Port-Aufruf je Tick): gleiche Zwei-Lauf-Regel
+"$CC_BIN" -std=c99 -pedantic -Wall -Wextra -Werror -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all \
+    -I"$WIFI_DIR" "$WIFI_DIR/net_step.c" "$WIFI_DIR/wifi_step.c" "$WIFI_DIR/mqtt_step.c" \
+    "$HERE/test_net_step.c" -o "$WORK/net_test_san"
+"$WORK/net_test_san"
+
+"$CC_BIN" -std=c99 -pedantic -Wall -Wextra -Werror -O2 \
+    -I"$WIFI_DIR" "$WIFI_DIR/net_step.c" "$WIFI_DIR/wifi_step.c" "$WIFI_DIR/mqtt_step.c" \
+    "$HERE/test_net_step.c" -o "$WORK/net_test_O2"
+"$WORK/net_test_O2"
+
 echo "tests/host: beide Laeufe ohne Fehler"

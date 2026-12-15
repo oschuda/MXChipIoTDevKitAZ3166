@@ -1,0 +1,53 @@
+/*
+ * net_step.h - Verbindungsschicht fuer die Hauptschleife (C99).
+ *
+ * Buendelt wifi_step() und mqtt_step() zu einer Stelle, die die Hauptschleife in
+ * jedem Durchlauf aufrufen kann. Kein Hardwarezugriff, kein Herstellercode.
+ *
+ * Grundsaetze:
+ *  - net_tick() laeuft nur alle NET_TICK_MS (100 ms). Dazwischen tut er nichts.
+ *  - Pro Aufruf von net_tick() hoechstens EIN Port-Aufruf: abwechselnd wifi_step()
+ *    und mqtt_step(). So bleibt die Dauer je Hauptschleifendurchlauf begrenzt.
+ *  - mqtt_step() erhaelt den WLAN-Zustand als net_up. Ohne WLAN passiert auf MQTT-Seite nichts.
+ */
+#ifndef NET_STEP_H
+#define NET_STEP_H
+
+#include <stdint.h>
+#include "wifi_step.h"
+#include "mqtt_step.h"
+
+#define NET_TICK_MS 100u
+
+typedef struct {
+    wifi_t   wifi;
+    mqtt_t   mqtt;
+    uint32_t t_last;   /* Zeitpunkt des letzten ausgefuehrten Ticks */
+    uint32_t tick;     /* laufende Nummer, bestimmt wer dran ist */
+    uint8_t  has_t;    /* 1 = t_last ist gueltig */
+} net_t;
+
+void net_init(net_t *n);
+
+/* Delegiert an wifi_set_credentials(). 0 = ok, -1 = ungueltig. */
+int net_set_wifi_credentials(net_t *n, const char *ssid, const char *psk);
+
+/* Delegiert an mqtt_set_broker(). 0 = ok, -1 = ungueltig. */
+int net_set_mqtt_broker(net_t *n, const char *host, uint16_t port, const char *topic);
+
+/* Schaltet WLAN ein. MQTT wird nur eingeschaltet, wenn ein Broker gesetzt ist. */
+void net_enable(net_t *n);
+
+/* Schaltet beides aus. Ruft die Port-Funktionen nur bei offenen Verbindungen. */
+void net_disable(net_t *n, const wifi_port_t *wp, const mqtt_port_t *mp);
+
+/* Delegiert an mqtt_queue(). 0 = gemerkt, -1 = ungueltig. */
+int net_queue(net_t *n, const uint8_t *payload, uint32_t len);
+
+/* Ein Tick. Ohne Wirkung, wenn seit dem letzten Tick weniger als NET_TICK_MS vergangen sind. */
+void net_tick(net_t *n, uint32_t now_ms, const wifi_port_t *wp, const mqtt_port_t *mp);
+
+wifi_state_t net_wifi_state(const net_t *n);
+mqtt_state_t net_mqtt_state(const net_t *n);
+
+#endif /* NET_STEP_H */

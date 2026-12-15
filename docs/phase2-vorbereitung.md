@@ -3072,3 +3072,92 @@ Nicht gemessen: Objektgröße und RAM-Bedarf. Die Quellen sind nicht im Phase-2-
 - `<dienst-A>` (PID `<PID-A>`) und `<dienst-B>` (PID `<PID-B>`) nicht angefasst.
 - Release-Abbild `736c657a…`, Restore-Abbild `495b6cf9…` und Board-Abbild `5b1c0705…` unverändert.
 - `LPS22HB`, `NAU88C10`, `STSAFE-A100` unberührt. `E-065` bis Projektende zurückgestellt. Kennwort-Rotation bis nach Projektende vorgemerkt.
+
+### 2.57 Anbindung an die Hauptschleife, Zugangsdaten und MQTT-Konfiguration; Verbindungsschicht `net_step` (Stand 2026-12-15)
+
+**Status: Entwurf und Schnittstelle fertig, Host-Tests grün (`net_step` 37 Prüfungen). Nicht in `phase2.cmake`, nicht in der Hauptschleife, nicht geflasht. `D7` bleibt gesperrt.** Zwei Entscheidungen fehlen noch (A.1 und D.1); ohne sie wird nichts eingebunden.
+
+**A. Zugangsdaten und MQTT-Konfiguration: Wege an `wifi_step()` und `mqtt_step()`**
+
+1. **Eingabeweg am Gerät: nicht gewählt.** Die Entscheidung steht offen (2.52 C.1). Die Optionen mit Folgen:
+
+| Weg | Vorteil | Nachteil |
+|---|---|---|
+| a) Befehl über die vorhandene UART-Konsole | klar, testbar, Passphrase als Text | nur am PC mit Konsole. Im Standalone-Betrieb fehlt sie (2.48 A.2). Ob RX auf dem ST-LINK-VCP liegt, ist [UNBEKANNT] |
+| b) Tasten mit Zeichenwahl | ohne Konsole | Passphrase bis 63 Zeichen über Tasten ist unpraktisch. Tastenbelegung nicht geklärt (2.14) |
+| c) Konsole nur im Labor, Standalone ohne WLAN | niedrigstes Risiko | Standalone-WLAN bleibt aus, bis eine Lösung gewählt ist |
+
+   **Empfehlung:** (c) für Stufe S1 (2.55 I), dazu (a) als Labor-Weg, sobald geklärt ist, ob RX am VCP liegt. Die Standalone-Frage bleibt offen.
+
+2. **Übergabe an den Automaten:** Der Eingabeweg ruft nur `net_set_wifi_credentials(&g_net, ssid, psk)` auf. Die Funktion prüft Länge und Format (`wifi_set_credentials()`). Ungültige Werte werden abgelehnt, der alte Stand bleibt.
+3. **MQTT-Konfiguration:** Broker-Host, Port und Topic über `net_set_mqtt_broker(&g_net, host, port, topic)`. Der Aufruf ist nur im Zustand OFF erlaubt (`mqtt_set_broker()`). Die Werte stammen aus demselben Speicherbereich wie die Zugangsdaten (B).
+4. **Nachrichtenpuffer:** `net_queue(&g_net, payload, len)` mit höchstens 128 Byte. Die Hauptschleife legt pro Messrahmen die Nutzdaten ab. Eine nicht gesendete Nachricht wird durch die nächste ersetzt, der Zähler `mqtt_dropped()` zählt das.
+5. **Nutzdaten:** Nur Messwerte und ein Status-Byte. Keine Zugangsdaten, keine Gerätekennung, die auf den Ort schließen lässt. Das Format ist noch nicht festgelegt (offener Punkt).
+
+**B. Speicher für Zugangsdaten und Broker-Konfiguration (Flash, eigener Sektor)**
+
+1. **Lage:** Sektor 0 (16 KB) enthält das Abbild (14 836 B) und hat 1 548 B frei. Die Zugangsdaten dürfen nicht dort liegen, weil `tools/flash.sh` bei jedem Flash Sektor 0 neu schreibt und die Daten dabei verloren gingen. Ein eigener Sektor ist nötig.
+2. **Sektor:** Nach dem Referenzhandbuch des STM32F412 sind die ersten Sektoren 16 KB, 16 KB, 16 KB, 16 KB, dann 64 KB und danach 128 KB groß [PLAUSIBEL, im Datenblatt zu prüfen]. Ein Sektor von 16 KB ab `0x08004000` reicht für den Datensatz (SSID 32, Passphrase 63, Broker 63 und Topic 64, zusammen unter 256 B).
+3. **Voraussetzungen:** Der Linker-Script-Bereich muss den Sektor sperren, damit das Abbild nicht hineinwächst. Das Schreibverfahren für einen zweiten Sektor existiert noch nicht. `tools/flash.sh` schreibt nur Sektor 0 (Option A). Die Erweiterung braucht eine eigene Freigabe (2.52 C.2, G-W3).
+4. **Datensatz:** Magische Kennung, Version, Längen, Werte, Prüfsumme. Kein Klartext-Log, nur Status.
+5. **Löschen:** Ein Löschbefehl mit denselben Freigabewegen wie das Schreiben (2.52 C.3). Nicht entschieden.
+
+**C. Einbindung in die Hauptschleife (`phase2_main.cpp`)**
+
+1. **Stelle:** Ein Aufruf `net_tick(&g_net, now_ms, &wifi_port, &mqtt_port)` nach `app_step()` und vor der Protokollausgabe. Die Stelle ergibt sich aus der bestehenden Reihenfolge: Watchdog füttern, höchstens ein Slot, Bus-Stopp, Rahmenprotokoll, Abbruchprotokoll.
+2. **Taktung:** `net_tick()` führt höchstens alle 100 ms einen Schritt aus und abwechselnd WLAN oder MQTT. Pro Hauptschleifendurchlauf bleibt es bei höchstens einem Port-Aufruf aus der Verbindungsschicht. Das ist durch `test_net_step` T04 und T09 geprüft.
+3. **Zeitquelle:** `now_ms` kommt aus der bestehenden Zeitbasis (`app_clock_port_init`). Ob sie in Millisekunden zählt und wie oft sie überläuft, ist im Code nachzuprüfen [UNBEKANNT]. Die Automaten sind überlaufsicher.
+4. **Watchdog (2 000 ms):** Die Fütterung bleibt am Schleifenanfang. Die Summe aus einem Sensorslot und einem Port-Aufruf muss unter der Frist bleiben. Vorgabe und Messung in G5 (2.55 B). Solange nicht gemessen ist, bleibt `EDGE_WLAN_ENABLE` OFF.
+5. **Sensorpfad:** Unverändert. `app_step()` läuft vor `net_tick()`, Sensorslots und Rahmen sind nicht verschoben. Die Verbindungsschicht verzögert einen Slot höchstens um die Dauer eines Port-Aufrufs.
+6. **ABBRUCH-Pfad:** Vorschlag: Beim Wechsel in ABBRUCH wird die Verbindungsschicht einmal mit `net_disable()` abgeschaltet, ähnlich der Stilllegung von I2C1. Der Watchdog wird weiter gefüttert. Begründung: Ein Abbruch soll keine neuen Verbindungsfehler erzeugen. **Entscheidung D.1 (offen).**
+7. **I2C1:** Die Verbindungsschicht nutzt keinen I2C1. ADR-02 nennt SDIO als wahrscheinlichen Bus. Das ist nicht bestätigt [UNBEKANNT]. Ein Port auf I2C1 wäre ein Konflikt mit der Sensorlinie und ist ausgeschlossen, bis geklärt ist, welcher Bus genutzt wird.
+
+**D. Anzeige (OLED)**
+
+1. **Vorschlag:** Eine Statuszeile, die nur Zustandswörter zeigt, zum Beispiel `WLAN: VERB` oder `MQTT: SUCHE`. Keine SSID, keine IP, keine Zugangsdaten, keine Broker-Adresse.
+2. **Zustandswörter:** Aus `wifi_state_t` und `mqtt_state_t` werden feste Kurztexte gebildet. Die Zuordnung ist eine Eins-zu-eins-Tabelle, sie braucht keinen Speicher.
+3. **Layout:** Ob die Zeile in der bestehenden Anzeige Platz hat, ist nicht geprüft. Die Renderfunktion in `phase2_slots.c` ist die Stelle dafür. Ohne Blick auf das Layout gibt es keine Zeile.
+4. **Nach dem dauerhaften Flash:** Die Zeile erscheint erst in einem Abbild mit WLAN. Das bestehende Abbild `5b1c0705…` bleibt unverändert.
+
+**E. Speicher und ADR-01-Abwägung (120-KB-Budget gegenüber 213 732 B WLAN-Firmware)**
+
+| Größe | Wert | Quelle |
+|---|---|---|
+| Abbild heute (IWDG ON, WLAN OFF) | 14 836 B | 2.53 E |
+| Budget Planung | 115,2 KB (117 965 B) | 2.25 |
+| ADR-01-Schwelle Kriterium 2 | 120 KB (122 880 B) | 2.25 |
+| WLAN-Firmware (`43362A2_bin.c`) | 213 732 B | 2.53 A |
+| Vorkompilierte WICED-Bibliothek | 492 828 B | 2.53 A |
+| Summe mit Abbild | 721 396 B (rund 705 KiB) | berechnet |
+| Flash gesamt | 1 048 576 B | Datenblatt |
+| RAM gesamt | 128 KB, Stack-Reserve 8 KB | 2.25 |
+
+1. **Flash:** Die Summe passt physisch in 1 MB, sprengt aber das Budget von 120 KB um rund das Sechsfache. Ob die Bibliothek in voller Größe gelinkt wird, ist nicht geklärt [UNBEKANNT].
+2. **ADR-01:** Eine Überschreitung ist nach den Regeln von ADR-01 eine Entscheidung, keine Anpassung im Code. Drei Wege:
+   - (i) Budget für die Funkvariante ändern (ADR-01 wird geändert, Nutzerentscheidung).
+   - (ii) Zwei Abbilder, ein Standardabbild ohne WLAN und ein Funkabbild. Das braucht eine Entscheidung über den Umgang mit zwei Abbildern.
+   - (iii) WLAN nicht umsetzen. MQTT ist dann ohne Funk nicht nutzbar.
+   **Empfehlung:** Vor jeder Einbindung entscheiden. Keine Anpassung des Budgets ohne ADR-Änderung.
+3. **RAM:** Die beiden Automaten und die Verbindungsschicht sind eigene Strukturen ohne dynamischen Speicher. Ihre Größe ist nicht gemessen. Der Stack des Herstellerstacks ist unbekannt. Messung nach dem Bau aus der Map-Datei (2.55 E.2).
+
+**F. Host-Tests (neu in diesem Abschnitt)**
+
+- `firmware/app/phase2/net_step.h` und `net_step.c`: Verbindungsschicht mit 100-ms-Raster und abwechselnden Port-Aufrufen.
+- `tests/host/test_net_step.c`: 10 Testfunktionen, 37 Prüfungen. Abdeckung: Raster, Wechsel, Ein- und Abschalten, Kopplung MQTT an WLAN, Verlust der Verbindung, ohne Broker bleibt MQTT aus, Zufallsfolge mit höchstens einem Port-Aufruf je Tick, Nullzeiger.
+- Stand der Prüfungen (Pi, temporärer Ordner, danach gelöscht): `app_logic` 116/0, `wifi_step` 91/0, `mqtt_step` 90/0, `net_step` 37/0, jeweils in beiden Läufen (ASan/UBSan `-O1`, `-O2`). ARM Cortex-M4 für `net_step.c` rc 0.
+
+**G. Verbleibende Schritte und Gates**
+
+1. Entscheidung A.1 (Eingabeweg) und B.3 (Sektor und Schreibverfahren).
+2. Entscheidung D.1 (Verhalten im ABBRUCH) und Layout der OLED-Zeile (D.3).
+3. Entscheidung E.2 (ADR-01: Budget, zwei Abbilder oder kein WLAN).
+4. G1 bis G5 aus 2.55 B (Lizenz, Eingabeweg, Speicher, Strom, Laufzeitmessung).
+5. Erst danach: Port-Adapter außerhalb des Repos, Einbindung in `phase2.cmake` und `phase2_main.cpp`, Stufe S1 und S2 mit eigener Freigabe.
+
+**H. Schutzregeln (eingehalten)**
+
+- Keine Zugangsdaten aus `WLAN-PALIS.pdf`, keine Broker-Adresse, keine internen IPs, Hostnamen, Benutzernamen, Dienstnamen oder PIDs. Die Tests verwenden nur Platzhalter (`net-example`, `broker.example`).
+- Keine Herstellerdatei im Repo. Kein Flash, kein Restore, kein ST-LINK- oder SWD-Zugriff.
+- `<dienst-A>` (PID `<PID-A>`) und `<dienst-B>` (PID `<PID-B>`) nicht angefasst.
+- Release-Abbild `736c657a…`, Restore-Abbild `495b6cf9…` und Board-Abbild `5b1c0705…` unverändert.
+- `LPS22HB`, `NAU88C10`, `STSAFE-A100` unberührt. `E-065` bis Projektende zurückgestellt. Kennwort-Rotation bis nach Projektende vorgemerkt.
