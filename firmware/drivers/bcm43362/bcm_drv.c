@@ -1,0 +1,884 @@
+/* bcm_drv.c - siehe bcm_drv.h */
+#include "bcm_drv.h"
+#include <string.h>
+
+/* SDIO-Register, Funktion 0 */
+#define F0_IOEN        0x02u
+#define F0_IORDY       0x03u
+#define F0_INTEN       0x04u
+#define F0_ABORT       0x06u
+#define F0_SEPINT      0xF2u
+/* Funktion 1 */
+#define F1_WATERMARK   0x10008u
+#define F1_WINDOW      0x1000Au      /* drei Register: Adressbits 15, 16..23, 24..31 */
+#define F1_FRAMECTRL   0x1000Du
+#define F1_CLOCK       0x1000Eu
+#define F1_PULLUP      0x1000Fu
+#define CLK_ALP_REQ    0x29u         /* ALP erzwingen und anfordern, Hardware-Anforderung aus */
+#define CLK_ALP_OK     0x40u
+#define CLK_HT_REQ     0x12u
+#define CLK_HT_OK      0x80u
+/* Innerer Bus des Chips */
+#define SB_OFFSET      0x7FFFu
+#define SB_WORD        0x8000u       /* Kennung fuer 32-Bit-Zugriffe */
+#define SB_CHIPID      0x18000000u
+#define SB_INTSTATUS   0x18002020u
+#define SB_HOSTINTMASK 0x18002024u
+#define SB_FUNCINTMASK 0x18002034u
+#define SB_MAILBOX     0x18002040u
+#define SB_MAILDATA    0x1800204Cu
+#define CORE_ARM       0x18103000u
+#define CORE_RAM       0x18104000u
+#define CORE_IOCTL     0x408u
+#define CORE_RESET     0x800u
+#define INT_HOST       0x80u
+
+#define CHIP_43362     43362u
+
+/* --- Startablauf als Tabelle --- */
+
+enum {
+    OP_POWER, OP_ENUM, OP_F0, OP_F1, OP_F0_WAIT, OP_F1_WAIT, OP_CHIP, OP_SB, OP_SB8,
+    OP_SKIP, OP_IMAGE, OP_FW, OP_VERIFY, OP_NVRAM, OP_TOKEN, OP_CORE_UP, OP_OOB, OP_DONE
+};
+
+typedef struct {
+    uint8_t  op;
+    uint8_t  err;            /* Fehler bei Fristablauf bzw. Fehlschlag */
+    uint16_t ms;             /* Wartezeit danach; bei *_WAIT und ENUM die Frist */
+    uint32_t addr;
+    uint32_t val;            /* Wert, Maske oder Zahl der zu ueberspringenden Schritte */
+} op_t;
+
+/* Kern anhalten. Die ersten drei Schritte entfallen, wenn er schon im Reset ist. */
+#define CORE_STOP(c) \
+    { OP_SKIP, 0, 10, (c) + CORE_RESET, 3u }, \
+    { OP_SB,   0, 0,  (c) + CORE_IOCTL, 3u }, \
+    { OP_SB,   0, 1,  (c) + CORE_RESET, 1u }, \
+    { OP_SB,   0, 1,  (c) + CORE_IOCTL, 3u }
+#define CORE_START(c) \
+    CORE_STOP(c), \
+    { OP_SB,   0, 1,  (c) + CORE_RESET, 0u }, \
+    { OP_SB,   0, 1,  (c) + CORE_IOCTL, 1u }
+
+static const op_t k_boot[] = {
+    { OP_IMAGE,   BCM_ERR_IMAGE, 0,    0, 0 },
+    { OP_POWER,   0,             10,   0, 0 },
+    { OP_POWER,   0,             10,   0, 1 },
+    { OP_ENUM,    BCM_ERR_ENUM,  1000, 0, 0 },
+    { OP_F0,      0, 0, 0x010u, 64u }, { OP_F0, 0, 0, 0x011u, 0u },       /* Blockgroesse 64 je Funktion */
+    { OP_F0,      0, 0, 0x110u, 64u }, { OP_F0, 0, 0, 0x111u, 0u },
+    { OP_F0,      0, 0, 0x210u, 64u }, { OP_F0, 0, 0, 0x211u, 0u },
+    { OP_F0,      0, 0, F0_INTEN, 0x07u },
+    { OP_F0,      0, 0, F0_IOEN,  0x02u },
+    { OP_F0_WAIT, BCM_ERR_FN1,   1000, F0_IORDY, 0x02u },
+    { OP_F1,      0, 0, F1_CLOCK, CLK_ALP_REQ },
+    { OP_F1_WAIT, BCM_ERR_ALP,   100,  F1_CLOCK, CLK_ALP_OK },
+    { OP_F1,      0, 0, F1_CLOCK,  0u },
+    { OP_F1,      0, 0, F1_PULLUP, 0u },
+    { OP_CHIP,    BCM_ERR_CHIP,  0,    SB_CHIPID, CHIP_43362 },
+    CORE_STOP(CORE_ARM),
+    CORE_START(CORE_RAM),
+    { OP_FW,      0,             0,    0, 0 },
+    { OP_VERIFY,  BCM_ERR_VERIFY, 0,   0, 0 },
+    { OP_NVRAM,   0,             0,    0, 0 },
+    { OP_TOKEN,   0,             10,   0, 0 },
+    CORE_START(CORE_ARM),
+    { OP_CORE_UP, BCM_ERR_CORE,  100,  CORE_ARM, 0 },
+    { OP_F0,      0, 0, F0_IOEN, 0x06u },
+    { OP_F0_WAIT, BCM_ERR_FN2,   3000, F0_IORDY, 0x04u },
+    { OP_OOB,     0, 0, F0_SEPINT, 0x07u },
+    { OP_F1,      0, 0, F1_CLOCK, CLK_HT_REQ },
+    { OP_F1_WAIT, BCM_ERR_HT,    2000, F1_CLOCK, CLK_HT_OK },
+    { OP_SB,      0, 0, SB_HOSTINTMASK, 0xF0u },
+    { OP_SB8,     0, 0, SB_FUNCINTMASK, 0x02u },
+    { OP_F1,      0, 0, F1_WATERMARK,   8u },
+    { OP_DONE,    0, 0, 0, 0 }
+};
+
+/* --- Anfragen: Reihenfolge = Ablauf --- */
+
+enum {
+    C_NONE = 0,
+    C_TXGLOM, C_PM, C_GMODE, C_INFRA, C_ROAM, C_EAPVER, C_VERSION, C_EVENTS, C_RADIO_UP, C_COUNTRY,
+    C_CONFIG_END,
+    J_SUP_WPA, J_WPA_AUTH, J_WSEC, J_AUTH, J_DISASSOC, J_PMK, J_SSID,
+    J_END,
+    L_DISASSOC
+};
+
+#define EV_SET_SSID     0u
+#define EV_DEAUTH       5u
+#define EV_DEAUTH_IND   6u
+#define EV_DISASSOC     11u
+#define EV_DISASSOC_IND 12u
+#define EV_LINK         16u
+#define EV_PSK_SUP      46u
+#define SUP_OTHER       512u
+
+static const uint8_t k_events[] = {
+    EV_SET_SSID, EV_DEAUTH, EV_DEAUTH_IND, EV_DISASSOC, EV_DISASSOC_IND, EV_LINK, EV_PSK_SUP
+};
+
+static void wr32(uint8_t *p, uint32_t v)
+{
+    p[0] = (uint8_t)(v & 0xFFu);
+    p[1] = (uint8_t)((v >> 8) & 0xFFu);
+    p[2] = (uint8_t)((v >> 16) & 0xFFu);
+    p[3] = (uint8_t)((v >> 24) & 0xFFu);
+}
+
+static uint32_t rd32(const uint8_t *p)
+{
+    return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
+}
+
+/* Laenge auf eine fuer den Bus gueltige Transferlaenge aufrunden: ab 64 ganze Bloecke, sonst Zweierpotenz */
+static uint32_t bus_len(uint32_t n)
+{
+    uint32_t p = 4u;
+
+    if (n >= 64u) {
+        return (n + 63u) & ~63u;
+    }
+    while (p < n) {
+        p <<= 1;
+    }
+    return p;
+}
+
+static uint32_t nvram_size(const bcm_drv_t *d) { return (d->cfg.nvram_len + 63u) & ~63u; }
+
+static void wipe_psk(bcm_drv_t *d) { memset(d->psk, 0, sizeof d->psk); }
+
+static void fail(bcm_drv_t *d, bcm_err_t e)
+{
+    (void)d->bus.power(d->bus.ctx, 0);
+    d->state = BCM_ST_FAILED;
+    d->err = e;
+    d->cmd = C_NONE;
+    d->join_pending = 0u;
+    d->leave_pending = 0u;
+    d->join_rc = -1;
+    wipe_psk(d);
+}
+
+/* --- Registerzugriffe --- */
+
+static int f_write(bcm_drv_t *d, uint8_t fn, uint32_t addr, uint32_t val)
+{
+    uint8_t b = (uint8_t)(val & 0xFFu);
+
+    return d->bus.write(d->bus.ctx, fn, addr, &b, 1u);
+}
+
+static int sb_window(bcm_drv_t *d, uint32_t addr)
+{
+    uint32_t i;
+
+    for (i = 1u; i < 4u; i++) {
+        uint32_t part = (addr >> (8u * i)) & (i == 1u ? 0x80u : 0xFFu);
+
+        if (!d->window_ok || ((d->window >> (8u * i)) & 0xFFu) != part) {
+            if (f_write(d, 1u, F1_WINDOW + i - 1u, part) != 0) {
+                d->window_ok = 0u;
+                return -1;
+            }
+        }
+    }
+    d->window = addr & ~SB_OFFSET;
+    d->window_ok = 1u;
+    return 0;
+}
+
+static int sb_write(bcm_drv_t *d, uint32_t addr, uint32_t val)
+{
+    uint8_t b[4];
+
+    wr32(b, val);
+    if (sb_window(d, addr) != 0) {
+        return -1;
+    }
+    return d->bus.write(d->bus.ctx, 1u, (addr & SB_OFFSET) | SB_WORD, b, 4u);
+}
+
+static int sb_read(bcm_drv_t *d, uint32_t addr, uint32_t *val)
+{
+    uint8_t b[4] = { 0 };
+
+    if (sb_window(d, addr) != 0 ||
+        d->bus.read(d->bus.ctx, 1u, (addr & SB_OFFSET) | SB_WORD, b, 4u) != 0) {
+        return -1;
+    }
+    *val = rd32(b);
+    return 0;
+}
+
+/* --- Chipstart --- */
+
+static void boot_begin(bcm_drv_t *d)
+{
+    d->state = BCM_ST_BOOT;
+    d->err = BCM_ERR_NONE;
+    d->pc = 0u;
+    d->fresh = 1u;
+    d->hold = 0u;
+    d->pos = 0u;
+    d->window_ok = 0u;
+    memset(&d->link, 0, sizeof d->link);
+    d->cmd = C_NONE;
+    d->rx_more = 0u;
+    d->bus_errs = 0u;
+    d->rx_errs = 0u;
+    d->abort_due = 0u;
+    d->leave_pending = 0u;
+    d->assoc = 0u;
+    d->keyed = 0u;
+    d->ssid_sent = 0u;
+    memset(d->version, 0, sizeof d->version);
+}
+
+static int image_ok(const bcm_drv_t *d)
+{
+    const bcm_config_t *c = &d->cfg;
+
+    return c->fw != NULL && c->nvram != NULL && c->fw_len != 0u && c->nvram_len != 0u &&
+           c->nvram_len <= BCM_NVRAM_MAX && c->fw_len <= BCM_RAM_SIZE - 4u - nvram_size(d);
+}
+
+/* Ein Stueck Firmware schreiben oder zuruecklesen. Rueckgabe: 0 weiter, 1 fertig, -1 Bus, -2 ungleich. */
+static int fw_chunk(bcm_drv_t *d, int verify)
+{
+    const uint8_t *src = d->cfg.fw + d->pos;
+    uint32_t       n = d->cfg.fw_len - d->pos;
+    uint32_t       max = verify ? 1024u : BCM_UPLOAD_CHUNK;
+
+    if (n > max) {
+        n = max;
+    } else if (n >= 64u) {
+        n &= ~63u;                              /* ganze Bloecke, der Rest folgt einzeln */
+    }
+    if (sb_window(d, d->pos) != 0) {
+        return -1;
+    }
+    if (verify) {
+        if (d->bus.read(d->bus.ctx, 1u, d->pos & SB_OFFSET, d->buf, bus_len(n)) != 0) {
+            return -1;
+        }
+        if (memcmp(d->buf, src, n) != 0) {
+            return -2;
+        }
+    } else {
+        if (n < 64u) {                          /* Rest mit Nullen auffuellen, nicht ueberlesen */
+            memset(d->buf, 0, 64u);
+            memcpy(d->buf, src, n);
+            src = d->buf;
+        }
+        if (d->bus.write(d->bus.ctx, 1u, d->pos & SB_OFFSET, src, bus_len(n)) != 0) {
+            return -1;
+        }
+    }
+    d->pos += n;
+    return d->pos >= d->cfg.fw_len ? 1 : 0;
+}
+
+static int nvram_chunk(bcm_drv_t *d)
+{
+    uint32_t size = nvram_size(d);
+    uint32_t addr = BCM_RAM_SIZE - 4u - size + d->pos;
+    uint32_t n = size - d->pos;
+    uint32_t have;
+
+    if (n > 1024u) {
+        n = 1024u;
+    }
+    have = d->pos < d->cfg.nvram_len ? d->cfg.nvram_len - d->pos : 0u;
+    if (have > n) {
+        have = n;
+    }
+    memset(d->buf, 0, n);
+    memcpy(d->buf, d->cfg.nvram + d->pos, have);
+    if (sb_window(d, addr) != 0 ||
+        d->bus.write(d->bus.ctx, 1u, addr & SB_OFFSET, d->buf, n) != 0) {
+        return -1;
+    }
+    d->pos += n;
+    return d->pos >= size ? 1 : 0;
+}
+
+static void boot_step(bcm_drv_t *d, uint32_t now)
+{
+    const op_t *o = &k_boot[d->pc];
+    uint8_t     b = 0u;
+    uint32_t    v = 0u;
+    uint32_t    skip = 0u;
+    int         rc = 0;
+    int         wait = 0;
+
+    if (d->hold) {
+        if (now - d->t_mark <= o->ms) {         /* "<=": die Wartezeit wird nie unterschritten */
+            return;
+        }
+        d->hold = 0u;
+        d->pc++;
+        d->fresh = 1u;
+        o = &k_boot[d->pc];
+    }
+    if (d->fresh) {
+        d->fresh = 0u;
+        d->t_mark = now;
+        d->pos = 0u;
+    }
+
+    switch (o->op) {
+    case OP_IMAGE:
+        if (!image_ok(d)) {
+            fail(d, BCM_ERR_IMAGE);
+            return;
+        }
+        break;
+    case OP_POWER:
+        rc = d->bus.power(d->bus.ctx, (int)o->val);
+        break;
+    case OP_ENUM:
+        rc = d->bus.enumerate(d->bus.ctx);
+        if (rc < 0) {
+            fail(d, BCM_ERR_ENUM);
+            return;
+        }
+        wait = rc != 0;
+        rc = 0;
+        break;
+    case OP_F0:
+        rc = f_write(d, 0u, o->addr, o->val);
+        break;
+    case OP_F1:
+        rc = f_write(d, 1u, o->addr, o->val);
+        break;
+    case OP_OOB:
+        if (d->cfg.oob_irq) {
+            rc = f_write(d, 0u, o->addr, o->val);
+        }
+        break;
+    case OP_F0_WAIT:
+    case OP_F1_WAIT:
+        rc = d->bus.read(d->bus.ctx, (uint8_t)(o->op == OP_F1_WAIT), o->addr, &b, 1u);
+        wait = (b & o->val) == 0u;
+        break;
+    case OP_CHIP:
+        rc = sb_read(d, o->addr, &v);
+        if (rc == 0 && (v & 0xFFFFu) != o->val) {
+            fail(d, BCM_ERR_CHIP);
+            return;
+        }
+        break;
+    case OP_SB:
+        rc = sb_write(d, o->addr, o->val);
+        if (rc == 0 && o->addr >= CORE_ARM) {
+            rc = sb_read(d, o->addr, &v);       /* Kernregister: zuruecklesen, damit der Wert ankommt */
+        }
+        break;
+    case OP_SB8:
+        b = (uint8_t)o->val;
+        rc = sb_window(d, o->addr);
+        if (rc == 0) {
+            rc = d->bus.write(d->bus.ctx, 1u, o->addr & SB_OFFSET, &b, 1u);
+        }
+        break;
+    case OP_SKIP:
+        rc = sb_read(d, o->addr, &v);
+        if ((v & 1u) != 0u) {
+            skip = o->val;
+        }
+        break;
+    case OP_FW:
+        rc = fw_chunk(d, 0);
+        wait = rc == 0;
+        break;
+    case OP_VERIFY:
+        rc = d->cfg.verify ? fw_chunk(d, 1) : 1;
+        if (rc == -2) {
+            fail(d, BCM_ERR_VERIFY);
+            return;
+        }
+        wait = rc == 0;
+        break;
+    case OP_NVRAM:
+        rc = nvram_chunk(d);
+        wait = rc == 0;
+        break;
+    case OP_TOKEN:
+        v = nvram_size(d) / 4u;
+        rc = sb_write(d, BCM_RAM_SIZE - 4u, (~v << 16) | v);
+        break;
+    case OP_CORE_UP:
+        rc = sb_read(d, o->addr + CORE_IOCTL, &v);
+        wait = (v & 3u) != 1u;
+        if (rc == 0 && !wait) {
+            rc = sb_read(d, o->addr + CORE_RESET, &v);
+            wait = (v & 1u) != 0u;
+        }
+        break;
+    default:                                    /* OP_DONE */
+        d->state = BCM_ST_CONFIG;
+        d->cmd = C_TXGLOM;
+        d->cmd_fresh = 1u;
+        d->t_poll = now;
+        d->rx_more = 1u;
+        return;
+    }
+
+    if (rc < 0) {
+        fail(d, BCM_ERR_BUS);
+        return;
+    }
+    if (wait) {
+        if (o->err != 0u && o->op != OP_VERIFY && now - d->t_mark > o->ms) {
+            fail(d, (bcm_err_t)o->err);
+        }
+        return;
+    }
+    if (skip != 0u) {
+        d->pc = (uint8_t)(d->pc + skip);
+        d->fresh = 1u;
+        return;
+    }
+    d->t_mark = now;
+    if (o->ms != 0u && o->op != OP_ENUM && o->op != OP_F0_WAIT && o->op != OP_F1_WAIT &&
+        o->op != OP_CORE_UP) {
+        d->hold = 1u;
+        return;
+    }
+    d->pc++;
+    d->fresh = 1u;
+}
+
+/* --- Anfragen --- */
+
+/* Fuellt r und p fuer die Anfrage d->cmd. p hat Platz fuer die groesste Nutzlast (68 Byte). */
+static void make_request(const bcm_drv_t *d, bcm_request_t *r, uint8_t *p)
+{
+    uint32_t i;
+
+    memset(r, 0, sizeof *r);
+    memset(p, 0, 68u);
+    r->set = 1u;
+    r->data = p;
+    r->data_len = 4u;
+    switch (d->cmd) {
+    case C_TXGLOM:   r->name = "bus:txglom"; break;
+    case C_PM:       r->cmd = 86u; break;                       /* Stromsparen aus */
+    case C_GMODE:    r->cmd = 110u; p[0] = 1u; break;
+    case C_INFRA:    r->cmd = 20u; p[0] = 1u; break;
+    case C_ROAM:     r->name = "roam_off"; p[0] = 1u; break;
+    case C_EAPVER:   r->name = "bsscfg:sup_wpa2_eapver"; r->data_len = 8u; wr32(p + 4, 0xFFFFFFFFu); break;
+    case C_VERSION:  r->name = "ver"; r->set = 0u; r->data_len = 64u; break;
+    case C_EVENTS:
+        r->name = "event_msgs";
+        r->data_len = BCM_EVENT_MASK_LEN;
+        for (i = 0u; i < sizeof k_events; i++) {
+            (void)bcm_event_mask_set(p, k_events[i]);
+        }
+        break;
+    case C_RADIO_UP: r->cmd = 2u; r->data_len = 0u; break;
+    case C_COUNTRY:  r->name = "country"; p[0] = (uint8_t)d->cfg.country[0]; p[1] = (uint8_t)d->cfg.country[1]; break;
+    case J_SUP_WPA:  r->name = "bsscfg:sup_wpa"; r->data_len = 8u; p[4] = 1u; break;
+    case J_WPA_AUTH: r->cmd = 165u; p[0] = 0x80u; break;        /* WPA2-PSK */
+    case J_WSEC:     r->cmd = 134u; p[0] = 4u; break;           /* AES */
+    case J_AUTH:     r->cmd = 22u; break;                       /* offen, kein WEP */
+    case J_PMK:
+        r->cmd = 268u;
+        r->data_len = 68u;
+        i = (uint32_t)strlen(d->psk);
+        p[0] = (uint8_t)i;
+        p[2] = 1u;                                              /* Klartext-Passphrase, der Chip rechnet */
+        memcpy(p + 4, d->psk, i);
+        break;
+    case J_SSID:
+        r->cmd = 26u;
+        r->data_len = 36u;
+        i = (uint32_t)strlen(d->ssid);
+        p[0] = (uint8_t)i;
+        memcpy(p + 4, d->ssid, i);
+        break;
+    default:         r->cmd = 52u; r->data_len = 12u; break;    /* J_DISASSOC, L_DISASSOC */
+    }
+    if (r->name != NULL) {
+        r->cmd = r->set ? BCM_CMD_SET_VAR : BCM_CMD_GET_VAR;
+    }
+}
+
+static void start_cmd(bcm_drv_t *d, uint8_t c)
+{
+    d->cmd = c;
+    d->cmd_fresh = 1u;
+}
+
+static void bus_error(bcm_drv_t *d)
+{
+    if (++d->bus_errs >= BCM_BUS_ERR_MAX) {
+        fail(d, BCM_ERR_BUS);
+    }
+}
+
+/* Sendet n Byte aus buf, auf Buslaenge aufgefuellt. */
+static int send_buf(bcm_drv_t *d, uint32_t n)
+{
+    uint32_t len = bus_len(n);
+
+    memset(d->buf + n, 0, len - n);
+    if (d->bus.write(d->bus.ctx, 2u, 0u, d->buf, len) != 0) {
+        (void)f_write(d, 0u, F0_ABORT, 2u);
+        (void)f_write(d, 1u, F1_FRAMECTRL, 2u);
+        d->link.tx_seq--;                       /* der Chip hat den Rahmen nicht bekommen */
+        bus_error(d);
+        return -1;
+    }
+    d->bus_errs = 0u;
+    return 0;
+}
+
+static void cmd_step(bcm_drv_t *d, uint32_t now)
+{
+    bcm_request_t r;
+    uint8_t       p[68];
+    int           n;
+
+    if (d->cmd == C_NONE) {
+        if (d->state < BCM_ST_READY) {
+            return;
+        }
+        if (d->join_pending) {                  /* enthaelt selbst ein Trennen */
+            d->join_pending = 0u;
+            d->leave_pending = 0u;
+            d->state = BCM_ST_JOINING;
+            d->assoc = d->keyed = d->ssid_sent = 0u;
+            start_cmd(d, J_SUP_WPA);
+        } else if (d->leave_pending) {
+            d->leave_pending = 0u;
+            start_cmd(d, L_DISASSOC);
+        } else {
+            return;
+        }
+    }
+    if (d->cmd_fresh) {
+        d->cmd_fresh = 0u;
+        d->sent = 0u;
+        d->t_cmd = now;
+    }
+    if (now - d->t_cmd > BCM_CTRL_TIMEOUT_MS) {
+        fail(d, BCM_ERR_CTRL_TIMEOUT);
+        return;
+    }
+    if (d->sent == 2u || (d->sent == 1u && now - d->t_cmd <= BCM_CTRL_RESEND_MS)) {
+        return;
+    }
+    make_request(d, &r, p);
+    n = bcm_build_control(&d->link, &r, d->buf, BCM_TX_MAX);
+    if (n > 0) {                                /* sonst kein Guthaben: naechster Schritt */
+        if (send_buf(d, (uint32_t)n) == 0) {
+            d->resends += d->sent;
+            d->sent++;
+            if (d->cmd == J_SSID) {
+                d->ssid_sent = 1u;
+            }
+        }
+        if (d->cmd == J_PMK) {
+            memset(d->buf, 0, (size_t)n);       /* Kennwort nicht im Puffer stehen lassen */
+        }
+    }
+}
+
+static void join_failed(bcm_drv_t *d)
+{
+    if (d->state == BCM_ST_JOINING) {
+        d->state = BCM_ST_READY;
+        d->join_rc = -1;
+        wipe_psk(d);
+    }
+}
+
+static void on_answer(bcm_drv_t *d, const bcm_rx_t *rx)
+{
+    uint8_t c = d->cmd;
+
+    d->cmd = C_NONE;
+    if (c == C_NONE) {
+        return;
+    }
+    if (c < C_CONFIG_END) {
+        if (rx->status != 0u) {
+            fail(d, BCM_ERR_CTRL_STATUS);
+            return;
+        }
+        if (c == C_VERSION) {
+            uint32_t n = rx->data_len < sizeof d->version - 1u ? rx->data_len : sizeof d->version - 1u;
+            memcpy(d->version, rx->data, n);
+            d->version[n] = '\0';
+        }
+        c++;
+        if (c == C_COUNTRY && d->cfg.country[0] == '\0') {
+            c++;
+        }
+        if (c == C_CONFIG_END) {
+            d->state = BCM_ST_READY;
+        } else {
+            start_cmd(d, c);
+        }
+        return;
+    }
+    if (c == J_PMK && !d->join_pending) {       /* ein neuer Join hat schon sein eigenes Kennwort */
+        wipe_psk(d);
+    }
+    if (c >= J_END || d->state != BCM_ST_JOINING || d->join_pending) {
+        return;                                 /* Trennen beantwortet, oder Join inzwischen ueberholt */
+    }
+    if (rx->status != 0u && c != J_DISASSOC) {  /* Trennen ohne Verbindung darf scheitern */
+        join_failed(d);
+        return;
+    }
+    if (c < J_SSID) {
+        start_cmd(d, (uint8_t)(c + 1u));
+    }
+}
+
+static void on_event(bcm_drv_t *d, const bcm_rx_t *rx)
+{
+    int down = 0;
+
+    switch (rx->event) {
+    case EV_SET_SSID:
+        if (d->state == BCM_ST_JOINING && d->ssid_sent) {
+            if (rx->event_status != 0u) {
+                join_failed(d);
+            } else {
+                d->assoc = 1u;
+            }
+        }
+        break;
+    case EV_PSK_SUP:
+        if (d->state == BCM_ST_JOINING && d->ssid_sent) {
+            if (rx->event_reason != 0u) {
+                join_failed(d);
+            } else {
+                d->keyed = 1u;
+            }
+        } else if (rx->event_reason != 0u && rx->event_reason != SUP_OTHER) {
+            down = 1;
+        }
+        break;
+    case EV_LINK:
+        down = rx->event_reason != 0u || (rx->event_flags & 1u) == 0u;
+        break;
+    case EV_DEAUTH:
+    case EV_DEAUTH_IND:
+    case EV_DISASSOC:
+    case EV_DISASSOC_IND:
+        down = 1;
+        break;
+    default:
+        break;
+    }
+    if (down) {
+        d->assoc = d->keyed = 0u;               /* beim Join: weiter warten, die Frist setzt der Aufrufer */
+        if (d->state == BCM_ST_UP) {
+            d->state = BCM_ST_READY;
+            d->link_lost++;
+            d->join_rc = -1;
+        }
+    }
+    if (d->state == BCM_ST_JOINING && !d->join_pending && d->assoc && d->keyed) {
+        d->state = BCM_ST_UP;
+        d->join_rc = 0;
+    }
+}
+
+/* --- Empfang --- */
+
+static void rx_abort(bcm_drv_t *d)
+{
+    /* Scheitert der Abbruch selbst, wird er vor dem naechsten Lesen wiederholt. */
+    d->abort_due = (uint8_t)(f_write(d, 0u, F0_ABORT, 2u) != 0 || f_write(d, 1u, F1_FRAMECTRL, 1u) != 0);
+    if (++d->rx_errs >= BCM_RX_ERR_MAX) {
+        fail(d, BCM_ERR_RX);
+    }
+}
+
+static void rx_step(bcm_drv_t *d)
+{
+    bcm_rx_t rx;
+    int      n;
+
+    if (d->abort_due) {
+        rx_abort(d);
+        return;
+    }
+    if (d->bus.read(d->bus.ctx, 2u, 0u, d->buf, 4u) != 0) {
+        rx_abort(d);
+        if (d->state != BCM_ST_FAILED) {
+            bus_error(d);
+        }
+        return;
+    }
+    n = bcm_rx_length(d->buf, BCM_RX_MAX);
+    if (n == 0) {
+        d->rx_more = 0u;
+        d->rx_errs = 0u;
+        return;
+    }
+    if (n < 0) {
+        d->rx_bad++;
+        rx_abort(d);
+        return;
+    }
+    if (d->bus.read(d->bus.ctx, 2u, 0u, d->buf + 4, bus_len((uint32_t)n - 4u)) != 0) {
+        rx_abort(d);
+        if (d->state != BCM_ST_FAILED) {
+            bus_error(d);
+        }
+        return;
+    }
+    d->rx_errs = 0u;
+    d->bus_errs = 0u;
+    switch (bcm_rx_parse(&d->link, d->buf, (size_t)n, &rx)) {
+    case BCM_RX_CONTROL:
+        on_answer(d, &rx);
+        break;
+    case BCM_RX_EVENT:
+        on_event(d, &rx);
+        break;
+    case BCM_RX_DATA:
+        if (d->cfg.on_eth != NULL && d->state == BCM_ST_UP) {
+            d->cfg.on_eth(d->cfg.eth_ctx, rx.data, rx.data_len);
+        }
+        break;
+    case BCM_RX_CREDIT:
+    case BCM_RX_EMPTY:
+        break;
+    default:
+        d->rx_bad++;
+        break;
+    }
+}
+
+static void irq_step(bcm_drv_t *d, uint32_t now)
+{
+    uint32_t st = 0u;
+    uint32_t v;
+
+    d->t_poll = now;
+    if (sb_read(d, SB_INTSTATUS, &st) != 0 || (st != 0u && sb_write(d, SB_INTSTATUS, st) != 0)) {
+        bus_error(d);
+        return;
+    }
+    if ((st & INT_HOST) != 0u) {
+        (void)sb_read(d, SB_MAILDATA, &v);
+        (void)sb_write(d, SB_MAILBOX, 2u);
+    }
+    d->rx_more = 1u;                            /* immer nachsehen, auch ohne Rahmenmeldung */
+}
+
+/* --- Schnittstelle --- */
+
+int bcm_drv_init(bcm_drv_t *d, const bcm_bus_t *bus, const bcm_config_t *cfg)
+{
+    if (d == NULL || bus == NULL || cfg == NULL || bus->power == NULL || bus->enumerate == NULL ||
+        bus->write == NULL || bus->read == NULL || bus->irq == NULL) {
+        return -1;
+    }
+    memset(d, 0, sizeof *d);
+    d->bus = *bus;
+    d->cfg = *cfg;
+    d->join_rc = -1;
+    boot_begin(d);
+    return 0;
+}
+
+void bcm_drv_step(bcm_drv_t *d, uint32_t now_ms)
+{
+    if (d == NULL) {
+        return;
+    }
+    if (d->state == BCM_ST_BOOT) {
+        boot_step(d, now_ms);
+        return;
+    }
+    if (d->state < BCM_ST_CONFIG || d->state > BCM_ST_UP) {
+        return;
+    }
+    if (!d->rx_more && (d->bus.irq(d->bus.ctx) != 0 || now_ms - d->t_poll >= BCM_POLL_MS)) {
+        irq_step(d, now_ms);
+    }
+    if (d->rx_more && d->state != BCM_ST_FAILED) {
+        rx_step(d);
+    }
+    if (d->state != BCM_ST_FAILED) {
+        cmd_step(d, now_ms);
+    }
+}
+
+int bcm_drv_join(bcm_drv_t *d, const char *ssid, const char *psk)
+{
+    size_t ns;
+    size_t np;
+
+    if (d == NULL || ssid == NULL || psk == NULL || d->bus.power == NULL) {
+        return -1;
+    }
+    ns = strlen(ssid);
+    np = strlen(psk);
+    if (ns < 1u || ns > 32u || np < 8u || np > 63u) {
+        return -1;
+    }
+    if (d->state == BCM_ST_OFF || d->state == BCM_ST_FAILED) {
+        boot_begin(d);
+    } else if (d->state > BCM_ST_READY) {
+        d->state = BCM_ST_READY;
+    }
+    memcpy(d->ssid, ssid, ns + 1u);
+    memcpy(d->psk, psk, np + 1u);
+    d->join_pending = 1u;
+    d->join_rc = 1;
+    return 0;
+}
+
+int bcm_drv_join_status(const bcm_drv_t *d) { return d != NULL ? d->join_rc : -1; }
+
+int bcm_drv_is_up(const bcm_drv_t *d) { return d != NULL && d->state == BCM_ST_UP; }
+
+void bcm_drv_leave(bcm_drv_t *d)
+{
+    if (d == NULL) {
+        return;
+    }
+    d->join_pending = 0u;
+    d->join_rc = -1;
+    wipe_psk(d);
+    if (d->state == BCM_ST_JOINING || d->state == BCM_ST_UP) {
+        d->state = BCM_ST_READY;
+        d->leave_pending = 1u;
+    }
+}
+
+void bcm_drv_off(bcm_drv_t *d)
+{
+    if (d == NULL || d->bus.power == NULL) {
+        return;
+    }
+    fail(d, BCM_ERR_NONE);
+    d->state = BCM_ST_OFF;
+}
+
+int bcm_drv_send(bcm_drv_t *d, const uint8_t *eth, uint16_t len)
+{
+    int n;
+
+    if (d == NULL || d->state != BCM_ST_UP) {
+        return BCM_E_ARG;
+    }
+    n = bcm_build_data(&d->link, eth, len, d->buf, BCM_TX_MAX);
+    if (n < 0) {
+        return n;
+    }
+    return send_buf(d, (uint32_t)n) == 0 ? 0 : BCM_E_ARG;
+}

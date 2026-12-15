@@ -83,4 +83,15 @@ DRV_DIR="$HERE/../../firmware/drivers/bcm43362"
     -I"$DRV_DIR" "$DRV_DIR/bcm_frame.c" "$HERE/test_bcm_frame.c" -o "$WORK/bcm_frame_O2"
 "$WORK/bcm_frame_O2"
 
+# Treiberablauf bcm_drv.c gegen den simulierten Chip (Start, Upload, Join, Fehlerpfade), Stufe 2
+SIM_DIR="$HERE/chip_sim"
+SIM_SRC="$DRV_DIR/bcm_frame.c $DRV_DIR/bcm_drv.c $SIM_DIR/chip_sim.c $SIM_DIR/test_bcm_drv.c $PC_DIR/port_adapter.c $WIFI_DIR/wifi_step.c"
+"$CC_BIN" -std=c99 -pedantic -Wall -Wextra -Werror -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all \
+    -I"$DRV_DIR" -I"$SIM_DIR" -I"$PC_DIR" -I"$WIFI_DIR" $SIM_SRC -o "$WORK/bcm_drv_san"
+"$WORK/bcm_drv_san"
+
+"$CC_BIN" -std=c99 -pedantic -Wall -Wextra -Werror -O2 \
+    -I"$DRV_DIR" -I"$SIM_DIR" -I"$PC_DIR" -I"$WIFI_DIR" $SIM_SRC -o "$WORK/bcm_drv_O2"
+"$WORK/bcm_drv_O2"
+
 echo "tests/host: beide Laeufe ohne Fehler"

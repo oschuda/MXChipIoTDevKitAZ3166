@@ -1,0 +1,819 @@
+/*
+ * test_bcm_drv.c - Stufe 2: Treiberablauf bcm_drv.c gegen den simulierten Chip chip_sim.c.
+ * Kein Board, kein SDIO, kein Funk. Firmware und NVRAM sind Zufallsbytes, Zugangsdaten synthetisch.
+ */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "bcm_drv.h"
+#include "chip_sim.h"
+#include "port_adapter.h"
+#include "wifi_step.h"
+
+static int g_fail = 0;
+static int g_pass = 0;
+
+#define CHECK(name, cond) do { \
+    if (cond) { g_pass++; } \
+    else { if (g_fail++ < 30) printf("FAIL %s: %s (Zeile %d)\n", name, #cond, __LINE__); } \
+} while (0)
+
+#define FW_LEN 213732u          /* Groesse der echten Chip-Firmware, Inhalt ist Zufall */
+#define NV_LEN 741u
+#define SSID   "TESTNETZ"
+#define PSK    "testpass123"
+
+static uint8_t    g_fw[FW_LEN];
+static uint8_t    g_nv[NV_LEN];
+static chip_sim_t g_s;
+static bcm_drv_t  g_d;
+static uint32_t   g_now;
+static uint32_t   g_max_ops;
+static uint32_t   g_rnd = 0x43362u;
+static uint32_t   g_eth_n;
+static uint32_t   g_eth_bad;
+
+static uint32_t rnd(void)
+{
+    g_rnd ^= g_rnd << 13;
+    g_rnd ^= g_rnd >> 17;
+    g_rnd ^= g_rnd << 5;
+    return g_rnd * 0x9E3779B1u >> 8;
+}
+
+static void on_eth(void *ctx, const uint8_t *eth, uint16_t len)
+{
+    uint16_t i;
+
+    (void)ctx;
+    g_eth_n++;
+    for (i = 1; i < len; i++) {
+        if (eth[i] != (uint8_t)(eth[0] + i)) {
+            g_eth_bad++;
+            break;
+        }
+    }
+}
+
+static bcm_bus_t make_bus(void)
+{
+    bcm_bus_t b;
+
+    b.ctx = &g_s;
+    b.power = chip_sim_power;
+    b.enumerate = chip_sim_enumerate;
+    b.write = chip_sim_write;
+    b.read = chip_sim_read;
+    b.irq = chip_sim_irq;
+    return b;
+}
+
+static bcm_config_t make_cfg(void)
+{
+    bcm_config_t c;
+
+    memset(&c, 0, sizeof c);
+    c.fw = g_fw;
+    c.fw_len = FW_LEN;
+    c.nvram = g_nv;
+    c.nvram_len = NV_LEN;
+    c.on_eth = on_eth;
+    return c;
+}
+
+static void fresh(void)
+{
+    bcm_bus_t    b = make_bus();
+    bcm_config_t c = make_cfg();
+
+    chip_sim_init(&g_s);
+    g_s.fw = g_fw;
+    g_s.fw_len = FW_LEN;
+    g_s.nvram = g_nv;
+    g_s.nvram_len = NV_LEN;
+    g_s.ap_ssid = SSID;
+    g_s.ap_psk = PSK;
+    g_now = 1000u;
+    chip_sim_time(&g_s, g_now);
+    (void)bcm_drv_init(&g_d, &b, &c);
+}
+
+static void one_step(void)
+{
+    uint32_t before = g_s.ops;
+
+    bcm_drv_step(&g_d, g_now);
+    if (g_s.ops - before > g_max_ops) {
+        g_max_ops = g_s.ops - before;
+    }
+}
+
+/* Millisekunden laufen lassen, vier Treiberschritte je ms */
+static void run(uint32_t ms)
+{
+    uint32_t i;
+
+    while (ms-- != 0u) {
+        g_now++;
+        chip_sim_time(&g_s, g_now);
+        for (i = 0; i < 4u; i++) {
+            one_step();
+        }
+    }
+}
+
+static uint32_t run_until(bcm_state_t st, uint32_t max_ms)
+{
+    uint32_t t = 0;
+
+    while (g_d.state != st && t < max_ms) {
+        run(1);
+        t++;
+    }
+    return t;
+}
+
+static void clear_faults(void)
+{
+    g_s.no_card = g_s.card_silent = g_s.no_fn1 = g_s.no_alp = g_s.wrong_chip = g_s.arm_dead = 0;
+    g_s.no_fn2 = g_s.no_ht = g_s.corrupt_ram_write = g_s.irq_dead = g_s.no_credit = g_s.hang = 0;
+    g_s.bus_fail_n = g_s.drop_n = g_s.slow_at = g_s.bad_cmd = 0;
+    g_s.bad_name = NULL;
+    g_s.ap_silent = g_s.dup_answers = 0;
+    g_s.ap_ssid = SSID;
+    g_s.ap_psk = PSK;
+}
+
+static int connect_now(uint32_t ms)
+{
+    return bcm_drv_join(&g_d, SSID, PSK) == 0 && run_until(BCM_ST_UP, ms) < ms &&
+           bcm_drv_join_status(&g_d) == 0 && bcm_drv_is_up(&g_d);
+}
+
+static int has_secret(const void *p, size_t n)
+{
+    const char *c = p;
+    size_t      i;
+
+    for (i = 0; i + sizeof PSK - 1u <= n; i++) {
+        if (memcmp(c + i, PSK, sizeof PSK - 1u) == 0) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static void violations(const char *name)
+{
+    if (g_s.violations != 0u) {
+        printf("  %s: %lu Verstoesse, erster: %s\n", name, (unsigned long)g_s.violations, g_s.what);
+    }
+    CHECK(name, g_s.violations == 0u);
+}
+
+/* --- Start --- */
+
+static void s01_boot(void)
+{
+    static const uint32_t cmds[] = { 263, 86, 110, 20, 263, 263, 262, 263, 2 };
+    uint32_t t, i;
+
+    fresh();
+    t = run_until(BCM_ST_READY, 5000);
+    printf("  Start bis bereit: %lu ms simuliert, %lu Buszugriffe\n", (unsigned long)t, (unsigned long)g_s.ops);
+    CHECK("S01", g_d.state == BCM_ST_READY && g_d.err == BCM_ERR_NONE);
+    CHECK("S01", g_s.boots == 1u && g_s.mail_acks == 1u);
+    CHECK("S01", memcmp(g_s.ram, g_fw, FW_LEN) == 0);
+    CHECK("S01", strcmp(g_d.version, "simulierte Firmware 1.0\n") == 0);
+    CHECK("S01", g_s.trace_n == 9u);
+    for (i = 0; i < 9u; i++) {
+        CHECK("S01", g_s.trace[i].cmd == cmds[i]);
+    }
+    CHECK("S01", g_s.hostmask == 0xF0u && g_s.funcmask == 2u);
+    CHECK("S01", bcm_drv_join_status(&g_d) == -1 && !bcm_drv_is_up(&g_d));
+    violations("S01");
+}
+
+static void s02_options(void)
+{
+    bcm_bus_t    b = make_bus();
+    bcm_config_t c = make_cfg();
+
+    fresh();
+    c.verify = 1u;
+    c.oob_irq = 1u;
+    c.country[0] = 'D';
+    c.country[1] = 'E';
+    g_s.arm_in_reset = 1;
+    CHECK("S02", bcm_drv_init(&g_d, &b, &c) == 0);
+    (void)run_until(BCM_ST_READY, 5000);
+    CHECK("S02", g_d.state == BCM_ST_READY && g_s.f0[0xF2] == 7u);
+    CHECK("S02", g_s.trace_n == 10u && strcmp(g_s.trace[9].name, "country") == 0 && g_s.trace[9].data[0] == 'D');
+    violations("S02");
+}
+
+static void s03_boot_faults(void)
+{
+    struct { const char *n; int *flag; bcm_err_t err; } t[8];
+    uint32_t i;
+
+    t[0].n = "keine Karte";        t[0].flag = &g_s.no_card;     t[0].err = BCM_ERR_ENUM;
+    t[1].n = "Karte schweigt";     t[1].flag = &g_s.card_silent; t[1].err = BCM_ERR_ENUM;
+    t[2].n = "Funktion 1 fehlt";   t[2].flag = &g_s.no_fn1;      t[2].err = BCM_ERR_FN1;
+    t[3].n = "kein Grundtakt";     t[3].flag = &g_s.no_alp;      t[3].err = BCM_ERR_ALP;
+    t[4].n = "falscher Chip";      t[4].flag = &g_s.wrong_chip;  t[4].err = BCM_ERR_CHIP;
+    t[5].n = "Kern startet nicht"; t[5].flag = &g_s.arm_dead;    t[5].err = BCM_ERR_CORE;
+    t[6].n = "Funktion 2 fehlt";   t[6].flag = &g_s.no_fn2;      t[6].err = BCM_ERR_FN2;
+    t[7].n = "kein schneller Takt"; t[7].flag = &g_s.no_ht;      t[7].err = BCM_ERR_HT;
+    for (i = 0; i < 8u; i++) {
+        fresh();
+        *t[i].flag = 1;
+        CHECK("S03", bcm_drv_join(&g_d, SSID, PSK) == 0 && bcm_drv_join_status(&g_d) == 1);
+        (void)run_until(BCM_ST_FAILED, 10000);
+        CHECK(t[i].n, g_d.state == BCM_ST_FAILED && g_d.err == t[i].err);
+        CHECK(t[i].n, bcm_drv_join_status(&g_d) == -1 && !g_s.powered && !has_secret(&g_d, sizeof g_d));
+        run(500);
+        CHECK(t[i].n, g_d.state == BCM_ST_FAILED);      /* kein selbsttaetiger Neustart */
+        clear_faults();
+        CHECK(t[i].n, connect_now(8000));               /* naechster Join startet neu */
+        violations(t[i].n);
+    }
+}
+
+static void s04_images(void)
+{
+    bcm_bus_t    b = make_bus();
+    bcm_config_t c;
+    int          i;
+
+    for (i = 0; i < 6; i++) {
+        fresh();
+        c = make_cfg();
+        if (i == 0) c.fw = NULL;
+        if (i == 1) c.fw_len = 0u;
+        if (i == 2) c.nvram = NULL;
+        if (i == 3) c.nvram_len = BCM_NVRAM_MAX + 1u;
+        if (i == 4) c.fw_len = BCM_RAM_SIZE - 4u - 768u + 1u;
+        if (i == 5) c.fw_len = 0xFFFFFFFFu;
+        CHECK("S04", bcm_drv_init(&g_d, &b, &c) == 0);
+        run(5);
+        CHECK("S04", g_d.state == BCM_ST_FAILED && g_d.err == BCM_ERR_IMAGE && g_s.ops == 0u);
+    }
+    /* Ein gekipptes Bit: mit Ruecklesen sofort erkannt, ohne erst beim Warten auf Funktion 2 */
+    fresh();
+    c = make_cfg();
+    c.verify = 1u;
+    CHECK("S04", bcm_drv_init(&g_d, &b, &c) == 0);
+    g_s.corrupt_ram_write = 50;
+    (void)run_until(BCM_ST_FAILED, 10000);
+    CHECK("S04", g_d.err == BCM_ERR_VERIFY && g_s.boots == 0u);
+    fresh();
+    g_s.corrupt_ram_write = 50;
+    (void)run_until(BCM_ST_FAILED, 10000);
+    CHECK("S04", g_d.err == BCM_ERR_FN2 && g_s.boots == 0u);
+    violations("S04");
+    b.read = NULL;
+    CHECK("S04", bcm_drv_init(&g_d, &b, &c) == -1 && bcm_drv_init(NULL, &b, &c) == -1);
+}
+
+/* Jeder einzelne Buszugriff des Starts schlaegt einmal fehl */
+static void s05_boot_bus_sweep(void)
+{
+    uint32_t total, k, ok = 0, up = 0;
+
+    fresh();
+    while (g_d.state == BCM_ST_BOOT) {                  /* genau bis zum letzten Zugriff des Starts */
+        g_now++;
+        chip_sim_time(&g_s, g_now);
+        for (k = 0; k < 4u && g_d.state == BCM_ST_BOOT; k++) {
+            one_step();
+        }
+    }
+    total = g_s.ops;
+    for (k = 1; k <= total; k++) {
+        fresh();
+        g_s.bus_fail_at = k;
+        g_s.bus_fail_n = 1u;
+        (void)run_until(BCM_ST_FAILED, 1500);
+        ok += (uint32_t)(g_d.state == BCM_ST_FAILED && g_d.err == BCM_ERR_BUS && g_s.violations == 0u);
+        if (k % 16u == 0u) {
+            up += (uint32_t)connect_now(8000);
+        }
+    }
+    printf("  Busfehler beim Start: %lu Stellen, %lu sauber erkannt\n", (unsigned long)total, (unsigned long)ok);
+    CHECK("S05", total > 100u && ok == total && up == total / 16u);
+}
+
+/* --- Join --- */
+
+static void s06_join(void)
+{
+    static const uint32_t cmds[] = { 263, 165, 134, 22, 52, 268, 26 };
+    uint32_t i;
+    int      order;
+
+    for (order = 0; order < 2; order++) {
+        fresh();
+        g_s.psk_first = order;
+        (void)run_until(BCM_ST_READY, 5000);
+        g_s.trace_n = 0u;
+        CHECK("S06", connect_now(3000));
+        CHECK("S06", g_s.trace_n == 7u);
+        for (i = 0; i < 7u; i++) {
+            CHECK("S06", g_s.trace[i].cmd == cmds[i]);
+        }
+        CHECK("S06", !has_secret(&g_d, sizeof g_d));    /* Kennwort nach dem Join nirgends mehr im Treiber */
+        run(5000);
+        CHECK("S06", bcm_drv_is_up(&g_d));
+        violations("S06");
+    }
+    /* Erst beide Ereignisse zusammen gelten als verbunden, ein Link-Abbruch dazwischen zaehlt neu */
+    for (order = 0; order < 2; order++) {
+        uint32_t first = order ? 46u : 0u;
+        uint32_t second = order ? 0u : 46u;
+
+        fresh();
+        g_s.ap_silent = 1;
+        (void)bcm_drv_join(&g_d, SSID, PSK);
+        run(1000);
+        chip_sim_event(&g_s, first, 0u, 0u, 0u);
+        run(20);
+        CHECK("S06", g_d.state == BCM_ST_JOINING && bcm_drv_join_status(&g_d) == 1);
+        chip_sim_event(&g_s, 16u, 0u, 0u, 0u);
+        chip_sim_event(&g_s, second, 0u, 0u, 0u);
+        run(20);
+        CHECK("S06", g_d.state == BCM_ST_JOINING);
+        chip_sim_event(&g_s, first, 0u, 0u, 0u);
+        run(20);
+        CHECK("S06", bcm_drv_is_up(&g_d) && bcm_drv_join_status(&g_d) == 0);
+        violations("S06");
+    }
+    /* Join schon vor Ende des Starts */
+    fresh();
+    run(20);
+    CHECK("S06", g_d.state == BCM_ST_BOOT && connect_now(5000));
+    violations("S06");
+}
+
+static void s07_rejected(void)
+{
+    int i;
+
+    for (i = 0; i < 2; i++) {
+        fresh();
+        if (i == 0) g_s.ap_psk = "anderespass"; else g_s.ap_ssid = "ANDERESNETZ";
+        CHECK("S07", bcm_drv_join(&g_d, SSID, PSK) == 0);
+        run(5000);
+        CHECK("S07", g_d.state == BCM_ST_READY && bcm_drv_join_status(&g_d) == -1 && !has_secret(&g_d, sizeof g_d));
+        clear_faults();
+        CHECK("S07", connect_now(3000));
+        violations("S07");
+    }
+    CHECK("S07", bcm_drv_join(&g_d, "", PSK) == -1 && bcm_drv_join(&g_d, SSID, "kurz") == -1 &&
+                 bcm_drv_join(&g_d, NULL, PSK) == -1);
+    CHECK("S07", bcm_drv_is_up(&g_d));                  /* ungueltiger Aufruf aendert nichts */
+}
+
+static void s08_silent_ap(void)
+{
+    fresh();
+    g_s.ap_silent = 1;
+    CHECK("S08", bcm_drv_join(&g_d, SSID, PSK) == 0);
+    run(20000);
+    CHECK("S08", bcm_drv_join_status(&g_d) == 1 && g_d.state == BCM_ST_JOINING);
+    bcm_drv_leave(&g_d);
+    CHECK("S08", bcm_drv_join_status(&g_d) == -1);
+    g_s.trace_n = 0u;
+    run(100);
+    CHECK("S08", g_s.trace_n == 1u && g_s.trace[0].cmd == 52u && g_d.state == BCM_ST_READY);
+    clear_faults();
+    CHECK("S08", connect_now(3000));
+    violations("S08");
+}
+
+/* Trennen und neuer Join an jeder Stelle des laufenden Joins */
+static void s09_interrupted_join(void)
+{
+    uint32_t t, bad = 0;
+
+    for (t = 0; t < 320u; t++) {
+        fresh();
+        (void)run_until(BCM_ST_READY, 5000);
+        (void)bcm_drv_join(&g_d, SSID, "erstespasswort");
+        run(t / 2u);
+        one_step();
+        if ((t & 1u) != 0u) {
+            bcm_drv_leave(&g_d);
+            run(t % 7u);
+        }
+        bad += (uint32_t)!(connect_now(4000) && g_s.violations == 0u && g_d.resends == 0u);
+    }
+    CHECK("S09", bad == 0u);
+}
+
+/* --- Anfragen --- */
+
+static void s10_lost_answers(void)
+{
+    uint32_t k;
+
+    for (k = 1; k <= 16u; k++) {                        /* jede der 9 + 7 Anfragen */
+        fresh();
+        g_s.drop_at = k;
+        g_s.drop_n = 1u;
+        CHECK("S10", connect_now(8000) && g_d.resends == 1u);
+        fresh();
+        g_s.drop_at = k;
+        g_s.drop_n = 2u;
+        (void)bcm_drv_join(&g_d, SSID, PSK);
+        (void)run_until(BCM_ST_FAILED, 10000);
+        CHECK("S10", g_d.err == BCM_ERR_CTRL_TIMEOUT && bcm_drv_join_status(&g_d) == -1);
+        CHECK("S10", !has_secret(&g_d, sizeof g_d));
+        fresh();
+        g_s.slow_at = k;                                /* Antwort kommt erst nach der Wiederholung */
+        g_s.slow_ms = 1500u;
+        CHECK("S10", connect_now(9000) && g_d.resends == 1u && g_d.rx_bad == 1u);
+        violations("S10");
+    }
+    fresh();
+    g_s.dup_answers = 1;
+    CHECK("S10", connect_now(8000) && g_d.rx_bad == g_s.requests && g_d.resends == 0u);
+    violations("S10");
+}
+
+static void s11_bad_status(void)
+{
+    static const char *const names[] = { "bus:txglom", "roam_off", "bsscfg:sup_wpa2_eapver", "ver", "event_msgs" };
+    static const uint32_t    cfg[] = { 86, 110, 20, 2 };
+    static const uint32_t    joi[] = { 165, 134, 22, 268, 26 };
+    uint32_t i;
+
+    for (i = 0; i < 9u; i++) {
+        fresh();
+        if (i < 5u) g_s.bad_name = names[i]; else g_s.bad_cmd = cfg[i - 5u];
+        g_s.bad_status = 0xFFFFFFE9u;
+        (void)run_until(BCM_ST_FAILED, 5000);
+        CHECK("S11", g_d.err == BCM_ERR_CTRL_STATUS);
+    }
+    for (i = 0; i < 6u; i++) {
+        fresh();
+        if (i == 5u) g_s.bad_name = "bsscfg:sup_wpa"; else g_s.bad_cmd = joi[i];
+        g_s.bad_status = 0xFFFFFFE9u;
+        (void)bcm_drv_join(&g_d, SSID, PSK);
+        run(4000);
+        CHECK("S11", g_d.state == BCM_ST_READY && bcm_drv_join_status(&g_d) == -1);
+        clear_faults();
+        CHECK("S11", connect_now(3000));
+    }
+    fresh();
+    g_s.disassoc_error = 1;
+    CHECK("S11", connect_now(5000));                    /* Trennen ohne Verbindung ist kein Fehler */
+    violations("S11");
+}
+
+/* --- Betrieb --- */
+
+static void s12_link_loss(void)
+{
+    static const struct { uint32_t type, reason; uint16_t flags; int down; } e[] = {
+        { 5, 0, 0, 1 }, { 6, 7, 0, 1 }, { 11, 0, 0, 1 }, { 12, 8, 0, 1 }, { 16, 1, 0, 1 },
+        { 16, 0, 0, 1 }, { 46, 527, 0, 1 }, { 16, 0, 1, 0 }, { 46, 0, 0, 0 }, { 46, 512, 0, 0 }, { 0, 0, 0, 0 }
+    };
+    uint32_t i;
+
+    for (i = 0; i < sizeof e / sizeof e[0]; i++) {
+        fresh();
+        CHECK("S12", connect_now(5000));
+        chip_sim_event(&g_s, e[i].type, 0u, e[i].reason, e[i].flags);
+        run(20);
+        CHECK("S12", bcm_drv_is_up(&g_d) == !e[i].down && g_d.link_lost == (uint32_t)e[i].down);
+        if (e[i].down) {
+            CHECK("S12", connect_now(3000));
+        }
+        violations("S12");
+    }
+    /* Der Chip faellt aus: der naechste Auftrag merkt es, der uebernaechste startet neu */
+    fresh();
+    CHECK("S12", connect_now(5000));
+    g_s.hang = 1;
+    run(10000);
+    CHECK("S12", bcm_drv_is_up(&g_d));                  /* Grenze: ohne Anfrage nicht erkennbar */
+    bcm_drv_leave(&g_d);
+    (void)run_until(BCM_ST_FAILED, 5000);
+    CHECK("S12", g_d.err == BCM_ERR_CTRL_TIMEOUT);
+    g_s.hang = 0;
+    CHECK("S12", connect_now(8000) && g_s.boots == 2u);
+    violations("S12");
+}
+
+static void s13_no_irq(void)
+{
+    fresh();
+    g_s.irq_dead = 1;
+    CHECK("S13", connect_now(8000) && g_d.resends == 0u);
+    violations("S13");
+}
+
+static void s14_bad_frames(void)
+{
+    uint8_t  f[64];
+    uint32_t i;
+
+    fresh();
+    CHECK("S14", connect_now(5000));
+    memset(f, 0x5A, sizeof f);
+    for (i = 0; i < BCM_RX_ERR_MAX - 1u; i++) {
+        chip_sim_raw(&g_s, f, sizeof f);
+    }
+    run(20);
+    CHECK("S14", bcm_drv_is_up(&g_d) && g_d.rx_bad == BCM_RX_ERR_MAX - 1u);
+    for (i = 0; i < BCM_RX_ERR_MAX; i++) {
+        chip_sim_raw(&g_s, f, sizeof f);
+    }
+    run(20);
+    CHECK("S14", g_d.state == BCM_ST_FAILED && g_d.err == BCM_ERR_RX && !bcm_drv_is_up(&g_d));
+    CHECK("S14", connect_now(8000));
+    violations("S14");
+}
+
+static void s15_credit(void)
+{
+    uint8_t  eth[1500];
+    uint32_t i, n, blocked = 0;
+
+    fresh();
+    g_s.no_credit = 1;
+    (void)run_until(BCM_ST_FAILED, 10000);
+    CHECK("S15", g_d.err == BCM_ERR_CTRL_TIMEOUT && g_s.requests == 0u);
+    violations("S15");
+
+    for (n = 1; n <= 4u; n += 3u) {
+        fresh();
+        g_s.credit_window = (uint8_t)n;
+        CHECK("S15", bcm_drv_send(&g_d, eth, 100) == BCM_E_ARG);
+        CHECK("S15", connect_now(5000));
+        g_eth_n = g_eth_bad = 0;
+        for (i = 0; i < 600u; i++) {                    /* Sendenummer laeuft mehrfach ueber */
+            uint16_t len = (uint16_t)(14u + rnd() % 1487u);
+            uint32_t k;
+            int      rc;
+            eth[0] = (uint8_t)rnd();
+            for (k = 1; k < len; k++) {
+                eth[k] = (uint8_t)(eth[0] + k);
+            }
+            while ((rc = bcm_drv_send(&g_d, eth, len)) == BCM_E_CREDIT) {
+                blocked++;
+                run(1);
+            }
+            CHECK("S15", rc == 0);
+        }
+        run(50);
+        CHECK("S15", g_s.data_frames == 600u && g_eth_n == 600u && g_eth_bad == 0u && bcm_drv_is_up(&g_d));
+        violations("S15");
+    }
+    CHECK("S15", blocked > 100u);
+    CHECK("S15", bcm_drv_send(&g_d, eth, 1515) == BCM_E_SPACE);
+}
+
+/* Ein einzelner Busfehler an jeder Stelle zwischen "bereit" und "verbunden" wird ueberstanden */
+static void s16_run_bus_sweep(void)
+{
+    uint32_t a, b, k, up = 0, again = 0, viol = 0;
+
+    fresh();
+    (void)run_until(BCM_ST_READY, 5000);
+    a = g_s.ops;
+    CHECK("S16", connect_now(3000));
+    b = g_s.ops;
+    for (k = a + 1u; k <= b; k++) {
+        fresh();
+        (void)run_until(BCM_ST_READY, 5000);
+        g_s.bus_fail_at = k;
+        g_s.bus_fail_n = 1u;
+        if (connect_now(5000)) {
+            up++;
+        } else {                                        /* z. B. ein verlorenes Ereignis: neuer Versuch */
+            bcm_drv_leave(&g_d);
+            again += (uint32_t)connect_now(5000);
+        }
+        viol += g_s.violations;
+    }
+    printf("  Busfehler beim Join: %lu Stellen, %lu sofort verbunden, %lu im zweiten Versuch\n",
+           (unsigned long)(b - a), (unsigned long)up, (unsigned long)again);
+    CHECK("S16", up + again == b - a && viol == 0u);
+
+    fresh();
+    CHECK("S16", connect_now(5000));
+    g_s.bus_fail_at = g_s.ops + 1u;
+    g_s.bus_fail_n = 1000u;
+    (void)run_until(BCM_ST_FAILED, 2000);
+    CHECK("S16", g_d.err == BCM_ERR_BUS);
+}
+
+static void s17_time_wrap_and_off(void)
+{
+    uint32_t k, ok = 0;
+
+    for (k = 0; k < 400u; k++) {                        /* Ueberlauf auf jeder ms von Start und Join */
+        fresh();
+        g_now = 0xFFFFFFFFu - k;
+        chip_sim_time(&g_s, g_now);
+        ok += (uint32_t)(connect_now(5000) && g_s.violations == 0u && g_now < 10000u);
+    }
+    CHECK("S17", ok == 400u);
+
+    fresh();
+    g_now = 0xFFFFFFFFu - 200u;                         /* Ueberlauf mitten im Start */
+    chip_sim_time(&g_s, g_now);
+    CHECK("S17", connect_now(5000) && g_now < 10000u);
+    violations("S17");
+    bcm_drv_off(&g_d);
+    CHECK("S17", g_d.state == BCM_ST_OFF && !g_s.powered && !bcm_drv_is_up(&g_d));
+    run(100);
+    CHECK("S17", g_d.state == BCM_ST_OFF);
+    CHECK("S17", connect_now(5000));
+    violations("S17");
+    bcm_drv_step(NULL, 0);
+    bcm_drv_leave(NULL);
+    bcm_drv_off(NULL);
+    CHECK("S17", bcm_drv_join_status(NULL) == -1 && bcm_drv_is_up(NULL) == 0 && bcm_drv_join(NULL, SSID, PSK) == -1);
+}
+
+/* --- Ganze Kette: wifi_step -> Port-Adapter -> Shim -> Treiber -> simulierter Chip --- */
+
+static int  g_inited;
+
+/* wifi_step ruft init() nach JEDER Wartezeit auf. Nur der erste Aufruf darf den Chip starten,
+ * sonst kostet jeder Verbindungsabbruch einen neuen Firmware-Upload. */
+static int  sh_init(void)
+{
+    bcm_bus_t    b = make_bus();
+    bcm_config_t c = make_cfg();
+
+    if (g_inited) {
+        return 0;
+    }
+    g_inited = bcm_drv_init(&g_d, &b, &c) == 0;
+    return g_inited ? 0 : -1;
+}
+static int  sh_start(const char *s, const char *p) { return bcm_drv_join(&g_d, s, p); }
+static int  sh_poll(void)  { return bcm_drv_join_status(&g_d); }
+static int  sh_up(void)    { return bcm_drv_is_up(&g_d); }
+static void sh_leave(void) { bcm_drv_leave(&g_d); }
+
+static wifi_t         g_w;
+static wifi_port_t    g_wp;
+static wifi_adapter_t g_wa;
+static wlan_shim_t    g_shim;
+
+static void chain_begin(void)
+{
+    fresh();
+    g_inited = 0;
+    memset(&g_shim, 0, sizeof g_shim);
+    g_shim.init = sh_init;
+    g_shim.join_start = sh_start;
+    g_shim.join_poll = sh_poll;
+    g_shim.is_up = sh_up;
+    g_shim.leave = sh_leave;
+    adapter_wifi_port(&g_wp, &g_wa, &g_shim);
+    wifi_init(&g_w);
+    (void)wifi_set_credentials(&g_w, SSID, PSK);
+    wifi_enable(&g_w);
+}
+
+static uint32_t chain_until(wifi_state_t st, uint32_t max_ms)
+{
+    uint32_t t;
+
+    for (t = 0; t < max_ms; t++) {
+        if (t % 200u == 0u) {                           /* Takt wie in net_tick: alle 200 ms WLAN */
+            if (wifi_step(&g_w, g_now, &g_wp) == st) {
+                return t;
+            }
+        }
+        run(1);
+    }
+    return max_ms;
+}
+
+static void s18_chain(void)
+{
+    uint32_t t;
+
+    chain_begin();
+    t = chain_until(WIFI_ST_CONNECTED, 15000);
+    printf("  Ganze Kette: nach %lu ms verbunden (Frist des Automaten 15000 ms)\n", (unsigned long)t);
+    CHECK("S18", t < 5000u && g_w.errors == 0u);
+
+    chip_sim_event(&g_s, 6u, 0u, 7u, 0u);               /* AP meldet uns ab */
+    CHECK("S18", chain_until(WIFI_ST_BACKOFF, 2000) < 2000u);
+    CHECK("S18", chain_until(WIFI_ST_CONNECTED, 10000) < 10000u && g_s.boots == 1u);
+    violations("S18");
+
+    chain_begin();                                      /* AP schweigt: Frist des Automaten */
+    g_s.ap_silent = 1;
+    t = chain_until(WIFI_ST_BACKOFF, 20000);
+    CHECK("S18", t >= 15000u && t < 16000u);
+    g_s.ap_silent = 0;
+    CHECK("S18", chain_until(WIFI_ST_CONNECTED, 10000) < 10000u && g_s.boots == 1u);
+    violations("S18");
+
+    chain_begin();                                      /* Chip tot, dann wieder da */
+    g_s.no_card = 1;
+    (void)chain_until(WIFI_ST_CONNECTED, 5000);
+    CHECK("S18", g_w.errors >= 2u);
+    g_s.no_card = 0;
+    CHECK("S18", chain_until(WIFI_ST_CONNECTED, 30000) < 30000u && g_s.boots == 1u);
+    violations("S18");
+}
+
+/* Zufaellige Stoerungen. Danach muss die Kette ohne Eingriff wieder verbinden. */
+static void s19_random(void)
+{
+    uint32_t seed, viol = 0, stuck = 0, first = 0;
+
+    for (seed = 1; seed <= 300u; seed++) {
+        uint8_t  junk[32];
+        uint32_t i;
+
+        g_rnd = seed * 7919u;
+        chain_begin();
+        for (i = 0; i < 12u; i++) {
+            switch (rnd() % 16u) {
+            case 0:  g_s.bus_fail_at = g_s.ops + rnd() % 200u; g_s.bus_fail_n = 1u + rnd() % 5u; break;
+            case 1:  g_s.drop_at = g_s.requests + 1u + rnd() % 8u; g_s.drop_n = 1u + rnd() % 3u; break;
+            case 2:  g_s.hang = 1; break;
+            case 3:  g_s.ap_silent = 1; break;
+            case 4:  chip_sim_event(&g_s, rnd() % 129u, rnd() % 4u, rnd() % 3u, (uint16_t)(rnd() % 2u)); break;
+            case 5:  g_s.slow_at = g_s.requests + 1u; g_s.slow_ms = rnd() % 2500u; break;
+            case 6:  g_s.irq_dead = 1; break;
+            case 7:  g_s.ap_psk = "anderespass"; break;
+            case 8:
+                memset(junk, (int)(rnd() & 0xFFu), sizeof junk);
+                junk[0] |= 1u;
+                chip_sim_raw(&g_s, junk, sizeof junk);
+                break;
+            case 9:  g_s.corrupt_ram_write = (int)(rnd() % 100u); break;
+            case 10: g_s.no_fn2 = 1; break;
+            case 11: g_s.dup_answers = 1; break;
+            default: clear_faults(); break;
+            }
+            (void)chain_until(WIFI_ST_NO_PORT, 200u + rnd() % 4000u);
+        }
+        clear_faults();
+        if (g_s.violations != 0u && viol++ == 0u) {
+            first = seed;
+            printf("  S19 Startwert %lu: %s\n", (unsigned long)seed, g_s.what);
+        }
+        g_s.violations = 0u;
+        /* Ein haengender Chip faellt erst bei einer Anfrage auf. Deshalb hier Verbindung abmelden. */
+        if (bcm_drv_is_up(&g_d)) {
+            chip_sim_event(&g_s, 6u, 0u, 1u, 0u);
+            run(200);
+            (void)chain_until(WIFI_ST_BACKOFF, 1000);
+        }
+        if (chain_until(WIFI_ST_CONNECTED, 120000) >= 120000u || g_s.violations != 0u) {
+            if (stuck++ == 0u) {
+                printf("  S19 Startwert %lu haengt: Treiber %d, Fehler %d, %s\n", (unsigned long)seed,
+                       (int)g_d.state, (int)g_d.err, g_s.what);
+            }
+        }
+    }
+    CHECK("S19", viol == 0u && stuck == 0u && first == 0u);
+}
+
+int main(void)
+{
+    uint32_t i;
+
+    for (i = 0; i < FW_LEN; i++) {
+        g_fw[i] = (uint8_t)rnd();
+    }
+    for (i = 0; i < NV_LEN; i++) {
+        g_nv[i] = (uint8_t)rnd();
+    }
+    s01_boot();
+    s02_options();
+    s03_boot_faults();
+    s04_images();
+    s05_boot_bus_sweep();
+    s06_join();
+    s07_rejected();
+    s08_silent_ap();
+    s09_interrupted_join();
+    s10_lost_answers();
+    s11_bad_status();
+    s12_link_loss();
+    s13_no_irq();
+    s14_bad_frames();
+    s15_credit();
+    s16_run_bus_sweep();
+    s17_time_wrap_and_off();
+    s18_chain();
+    s19_random();
+    printf("  Buszugriffe je Schritt: hoechstens %lu (Grenze %u)\n", (unsigned long)g_max_ops, BCM_STEP_BUS_MAX);
+    CHECK("Schrittgrenze", g_max_ops <= BCM_STEP_BUS_MAX);
+    printf("bcm_drv: %d bestanden, %d fehlgeschlagen\n", g_pass, g_fail);
+    return g_fail != 0;
+}

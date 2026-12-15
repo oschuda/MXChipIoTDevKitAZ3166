@@ -16,10 +16,11 @@ Zufallsdaten ─┬─► bcm_frame.c (eigener Code) ─────────
 | Datei | Zweck |
 |---|---|
 | `build_diff.sh` | prüft die NuttX-Dateien, baut und startet den Vergleich |
-| `nuttx.sha256` | SHA-256 der 19 verwendeten NuttX-Dateien, Commit `baa5099495546c2a960ce028f02ab3277ed99ca7` |
+| `nuttx.sha256` | SHA-256 der 23 verwendeten NuttX-Dateien, Commit `baa5099495546c2a960ce028f02ab3277ed99ca7` |
 | `ref_nuttx.c/.h` | treibt den NuttX-Code an: Bytepuffer statt SDIO, Zähler statt Semaphore |
-| `stubs/` | eigene Platzhalter für NuttX-Systemheader |
+| `stubs/`, `stubs_sim/` | eigene Platzhalter für NuttX-Systemheader |
 | `test_diff_nuttx.c` | Zufallsdaten, Vergleich, Zählung je Zweig |
+| `build_sim.sh`, `sim_nuttx.c/.h`, `test_sim_nuttx.c` | Stufe 2: ganzer NuttX-Treiber gegen den simulierten Chip, siehe `../chip_sim/README.md` |
 
 Im Repo liegt kein NuttX-Quelltext (ADR-08 Regel 4).
 
@@ -65,5 +66,5 @@ A2 und A3 setzen einen fehlerhaften Rahmen vom Chip voraus. Ob das in der Praxis
 
 - Gleich wie NuttX heißt nicht richtig für diesen Chip. NuttX ist eine zweite Umsetzung, keine Spezifikation.
 - Der NuttX-Code läuft nur mit ASan, nicht mit UBSan. UBSan-Befunde im Fremdcode sind nicht Gegenstand dieses Tests.
-- Zeitverhalten (Wiederholung nach 1 s, Abbruch nach 10 s), Chipstart, Firmware-Upload und Join sind nicht enthalten. Das ist Stufe 2.
+- Zeitverhalten (Wiederholung nach 1 s, Abbruch nach 10 s), Chipstart, Firmware-Upload und Join sind in diesem Vergleich nicht enthalten. Das prüft Stufe 2 (`../chip_sim/README.md`).
 - Das Feld `event_len` eines Ereignisses wird wie bei NuttX nicht gegen die Rahmenlänge geprüft. Auswerter müssen `data_len` verwenden.

@@ -1,0 +1,139 @@
+/*
+ * bcm_drv.h - Ablauf des WLAN-Treibers fuer BCM43362: Chipstart, Firmware-Upload, Anfragen, Join.
+ *
+ * Eigener Code (C99). Kein SDIO-Zugriff: der Bus kommt ueber bcm_bus_t herein. Kein Heap, keine
+ * Warteschleife. bcm_drv_step() macht hoechstens BCM_STEP_BUS_MAX Buszugriffe und kehrt zurueck.
+ * Abfolge und Registerwerte aus Apache NuttX, Commit baa5099495546c2a960ce028f02ab3277ed99ca7,
+ * drivers/wireless/ieee80211/bcm43xxx (nur gelesen, kein Quelltext uebernommen, ADR-08 Regel 4).
+ * Nicht Teil eines Firmware-Builds. Nur gegen einen simulierten Chip geprueft, kein Nachweis am Chip.
+ *
+ * Firmware und NVRAM des Chips sind nicht enthalten. Sie kommen als Zeiger von aussen (ADR-08 Regel 5).
+ */
+#ifndef BCM_DRV_H
+#define BCM_DRV_H
+
+#include <stdint.h>
+#include "bcm_frame.h"
+
+#define BCM_RAM_SIZE          0x3C000u
+#define BCM_NVRAM_MAX         4096u
+#define BCM_UPLOAD_CHUNK      2048u
+#define BCM_BUF_SIZE          1600u
+#define BCM_RX_MAX            1534u
+#define BCM_TX_MAX            1532u
+#define BCM_STEP_BUS_MAX      14u
+
+#define BCM_CTRL_RESEND_MS    1000u   /* eine Wiederholung, wie NuttX */
+#define BCM_CTRL_TIMEOUT_MS   3000u   /* eigene Wahl; NuttX wartet 10000 */
+#define BCM_POLL_MS           100u    /* Nachsehen auch ohne Interrupt */
+#define BCM_BUS_ERR_MAX       3u      /* Busfehler in Folge im Betrieb */
+#define BCM_RX_ERR_MAX        8u      /* unlesbare Rahmen in Folge */
+
+/* Bus zum Chip. Alle Funktionen kehren sofort zurueck. 0 = ok, sonst Fehler. */
+typedef struct {
+    void *ctx;
+    int (*power)(void *ctx, int on);          /* 0: aus und Reset aktiv, 1: an und Reset frei */
+    int (*enumerate)(void *ctx);              /* SDIO-Karte suchen, 4 Bit, Takt. 0 fertig, 1 laeuft, -1 Fehler */
+    int (*write)(void *ctx, uint8_t fn, uint32_t addr, const uint8_t *buf, uint32_t len);
+    int (*read)(void *ctx, uint8_t fn, uint32_t addr, uint8_t *buf, uint32_t len);
+    int (*irq)(void *ctx);                    /* 1 = Chip meldet etwas */
+} bcm_bus_t;
+
+typedef struct {
+    const uint8_t *fw;
+    uint32_t       fw_len;
+    const uint8_t *nvram;
+    uint32_t       nvram_len;
+    uint8_t        verify;                    /* 1 = Firmware nach dem Upload zuruecklesen */
+    uint8_t        oob_irq;                   /* 1 = eigene Interruptleitung statt SDIO-DAT1 */
+    char           country[3];                /* z. B. "DE" oder leer */
+    void         (*on_eth)(void *ctx, const uint8_t *eth, uint16_t len);   /* NULL erlaubt */
+    void          *eth_ctx;
+} bcm_config_t;
+
+typedef enum {
+    BCM_ST_OFF = 0,
+    BCM_ST_BOOT,                              /* Chipstart bis Firmware laeuft */
+    BCM_ST_CONFIG,                            /* Grundeinstellungen */
+    BCM_ST_READY,                             /* bereit, nicht verbunden */
+    BCM_ST_JOINING,
+    BCM_ST_UP,
+    BCM_ST_FAILED                             /* err sagt warum; der naechste Join startet neu */
+} bcm_state_t;
+
+typedef enum {
+    BCM_ERR_NONE = 0,
+    BCM_ERR_BUS,
+    BCM_ERR_ENUM,                             /* keine SDIO-Karte */
+    BCM_ERR_FN1,                              /* Funktion 1 nicht bereit */
+    BCM_ERR_ALP,                              /* Grundtakt fehlt */
+    BCM_ERR_CHIP,                             /* falsche Chipnummer */
+    BCM_ERR_IMAGE,                            /* Firmware oder NVRAM fehlt oder passt nicht */
+    BCM_ERR_VERIFY,                           /* zurueckgelesene Firmware weicht ab */
+    BCM_ERR_CORE,                             /* Prozessorkern laeuft nicht an */
+    BCM_ERR_FN2,                              /* Firmware meldet sich nicht */
+    BCM_ERR_HT,                               /* schneller Takt fehlt */
+    BCM_ERR_CTRL_TIMEOUT,
+    BCM_ERR_CTRL_STATUS,
+    BCM_ERR_RX
+} bcm_err_t;
+
+typedef struct {
+    bcm_bus_t    bus;
+    bcm_config_t cfg;
+    bcm_state_t  state;
+    bcm_err_t    err;
+    uint8_t      pc;                          /* Schritt im Startablauf */
+    uint8_t      fresh;                       /* 1 = Schritt beginnt gerade */
+    uint8_t      hold;                        /* 1 = Wartezeit nach dem Schritt laeuft */
+    uint32_t     t_mark;
+    uint32_t     pos;                         /* Fortschritt Upload */
+    uint32_t     window;
+    uint8_t      window_ok;
+
+    bcm_link_t   link;
+    uint8_t      cmd;                         /* laufende Anfrage, 0 = keine */
+    uint8_t      sent;                        /* 0, 1 oder 2 Sendungen */
+    uint8_t      cmd_fresh;
+    uint32_t     t_cmd;
+    uint8_t      rx_more;
+    uint8_t      bus_errs;
+    uint8_t      rx_errs;
+    uint8_t      abort_due;
+    uint32_t     t_poll;
+
+    uint8_t      join_pending;
+    uint8_t      leave_pending;
+    uint8_t      ssid_sent;
+    uint8_t      assoc;
+    uint8_t      keyed;
+    int8_t       join_rc;                     /* 0 verbunden, 1 laeuft, -1 Fehler */
+    char         ssid[33];
+    char         psk[64];
+
+    char         version[64];                 /* Versionstext der Chip-Firmware */
+    uint32_t     resends;
+    uint32_t     rx_bad;                      /* verworfene Rahmen */
+    uint32_t     link_lost;
+    uint8_t      buf[BCM_BUF_SIZE];
+} bcm_drv_t;
+
+/* Uebernimmt Bus und Einstellungen und beginnt den Chipstart mit dem naechsten Schritt. 0 oder -1. */
+int  bcm_drv_init(bcm_drv_t *d, const bcm_bus_t *bus, const bcm_config_t *cfg);
+
+/* Arbeit in kleinen Schritten. In jedem Durchlauf der Hauptschleife aufrufen. */
+void bcm_drv_step(bcm_drv_t *d, uint32_t now_ms);
+
+/* Verbindungswunsch (WPA2-PSK). Startet den Chip neu, falls er aus oder ausgefallen ist. 0 oder -1. */
+int  bcm_drv_join(bcm_drv_t *d, const char *ssid, const char *psk);
+
+/* 0 = verbunden, 1 = laeuft, -1 = fehlgeschlagen. Keine eigene Frist: die setzt der Aufrufer. */
+int  bcm_drv_join_status(const bcm_drv_t *d);
+int  bcm_drv_is_up(const bcm_drv_t *d);
+void bcm_drv_leave(bcm_drv_t *d);
+void bcm_drv_off(bcm_drv_t *d);
+
+/* Sendet einen Ethernet-Rahmen. 0, oder BCM_E_* (BCM_E_CREDIT = spaeter erneut versuchen). */
+int  bcm_drv_send(bcm_drv_t *d, const uint8_t *eth, uint16_t len);
+
+#endif

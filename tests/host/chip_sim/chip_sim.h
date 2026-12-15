@@ -1,0 +1,116 @@
+/*
+ * chip_sim.h - Simulierter BCM43362 am SDIO-Bus fuer Host-Tests (Stufe 2).
+ *
+ * Eigener Code. Bildet nur nach, was Treiber sehen: Register, RAM, Kernsteuerung, Rahmen, Ereignisse.
+ * Nutzt absichtlich NICHT bcm_frame.c, damit sich Fehler dort nicht gegenseitig aufheben.
+ * Regelverstoesse des Treibers werden in "violations" gezaehlt. Kein Nachweis am echten Chip.
+ */
+#ifndef CHIP_SIM_H
+#define CHIP_SIM_H
+
+#include <stdint.h>
+
+#define SIM_RAM      0x3C000u
+#define SIM_Q        48u
+#define SIM_FRAME    1600u
+#define SIM_TRACE    64u
+
+typedef struct {
+    /* --- Vorgaben: was ein korrekter Upload enthalten muss --- */
+    const uint8_t *fw;
+    uint32_t       fw_len;
+    const uint8_t *nvram;
+    uint32_t       nvram_len;
+    const char    *ap_ssid;
+    const char    *ap_psk;
+
+    /* --- Stoerungen (0 = aus) --- */
+    int      no_card;               /* enumerate schlaegt fehl */
+    int      card_silent;           /* enumerate wird nie fertig */
+    int      no_fn1;
+    int      no_alp;
+    int      wrong_chip;
+    int      arm_dead;              /* Kern bleibt im Reset */
+    int      no_fn2;
+    int      no_ht;
+    int      corrupt_ram_write;     /* n-ter RAM-Schreibzugriff kippt ein Bit (ab 1) */
+    uint32_t bus_fail_at;           /* ab diesem Zugriff (ab 1) ... */
+    uint32_t bus_fail_n;            /* ... schlagen so viele Zugriffe fehl */
+    int      irq_dead;
+    int      no_credit;
+    uint8_t  credit_window;         /* 0 = Vorgabe 4 */
+    uint32_t drop_at;               /* ab dieser Anfrage (ab 1) ... */
+    uint32_t drop_n;                /* ... bleiben so viele unbeantwortet */
+    uint32_t slow_at;               /* diese Anfrage wird erst nach slow_ms beantwortet */
+    uint32_t slow_ms;
+    int      dup_answers;
+    uint32_t bad_cmd;               /* dieses Kommando bekommt bad_status */
+    const char *bad_name;           /* oder diese Variable */
+    uint32_t bad_status;
+    int      disassoc_error;        /* Trennen ohne Verbindung meldet einen Fehler */
+    int      ap_silent;             /* Join bleibt ohne Ereignis */
+    int      psk_first;             /* Ereignisse in anderer Reihenfolge */
+    int      arm_in_reset;          /* Kern steht nach dem Einschalten schon */
+    int      hang;                  /* Chip antwortet auf nichts mehr */
+
+    /* --- Beobachtung --- */
+    uint32_t violations;
+    char     what[96];              /* erster Verstoss */
+    uint32_t ops;                   /* Buszugriffe */
+    uint32_t boots;                 /* erfolgreich gestartete Firmware */
+    uint32_t requests;
+    uint32_t data_frames;
+    uint32_t mail_acks;
+    uint32_t trace_n;
+    struct { uint32_t cmd; uint8_t set; char name[32]; uint32_t len; uint8_t data[80]; } trace[SIM_TRACE];
+
+    /* --- Zustand --- */
+    uint32_t now;
+    int      powered;
+    uint32_t t_power;
+    int      present;
+    uint8_t  f0[256];
+    uint16_t blk[3];
+    uint32_t t_fn1;
+    uint8_t  clk;
+    uint32_t t_clk;
+    int      alp_seen;
+    int      fn2_seen;
+    uint8_t  win[3];
+    uint8_t  ram[SIM_RAM];
+    uint32_t ram_writes;
+    uint32_t ioctl[2];              /* 0 = ARM, 1 = RAM-Kern */
+    uint32_t reset[2];
+    int      running;               /* Firmware gueltig und gestartet */
+    uint32_t t_run;
+    int      announced;
+    uint32_t intstatus;
+    uint32_t hostmask;
+    uint8_t  funcmask;
+    uint8_t  rx_seq;                /* naechste erwartete Nummer vom Host */
+    uint8_t  credit;
+    uint8_t  out_seq;
+    uint32_t q_n;
+    uint32_t q_pos;
+    struct { uint32_t due; uint32_t len; uint8_t seen; uint8_t f[SIM_FRAME]; } q[SIM_Q];
+    uint8_t  evmask[17];
+    int      radio;
+    uint32_t infra, wpa_auth, wsec, sup_wpa;
+    char     pmk[65];
+    int      assoc;
+} chip_sim_t;
+
+void chip_sim_init(chip_sim_t *s);              /* alles auf 0, danach Vorgaben setzen */
+void chip_sim_time(chip_sim_t *s, uint32_t now_ms);
+
+/* passt auf bcm_bus_t, ctx = chip_sim_t */
+int  chip_sim_power(void *ctx, int on);
+int  chip_sim_enumerate(void *ctx);
+int  chip_sim_write(void *ctx, uint8_t fn, uint32_t addr, const uint8_t *buf, uint32_t len);
+int  chip_sim_read(void *ctx, uint8_t fn, uint32_t addr, uint8_t *buf, uint32_t len);
+int  chip_sim_irq(void *ctx);
+
+void chip_sim_event(chip_sim_t *s, uint32_t type, uint32_t status, uint32_t reason, uint16_t flags);
+void chip_sim_raw(chip_sim_t *s, const uint8_t *f, uint32_t len);
+
+#endif

@@ -142,13 +142,15 @@ Shim                wlan_shim.h                         WAS ein Treiber können 
        │
 Treiber (geplant)   firmware/drivers/bcm43362/          WIE der Chip angesprochen wird
        ├─ bcm_frame.c   Rahmenformat SDPCM/CDC/BDC       vorhanden, nur Host-Test
-       ├─ Ablauf        Chipstart, Anfragen, Join        offen (Stufe 2)
+       ├─ bcm_drv.c     Chipstart, Upload, Anfragen, Join  vorhanden, nur am simulierten Chip geprüft
        └─ SDIO-Zugriff  Pins, Takt, DMA, Interrupt       offen (Stufe 3)
 ```
 
 - Jede Schicht kennt nur die nächste darunter. Die Automaten wissen nichts vom Chip, der Treiber nichts von Backoff oder Discovery.
 - Wiederholungen und Wartezeiten beim Verbinden gehören in die Automaten. Der Treiber meldet nur „läuft“, „verbunden“ oder „Fehler“.
 - Die `mq_*`-Funktionen des Shims deckt der WLAN-Treiber **nicht** ab. Dafür braucht es zusätzlich einen TCP/IP-Stack und einen MQTT-Client.
+- `init()` des Shims wird nach jeder Wartezeit erneut aufgerufen. Die Anbindung darf den Treiber nur beim ersten Mal initialisieren (Befund aus Stufe 2).
+- `bcm_drv_step()` muss in jedem Durchlauf der Hauptschleife laufen, nicht nur im 100-ms-Takt. Das ist in `phase2_main.cpp` noch nicht eingebaut.
 - Der Shim bleibt gleich, egal ob darunter der eigene Treiber oder die WICED-Bibliothek liegt. Die Vertragstests T1–T11 gelten für beide.
 
 ### Stand und Stufen
@@ -156,7 +158,7 @@ Treiber (geplant)   firmware/drivers/bcm43362/          WIE der Chip angesproche
 | Stufe | Inhalt | Stand |
 |---|---|---|
 | 1 | Rahmenformat auf dem Host, Vergleich gegen NuttX | umgesetzt: `tests/host/nuttx_ref/README.md` |
-| 2 | Simulierter Chip: Start, Firmware-Upload, Join, Timeouts | offen |
+| 2 | Simulierter Chip: Start, Firmware-Upload, Join, Timeouts | umgesetzt: `tests/host/chip_sim/README.md` |
 | 3 | Gleiche Fälle auf dem Board | offen, nur mit ausdrücklicher Flash-Freigabe |
 
 ### Grenzen bei Firmware und Lizenz
@@ -172,4 +174,4 @@ Treiber (geplant)   firmware/drivers/bcm43362/          WIE der Chip angesproche
 - `[UNBEKANNT]` Die SDIO-Pins zwischen STM32F412 und WLAN-Modul sind nicht durch einen Schaltplan belegt.
 - Takt, Interrupts, DMA, Stromversorgung, Antenne und Funk sind auf dem Host nicht prüfbar.
 - Ein bestandener Vergleich zeigt nur: gleiches Verhalten wie NuttX. Er zeigt nicht, dass der Chip auf diesem Board antwortet.
-- Platzbedarf als Anhaltspunkt `[BEWIESEN]`: Das öffentliche Beispiel `eclipse-threadx/iot-devkit` (Commit `4d8a667`, ThreadX, NetX Duo und WICED) braucht im Release-Bau 308 640 Byte Flash, davon 213 732 Byte Chip-Firmware, und 74 688 Byte RAM. Gemessen am 2026-12-15 mit `arm-none-eabi-gcc` 10.3.1, nur gebaut, nicht geflasht. Der Bedarf des eigenen Treibers ist noch nicht gemessen; `bcm_frame.c` allein belegt 952 Byte (`-Os`, Cortex-M4).
+- Platzbedarf als Anhaltspunkt `[BEWIESEN]`: Das öffentliche Beispiel `eclipse-threadx/iot-devkit` (Commit `4d8a667`, ThreadX, NetX Duo und WICED) braucht im Release-Bau 308 640 Byte Flash, davon 213 732 Byte Chip-Firmware, und 74 688 Byte RAM. Gemessen am 2026-12-15 mit `arm-none-eabi-gcc` 10.3.1, nur gebaut, nicht geflasht. Der eigene Treiber belegt ohne SDIO-Teil, TCP/IP und Chip-Firmware 5 016 Byte Flash (`bcm_drv.c` 4 064, `bcm_frame.c` 952) und 1 880 Byte RAM (`-Os`, Cortex-M4).

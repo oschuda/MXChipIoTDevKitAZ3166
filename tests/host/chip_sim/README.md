@@ -1,0 +1,77 @@
+# Simulierter Chip (Stufe 2 des eigenen WLAN-Treibers)
+
+Stand: 2026-12-15. Prüft den Treiberablauf `firmware/drivers/bcm43362/bcm_drv.c` auf dem Host: Chipstart, Firmware-Upload, Grundeinstellungen, Join, Fristen und Fehlerpfade.
+
+Kein Board, kein SDIO, kein Funk. Einordnung des Treibers: `../port_contract/README.md`, Abschnitt 10.
+
+## Aufbau
+
+```
+wifi_step ─► port_adapter ─► wlan_shim_t ─► bcm_drv.c ─► bcm_bus_t ─► chip_sim.c
+(Automat)     (Adapter)        (Shim)        (Treiber)     (Bus)       (simulierter Chip)
+```
+
+| Datei | Zweck |
+|---|---|
+| `chip_sim.c/.h` | simulierter BCM43362: Register, RAM, Kernsteuerung, Rahmen, Ereignisse, Access Point. Störungen einzeln einschaltbar |
+| `test_bcm_drv.c` | 19 Testgruppen (S01–S19) |
+| `../nuttx_ref/build_sim.sh` | lässt den unveränderten NuttX-Treiber gegen denselben Simulator laufen |
+
+- Der Simulator nutzt `bcm_frame.c` absichtlich nicht. Sonst könnten sich Fehler gegenseitig aufheben.
+- Er zählt Regelverstöße des Treibers, zum Beispiel: RAM beschrieben, während der Prozessorkern läuft; Transfer über die Fenstergrenze; gesendet ohne Guthaben; Join ohne vollständige Vorbereitung.
+- Firmware und NVRAM im Test sind Zufallsbytes in der echten Größe (213 732 Byte). Zugangsdaten sind synthetisch.
+
+## Ablauf des Treibers
+
+1. Strom aus und an, Karte suchen, Blockgrößen, Funktion 1, Grundtakt, Chipnummer.
+2. Prozessorkern anhalten, Firmware ab Adresse 0 schreiben, NVRAM ans RAM-Ende, Längenwort dahinter.
+3. Kern starten, Funktion 2 abwarten, schneller Takt, Interrupts.
+4. Neun Anfragen mit Grundeinstellungen (zehn mit Ländercode), danach „bereit“.
+5. Join: sieben Anfragen (WPA2-PSK, AES), dann zwei Ereignisse abwarten: Netz bestätigt und Schlüssel ausgehandelt.
+
+`bcm_drv_step()` kehrt immer sofort zurück. Gemessen: höchstens 7 Buszugriffe je Schritt (Grenze 14), ein Firmware-Stück ist höchstens 2048 Byte groß.
+
+## Tests
+
+| Test | Prüft |
+|---|---|
+| S01, S02 | Start ohne Störung; mit Rücklesen, Ländercode, eigener Interruptleitung |
+| S03 | acht Startfehler, je mit eigenem Fehlercode, Strom aus, Neustart beim nächsten Join |
+| S04 | fehlende oder zu große Firmware, gekipptes Bit im Upload |
+| S05 | Busfehler an jeder der 788 Stellen des Starts |
+| S06, S07 | Join in beiden Ereignisreihenfolgen; falsches Kennwort, kein Netz, ungültige Eingaben |
+| S08, S09 | Access Point schweigt; Trennen und neuer Join an 320 Zeitpunkten eines laufenden Joins |
+| S10, S11 | verlorene, verspätete und doppelte Antworten; Fehlerstatus je Anfrage |
+| S12 | Verbindungsverlust durch fünf Ereignisarten; Chip hängt |
+| S13–S15 | kein Interrupt; unlesbare Rahmen; Sendeguthaben, 600 Datenrahmen als Echo |
+| S16 | Busfehler an jeder der 59 Stellen des Joins |
+| S17 | Überlauf der Millisekundenzeit an 400 Stellen von Start und Join, Ausschalten, NULL |
+| S18 | ganze Kette ab `wifi_step`: verbinden, Abmeldung, 15-s-Frist, toter Chip |
+| S19 | 300 Zufallsfolgen von Störungen; danach muss die Kette von selbst wieder verbinden |
+
+## Ergebnis
+
+- `bcm_drv: 1531 bestanden, 0 fehlgeschlagen`, mit ASan/UBSan (`-O1`) und mit `-O2`.
+- NuttX am selben Simulator: startet und verbindet mit **0 Regelverstößen** (`sim_nuttx: 62 bestanden, 0 fehlgeschlagen`). Gleich bei beiden Treibern: alle 16 Anfragen, das gesamte Chip-RAM nach dem Upload und die verglichenen Register.
+- Gegenprobe mit 25 absichtlich eingebauten Fehlern in Kopien von `bcm_drv.c`: Im ersten Durchgang blieben zwei unentdeckt (verbunden ohne Netz-Bestätigung, Zeitüberlauf in einer Wartezeit). Dafür sind Tests ergänzt (S06, S17), seitdem werden alle 25 erkannt. Die Gegenprobe liegt nicht als Skript im Repo.
+- Größe (Cortex-M4, `-Os`): `bcm_drv.c` 4 064 Byte, `bcm_frame.c` 952 Byte, RAM 1 880 Byte je Treiberinstanz. Firmware des Chips nicht mitgezählt.
+
+Befund für die Anbindung: `wifi_step` ruft `init()` nach **jeder** Wartezeit auf. Die Shim-Funktion darf den Treiber nur beim ersten Aufruf initialisieren. Sonst kostet jeder Verbindungsabbruch einen neuen Firmware-Upload. Den Neustart nach einem Ausfall macht der Treiber selbst.
+
+## Gewollte Unterschiede zu NuttX
+
+| Punkt | NuttX | Eigener Treiber |
+|---|---|---|
+| Frist je Anfrage | 10 s | 3 s (Wiederholung bei beiden nach 1 s) |
+| Join gilt als erfolgreich | nach dem Schlüssel-Ereignis | erst mit Netz- **und** Schlüssel-Ereignis |
+| Verlorene Verbindung | Ereignis „Link“ nur mit Grund | auch ohne Grund, wenn das Link-Bit fehlt |
+| Busfehler im Upload | Fehler an den Kernregistern werden nicht ausgewertet | jeder Busfehler beendet den Start |
+| Ende von Firmware und NVRAM | liest bis zur Blockgrenze über das Feld hinaus | füllt mit Nullen auf |
+
+## Grenzen
+
+- Der Simulator enthält nur, was aus NuttX bekannt ist. Dass NuttX daran fehlerfrei läuft, zeigt Übereinstimmung mit NuttX, **nicht** mit dem echten Chip.
+- `enumerate()` steht für Kartensuche, 4-Bit-Umschaltung und Takt. Der echte Ablauf (CMD5, CMD3, CMD7; NuttX wartet nach dem Umschalten 500 ms) gehört zum SDIO-Teil in Stufe 3. Die simulierten 273 ms bis „bereit“ sind deshalb keine Vorhersage für das Board.
+- Verzögerungen und Ereigniswerte des Simulators sind gewählt, nicht gemessen.
+- Hängt der Chip, während nichts zu senden ist, bleibt die Verbindung scheinbar stehen (S12). Erst die nächste Anfrage fällt auf. Für MQTT müsste dessen Verbindungsprüfung das abdecken.
+- Nur WPA2-PSK mit AES. Keine Suche nach Netzen, kein Stromsparen, kein TCP/IP.

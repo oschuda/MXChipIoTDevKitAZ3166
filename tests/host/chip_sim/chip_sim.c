@@ -1,0 +1,657 @@
+/* chip_sim.c - siehe chip_sim.h */
+#include "chip_sim.h"
+#include <stdio.h>
+#include <string.h>
+
+#define FN1_MS   2u
+#define ALP_MS   3u
+#define HT_MS    4u
+#define RUN_MS   150u
+#define ANSWER_MS 1u
+
+static void bad(chip_sim_t *s, const char *what, uint32_t v)
+{
+    if (s->violations++ == 0u) {
+        (void)snprintf(s->what, sizeof s->what, "%s (0x%lx) bei Zugriff %lu", what,
+                       (unsigned long)v, (unsigned long)s->ops);
+    }
+}
+
+static uint32_t g32(const uint8_t *p)
+{
+    return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24;
+}
+static void p32(uint8_t *p, uint32_t v)
+{
+    p[0] = (uint8_t)v; p[1] = (uint8_t)(v >> 8); p[2] = (uint8_t)(v >> 16); p[3] = (uint8_t)(v >> 24);
+}
+static void b32(uint8_t *p, uint32_t v)
+{
+    p[3] = (uint8_t)v; p[2] = (uint8_t)(v >> 8); p[1] = (uint8_t)(v >> 16); p[0] = (uint8_t)(v >> 24);
+}
+
+void chip_sim_init(chip_sim_t *s) { memset(s, 0, sizeof *s); }
+
+/* --- Ausgangsrahmen --- */
+
+static uint8_t *q_new(chip_sim_t *s, uint32_t total, uint8_t channel, uint32_t delay)
+{
+    uint8_t *f;
+
+    if (s->q_n >= SIM_Q || total > SIM_FRAME) {
+        bad(s, "Simulator: Warteschlange voll", total);
+        return NULL;
+    }
+    f = s->q[s->q_n].f;
+    memset(f, 0, SIM_FRAME);
+    s->q[s->q_n].due = s->now + delay;
+    s->q[s->q_n].len = total;
+    s->q[s->q_n].seen = 0u;
+    s->q_n++;
+    f[0] = (uint8_t)total;
+    f[1] = (uint8_t)(total >> 8);
+    f[2] = (uint8_t)~f[0];
+    f[3] = (uint8_t)~f[1];
+    f[4] = s->out_seq++;
+    f[5] = channel;
+    f[7] = 12u;
+    f[9] = s->credit;
+    return f;
+}
+
+static void q_pop(chip_sim_t *s)
+{
+    if (s->q_n != 0u) {
+        s->q_n--;
+        memmove(&s->q[0], &s->q[1], s->q_n * sizeof s->q[0]);
+    }
+    s->q_pos = 0u;
+}
+
+void chip_sim_raw(chip_sim_t *s, const uint8_t *f, uint32_t len)
+{
+    uint8_t *q = q_new(s, len, 0u, 0u);
+
+    if (q != NULL) {
+        memcpy(q, f, len);
+    }
+}
+
+static void event_at(chip_sim_t *s, uint32_t type, uint32_t status, uint32_t reason, uint16_t flags, uint32_t delay)
+{
+    uint8_t *f;
+
+    if (((s->evmask[type >> 3] >> (type & 7u)) & 1u) == 0u) {
+        return;                                 /* nicht abonniert */
+    }
+    f = q_new(s, 12u + 4u + 72u, 1u, delay);
+    if (f == NULL) {
+        return;
+    }
+    f += 16;
+    f[12] = 0x88; f[13] = 0x6C;
+    f[20] = 0x10; f[21] = 0x18;
+    f[25] = 1;
+    f[26] = (uint8_t)(flags >> 8);
+    f[27] = (uint8_t)flags;
+    b32(f + 28, type);
+    b32(f + 32, status);
+    b32(f + 36, reason);
+}
+
+void chip_sim_event(chip_sim_t *s, uint32_t type, uint32_t status, uint32_t reason, uint16_t flags)
+{
+    event_at(s, type, status, reason, flags, 0u);
+}
+
+/* --- Zeit --- */
+
+void chip_sim_time(chip_sim_t *s, uint32_t now_ms)
+{
+    uint32_t i;
+
+    s->now = now_ms;
+    if (s->running && !s->announced && s->now - s->t_run >= RUN_MS) {
+        s->announced = 1;
+        s->intstatus |= 0x80u;                  /* Meldung der Firmware an den Host */
+        if (!s->no_credit) {
+            s->credit = s->credit_window != 0u ? s->credit_window : 4u;
+        }
+        (void)q_new(s, 12u, 0u, 0u);            /* erstes Sendeguthaben */
+    }
+    for (i = 0u; i < s->q_n; i++) {
+        if (!s->q[i].seen && (int32_t)(s->now - s->q[i].due) >= 0) {
+            s->q[i].seen = 1u;
+            s->intstatus |= 0x40u;
+        }
+    }
+}
+
+/* --- Firmware des Chips --- */
+
+static void boot_check(chip_sim_t *s)
+{
+    uint32_t size = (s->nvram_len + 63u) & ~63u;
+    uint32_t at = SIM_RAM - 4u - size;
+    uint32_t tok = size / 4u;
+    uint32_t i;
+
+    s->running = 0;
+    if (memcmp(s->ram, s->fw, s->fw_len) != 0 || memcmp(s->ram + at, s->nvram, s->nvram_len) != 0 ||
+        g32(s->ram + SIM_RAM - 4u) != ((~tok << 16) | tok)) {
+        return;                                 /* kaputtes Abbild: Kern laeuft, Firmware nicht */
+    }
+    for (i = s->nvram_len; i < size; i++) {
+        if (s->ram[at + i] != 0u) {
+            return;
+        }
+    }
+    s->running = 1;
+    s->announced = 0;
+    s->t_run = s->now;
+    s->boots++;
+}
+
+static void join(chip_sim_t *s, const uint8_t *p, uint32_t len)
+{
+    uint32_t n = g32(p);
+
+    if (len != 36u || n == 0u || n > 32u) {
+        bad(s, "SET_SSID mit falschem Aufbau", len);
+        return;
+    }
+    if (!s->radio || s->infra != 1u || s->wpa_auth != 0x80u || s->wsec != 4u || s->sup_wpa != 1u || s->pmk[0] == '\0') {
+        bad(s, "SET_SSID ohne vollstaendige Vorbereitung", n);
+    }
+    if (s->ap_silent) {
+        return;
+    }
+    if (s->ap_ssid == NULL || n != strlen(s->ap_ssid) || memcmp(p + 4, s->ap_ssid, n) != 0) {
+        event_at(s, 0u, 3u, 0u, 0u, 300u);      /* kein Netz gefunden */
+        return;
+    }
+    if (strcmp(s->pmk, s->ap_psk) != 0) {
+        event_at(s, 16u, 0u, 0u, 1u, 200u);
+        event_at(s, 0u, 0u, 0u, 0u, 201u);
+        event_at(s, 46u, 4u, 527u, 0u, 400u);   /* Handschlag gescheitert */
+        return;
+    }
+    s->assoc = 1;
+    if (s->psk_first) {
+        event_at(s, 46u, 6u, 0u, 0u, 200u);
+        event_at(s, 16u, 0u, 0u, 1u, 210u);
+        event_at(s, 0u, 0u, 0u, 0u, 220u);
+    } else {
+        event_at(s, 16u, 0u, 0u, 1u, 200u);
+        event_at(s, 0u, 0u, 0u, 0u, 201u);
+        event_at(s, 46u, 6u, 0u, 0u, 260u);
+    }
+}
+
+static void control(chip_sim_t *s, const uint8_t *c, uint32_t n)
+{
+    static const char ver[] = "simulierte Firmware 1.0\n";
+    const char    *name = NULL;
+    const uint8_t *p = c + 16;
+    uint32_t       cmd, len, flags, plen, status = 0u, delay = ANSWER_MS, i, copies;
+
+    if (n < 16u || g32(c + 4) != n - 16u) {
+        bad(s, "Steuerrahmen: Laenge passt nicht", n);
+        return;
+    }
+    cmd = g32(c);
+    len = plen = g32(c + 4);
+    flags = g32(c + 8);
+    if (g32(c + 12) != 0u || (flags & 0xFFFDu) != 0u) {
+        bad(s, "Steuerrahmen: Flags oder Status", flags);
+    }
+    if (cmd == 262u || cmd == 263u) {
+        const uint8_t *z = memchr(p, 0, plen);
+        if (z == NULL) {
+            bad(s, "Variable ohne Namensende", cmd);
+            return;
+        }
+        name = (const char *)p;
+        plen -= (uint32_t)(z - p) + 1u;
+        p = z + 1;
+    }
+    s->requests++;
+    if (s->trace_n < SIM_TRACE) {
+        s->trace[s->trace_n].cmd = cmd;
+        s->trace[s->trace_n].set = (uint8_t)((flags & 2u) != 0u);
+        (void)snprintf(s->trace[s->trace_n].name, sizeof s->trace[0].name, "%s", name != NULL ? name : "");
+        s->trace[s->trace_n].len = plen;
+        memset(s->trace[s->trace_n].data, 0, sizeof s->trace[0].data);
+        if ((flags & 2u) != 0u) {
+            memcpy(s->trace[s->trace_n].data, p, plen < 80u ? plen : 80u);
+        }
+        s->trace_n++;
+    }
+    if (s->hang || (s->drop_n != 0u && s->requests >= s->drop_at && s->requests - s->drop_at < s->drop_n)) {
+        return;
+    }
+    if (s->slow_at == s->requests) {
+        delay = s->slow_ms;
+    }
+    if ((s->bad_cmd != 0u && s->bad_cmd == cmd) || (s->bad_name != NULL && name != NULL && strcmp(s->bad_name, name) == 0)) {
+        status = s->bad_status;
+    } else if (name != NULL) {
+        if (strcmp(name, "event_msgs") == 0 && plen == 17u) {
+            memcpy(s->evmask, p, 17u);
+        } else if (strcmp(name, "bsscfg:sup_wpa") == 0 && plen == 8u) {
+            s->sup_wpa = g32(p + 4);
+        }
+    } else {
+        switch (cmd) {
+        case 2u:   s->radio = 1; break;
+        case 20u:  s->infra = g32(p); break;
+        case 134u: s->wsec = g32(p); break;
+        case 165u: s->wpa_auth = g32(p); break;
+        case 268u:
+            i = (uint32_t)p[0] | (uint32_t)p[1] << 8;
+            if (plen != 68u || i < 8u || i > 64u || p[2] != 1u || p[3] != 0u) {
+                bad(s, "Kennwort mit falschem Aufbau", plen);
+            } else {
+                memset(s->pmk, 0, sizeof s->pmk);
+                memcpy(s->pmk, p + 4, i);
+            }
+            break;
+        case 52u:
+            if (s->assoc) {
+                s->assoc = 0;
+                event_at(s, 16u, 0u, 2u, 0u, 5u);
+            } else if (s->disassoc_error) {
+                status = 0xFFFFFFEFu;
+            }
+            s->pmk[0] = '\0';
+            break;
+        default: break;
+        }
+    }
+    copies = s->dup_answers ? 2u : 1u;
+    for (i = 0u; i < copies; i++) {
+        uint8_t *f = q_new(s, 12u + 16u + len, 0u, delay);
+        if (f == NULL) {
+            return;
+        }
+        memcpy(f + 12, c, 16u + len);
+        p32(f + 12 + 8, (flags & 0xFFFF0000u) | (status != 0u ? 1u : 0u));
+        p32(f + 12 + 12, status);
+        if (cmd == 262u && strcmp(name, "ver") == 0) {
+            memset(f + 28, 0, len);
+            memcpy(f + 28, ver, len < sizeof ver ? len : sizeof ver);
+        }
+    }
+    if (cmd == 26u && status == 0u) {
+        join(s, p, plen);
+    }
+}
+
+static int frame_in(chip_sim_t *s, const uint8_t *f, uint32_t len)
+{
+    uint32_t n, off;
+
+    if (len < 12u) {
+        bad(s, "Rahmen kuerzer als sein Kopf", len);
+        return 0;
+    }
+    n = (uint32_t)f[0] | (uint32_t)f[1] << 8;
+    off = f[7];
+    if (((n ^ ((uint32_t)f[2] | (uint32_t)f[3] << 8)) != 0xFFFFu) || n < 12u || n > len || off < 12u || off > n) {
+        bad(s, "Rahmenkopf ungueltig", n);
+        return 0;
+    }
+    if (f[4] != s->rx_seq) {
+        bad(s, "Sendenummer falsch", f[4]);
+    }
+    if (f[4] == s->credit) {
+        bad(s, "gesendet ohne Guthaben", f[4]);
+    }
+    s->rx_seq = (uint8_t)(f[4] + 1u);
+    if (!s->no_credit) {
+        s->credit = (uint8_t)(s->rx_seq + (s->credit_window != 0u ? s->credit_window : 4u));
+    }
+    if (f[5] == 0u) {
+        control(s, f + off, n - off);
+    } else if (f[5] == 2u && n >= off + 4u && f[off] == 0x20u && f[off + 3] == 0u) {
+        uint8_t *e;
+        s->data_frames++;
+        if (!s->hang) {
+            e = q_new(s, 12u + n - off, 2u, 0u);        /* Echo */
+            if (e != NULL) {
+                memcpy(e + 12, f + off, n - off);
+            }
+        }
+    } else {
+        bad(s, "unbekannter Kanal oder BDC-Kopf", f[5]);
+    }
+    return 0;
+}
+
+/* --- Bus --- */
+
+int chip_sim_power(void *ctx, int on)
+{
+    chip_sim_t *s = ctx;
+
+    if (on && !s->powered) {
+        s->t_power = s->now;
+        s->present = 0;
+        memset(s->f0, 0, sizeof s->f0);
+        memset(s->blk, 0, sizeof s->blk);
+        memset(s->win, 0, sizeof s->win);
+        memset(s->ram, 0xEE, sizeof s->ram);
+        memset(s->evmask, 0, sizeof s->evmask);
+        s->clk = 0u;
+        s->alp_seen = s->fn2_seen = 0;
+        s->ram_writes = 0u;
+        s->ioctl[0] = 1u;                       /* Kern laeuft aus dem ROM */
+        s->reset[0] = s->arm_in_reset ? 1u : 0u;
+        s->ioctl[1] = 1u;
+        s->reset[1] = 0u;
+        s->running = s->announced = 0;
+        s->intstatus = s->hostmask = 0u;
+        s->funcmask = 0u;
+        s->rx_seq = s->credit = s->out_seq = 0u;
+        s->q_n = s->q_pos = 0u;
+        s->radio = s->assoc = 0;
+        s->infra = s->wpa_auth = s->wsec = s->sup_wpa = 0u;
+        memset(s->pmk, 0, sizeof s->pmk);
+    }
+    s->powered = on;
+    return 0;
+}
+
+int chip_sim_enumerate(void *ctx)
+{
+    chip_sim_t *s = ctx;
+
+    if (!s->powered || s->now - s->t_power < 10u) {
+        bad(s, "Kartensuche zu frueh nach dem Einschalten", s->now - s->t_power);
+        return -1;
+    }
+    if (s->no_card) {
+        return -1;
+    }
+    if (s->card_silent || s->now - s->t_power < 15u) {
+        return 1;
+    }
+    s->present = 1;
+    return 0;
+}
+
+static int access_ok(chip_sim_t *s, uint32_t len)
+{
+    s->ops++;
+    if (s->bus_fail_n != 0u && s->ops >= s->bus_fail_at && s->ops - s->bus_fail_at < s->bus_fail_n) {
+        return 0;
+    }
+    if (!s->powered || !s->present) {
+        bad(s, "Zugriff ohne Karte", len);
+        return 0;
+    }
+    if (len == 0u || (len >= 64u ? (len & 63u) != 0u || len > 511u * 64u : (len & (len - 1u)) != 0u)) {
+        bad(s, "ungueltige Transferlaenge", len);
+        return 0;
+    }
+    return 1;
+}
+
+static int fn1_ready(const chip_sim_t *s)
+{
+    return (s->f0[2] & 2u) != 0u && !s->no_fn1 && s->now - s->t_fn1 >= FN1_MS;
+}
+static int fn2_ready(const chip_sim_t *s)
+{
+    return (s->f0[2] & 4u) != 0u && s->running && s->announced && !s->no_fn2;
+}
+static uint8_t clock_now(const chip_sim_t *s)
+{
+    uint8_t v = s->clk;
+
+    if (!s->no_alp && (s->clk & 0x1Bu) != 0u && s->now - s->t_clk >= ALP_MS) {
+        v |= 0x40u;
+    }
+    if (!s->no_ht && s->running && (s->clk & 0x12u) != 0u && s->now - s->t_clk >= HT_MS) {
+        v |= 0x80u;
+    }
+    return v;
+}
+
+static uint32_t *core_reg(chip_sim_t *s, uint32_t a, int *core, int *is_reset)
+{
+    *core = (a & 0xFFFFF000u) == 0x18103000u ? 0 : ((a & 0xFFFFF000u) == 0x18104000u ? 1 : -1);
+    if (*core < 0 || ((a & 0xFFFu) != 0x408u && (a & 0xFFFu) != 0x800u)) {
+        return NULL;
+    }
+    *is_reset = (a & 0xFFFu) == 0x800u;
+    return *is_reset ? &s->reset[*core] : &s->ioctl[*core];
+}
+
+static int backplane(chip_sim_t *s, int write, uint32_t addr, uint8_t *rd, const uint8_t *wr, uint32_t len)
+{
+    uint32_t a = (uint32_t)s->win[0] << 8 | (uint32_t)s->win[1] << 16 | (uint32_t)s->win[2] << 24 | (addr & 0x7FFFu);
+    uint32_t v = 0u;
+    uint32_t *r;
+    int      core, is_reset;
+
+    if (!s->alp_seen) {
+        bad(s, "innerer Bus ohne Takt", a);
+    }
+    if ((addr & 0x7FFFu) + len > 0x8000u) {
+        bad(s, "Transfer ueber die Fenstergrenze", a);
+        return -1;
+    }
+    if (a < SIM_RAM) {
+        if (a + len > SIM_RAM) {
+            bad(s, "Transfer hinter dem RAM-Ende", a);
+            return -1;
+        }
+        if (s->reset[1] != 0u || (s->ioctl[1] & 1u) == 0u) {
+            bad(s, "RAM-Kern nicht bereit", a);
+        }
+        if (write) {
+            if (s->reset[0] == 0u) {
+                bad(s, "RAM beschrieben, waehrend der Kern laeuft", a);
+            }
+            memcpy(s->ram + a, wr, len);
+            if (++s->ram_writes == (uint32_t)s->corrupt_ram_write) {
+                s->ram[a] ^= 0x10u;
+            }
+        } else {
+            memcpy(rd, s->ram + a, len);
+        }
+        return 0;
+    }
+    if (a == 0x18002034u && len == 1u && write) {
+        s->funcmask = wr[0];
+        return 0;
+    }
+    if (len != 4u || (addr & 0x8000u) == 0u || (a & 3u) != 0u) {
+        bad(s, "Register nicht als 32-Bit-Wort angesprochen", a);
+        return -1;
+    }
+    if (write) {
+        v = g32(wr);
+    }
+    r = core_reg(s, a, &core, &is_reset);
+    if (r != NULL) {
+        if (write) {
+            uint32_t old = s->reset[0];
+            *r = v;
+            if (core == 0 && s->arm_dead) {
+                s->reset[0] |= is_reset ? 1u : 0u;
+            }
+            if (core == 0 && is_reset && old == 1u && s->reset[0] == 0u) {
+                boot_check(s);
+            } else if (core == 0 && s->reset[0] != 0u) {
+                s->running = 0;
+            }
+        }
+        v = *r;
+    } else {
+        switch (a) {
+        case 0x18000000u: v = s->wrong_chip ? 0x00014330u : 0x0001A962u; break;
+        case 0x18000508u: v = 0u; break;        /* NuttX fragt hier nach einer Stromsparfunktion */
+        case 0x18002020u:
+            if (write) {
+                s->intstatus &= ~v;
+            }
+            v = s->intstatus;
+            break;
+        case 0x18002024u:
+            if (write) {
+                s->hostmask = v;
+            }
+            v = s->hostmask;
+            break;
+        case 0x18002040u:
+            if (write && v == 2u) {
+                s->mail_acks++;
+            }
+            break;
+        case 0x1800204Cu: v = 0x00040008u; break;
+        default: bad(s, "unbekanntes Register", a); break;
+        }
+    }
+    if (!write) {
+        p32(rd, v);
+    }
+    return 0;
+}
+
+static int fn1_gate(chip_sim_t *s, uint32_t addr)
+{
+    if (!fn1_ready(s)) {
+        bad(s, "Funktion 1 benutzt, bevor sie bereit ist", addr);
+        return 0;
+    }
+    return 1;
+}
+static int fn2_gate(chip_sim_t *s, uint32_t addr)
+{
+    if (s->no_fn2 && s->fn2_seen) {
+        return 0;                               /* im Betrieb ausgefallen: kein Fehler des Treibers */
+    }
+    if (!fn2_ready(s) || (clock_now(s) & 0x80u) == 0u || addr != 0u) {
+        bad(s, "Funktion 2 nicht bereit oder ohne schnellen Takt", addr);
+        return 0;
+    }
+    return 1;
+}
+
+int chip_sim_write(void *ctx, uint8_t fn, uint32_t addr, const uint8_t *buf, uint32_t len)
+{
+    chip_sim_t *s = ctx;
+
+    if (!access_ok(s, len)) {
+        return -1;
+    }
+    if (fn == 0u) {
+        if (len != 1u || addr > 0x2FFu) {
+            bad(s, "Funktion 0: nur einzelne Register", addr);
+            return -1;
+        }
+        if (addr == 2u && (buf[0] & 2u) != 0u && (s->f0[2] & 2u) == 0u) {
+            s->t_fn1 = s->now;
+        }
+        if ((addr & 0xFFu) == 0x10u || (addr & 0xFFu) == 0x11u) {
+            uint32_t k = addr >> 8;
+            s->blk[k] = (addr & 1u) != 0u ? (uint16_t)((s->blk[k] & 0xFFu) | (uint16_t)(buf[0] << 8))
+                                          : (uint16_t)((s->blk[k] & 0xFF00u) | buf[0]);
+        } else if (addr < 256u) {
+            s->f0[addr] = buf[0];
+        }
+        if (addr == 6u && s->q_pos != 0u) {
+            q_pop(s);                           /* angefangener Rahmen ist verloren */
+        }
+        return 0;
+    }
+    if (len >= 64u && s->blk[fn] != 64u) {
+        bad(s, "Blocktransfer ohne eingestellte Blockgroesse", fn);
+    }
+    if (fn == 2u) {
+        return fn2_gate(s, addr) ? frame_in(s, buf, len) : -1;
+    }
+    if (!fn1_gate(s, addr)) {
+        return -1;
+    }
+    if (addr >= 0x10000u) {
+        if (len != 1u) {
+            bad(s, "Funktion 1: Register einzeln schreiben", addr);
+            return -1;
+        }
+        switch (addr) {
+        case 0x1000Au: case 0x1000Bu: case 0x1000Cu: s->win[addr - 0x1000Au] = buf[0]; break;
+        case 0x1000Eu: s->clk = buf[0] & 0x3Fu; s->t_clk = s->now; break;
+        case 0x10008u: case 0x1000Du: case 0x1000Fu: break;
+        default: bad(s, "unbekanntes Register", addr); break;
+        }
+        return 0;
+    }
+    return backplane(s, 1, addr, NULL, buf, len);
+}
+
+int chip_sim_read(void *ctx, uint8_t fn, uint32_t addr, uint8_t *buf, uint32_t len)
+{
+    chip_sim_t *s = ctx;
+
+    if (!access_ok(s, len)) {
+        return -1;
+    }
+    if (fn == 0u) {
+        if (len != 1u || addr > 0xFFu) {
+            bad(s, "Funktion 0: nur einzelne Register", addr);
+            return -1;
+        }
+        if (addr == 3u && fn2_ready(s)) {
+            s->fn2_seen = 1;
+        }
+        buf[0] = addr == 3u ? (uint8_t)((fn1_ready(s) ? 2u : 0u) | (fn2_ready(s) ? 4u : 0u)) : s->f0[addr];
+        return 0;
+    }
+    if (fn == 2u) {
+        uint32_t left;
+
+        if (!fn2_gate(s, addr)) {
+            return -1;
+        }
+        memset(buf, 0, len);
+        if (s->hang || s->q_n == 0u || (int32_t)(s->now - s->q[0].due) < 0) {
+            return 0;
+        }
+        if (s->q_pos == 0u && len != 4u) {
+            bad(s, "Rahmen ohne Laengenabfrage gelesen", len);
+        }
+        left = s->q[0].len - s->q_pos;
+        memset(buf, 0xA5, len);                 /* hinter dem Rahmen steht Unbekanntes */
+        memcpy(buf, s->q[0].f + s->q_pos, len < left ? len : left);
+        if (s->q_pos == 0u && s->q[0].len >= 12u) {
+            s->q_pos = 4u;
+            return 0;
+        }
+        if (len < left) {
+            bad(s, "Rahmen nur teilweise gelesen", len);
+        }
+        q_pop(s);
+        return 0;
+    }
+    if (!fn1_gate(s, addr)) {
+        return -1;
+    }
+    if (addr >= 0x10000u) {
+        buf[0] = addr == 0x1000Eu ? clock_now(s) : 0u;
+        if (addr == 0x1000Eu && (buf[0] & 0x40u) != 0u) {
+            s->alp_seen = 1;
+        }
+        return 0;
+    }
+    return backplane(s, 0, addr, buf, NULL, len);
+}
+
+int chip_sim_irq(void *ctx)
+{
+    chip_sim_t *s = ctx;
+
+    return !s->irq_dead && !s->hang && (s->intstatus & s->hostmask) != 0u && (s->f0[4] & 1u) != 0u;
+}
