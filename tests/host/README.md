@@ -16,7 +16,7 @@ Host-Tests für die Phase-2-Anwendungslogik (`firmware/app/phase2/app_logic.h/.c
 | `test_app_logic.c` | 24 Testfunktionen (T01–T23, mit T06b), 116 Prüfungen. T23: Bus-Stopp nach ABBRUCH erst nach der einmaligen Anzeige. Zeitraster, reservierter LPS22HB-Slot, Timeout, Fehlerzähler, Abbruch nach drei Fehlern in Folge, Formatierung, Messumrechnung, Plausibilität, Setup-Bits, Stuck-Erkennung. Ab T16: Rahmenintegration über `app_step()`, Fütterung in jedem Schleifendurchlauf (T17), Abbruchverhalten ohne Neustart (T18), Abbruch-UART-Zeile alle 10 s (T19), erster Abbruchcode bleibt (T20), Abbruchzeilen (T21), Platzmangel beim Formatieren (T22) |
 | `test_wifi_step.c` | 14 Testfunktionen (T01–T14), 91 Prüfungen. WLAN-Zustandsautomat (`firmware/app/phase2/wifi_step.c`) gegen einen Fake-Port: Zustandsfolge, Backoff mit Verdopplung und Deckel, Timeout, Verbindungsverlust, Abschalten, Zeitüberlauf, Eingabeprüfung der Zugangsdaten, ein Port-Aufruf je Schritt. Kein WLAN-Treiber, kein Funknachweis |
 | `test_mqtt_step.c` | 16 Testfunktionen (T01–T16), 90 Prüfungen. MQTT-Zustandsautomat (`firmware/app/phase2/mqtt_step.c`) gegen einen Fake-Port: Broker-Prüfung, Nachrichtenplatz (neueste gewinnt), Wartezeit mit Verdopplung und Deckel, Verbindungs-Timeout, Prüfabstand, Netzverlust, Zeitüberlauf, zufällige Folge mit höchstens einem Port-Aufruf je Schritt. Kein MQTT-Client, kein Broker |
-| `test_net_step.c` | 10 Testfunktionen (T01–T10), 37 Prüfungen. Verbindungsschicht (`firmware/app/phase2/net_step.c`) mit beiden Automaten gegen zwei Fake-Ports: 100-ms-Raster, abwechselnd WLAN und MQTT, höchstens ein Port-Aufruf je Tick, MQTT wartet auf WLAN, Abschalten, Zufallsfolge. Kein WLAN-Treiber, kein Broker |
+| `test_net_step.c` | 11 Testfunktionen (T01–T11), 51 Prüfungen. Verbindungsschicht (`firmware/app/phase2/net_step.c`) mit beiden Automaten gegen zwei Fake-Ports: 100-ms-Raster, abwechselnd WLAN und MQTT, höchstens ein Port-Aufruf je Tick, MQTT wartet auf WLAN, Abschalten, Zufallsfolge. Kein WLAN-Treiber, kein Broker |
 | `build.sh` | baut und startet alle Tests zweimal: mit ASan/UBSan (`-O1`) und ohne Sanitizer (`-O2`) |
 
 Die getestete Logik liegt in `firmware/app/phase2/`:
@@ -35,7 +35,7 @@ Die getestete Logik liegt in `firmware/app/phase2/`:
 sh tests/host/build.sh
 ```
 
-Erwartete Ausgabe jedes Laufs: `ERGEBNIS: 116 bestanden, 0 fehlgeschlagen` (app_logic) und `ERGEBNIS: 91 bestanden, 0 fehlgeschlagen` (WLAN-Automat), `ERGEBNIS: 90 bestanden, 0 fehlgeschlagen` (MQTT-Automat) und `ERGEBNIS: 37 bestanden, 0 fehlgeschlagen` (Verbindungsschicht). Das Skript endet mit Rückgabe 0 nur, wenn alle Läufe fehlerfrei sind.
+Erwartete Ausgabe jedes Laufs: `ERGEBNIS: 116 bestanden, 0 fehlgeschlagen` (app_logic) und `ERGEBNIS: 91 bestanden, 0 fehlgeschlagen` (WLAN-Automat), `ERGEBNIS: 90 bestanden, 0 fehlgeschlagen` (MQTT-Automat) und `ERGEBNIS: 51 bestanden, 0 fehlgeschlagen` (Verbindungsschicht). Das Skript endet mit Rückgabe 0 nur, wenn alle Läufe fehlerfrei sind.
 
 Das Skript legt nur ein temporäres Verzeichnis an und löscht es beim Beenden.
 

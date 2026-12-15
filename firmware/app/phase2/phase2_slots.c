@@ -194,11 +194,32 @@ static int run_render(void *ctx)
             (void)put_str(l2, sizeof l2, 0u, "MAG mG --- (LIS2MDL)");
         }
 
+#if EDGE_NET_ENABLE
+        /* Netzstatus in Zeile 3: "H0A0M0 W:V M:V #12345" = 21 Zeichen. Ohne Funk-Port: W:A M:A (aus). */
+        {
+            char wc[2];
+            char mc[2];
+            wc[0] = net_wifi_code(net_wifi_state(&p->net));
+            wc[1] = '\0';
+            mc[0] = net_mqtt_code(net_mqtt_state(&p->net));
+            mc[1] = '\0';
+            pos = put_str(l3, sizeof l3, 0u, p->hts_ok ? "H0" : "HE");
+            pos = put_str(l3, sizeof l3, pos, p->lsm_ok ? "A0" : "AE");
+            pos = put_str(l3, sizeof l3, pos, p->lis_ok ? "M0" : "ME");
+            pos = put_str(l3, sizeof l3, pos, " W:");
+            pos = put_str(l3, sizeof l3, pos, wc);
+            pos = put_str(l3, sizeof l3, pos, " M:");
+            pos = put_str(l3, sizeof l3, pos, mc);
+            pos = put_str(l3, sizeof l3, pos, " #");
+            (void)put_int(l3, sizeof l3, pos, (int32_t)(p->app.frames % 100000u));
+        }
+#else
         pos = put_str(l3, sizeof l3, 0u, p->hts_ok ? "H0" : "HE");
         pos = put_str(l3, sizeof l3, pos, p->lsm_ok ? " A0" : " AE");
         pos = put_str(l3, sizeof l3, pos, p->lis_ok ? " M0" : " ME");
         pos = put_str(l3, sizeof l3, pos, " #");
         (void)put_int(l3, sizeof l3, pos, (int32_t)(p->app.frames % 100000u));
+#endif
     }
 
     draw_lines(l0, l1, l2, l3);
@@ -245,4 +266,7 @@ void phase2_start(phase2_t *p, const app_clock_t *clk)
     p->lis_ok = 0;
     p->temp_tenth_c = 0;
     p->hum_tenth_pct = 0u;
+#if EDGE_NET_ENABLE
+    net_init(&p->net);
+#endif
 }

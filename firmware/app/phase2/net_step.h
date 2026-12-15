@@ -50,4 +50,10 @@ void net_tick(net_t *n, uint32_t now_ms, const wifi_port_t *wp, const mqtt_port_
 wifi_state_t net_wifi_state(const net_t *n);
 mqtt_state_t net_mqtt_state(const net_t *n);
 
+/* Ein Anzeigezeichen je Zustand fuer die OLED-Zeile (2.57 D):
+ * WLAN: A aus, K kein Kennwort, P kein Port, S suche, V verbunden, B Backoff.
+ * MQTT: A aus, P kein Port, W wartet auf Netz, S verbindet, V verbunden, B Backoff. */
+char net_wifi_code(wifi_state_t s);
+char net_mqtt_code(mqtt_state_t s);
+
 #endif /* NET_STEP_H */

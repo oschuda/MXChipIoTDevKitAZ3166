@@ -90,3 +90,31 @@ mqtt_state_t net_mqtt_state(const net_t *n)
 {
     return (n == NULL) ? MQTT_ST_OFF : mqtt_state(&n->mqtt);
 }
+
+char net_wifi_code(wifi_state_t s)
+{
+    switch (s) {
+    case WIFI_ST_NO_CRED:  return 'K';
+    case WIFI_ST_NO_PORT:  return 'P';
+    case WIFI_ST_INIT:
+    case WIFI_ST_START:
+    case WIFI_ST_JOINING:  return 'S';
+    case WIFI_ST_CONNECTED: return 'V';
+    case WIFI_ST_BACKOFF:  return 'B';
+    case WIFI_ST_DISABLED:
+    default:               return 'A';
+    }
+}
+
+char net_mqtt_code(mqtt_state_t s)
+{
+    switch (s) {
+    case MQTT_ST_NO_PORT:   return 'P';
+    case MQTT_ST_WAIT_NET:  return 'W';
+    case MQTT_ST_CONNECTING: return 'S';
+    case MQTT_ST_CONNECTED: return 'V';
+    case MQTT_ST_BACKOFF:   return 'B';
+    case MQTT_ST_OFF:
+    default:                return 'A';
+    }
+}

@@ -11,6 +11,13 @@
 #include "app_logic.h"
 #include "lis2mdl_reg.h"
 
+#ifndef EDGE_NET_ENABLE
+#define EDGE_NET_ENABLE 0
+#endif
+#if EDGE_NET_ENABLE
+#include "net_step.h"
+#endif
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -20,6 +27,9 @@ typedef struct {
     stmdev_ctx_t lis_ctx;         /* LIS2MDL-Treiberkontext */
     app_stuck_t  stuck;           /* Abbruchkriterium 7 */
     uint32_t     plaus_run;       /* Abbruchkriterium 6: Folge unplausibler Rahmen */
+#if EDGE_NET_ENABLE
+    net_t        net;             /* Verbindungsschicht (2.57), nur bei EDGE_NET_ENABLE=ON */
+#endif
 
     /* Messwerte des laufenden Rahmens */
     int          hts_ok;

@@ -23,6 +23,12 @@ option(EDGE_WLAN_ENABLE "WLAN (D7) einbinden. Nicht freigegeben, Standard OFF" O
 if(EDGE_WLAN_ENABLE)
     message(FATAL_ERROR "EDGE_WLAN_ENABLE=ON: kein WLAN-Port freigegeben (ADR-08 Regel 5, D7). Nur wifi_step.c existiert.")
 endif()
+# Verbindungsschicht (net_step: WLAN- und MQTT-Automat, ohne Funk-Port), Standard OFF.
+# Ohne freigegebenen Port bleiben die Ports NULL: kein Funkbetrieb, nur Zustand und Anzeige.
+option(EDGE_NET_ENABLE "Verbindungsschicht (net_step) in phase2.elf einbinden, ohne Funk-Port. Standard OFF" OFF)
+if(EDGE_NET_ENABLE AND NOT EDGE_PHASE2)
+    message(FATAL_ERROR "EDGE_NET_ENABLE=ON braucht EDGE_PHASE2=ON")
+endif()
 set(EDGE_IWDG_TEST_HANG_MS 0 CACHE STRING "Nur Test: ab dieser Zeit (ms) nicht mehr fuettern, 0 = aus")
 if(EDGE_IWDG_TEST_HANG_MS GREATER 0 AND NOT EDGE_IWDG_ENABLE)
     message(FATAL_ERROR "EDGE_IWDG_TEST_HANG_MS braucht EDGE_IWDG_ENABLE=ON")

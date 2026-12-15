@@ -42,7 +42,17 @@ target_include_directories(phase2.elf PRIVATE
 
 target_compile_definitions(phase2.elf PRIVATE
     EDGE_IWDG_ENABLE=$<BOOL:${EDGE_IWDG_ENABLE}>
+    EDGE_NET_ENABLE=$<BOOL:${EDGE_NET_ENABLE}>
 )
+
+# Verbindungsschicht nur bei EDGE_NET_ENABLE=ON. Kein Funk-Port, keine Hersteller-Dateien.
+if(EDGE_NET_ENABLE)
+    target_sources(phase2.elf PRIVATE
+        ${PHASE2_DIR}/wifi_step.c
+        ${PHASE2_DIR}/mqtt_step.c
+        ${PHASE2_DIR}/net_step.c
+    )
+endif()
 
 target_link_options(phase2.elf PRIVATE
     -T${PLATFORM_DIR}/linker/STM32F412RGHx_FLASH.ld

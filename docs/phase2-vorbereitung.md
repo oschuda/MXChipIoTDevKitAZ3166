@@ -3161,3 +3161,107 @@ Nicht gemessen: Objektgröße und RAM-Bedarf. Die Quellen sind nicht im Phase-2-
 - `<dienst-A>` (PID `<PID-A>`) und `<dienst-B>` (PID `<PID-B>`) nicht angefasst.
 - Release-Abbild `736c657a…`, Restore-Abbild `495b6cf9…` und Board-Abbild `5b1c0705…` unverändert.
 - `LPS22HB`, `NAU88C10`, `STSAFE-A100` unberührt. `E-065` bis Projektende zurückgestellt. Kennwort-Rotation bis nach Projektende vorgemerkt.
+
+### 2.59 Anbindung an Home Assistant per MQTT Discovery (Entwurf, Stand 2026-12-15)
+
+**Status: Entwurf. Nichts implementiert, nichts geflasht, kein Port eingebunden. `D7` bleibt gesperrt.** Die Festlegungen unten betreffen den Automaten `mqtt_step()` (2.56), die Verbindungsschicht `net_step()` (2.57) und die Anzeige. Sie erfordern drei Änderungen am bestehenden Code, die in D aufgeführt sind.
+
+**A. Getrennte Struktur: Discovery-Config und State**
+
+1. **Discovery-Config** (retained, einmal je Verbindungsaufbau gesendet):
+   - Topic: `homeassistant/sensor/<node>/<entity>/config`, zum Beispiel `homeassistant/sensor/edge1/hts_temp/config` (42 Zeichen, unter dem Limit von `MQTT_TOPIC_MAX` 64).
+   - Pflichtfelder: `name`, `uniq_id`, `stat_t` (State-Topic), `val_tpl`, `unit_of_meas`, `dev_cla`, `stat_cla`, `avty_t`, `dev`.
+   - Gemessene Länge einer kompakten Config (Feld `dev` mit `ids` als Zeichenkette, `unit_of_meas` ohne Gradzeichen): **232 Byte**. Die Standardform mit `dev.name`, `dev.mdl` und `dev.mf` kommt auf **282 Byte**.
+2. **State** (nicht retained, je Messrahmen):
+   - Topic: `edge/<node>/state`.
+   - Payload: `{"t":23.4,"h":45.6}`, gemessen **19 Byte**. Weit unter 128 Byte.
+   - Die Werte sind Messwerte und Status, sonst nichts (2.57 A.5).
+3. **Availability** (retained):
+   - Topic: `edge/<node>/availability`, Payload `online` nach dem Verbinden, `offline` als Last Will.
+
+**B. Retain, Last Will und Zustandsübergänge**
+
+1. `unique_id` ist `<node>_<entity>`, zum Beispiel `edge1_hts_temp`. Die Entität bleibt in Home Assistant auch nach Neustarts eindeutig.
+2. `device_class` und `state_class`: Temperatur (`temperature`, `°C`, `measurement`) und Luftfeuchte (`humidity`, `%`, `measurement`). Beschleunigung und Magnetfeld haben keine passende Standard-`device_class` und sind in der ersten Stufe nicht Teil der Discovery.
+3. `stat_t`/`avty_t` verweisen auf die Topics aus A. Bei Verbindungsverlust markiert der Last Will das Gerät als `offline`, Home Assistant zeigt die Entitäten dann als nicht verfügbar.
+4. **Discovery bei jedem Verbindungsaufbau erneut senden.** Retained-Nachrichten können im Broker verloren gehen. Die Wiederholung ist idempotent und kostet nur wenige Sekunden Sendezeit.
+5. **Reihenfolge nach `CONNECTED`:** Availability `online`, dann die Discovery-Configs, dann der erste State. Jede Nachricht geht über einen eigenen Schritt von `mqtt_step()`.
+
+**C. Watchdog und Takt**
+
+1. `net_tick()` führt je Tick höchstens einen Schritt aus. Ticks sind 100 ms auseinander, WLAN und MQTT wechseln sich ab. Eine MQTT-Aktion je 200 ms ist damit die höchstmögliche Rate.
+2. Eine Discovery-Serie aus drei Configs und einer Availability braucht etwa 0,8 s. Das ist kürzer als das 2 000-ms-Watchdog-Fenster und hat dort keinen Einfluss.
+3. Jeder Port-Aufruf bleibt ein einzelner Aufruf. Die Dauer ist für `publish` nicht gemessen (2.55 B, G5). Die Vorgabe von 50 ms je Aufruf gilt auch hier.
+
+**D. Drei Änderungen am bestehenden Code (nicht umgesetzt)**
+
+1. **Nachrichtenpuffer:** `MQTT_PAYLOAD_MAX` von 128 auf mindestens 256 Byte. Die kompakte Config mit 232 Byte passt dann mit Reserve. Mehrbedarf: 128 Byte RAM je Eintrag. Der Test T03 in `test_mqtt_step.c` prüft die Grenze heute mit 128 und wird entsprechend angepasst.
+2. **Warteschlange für Discovery und Availability:** Der einzelne Nachrichtenplatz verwirft jede Nachricht, die durch die nächste ersetzt wird (neueste gewinnt). Discovery-Configs dürfen nicht verloren gehen. Daher eine kleine FIFO mit vier Einträgen für Konfigurations- und Availability-Nachrichten, die nie verwirft. Der Platz für den State bleibt wie bisher "neueste gewinnt". Speicherbedarf bei 256 Byte je Eintrag: rund 1 KB RAM. Das ist im Budget (2.57 E.3) zu prüfen.
+3. **Retain-Flag und Last Will in der Port-Schnittstelle:** `publish()` bekommt ein `retain`-Argument. `connect_start()` bekommt Will-Topic und Will-Payload (`offline`, retained). Die Änderung betrifft `mqtt_step.h`, die Fake-Ports in den Tests und später den Port außerhalb des Repos.
+
+**E. Festlegungen des Nutzers, die noch fehlen**
+
+1. **Node-Kennung:** Sie wird über den Eingabeweg (2.57 A.1) gesetzt. Sie stammt nicht aus Hostname oder MAC-Adresse, damit keine Gerätekennung im Topic steht, die auf den Standort schließt. Der Standardwert ist ein neutraler Platzhalter wie `edge1`.
+2. **Broker, TLS und Benutzer:** Bis zur Festlegung läuft alles ohne TLS. Das ist nicht freigegeben und braucht eine eigene Entscheidung, bevor eine Verbindung über das Netz besteht.
+3. **Anzeige der Beschleunigung und des Magnetfelds in Home Assistant:** Standardmäßig aus, weil keine passende `device_class` existiert.
+
+**F. Schutzregeln (eingehalten)**
+
+- Keine Zugangsdaten aus `WLAN-PALIS.pdf`, keine Broker-Adresse, keine internen IPs, Hostnamen, Benutzernamen oder Dienstnamen und PIDs in diesem Abschnitt. Die Beispiele verwenden `edge1` und `edge/`.
+- Kein Flash, kein Restore, kein ST-LINK- oder SWD-Zugriff. Das Board bleibt bei `5b1c0705…`.
+- `<dienst-A>` (PID `<PID-A>`) und `<dienst-B>` (PID `<PID-B>`) nicht angefasst.
+- Release-Abbild `736c657a…` und Restore-Abbild `495b6cf9…` unverändert.
+- `LPS22HB`, `NAU88C10`, `STSAFE-A100` unberührt. Der Druck des `LPS22HB` ist bewusst nicht Teil der Discovery. `E-065` bis Projektende zurückgestellt. Kennwort-Rotation bis nach Projektende vorgemerkt.
+
+### 2.58 Festlegungen zu 2.57 G und Einbindung hinter `EDGE_NET_ENABLE` (Stand 2026-12-15)
+
+**Status: Festlegungen des Nutzers übernommen. Einbindung der Verbindungsschicht in `phase2.elf` hinter dem Schalter `EDGE_NET_ENABLE` (Standard OFF), Prüfbau auf dem Pi grün. Nicht geflasht, nicht committet. `D7` bleibt gesperrt: Es gibt keinen Funk-Port.**
+
+**A. Festlegungen des Nutzers**
+
+1. **Zugangsdaten-Quelle:** Die Zugangsdaten aus der Projekt-PDF dürfen lokal für Entwicklung und Bereitstellung gelesen und verwendet werden. Die Datei und die Anmeldedatei bleiben ungetrackt und werden nach Projektende entfernt. In dieser Sitzung wurden die Werte **nicht gelesen**. Die Einbindung braucht sie nicht.
+2. **Eingabeweg:** Empfehlung aus 2.57 A.1 übernommen: lokale Schnittstelle, keine hartcodierten Zugangsdaten im Repo. Labor über die Konsole, Standalone ohne WLAN bis zu einer weiteren Festlegung.
+3. **Flash-Sektor:** Eigener Konfigurationssektor, getrennt vom Anwendungscode (Vorschlag 2.57 B.2, Sektor 1). Schreibverfahren nicht umgesetzt.
+4. **ABBRUCH:** Netzwerk- und MQTT-Schritte pausieren. `i2c1_poll_disable()`, Abbruchanzeige und Watchdog-Fütterung bleiben unverändert.
+5. **OLED:** Kompakte Netzstatuszeile, ohne `ACC`, `MAG` oder Abbruchausgaben zu verdrängen.
+6. **ADR-01:** Das Speicherbudget für die Funkvariante wird anerkannt: WLAN-Firmware 213 732 B und Bibliothek 492 828 B, getrennt vom Basisstand `5b1c0705…`. Eine formale Änderung von ADR-01 ist damit **nicht** erledigt. Sie bleibt ein eigener Schritt.
+
+**B. Was im Code umgesetzt ist (nur hinter `EDGE_NET_ENABLE=ON`)**
+
+- `firmware/CMakeLists.txt`: Schalter `EDGE_NET_ENABLE` (Standard OFF). ON ohne `EDGE_PHASE2` bricht ab.
+- `firmware/cmake/phase2.cmake`: Definition `EDGE_NET_ENABLE` für `phase2.elf`. Bei ON kommen `wifi_step.c`, `mqtt_step.c` und `net_step.c` dazu. Keine Herstellerdatei.
+- `phase2_slots.h`: Feld `net_t net` nur bei ON. Ohne Definition gilt `EDGE_NET_ENABLE 0`.
+- `phase2_slots.c`: Netzstatus in Zeile 3, bei ON: `H0A0M0 W:x M:x #n` (21 Zeichen). Die Codes sind in `net_step.h` definiert (WLAN: A aus, K kein Kennwort, P kein Port, S suche, V verbunden, B Backoff; MQTT: A aus, P kein Port, W wartet auf Netz, S verbindet, V verbunden, B Backoff). Zeilen 0, 1, 2 und der Abbruchbildschirm bleiben unverändert.
+- `phase2_main.cpp`: Ein Aufruf `net_tick(&g_p.net, now, nullptr, nullptr)` je Durchlauf nach `app_step()`, nur ohne Abbruch. Die Ports sind `nullptr`, weil kein Funk-Port freigegeben ist. Damit tut der Aufruf nichts außer den Zustand zu führen.
+- `tests/host/test_net_step.c`: Test T11 prüft alle Anzeigecodes (14 Prüfungen). Insgesamt 51 Prüfungen in `net_step`.
+
+**C. Prüfbau (Pi, temporärer Ordner, danach gelöscht)**
+
+| Prüfung | Ergebnis |
+|---|---|
+| Host-Tests `app_logic` (ASan/UBSan `-O1`, `-O2`) | 116 bestanden, 0 fehlgeschlagen, beide Läufe |
+| Host-Tests `wifi_step` | 91 bestanden, 0 fehlgeschlagen, beide Läufe |
+| Host-Tests `mqtt_step` | 90 bestanden, 0 fehlgeschlagen, beide Läufe |
+| Host-Tests `net_step` | 51 bestanden, 0 fehlgeschlagen, beide Läufe |
+| `phase2.elf`, `EDGE_NET_ENABLE=OFF` (IWDG ON, Release) | 0 Warnungen, Symbolprüfung sauber, **14 836 B, SHA-256 `5b1c0705…`** (identisch mit dem Board-Abbild) |
+| `phase2.elf`, `EDGE_NET_ENABLE=ON` (gleiche Optionen) | 0 Warnungen, Symbolprüfung sauber, **15 992 B, SHA-256 `3ab0cde8…`**. Nur Prüfbau, nicht geflasht |
+
+- Der Standardbau bleibt bit-identisch zum Board-Abbild. Der Schalter ändert ohne Aktivierung den Code nicht.
+- Der Abbruchpfad, die Zeilen 0 bis 2 und der Abbruchbildschirm sind im Code unverändert.
+
+**D. Offen und nicht umgesetzt**
+
+1. **Funk-Port:** Nicht vorhanden. ADR-08 Regel 5 verlangt eine Einzelfreigabe der WLAN-Firmware und der WICED-Bibliothek. Die Festlegungen oben enthalten diese Freigabe nicht. Ohne sie gibt es keinen Port und keinen Funkbetrieb.
+2. **Eingabeweg (Konsole):** Kein Parser und keine RX-Ansteuerung. Die Konsole ist nur als Ausgabe eingebunden (USART6, PA11 TX, PA12 RX im Register-Header). Der RX-Pfad muss erst auf dem Ziel gebaut und getestet werden.
+3. **Flash-Sektor:** Kein Schreibverfahren, keine Linker-Reservierung. Die Umsetzung braucht eine eigene Freigabe.
+4. **Anzeige:** Die Zeile ist im Prüfbau erzeugt, aber nicht auf dem Display geprüft. Die Zeile braucht eine Sichtprüfung nach einem Flash, der erst freigegeben werden muss.
+5. **HA-Discovery (2.59):** Nicht umgesetzt. Die 128-Byte-Grenze, die fehlende Warteschlange, Retain und Last Will sind Änderungen an `mqtt_step` und der Port-Schnittstelle (2.59 D).
+6. **Watchdog-Messung:** Die Dauer eines Port-Aufrufs und die Schleifenlaufzeit sind nicht gemessen (2.55 G5). Ohne Funk-Port gibt es dafür noch keinen Messwert.
+
+**E. Schutzregeln (eingehalten)**
+
+- Keine Zugangsdaten aus der Projekt-PDF gelesen, geschrieben oder in Doku oder Code abgelegt. Die Anmeldedatei wurde nicht geöffnet.
+- Keine Herstellerdatei im Repo. Kein Flash, kein Restore, kein ST-LINK- oder SWD-Zugriff. Das Board bleibt bei `5b1c0705…`.
+- `<dienst-A>` (PID `<PID-A>`) und `<dienst-B>` (PID `<PID-B>`) nicht angefasst.
+- Release-Abbild `736c657a…` und Restore-Abbild `495b6cf9…` unverändert.
+- `LPS22HB`, `NAU88C10`, `STSAFE-A100` unberührt. `E-065` bis Projektende zurückgestellt. Kennwort-Rotation bis nach Projektende vorgemerkt.

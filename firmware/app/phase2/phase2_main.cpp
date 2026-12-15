@@ -103,6 +103,13 @@ int main()
 
         (void)app_step(&g_p.app);    /* hoechstens ein Slot, kehrt sofort zurueck */
 
+#if EDGE_NET_ENABLE
+        /* Verbindungsschicht: im ABBRUCH pausiert (2.57 A, D). Ohne freigegebenen Funk-Port bleiben die Ports NULL. */
+        if (g_p.app.abort_code == APP_ABORT_NONE) {
+            net_tick(&g_p.net, clk.now_ms(clk.clk), nullptr, nullptr);
+        }
+#endif
+
         /* Abbruch: Sensorslots sind gestoppt, die Anzeige ist einmal gezeichnet. Danach
          * I2C1 stilllegen, damit keine Busaktivitaet mehr stattfindet. Einmal, ohne Neustart. */
         if (!bus_stopped && app_abort_bus_stop_due(&g_p.app) != 0) {

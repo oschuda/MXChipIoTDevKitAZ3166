@@ -276,6 +276,24 @@ static void t10_null_safety(void)
     CHECK("T10 disable ohne Ports sicher", net_wifi_state(&n) == WIFI_ST_DISABLED);
 }
 
+static void t11_display_codes(void)
+{
+    CHECK("T11 WLAN DISABLED=A", net_wifi_code(WIFI_ST_DISABLED) == 'A');
+    CHECK("T11 WLAN NO_CRED=K", net_wifi_code(WIFI_ST_NO_CRED) == 'K');
+    CHECK("T11 WLAN NO_PORT=P", net_wifi_code(WIFI_ST_NO_PORT) == 'P');
+    CHECK("T11 WLAN INIT=S", net_wifi_code(WIFI_ST_INIT) == 'S');
+    CHECK("T11 WLAN START=S", net_wifi_code(WIFI_ST_START) == 'S');
+    CHECK("T11 WLAN JOINING=S", net_wifi_code(WIFI_ST_JOINING) == 'S');
+    CHECK("T11 WLAN CONNECTED=V", net_wifi_code(WIFI_ST_CONNECTED) == 'V');
+    CHECK("T11 WLAN BACKOFF=B", net_wifi_code(WIFI_ST_BACKOFF) == 'B');
+    CHECK("T11 MQTT OFF=A", net_mqtt_code(MQTT_ST_OFF) == 'A');
+    CHECK("T11 MQTT NO_PORT=P", net_mqtt_code(MQTT_ST_NO_PORT) == 'P');
+    CHECK("T11 MQTT WAIT_NET=W", net_mqtt_code(MQTT_ST_WAIT_NET) == 'W');
+    CHECK("T11 MQTT CONNECTING=S", net_mqtt_code(MQTT_ST_CONNECTING) == 'S');
+    CHECK("T11 MQTT CONNECTED=V", net_mqtt_code(MQTT_ST_CONNECTED) == 'V');
+    CHECK("T11 MQTT BACKOFF=B", net_mqtt_code(MQTT_ST_BACKOFF) == 'B');
+}
+
 int main(void)
 {
     t01_init_no_calls();
@@ -288,6 +306,7 @@ int main(void)
     t08_no_broker_keeps_mqtt_off();
     t09_random_bounded();
     t10_null_safety();
+    t11_display_codes();
     printf("ERGEBNIS: %d bestanden, %d fehlgeschlagen\n", g_pass, g_fail);
     return g_fail == 0 ? 0 : 1;
 }
