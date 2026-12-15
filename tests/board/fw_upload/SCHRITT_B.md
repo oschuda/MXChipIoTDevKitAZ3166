@@ -31,14 +31,14 @@ Stand: 2026-12-15. **Auf dem Board ausgeführt und bestanden: 11 von 11 Prüfung
 ## Was weiter gesperrt ist
 
 - **Weiterer Lauf von B:** neue Lizenz- und SWD-Freigabe. `run.sh` bricht ohne `FREIGABE_B=<SHA-256 des Programms>` **vor** dem ersten OpenOCD-Aufruf ab. Die Variable schützt vor Versehen und ersetzt keine Freigabe.
-- **Start der Firmware** (NVRAM, ARM-Start, Funktion 2): eigener Plan und neue Freigabe.
+- **Start der Firmware** (NVRAM, ARM-Start, Funktion 2): Plan in `SCHRITT_C.md`, eigene Lizenz- und SWD-Freigabe nötig.
 - **Gate G-B** bleibt für Repository und Auslieferung bestehen (`PLAN.md`, Abschnitt 1).
 
 ## Programm
 
 | Punkt | Wert |
 |---|---|
-| Quelle | `schritt_b.c`, `ablauf.h`, gemeinsamer SDIO-Teil in `../common/` |
+| Quelle | `schritt_b.c`, `fw_ram.h`, `ablauf.h`, gemeinsamer SDIO-Teil in `../common/` |
 | Linkerskript | `schritt_b.ld` |
 | Größe | 8 760 Byte, dazu 4 128 Byte Variablen |
 | Einsprung | `0x200003F4` |

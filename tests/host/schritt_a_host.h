@@ -1,4 +1,4 @@
-/* schritt_a_host.h - fuer Schritt A und B: Ersatz fuer tests/board/common/sdio_hw.h auf dem Host: gleiche Funktionen, simulierter Chip. */
+/* schritt_a_host.h - fuer Schritt A bis C: Ersatz fuer tests/board/common/sdio_hw.h auf dem Host: gleiche Funktionen, simulierter Chip. */
 #ifndef SCHRITT_A_HOST_H
 #define SCHRITT_A_HOST_H
 

@@ -23,6 +23,7 @@ Host-Tests für die Phase-2-Anwendungslogik (`firmware/app/phase2/app_logic.h/.c
 | `chip_sim/` | Treiberablauf (`firmware/drivers/bcm43362/bcm_drv.c`) gegen einen simulierten Chip: 22 Testgruppen, 1978 Prüfungen. Start, Firmware-Upload, Join, Fristen, Fehlerpfade. Siehe `chip_sim/README.md` |
 | `test_schritt_a.c` | Ablauf des Board-Testprogramms `../board/fw_upload/schritt_a.c` gegen den simulierten Chip, 682 Prüfungen. Kein Board |
 | `test_schritt_b.c` | Ablauf von `../board/fw_upload/schritt_b.c` gegen den simulierten Chip, mit Zufallsbytes statt der Chip-Firmware. 2460 Prüfungen mit `-O2`, 242 mit Sanitizern (nur jede 11. Fehlerstelle). Kein Board |
+| `test_schritt_c.c` | Ablauf von `../board/fw_upload/schritt_c.c` (Start der Chip-Firmware ohne Join) gegen den simulierten Chip, mit Zufallsbytes statt Firmware und NVRAM. 5744 Prüfungen mit `-O2`, 566 mit Sanitizern. Kein Board |
 | `nuttx_ref/` | Differenztest desselben Codecs gegen unveränderten NuttX-Code. Braucht `NUTTX_DIR`, läuft **nicht** in `build.sh`. Siehe `nuttx_ref/README.md` |
 | `build.sh` | baut und startet alle Tests zweimal: mit ASan/UBSan (`-O1`) und ohne Sanitizer (`-O2`) |
 
@@ -44,7 +45,7 @@ Der eigene WLAN-Treiber (Rahmen-Codec und Ablauf) liegt in `firmware/drivers/bcm
 sh tests/host/build.sh
 ```
 
-Erwartete Ausgabe jedes Laufs: `ERGEBNIS: 116 bestanden, 0 fehlgeschlagen` (app_logic) und `ERGEBNIS: 91 bestanden, 0 fehlgeschlagen` (WLAN-Automat), `ERGEBNIS: 128 bestanden, 0 fehlgeschlagen` (MQTT-Automat), `ERGEBNIS: 52 bestanden, 0 fehlgeschlagen` (Verbindungsschicht) und `port_contract: 82 bestanden, 0 fehlgeschlagen` (Port-Adapter) und `discovery: 105 bestanden, 0 fehlgeschlagen` (Discovery) und `bcm_frame: 58 bestanden, 0 fehlgeschlagen` (Rahmen-Codec) und `bcm_drv: 1978 bestanden, 0 fehlgeschlagen` (Treiberablauf) und `schritt_a: 682 bestanden, 0 fehlgeschlagen` (Board-Testprogramm Schritt A) und `schritt_b: 242` beziehungsweise `2460 bestanden, 0 fehlgeschlagen` (Schritt B). Das Skript endet mit Rückgabe 0 nur, wenn alle Läufe fehlerfrei sind.
+Erwartete Ausgabe jedes Laufs: `ERGEBNIS: 116 bestanden, 0 fehlgeschlagen` (app_logic) und `ERGEBNIS: 91 bestanden, 0 fehlgeschlagen` (WLAN-Automat), `ERGEBNIS: 128 bestanden, 0 fehlgeschlagen` (MQTT-Automat), `ERGEBNIS: 52 bestanden, 0 fehlgeschlagen` (Verbindungsschicht) und `port_contract: 82 bestanden, 0 fehlgeschlagen` (Port-Adapter) und `discovery: 105 bestanden, 0 fehlgeschlagen` (Discovery) und `bcm_frame: 58 bestanden, 0 fehlgeschlagen` (Rahmen-Codec) und `bcm_drv: 1978 bestanden, 0 fehlgeschlagen` (Treiberablauf) und `schritt_a: 682 bestanden, 0 fehlgeschlagen` (Board-Testprogramm Schritt A) und `schritt_b: 242` beziehungsweise `2460 bestanden, 0 fehlgeschlagen` (Schritt B) und `schritt_c: 566` beziehungsweise `5744 bestanden, 0 fehlgeschlagen` (Schritt C). Das Skript endet mit Rückgabe 0 nur, wenn alle Läufe fehlerfrei sind.
 
 Das Skript legt nur ein temporäres Verzeichnis an und löscht es beim Beenden.
 

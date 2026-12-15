@@ -3,6 +3,7 @@ login.txt
 
 # Chip-Firmware des Herstellers niemals ins Repository (Gate G-B, ADR-08 Regel 5)
 43362A2*
+wifi_nvram*
 *.blob
 
 # Build-Ausgaben

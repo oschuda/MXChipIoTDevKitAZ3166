@@ -57,6 +57,9 @@ typedef struct {
     int      bus_needs_alp;         /* Gegenfall zum echten Chip: Grundtakt endet ohne Anforderung, Bus braucht ihn */
     int      hang;                  /* Chip antwortet auf nichts mehr */
 
+    uint32_t shared;                /* ungleich 0: Firmware schreibt beim Start diese Adresse ans RAM-Ende */
+    uint32_t shared_flags;          /* ... und diesen Wert dorthin */
+
     /* --- Beobachtung --- */
     uint32_t violations;
     char     what[96];              /* erster Verstoss */

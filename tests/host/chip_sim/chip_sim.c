@@ -125,6 +125,10 @@ void chip_sim_time(chip_sim_t *s, uint32_t now_ms)
             s->credit = s->credit_window != 0u ? s->credit_window : 4u;
         }
         (void)q_new(s, 12u, 0u, 0u);            /* erstes Sendeguthaben */
+        if (s->shared != 0u) {
+            p32(s->ram + SIM_RAM - 4u, s->shared);
+            p32(s->ram + s->shared, s->shared_flags);
+        }
     }
     for (i = 0u; i < s->q_n; i++) {
         if (!s->q[i].seen && (int32_t)(s->now - s->q[i].due) >= 0) {

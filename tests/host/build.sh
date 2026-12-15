@@ -94,7 +94,7 @@ SIM_SRC="$DRV_DIR/bcm_frame.c $DRV_DIR/bcm_drv.c $SIM_DIR/chip_sim.c $SIM_DIR/te
     -I"$DRV_DIR" -I"$SIM_DIR" -I"$PC_DIR" -I"$WIFI_DIR" $SIM_SRC -o "$WORK/bcm_drv_O2"
 "$WORK/bcm_drv_O2"
 
-# Ablauf der Board-Testprogramme fuer Schritt A und B gegen den simulierten Chip
+# Ablauf der Board-Testprogramme fuer Schritt A bis C gegen den simulierten Chip
 for o in "-O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all" "-O2"; do
     "$CC_BIN" -std=c99 -pedantic -Wall -Wextra -Werror -Wno-unused-function $o -I"$HERE" -I"$SIM_DIR" \
         "$HERE/test_schritt_a.c" "$SIM_DIR/chip_sim.c" -o "$WORK/schritt_a"
@@ -102,6 +102,9 @@ for o in "-O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all" "-O2"; 
     "$CC_BIN" -std=c99 -pedantic -Wall -Wextra -Werror -Wno-unused-function $o -I"$HERE" -I"$SIM_DIR" \
         "$HERE/test_schritt_b.c" "$SIM_DIR/chip_sim.c" -o "$WORK/schritt_b"
     "$WORK/schritt_b"
+    "$CC_BIN" -std=c99 -pedantic -Wall -Wextra -Werror -Wno-unused-function $o -I"$HERE" -I"$SIM_DIR" \
+        "$HERE/test_schritt_c.c" "$SIM_DIR/chip_sim.c" -o "$WORK/schritt_c"
+    "$WORK/schritt_c"
 done
 
 echo "tests/host: beide Laeufe ohne Fehler"

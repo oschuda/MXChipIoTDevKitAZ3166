@@ -1,6 +1,9 @@
 /* sdio_start.h - Vektoren und Einsprung der RAM-Testprogramme. Am Dateiende einbinden, ruft run() auf. */
 static void vec_fault(void)
 {
+#ifdef FAULT_CHIP_OFF
+    chip_reset(1);                              /* laufende Chip-Firmware zuerst anhalten */
+#endif
     ps("\r\n!!! Fault, CFSR="); px(R(0xE000ED28u), 8); kx(" HFSR=", R(0xE000ED2Cu), 8); nl();
     for (;;) kick();
 }

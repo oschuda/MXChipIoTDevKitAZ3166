@@ -1,10 +1,10 @@
 # Plan: Firmware-Upload in den BCM43362 (Stufe 3, Schritt 2)
 
-Stand: 2026-12-15. **Schritt A (`SCHRITT_A.md`) und Schritt B (`SCHRITT_B.md`) sind auf dem Board bestanden, je in einem Lauf. Alle Freigaben dafür sind verbraucht. Der Start der Firmware braucht einen eigenen Plan und eine neue Freigabe.**
+Stand: 2026-12-15. **Schritt A (`SCHRITT_A.md`) und Schritt B (`SCHRITT_B.md`) sind auf dem Board bestanden, je in einem Lauf. Alle Freigaben dafür sind verbraucht. Schritt C, der Start der Firmware, ist vorbereitet (`SCHRITT_C.md`) und bis zur eigenen Lizenz- und SWD-Freigabe gesperrt.**
 
-**Ziel:** Die Chip-Firmware (213 732 Byte) einmal in das RAM des BCM43362 laden und vollständig zurücklesen. Der ARM-Kern des Chips bleibt dabei im Reset.
+**Ziel:** Die Chip-Firmware (213 732 Byte) einmal in das RAM des BCM43362 laden und vollständig zurücklesen. Der ARM-Kern des Chips bleibt dabei im Reset. Schritt C startet danach die Firmware, bis sie sich bereit meldet.
 
-**Nicht enthalten:** Start der Firmware, NVRAM, Funktion 2, Interrupts, DMA, Funk, WLAN-Join, MQTT.
+**Nicht enthalten:** Anfragen an die Firmware, Interrupts, DMA, Funk, WLAN-Join, MQTT. NVRAM, Start und Funktion 2 gehören nur zu Schritt C.
 
 Grundlage: Basistest `../sdio_basis/README.md`, Treiber `firmware/drivers/bcm43362/bcm_drv.c`, Simulator `../../host/chip_sim/README.md`.
 
@@ -24,6 +24,7 @@ Schritt A (Abschnitt 4) kommt ohne Herstellerdatei aus.
 | Vorgang | Stand |
 |---|---|
 | **Schritt B:** Firmware flüchtig ins RAM laden, zweimal zurücklesen, ARM-Kern nicht starten. Lokal, ohne Veröffentlichung und ohne Weitergabe | für einen Lauf **freigegeben und ausgeführt**. Ein weiterer Lauf braucht Lizenz- **und** SWD-Freigabe neu |
+| **Schritt C:** Firmware und NVRAM laden und die Firmware auf dem Chip **ausführen**, ohne Join | **nicht freigegeben**. Braucht eine eigene Lizenz- und SWD-Freigabe |
 | Firmware oder Teile davon ins Repository aufnehmen, auch als Array, Archiv oder Testdatei | **blockiert durch G-B** |
 | Firmware ausliefern: Abbild, Release, Update oder Gerät mit enthaltener Chip-Firmware | **blockiert durch G-B** |
 
@@ -35,6 +36,7 @@ Schritt A (Abschnitt 4) kommt ohne Herstellerdatei aus.
 
 - **Quelle:** `eclipse-threadx/iot-devkit`, Commit `4d8a667098ad…`, `binary_build/src/43362A2_bin.c`.
 - **Prüfung:** SHA-256 der C-Datei `68cebdc6…`, der 213 732 Array-Bytes `bdda2ad3…`. Beide Werte vollständig abgleichen, bei Abweichung abbrechen.
+- **NVRAM (nur Schritt C):** eigene Datei von MXCHIP, 1 066 Byte, SHA-256 `e2fca9d5…`. Herkunft, Lizenz und der Widerspruch zu den Werten in der Herstellerbibliothek: `SCHRITT_C.md`. Es gelten dieselben Regeln wie für die Firmware.
 - **Ort:** nur in einem Ordner außerhalb von Repo und Build-Baum (`EDGE_WLAN_PORT_DIR`), auf dem Pi nur temporär. Danach löschen.
 - **Nie ins Protokoll:** Inhalt der Firmware. Bei Abweichungen nur Adresse, Anzahl und Prüfsumme ausgeben.
 - Das Testprogramm enthält die Firmware nicht. OpenOCD lädt sie als zweite Datei ins RAM des STM32.
@@ -104,6 +106,10 @@ Beide Schritte laufen wie der Basistest aus dem RAM, mit HSI 16 MHz, SDIO 8 MHz 
 
 Gemessene Buszeit: Upload 71,2 ms, jedes Zurücklesen 70,2 ms, ohne Vergleich und Ausgabe. Das entspricht der Hochrechnung aus Schritt A und dem Basistest.
 
+### Schritt C: Start der Firmware (vorbereitet, gesperrt)
+
+Laden wie in B, dazu NVRAM und Längenwort ans RAM-Ende. Alles zurücklesen, dann den ARM-Kern starten. Auf Funktion 2 und den schnellen Takt warten, höchstens einen Rahmen lesen, Chip abschalten. Keine Anfrage an die Firmware, kein Join, keine Zugangsdaten. Ablauf, Abbruchregeln und Auswertung: `SCHRITT_C.md`.
+
 ### Gemeinsames Ende
 
 PA9 low, Flash erneut lesen und 1 MiB vergleichen, `reset run`, Ausgabe der normalen Firmware und Dienste prüfen. Das Ende läuft auch nach einem Abbruch.
@@ -166,7 +172,9 @@ Das Chip-RAM nutzt sich durch Uploads nicht ab. Es geht um Laufzeit und Stromspi
 | B | Upload und zweimal Rücklesen der Firmware | **ja** | **erledigt**, 11 von 11. Freigabe verbraucht |
 | – | Sperre im Treiber, mit Host-Tests | nein | **erledigt** |
 | – | Testprogramm und Linkerskript für B | nein | **erledigt**, siehe `SCHRITT_B.md` |
-| später | NVRAM, Start des ARM-Kerns, Funktion 2 | ja | eigener Plan, eigene Freigabe |
+| – | Plan, Testprogramm und Linkerskript für C | nein | **erledigt**, siehe `SCHRITT_C.md` |
+| C | NVRAM, Start des ARM-Kerns, Funktion 2 bis zur Bereitschaft | **ja** | **gesperrt**: eigene Lizenz- und SWD-Freigabe nötig |
+| später | Treiber `bcm_drv.c` auf dem Board, Anfragen, Funk, Join | ja | eigener Plan, eigene Freigabe |
 
 A und B liefen getrennt. B belegt nur den Upload. Das ist **keine** Freigabe für den Start der Firmware.
 
@@ -177,6 +185,9 @@ A und B liefen getrennt. B belegt nur den Upload. Das ist **keine** Freigabe fü
 
 **Schritt B** (erteilt und mit einem Lauf verbraucht)**:**
 > Freigabe für einen Lauf von Schritt B aus `tests/board/fw_upload/PLAN.md` auf dem AZ3166 über ST-LINK/SWD, nur im RAM, mit dem Programm SHA-256 `dd51233f…`. Lizenzfreigabe für diesen Lauf: Die WLAN-Firmware (213 732 Byte, SHA-256 `bdda2ad3…`) darf dafür außerhalb des Repos bereitgestellt und in das RAM des BCM43362 geladen werden. Lokaler Test ohne Veröffentlichung und Weitergabe; G-B bleibt für Repository und Auslieferung bestehen. Kein Start der Firmware, kein Funk. Flash nur lesen. Kein Löschen, Schreiben oder Restore.
+
+**Schritt C** (offen)**:**
+> Freigabe für einen Lauf von Schritt C aus `tests/board/fw_upload/SCHRITT_C.md` auf dem AZ3166 über ST-LINK/SWD, nur im RAM, mit dem Programm SHA-256 `4a84b5d3…`. Lizenzfreigabe für diesen Lauf: Die WLAN-Firmware (213 732 Byte, SHA-256 `bdda2ad3…`) und das NVRAM (1 066 Byte, SHA-256 `e2fca9d5…`) dürfen außerhalb des Repos bereitgestellt, in den BCM43362 geladen und **dort ausgeführt** werden, bis sich die Firmware bereit meldet. Kein Join, keine Zugangsdaten. Keine Weitergabe; G-B bleibt für Repository und Auslieferung bestehen. Flash nur lesen. Kein Löschen, Schreiben oder Restore.
 
 ## 10. Schutzregeln
 
