@@ -3422,7 +3422,7 @@ Die Zahlen aus 2.57 E und 2.58 A.6 waren falsch eingeordnet:
 - Release-Abbild `736c657a…` und Restore-Abbild `495b6cf9…` unverändert.
 - `LPS22HB`, `NAU88C10`, `STSAFE-A100` unberührt. `E-065` bis Projektende zurückgestellt. Kennwort-Rotation bis nach Projektende vorgemerkt.
 
-### 2.62 Stand der Gates G-B bis G-H nach Prüfung (Stand 2026-12-15, nicht committet)
+### 2.62 Stand der Gates G-B bis G-H nach Prüfung (Stand 2026-12-15)
 
 **Status: G-E geschlossen (Festlegung, Sektor-Nummern noch gegen RM0402 zu bestätigen). G-B, G-C, G-F, G-G, G-H offen, jeweils mit Grund. Port-Einbindung nicht möglich, solange die Dateien fehlen. `D7` bleibt gesperrt.**
 
@@ -3472,3 +3472,12 @@ Die Zahlen aus 2.57 E und 2.58 A.6 waren falsch eingeordnet:
 - `<dienst-A>` (PID `<PID-A>`) und `<dienst-B>` (PID `<PID-B>`) nicht angefasst.
 - Release-Abbild `736c657a…` und Restore-Abbild `495b6cf9…` unverändert. Board-Abbild `5b1c0705…` unverändert.
 - `LPS22HB`, `NAU88C10`, `STSAFE-A100` unberührt. `E-065` bis Projektende zurückgestellt. Kennwort-Rotation bis nach Projektende vorgemerkt.
+
+**E. Nachtrag: Herstellerdateien gefunden, Größenannahme korrigiert (Stand 2026-12-15)**
+
+- **Herkunft:** `eclipse-threadx/iot-devkit`, Commit `4d8a667098ad…`, `MXChip/AZ3166/lib/wiced_sdk/` (wie in REF-004 dokumentiert). Nur außerhalb des Repos abgelegt. [BEWIESEN]
+- **Firmware:** `binary_build/src/43362A2_bin.c`, Datei 995 463 B, SHA-256 `68cebdc6…`. Das C-Array darin hat 213 732 B, SHA-256 der Array-Bytes `bdda2ad3…`. Eine Suche nach der Dateigröße 213 732 B konnte sie deshalb nicht finden. [BEWIESEN]
+- **Bibliothek:** `lib/libwiced_sdk_bin.a`, 492 828 B, SHA-256 `7da9d6fc…`. [BEWIESEN]
+- **Korrektur der Größe:** Die Bibliothek enthält die Firmware (`43362A2_bin.c.obj`) und die NVRAM-Daten (`wifi_nvram_image`) bereits. `arm-none-eabi-size` ergibt 290 250 B Code und Konstanten, 128 B Daten und 5 736 B BSS. Die bisherige Summe 721 396 B (2.61 E) zählt die Firmware doppelt und rechnet mit der Archivgröße. Sie gilt nicht mehr. ThreadX, NetX Duo und die Anwendung kommen hinzu. [BEWIESEN für die Bibliothek, Gesamtabbild offen]
+- **Lizenz:** Das Repo steht unter MIT. Für `wiced_sdk` gibt es keinen eigenen Herstellerlizenztext. G-B ist bei Herkunft, Version und SHA-256 erfüllt, beim Lizenztext offen. [BEWIESEN (Fehlen)]
+- **Abhängigkeiten:** Die Bibliothek braucht ThreadX und NetX Duo. [BEWIESEN]

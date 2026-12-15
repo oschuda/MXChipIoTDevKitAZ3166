@@ -29,6 +29,7 @@ typedef struct {
     uint32_t     plaus_run;       /* Abbruchkriterium 6: Folge unplausibler Rahmen */
 #if EDGE_NET_ENABLE
     net_t        net;             /* Verbindungsschicht (2.57), nur bei EDGE_NET_ENABLE=ON */
+    uint32_t     disc_seen;       /* Verbindungszaehler der letzten Discovery-Einreihung */
 #endif
 
     /* Messwerte des laufenden Rahmens */

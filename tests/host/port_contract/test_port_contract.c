@@ -24,6 +24,9 @@ typedef struct {
     uint32_t w_calls;        /* nur WLAN-Aufrufe */
     uint32_t m_calls;        /* nur MQTT-Aufrufe */
     uint32_t leaves;
+    uint32_t joins;          /* Aufrufe von join_start */
+    uint32_t leaves_at_join; /* Zahl der leave()-Aufrufe zum Zeitpunkt des letzten join_start */
+    uint32_t mcloses;        /* Aufrufe von mq_close */
     uint32_t mpubs;
     uint32_t pub_disc;       /* gesendete Discovery-Nachrichten */
     uint32_t pub_online;     /* gesendete retained "online"-Nachrichten */
@@ -37,6 +40,8 @@ static int s_init(void)            { g->calls++; g->w_calls++; return g->init_rc
 static int s_join_start(const char *ssid, const char *psk)
 {
     g->calls++; g->w_calls++;
+    g->joins++;
+    g->leaves_at_join = g->leaves;
     strncpy(g->last_ssid, ssid, sizeof g->last_ssid - 1u);
     strncpy(g->last_psk, psk, sizeof g->last_psk - 1u);
     return g->start_rc;
@@ -71,7 +76,7 @@ static int s_mpub(const char *t, const uint8_t *p, uint32_t l, int r)
     }
     return 0;
 }
-static void s_mclose(void)         { g->calls++; g->m_calls++; }
+static void s_mclose(void)         { g->calls++; g->m_calls++; g->mcloses++; }
 
 static void fake_setup(fake_t *f, wlan_shim_t *s)
 {
@@ -101,10 +106,10 @@ static void set_creds(wifi_t *w)
 /* T1: join_start schlaegt fehl -> BACKOFF mit 1 s Wartezeit. */
 static void t1_join_start_fail(void)
 {
-    fake_t f; wlan_shim_t s; wifi_port_t p; wifi_t w;
+    fake_t f; wlan_shim_t s; wifi_port_t p; wifi_adapter_t wa; wifi_t w;
     fake_setup(&f, &s);
     f.start_rc = -1;
-    adapter_wifi_port(&p, &s);
+    adapter_wifi_port(&p, &wa, &s);
     wifi_init(&w);
     set_creds(&w);
     wifi_enable(&w);
@@ -119,10 +124,10 @@ static void t1_join_start_fail(void)
 /* T2: join_poll bleibt auf PENDING -> nach 15 s Timeout: leave() genau einmal, BACKOFF. */
 static void t2_join_timeout(void)
 {
-    fake_t f; wlan_shim_t s; wifi_port_t p; wifi_t w;
+    fake_t f; wlan_shim_t s; wifi_port_t p; wifi_adapter_t wa; wifi_t w;
     fake_setup(&f, &s);
     f.poll_rc = 1;                          /* laeuft noch */
-    adapter_wifi_port(&p, &s);
+    adapter_wifi_port(&p, &wa, &s);
     wifi_init(&w);
     set_creds(&w);
     wifi_enable(&w);
@@ -139,9 +144,9 @@ static void t2_join_timeout(void)
 /* T3: Verbindung steht, dann faellt is_up auf 0 -> BACKOFF, Fehler gezaehlt. */
 static void t3_link_drop(void)
 {
-    fake_t f; wlan_shim_t s; wifi_port_t p; wifi_t w;
+    fake_t f; wlan_shim_t s; wifi_port_t p; wifi_adapter_t wa; wifi_t w;
     fake_setup(&f, &s);
-    adapter_wifi_port(&p, &s);
+    adapter_wifi_port(&p, &wa, &s);
     wifi_init(&w);
     set_creds(&w);
     wifi_enable(&w);
@@ -186,9 +191,9 @@ static void t4_publish_fail(void)
 /* T5: Port unvollstaendig (Funktionszeiger NULL) -> NO_PORT, keinerlei Port-Aufruf. */
 static void t5_incomplete_port(void)
 {
-    fake_t f; wlan_shim_t s; wifi_port_t p; wifi_t w;
+    fake_t f; wlan_shim_t s; wifi_port_t p; wifi_adapter_t wa; wifi_t w;
     fake_setup(&f, &s);
-    adapter_wifi_port(&p, &s);
+    adapter_wifi_port(&p, &wa, &s);
     p.join_poll = NULL;                     /* unvollstaendig */
     wifi_init(&w);
     set_creds(&w);
@@ -201,10 +206,10 @@ static void t5_incomplete_port(void)
 /* T6: ungueltige Zugangsdaten -> abgelehnt, kein join_start-Aufruf. */
 static void t6_invalid_creds(void)
 {
-    fake_t f; wlan_shim_t s; wifi_port_t p; wifi_t w;
+    fake_t f; wlan_shim_t s; wifi_port_t p; wifi_adapter_t wa; wifi_t w;
     char long_ssid[40];
     fake_setup(&f, &s);
-    adapter_wifi_port(&p, &s);
+    adapter_wifi_port(&p, &wa, &s);
     wifi_init(&w);
     memset(long_ssid, 'a', sizeof long_ssid - 1u);
     long_ssid[sizeof long_ssid - 1u] = '\0';
@@ -224,14 +229,14 @@ static void t6_invalid_creds(void)
  * und hoechstens ein Port-Aufruf je Tick. Nach 4 s sind WLAN und MQTT verbunden. */
 static void t7_net_tick_alternation(void)
 {
-    fake_t f; wlan_shim_t s; wifi_port_t wp; mqtt_port_t mp; net_t n;
+    fake_t f; wlan_shim_t s; wifi_port_t wp; wifi_adapter_t wa; mqtt_port_t mp; net_t n;
     uint32_t wb, mb, before;
     uint32_t bad_parity = 0u;
     uint32_t over_one = 0u;
     uint32_t i;
 
     fake_setup(&f, &s);
-    adapter_wifi_port(&wp, &s);
+    adapter_wifi_port(&wp, &wa, &s);
     adapter_mqtt_port(&mp, &s);
     net_init(&n);
     CHECK("T7 Zugangsdaten", net_set_wifi_credentials(&n, "TESTNETZ", "testpass123") == 0);
@@ -276,7 +281,7 @@ static void tick_once(net_t *n, uint32_t *t, const wifi_port_t *wp, const mqtt_p
 
 static void t8_reconnect_discovery(void)
 {
-    fake_t f; wlan_shim_t s; wifi_port_t wp; mqtt_port_t mp; net_t n;
+    fake_t f; wlan_shim_t s; wifi_port_t wp; wifi_adapter_t wa; mqtt_port_t mp; net_t n;
     static const uint8_t disc[] = "{}";
     net_msg_t msgs[1];
     uint32_t seen = 0u;
@@ -287,7 +292,7 @@ static void t8_reconnect_discovery(void)
     int dropped = 0;
 
     fake_setup(&f, &s);
-    adapter_wifi_port(&wp, &s);
+    adapter_wifi_port(&wp, &wa, &s);
     adapter_mqtt_port(&mp, &s);
     net_init(&n);
     msgs[0].topic = T_DISC;
@@ -380,6 +385,101 @@ static void t9_announce_edges(void)
     CHECK("T9 nichts eingereiht bei -1", mqtt_outbox_count(&n.mqtt) == 4u);
 }
 
+/* T10: WLAN bricht im verbundenen Zustand ab. MQTT geht ueber net_up = 0 in BACKOFF, leert die
+ * FIFO (mqtt_lost) und ruft close() genau einmal auf. Solange WLAN aus ist, gibt es keine
+ * publish- und keine Verbindungsaufrufe. Nach dem Wiederherstellen verbindet MQTT erneut. */
+static void t10_wlan_abort_mqtt(void)
+{
+    fake_t f; wlan_shim_t s; wifi_port_t wp; wifi_adapter_t wa; mqtt_port_t mp; net_t n;
+    uint8_t pl[1] = { 'x' };
+    uint32_t t = 0u;
+    uint32_t mcalls_before;
+    uint32_t pubs_before;
+    uint32_t i;
+    int connected = 0;
+
+    fake_setup(&f, &s);
+    adapter_wifi_port(&wp, &wa, &s);
+    adapter_mqtt_port(&mp, &s);
+    net_init(&n);
+    CHECK("T10 Zugangsdaten", net_set_wifi_credentials(&n, "TESTNETZ", "testpass123") == 0);
+    CHECK("T10 Broker", net_set_mqtt_broker(&n, "broker.test", 1883u, T_AVAIL) == 0);
+    net_enable(&n);
+
+    for (i = 0u; i < 200u && !connected; i++) {
+        tick_once(&n, &t, &wp, &mp);
+        if (net_mqtt_state(&n) == MQTT_ST_CONNECTED) {
+            connected = 1;
+        }
+    }
+    CHECK("T10 vor Abbruch verbunden", connected == 1);
+
+    /* WLAN faellt, direkt nach CONNECTED. Eine Nachricht liegt in der FIFO.
+     * Der Join bleibt waehrend des Ausfalls offen (poll = laeuft), sonst meldet der Fake
+     * einen Erfolg bei is_up = 0, was kein Treiber tut. */
+    f.up = 0;
+    f.poll_rc = 1;
+    CHECK("T10 Nachricht eingereiht", mqtt_enqueue(&n.mqtt, T_DISC, pl, 1u, 1) == 0);
+    mcalls_before = f.m_calls;
+    pubs_before = f.mpubs;
+    for (i = 0u; i < 60u; i++) {
+        tick_once(&n, &t, &wp, &mp);
+    }
+    CHECK("T10 MQTT in WAIT_NET (WLAN aus)", net_mqtt_state(&n) == MQTT_ST_WAIT_NET);
+    CHECK("T10 kein publish bei WLAN aus", f.mpubs == pubs_before);
+    CHECK("T10 genau ein close(), sonst keine MQTT-Aufrufe", f.m_calls - mcalls_before == 1u);
+    CHECK("T10 close() genau einmal", f.mcloses == 1u);
+    CHECK("T10 FIFO geleert", mqtt_outbox_count(&n.mqtt) == 0u);
+    CHECK("T10 Verlust gezaehlt (online und Nachricht)", mqtt_lost(&n.mqtt) >= 2u);
+
+    /* WLAN wieder da: MQTT verbindet erneut, FIFO bleibt leer (Discovery kommt aus der Anwendung). */
+    f.up = 1;
+    f.poll_rc = 0;
+    for (i = 0u; i < 300u && net_mqtt_state(&n) != MQTT_ST_CONNECTED; i++) {
+        tick_once(&n, &t, &wp, &mp);
+    }
+    CHECK("T10 nach Wiederherstellung verbunden", net_mqtt_state(&n) == MQTT_ST_CONNECTED);
+    CHECK("T10 zweiter Verbindungsaufbau gezaehlt", mqtt_connects(&n.mqtt) == 2u);
+}
+
+/* T11: Linkabbruch ohne leave() des Automaten. Der Adapter muss vor dem naechsten join_start
+ * genau einmal leave() des Shim aufrufen. Beim ersten Join ist kein leave() faellig. */
+static void t11_join_after_link_loss(void)
+{
+    fake_t f; wlan_shim_t s; wifi_port_t wp; wifi_adapter_t wa; wifi_t w;
+    uint32_t t;
+    int ok = 0;
+
+    fake_setup(&f, &s);
+    adapter_wifi_port(&wp, &wa, &s);
+    wifi_init(&w);
+    CHECK("T11 Zugangsdaten", wifi_set_credentials(&w, "TESTNETZ", "testpass123") == 0);
+    wifi_enable(&w);
+
+    wifi_step(&w, 0u, &wp);                 /* INIT -> START */
+    wifi_step(&w, 100u, &wp);               /* START -> JOINING, erster join_start */
+    wifi_step(&w, 200u, &wp);               /* JOINING: OK -> CONNECTED */
+    CHECK("T11 erster Join verbunden", wifi_state(&w) == WIFI_ST_CONNECTED);
+    CHECK("T11 erster Join ohne vorheriges leave()", f.leaves_at_join == 0u && f.joins == 1u);
+
+    f.up = 0;
+    wifi_step(&w, 300u, &wp);               /* CONNECTED: is_up 0 -> BACKOFF, kein leave() des Automaten */
+    CHECK("T11 BACKOFF nach Linkabbruch", wifi_state(&w) == WIFI_ST_BACKOFF);
+    CHECK("T11 Automat hat selbst kein leave() gerufen", f.leaves == 0u);
+
+    f.up = 1;
+    for (t = 400u; t <= 6000u; t += 100u) {
+        wifi_step(&w, t, &wp);
+        if (f.joins == 2u) {
+            ok = 1;
+            break;
+        }
+    }
+    CHECK("T11 zweiter join_start erreicht", ok == 1);
+    CHECK("T11 vor zweitem join_start genau ein leave() des Shim", f.leaves_at_join == 1u);
+    CHECK("T11 insgesamt genau ein leave()", f.leaves == 1u);
+}
+
 int main(void)
 {
     t1_join_start_fail();
@@ -391,6 +491,8 @@ int main(void)
     t7_net_tick_alternation();
     t8_reconnect_discovery();
     t9_announce_edges();
+    t10_wlan_abort_mqtt();
+    t11_join_after_link_loss();
     printf("port_contract: %d bestanden, %d fehlgeschlagen\n", g_pass, g_fail);
     return g_fail == 0 ? 0 : 1;
 }

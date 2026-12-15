@@ -63,4 +63,14 @@ PC_SRC="$WIFI_DIR/net_step.c $WIFI_DIR/wifi_step.c $WIFI_DIR/mqtt_step.c $PC_DIR
     -I"$WIFI_DIR" -I"$PC_DIR" $PC_SRC -o "$WORK/port_contract_O2"
 "$WORK/port_contract_O2"
 
+# Discovery-Configs und ihre Einreihung nach jedem Verbindungsaufbau
+DISC_SRC="$WIFI_DIR/discovery.c $WIFI_DIR/net_step.c $WIFI_DIR/wifi_step.c $WIFI_DIR/mqtt_step.c $HERE/test_discovery.c"
+"$CC_BIN" -std=c99 -pedantic -Wall -Wextra -Werror -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all \
+    -I"$WIFI_DIR" $DISC_SRC -o "$WORK/discovery_san"
+"$WORK/discovery_san"
+
+"$CC_BIN" -std=c99 -pedantic -Wall -Wextra -Werror -O2 \
+    -I"$WIFI_DIR" $DISC_SRC -o "$WORK/discovery_O2"
+"$WORK/discovery_O2"
+
 echo "tests/host: beide Laeufe ohne Fehler"

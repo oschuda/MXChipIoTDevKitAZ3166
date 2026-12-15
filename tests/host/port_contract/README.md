@@ -1,6 +1,6 @@
 # Shim und Port-Adapter für WLAN/MQTT (Entwurf)
 
-Stand: 2026-12-15. Liegt unter `tests/host/port_contract/`, nicht eingecheckt. Ein Commit erfolgt nur auf ausdrückliche Anforderung.
+Stand: 2026-12-15. Liegt unter `tests/host/port_contract/`.
 
 Kein Board-Code: Der Adapter ist nicht an einen Treiber gebunden und wird nicht in `phase2.elf` gebaut.
 
@@ -11,7 +11,7 @@ Kein Board-Code: Der Adapter ist nicht an einen Treiber gebunden und wird nicht 
 | `wifi_step.c/.h`, `mqtt_step.c/.h`, `net_step.c/.h` | eigener Code, im Repo (`firmware/app/phase2/`) | committet, unverändert kopiert |
 | `wlan_shim.h` | eigener Entwurf | nur Schnittstellenbeschreibung |
 | `port_adapter.c/.h` | eigener Code | Umsetzung der Shim-Funktionen auf `wifi_port_t` und `mqtt_port_t` |
-| `test_port_contract.c` | eigener Code | 7 Vertragstests (T1–T7) mit Test-Shim |
+| `test_port_contract.c` | eigener Code | 11 Vertragstests (T1–T11) mit Test-Shim |
 | `mico-os` (MXCHIP) | Fremdcode, **nicht übernommen** | nur gelesen: WLAN-Header und README |
 
 Gründe für die Trennung:
@@ -71,10 +71,10 @@ Regel: Jede Funktion kehrt sofort zurück. Es gibt keine Warteschleife im Shim.
 
 **Join-Timeout (15 s).** Der Join läuft in JOINING. Nach 15 s ruft der Automat `leave()` genau einmal auf und geht in BACKOFF. Die Wartezeit beginnt bei 1 s und verdoppelt sich bei jedem Fehlschlag bis 60 s.
 
-**Link fällt im Betrieb aus (`is_up` = 0).** WLAN geht in BACKOFF und zählt einen Fehler. `leave()` wird dabei nicht aufgerufen. MQTT bekommt `net_up = 0`, geht in BACKOFF und leert die FIFO. Die geleerten Einträge landen in `mqtt_lost`. Nach dem nächsten Verbinden reiht die Anwendung Discovery neu ein (über `mqtt_connects` bzw. `net_mqtt_connects`).
+**Link fällt im Betrieb aus (`is_up` = 0).** WLAN geht in BACKOFF und zählt einen Fehler. `leave()` wird dabei nicht sofort aufgerufen, sondern vom Adapter vor dem nächsten Join. MQTT bekommt `net_up = 0`, geht in BACKOFF und leert die FIFO. Die geleerten Einträge landen in `mqtt_lost`. Nach dem nächsten Verbinden reiht die Anwendung Discovery neu ein (über `mqtt_connects` bzw. `net_mqtt_connects`).
 
 **Publish schlägt fehl.** MQTT geht in BACKOFF, `published` bleibt unverändert, und die FIFO wird geleert. Die Einträge zählen in `mqtt_lost`. Der State-Platz bleibt gemerkt und wird nach dem Neuaufbau gesendet.
-Wichtig: Das ist nicht „Nachricht bleibt in der FIFO“. Die FIFO wird beim Backoff geleert. Das ist eine Entscheidung, die noch zu bestätigen ist (siehe Abschnitt 8).
+Wichtig: Das ist nicht „Nachricht bleibt in der FIFO“. Die FIFO wird beim Backoff geleert. Das ist so entschieden (siehe Abschnitt 8).
 
 **NULL-Port.** Ist ein Funktionszeiger im Port `NULL`, geht der Automat in NO_PORT und ruft keinen Port-Aufruf auf. Das gilt für WLAN und MQTT.
 
@@ -82,7 +82,7 @@ Wichtig: Das ist nicht „Nachricht bleibt in der FIFO“. Die FIFO wird beim Ba
 
 ## 6. Port-Vertragstests (`test_port_contract.c`)
 
-Lauf auf dem Pi-Host über `sh tests/host/build.sh`, gcc mit `-std=c99 -pedantic -Wall -Wextra -Werror`, einmal mit `-O1 -fsanitize=address,undefined` und einmal mit `-O2`. Ergebnis: 62 Checks, 0 Fehler.
+Lauf auf dem Pi-Host über `sh tests/host/build.sh`, gcc mit `-std=c99 -pedantic -Wall -Wextra -Werror`, einmal mit `-O1 -fsanitize=address,undefined` und einmal mit `-O2`. Ergebnis: 82 Checks, 0 Fehler.
 
 | Test | Prüft | Erwartung |
 |---|---|---|
@@ -95,12 +95,13 @@ Lauf auf dem Pi-Host über `sh tests/host/build.sh`, gcc mit `-std=c99 -pedantic
 | T7 net_tick-Takt | 40 Ticks à 100 ms, Tick unter 100 ms | Tick unter 100 ms ohne Port-Aufruf; gerade Ticks nur WLAN, ungerade nur MQTT; höchstens ein Port-Aufruf je Tick; danach WLAN und MQTT CONNECTED |
 | T8 Neuaufbau mit Discovery | Abbruch direkt nach dem ersten CONNECTED, dann Wiederaufbau | vor Abbruch nichts gesendet; BACKOFF; Verlust ≥ 2 gezählt; nach dem zweiten Aufbau je 1× Discovery und online gesendet; FIFO leer; Verbindungsmerker = 2 |
 | T9 Grenzfälle `net_announce_pending` | NULL-Zeiger, leerer Topic, FIFO voll | −2 bei NULL und leerem Topic, `seen` und FIFO unverändert; bei voller FIFO −1, `seen` bleibt |
+| T10 MQTT bei WLAN-Abbruch | WLAN fällt direkt nach MQTT-CONNECTED aus | FIFO geleert und gezählt, genau ein `mq_close()`, kein weiterer MQTT-Aufruf bis WLAN wieder steht, dann zweiter Aufbau |
+| T11 Aufräumen vor Join | `is_up` = 0 ohne `leave()` des Automaten | genau ein `leave()` vor dem zweiten `join_start`, keines vor dem ersten |
 
 Die Testdaten sind synthetisch („TESTNETZ“, „testpass123“). Es gibt keine echten Zugangsdaten im Test.
 
 ## 7. Nicht abgedeckt
 
-- Der MQTT-Pfad bei WLAN-Abbruch (`net_up` = 0 in CONNECTED → BACKOFF mit FIFO-Leerung). Er ist im Code vorhanden, aber nicht als Vertragstest geschrieben.
 - Eine echte Bindung an einen Treiber. Dafür fehlen Lizenz und Herstellerdateien.
 - Die MQTT-Seite von `mico-os` ist nicht geprüft.
 - Der Lesezugriff auf `mico-os` deckt nur die WLAN-Header ab.
@@ -110,8 +111,8 @@ Die Testdaten sind synthetisch („TESTNETZ“, „testpass123“). Es gibt kein
 1. **Entschieden: publish-Fehler (Option a).** publish-Fehler → BACKOFF → FIFO wird geleert → Einträge zählen in `mqtt_lost`. Discovery wird nach dem nächsten CONNECTED neu eingereiht. Availability wird über das automatisch eingereihte retained „online“ wiederhergestellt. Der Verlust ist gezählt, aber nicht vermieden. Der Test T4 prüft genau diese Regel, T8 den Neuaufbau.
    Verworfen: (b) Einträge behalten und erneut senden, weil dafür eine Obergrenze für Wiederholungen nötig wäre. (c) Nur Availability wiederholen, weil die Trennung zwischen Discovery und Availability zusätzlichen Zustand bräuchte.
    Umsetzung: `net_announce_pending(net, &seen, msgs, count)` in `firmware/app/phase2/net_step.c`. Die Anwendung ruft es in jedem Durchlauf auf. Es reiht die Nachrichten nur nach einem neuen Verbindungsaufbau ein (Zähler `net_mqtt_connects()` ≠ `seen`). Ist die FIFO zu klein, wird nichts eingereiht und der nächste Aufruf versucht es erneut.
-   Offen für die Anwendung: Die Discovery-Nutzlasten (232 Byte kompakt, 2.59) gibt es im Firmware-Code noch nicht. Die Anbindung in `phase2_main.cpp` steht daher aus. Bis dahin ist der Mechanismus nur host-getestet.
-2. **Keine `leave()`-Aufrufe bei `is_up` = 0.** Der Treiber könnte in einem halben Zustand bleiben. Der Adapter müsste dann beim nächsten `join_start` aufräumen.
+   Anbindung: `discovery.c` liefert die Configs, `phase2_main.cpp` reiht sie nach `net_tick()` ein (nur `EDGE_NET_ENABLE=ON`). Ohne Funk-Port hat das keine Wirkung. Offen: Das Senden der Messwerte auf das State-Topic ist noch nicht verdrahtet.
+2. **Erledigt: Aufräumen bei `is_up` = 0.** Der Automat ruft dann kein `leave()` auf. Der Adapter merkt sich den Abbruch und ruft vor dem nächsten `join_start` genau einmal `leave()` auf (T11).
 3. **Keine Bindung an einen Treiber.** Bis zur Lizenzklärung und einer Einzelfreigabe bleibt der Shim ohne Implementierung auf dem Board.
 
 ## 9. Ausführen
@@ -121,6 +122,5 @@ Im Repo-Wurzelverzeichnis:
 ```
 sh tests/host/build.sh
 ```
-```
 
-Im Repo einfach `sh tests/host/build.sh` ausführen. Das Skript baut und startet auch diese Tests (Zeile „port_contract: 37 bestanden, 0 fehlgeschlagen“).
+Erwartete Zeile für diese Tests: `port_contract: 82 bestanden, 0 fehlgeschlagen`.

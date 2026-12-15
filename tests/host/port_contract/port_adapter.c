@@ -9,7 +9,7 @@
 
 static int w_init(void *ctx)
 {
-    const wlan_shim_t *s = ctx;
+    const wlan_shim_t *s = ((const wifi_adapter_t *)ctx)->shim;
     if (s->init == NULL) {
         return -1;
     }
@@ -18,16 +18,25 @@ static int w_init(void *ctx)
 
 static int w_join_start(void *ctx, const wifi_cred_t *cred)
 {
-    const wlan_shim_t *s = ctx;
+    wifi_adapter_t *a = ctx;
+    const wlan_shim_t *s = a->shim;
     if (s->join_start == NULL || cred == NULL) {
         return -1;
+    }
+    /* Aufraeumen: Nach einem Linkabbruch ohne leave() des Automaten erst den Treiber
+     * trennen, dann neu verbinden. Genau einmal je Abbruch. */
+    if (a->link_lost) {
+        a->link_lost = 0u;
+        if (s->leave != NULL) {
+            s->leave();
+        }
     }
     return s->join_start(cred->ssid, cred->psk);
 }
 
 static int w_join_poll(void *ctx)
 {
-    const wlan_shim_t *s = ctx;
+    const wlan_shim_t *s = ((const wifi_adapter_t *)ctx)->shim;
     int rc;
     if (s->join_poll == NULL) {
         return WIFI_JOIN_FAIL;
@@ -44,24 +53,31 @@ static int w_join_poll(void *ctx)
 
 static int w_is_up(void *ctx)
 {
-    const wlan_shim_t *s = ctx;
-    return (s->is_up != NULL) ? s->is_up() : 0;
+    wifi_adapter_t *a = ctx;
+    int up = (a->shim->is_up != NULL) ? a->shim->is_up() : 0;
+    if (up == 0) {
+        a->link_lost = 1u;
+    }
+    return up;
 }
 
 static void w_leave(void *ctx)
 {
-    const wlan_shim_t *s = ctx;
-    if (s->leave != NULL) {
-        s->leave();
+    wifi_adapter_t *a = ctx;
+    a->link_lost = 0u;
+    if (a->shim->leave != NULL) {
+        a->shim->leave();
     }
 }
 
-void adapter_wifi_port(wifi_port_t *out, const wlan_shim_t *shim)
+void adapter_wifi_port(wifi_port_t *out, wifi_adapter_t *a, const wlan_shim_t *shim)
 {
-    if (out == NULL) {
+    if (out == NULL || a == NULL) {
         return;
     }
-    out->ctx = (void *)shim;
+    a->shim = shim;
+    a->link_lost = 0u;
+    out->ctx = a;
     out->init = w_init;
     out->join_start = w_join_start;
     out->join_poll = w_join_poll;

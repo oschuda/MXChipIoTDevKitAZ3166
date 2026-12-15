@@ -268,5 +268,6 @@ void phase2_start(phase2_t *p, const app_clock_t *clk)
     p->hum_tenth_pct = 0u;
 #if EDGE_NET_ENABLE
     net_init(&p->net);
+    p->disc_seen = 0u;
 #endif
 }

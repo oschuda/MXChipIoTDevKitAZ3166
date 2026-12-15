@@ -51,6 +51,7 @@ if(EDGE_NET_ENABLE)
         ${PHASE2_DIR}/wifi_step.c
         ${PHASE2_DIR}/mqtt_step.c
         ${PHASE2_DIR}/net_step.c
+        ${PHASE2_DIR}/discovery.c
     )
 endif()
 
