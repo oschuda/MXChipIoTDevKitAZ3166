@@ -52,4 +52,15 @@ WIFI_DIR="$HERE/../../firmware/app/phase2"
     "$HERE/test_net_step.c" -o "$WORK/net_test_O2"
 "$WORK/net_test_O2"
 
+# Port-Adapter (Shim -> wifi_port_t / mqtt_port_t) mit Vertragstests T1-T7 (inkl. net_tick-Takt)
+PC_DIR="$HERE/port_contract"
+PC_SRC="$WIFI_DIR/net_step.c $WIFI_DIR/wifi_step.c $WIFI_DIR/mqtt_step.c $PC_DIR/port_adapter.c $PC_DIR/test_port_contract.c"
+"$CC_BIN" -std=c99 -pedantic -Wall -Wextra -Werror -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all \
+    -I"$WIFI_DIR" -I"$PC_DIR" $PC_SRC -o "$WORK/port_contract_san"
+"$WORK/port_contract_san"
+
+"$CC_BIN" -std=c99 -pedantic -Wall -Wextra -Werror -O2 \
+    -I"$WIFI_DIR" -I"$PC_DIR" $PC_SRC -o "$WORK/port_contract_O2"
+"$WORK/port_contract_O2"
+
 echo "tests/host: beide Laeufe ohne Fehler"

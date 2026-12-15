@@ -131,3 +131,50 @@ uint32_t net_mqtt_connects(const net_t *n)
 {
     return (n == NULL) ? 0u : mqtt_connects(&n->mqtt);
 }
+
+/* Prueft eine Nachricht so, wie mqtt_enqueue() es tut. Damit schlaegt das Einreihen
+ * nicht mitten in der Liste fehl. */
+static int msg_valid(const net_msg_t *m)
+{
+    size_t i = 0u;
+
+    if (m->topic == NULL || m->payload == NULL || m->len == 0u || m->len > MQTT_PAYLOAD_MAX) {
+        return 0;
+    }
+    if (m->topic[0] == '\0') {
+        return 0;
+    }
+    while (i <= MQTT_TOPIC_MAX && m->topic[i] != '\0') {
+        i++;
+    }
+    return i <= MQTT_TOPIC_MAX;
+}
+
+int net_announce_pending(net_t *n, uint32_t *seen, const net_msg_t *msgs, uint32_t count)
+{
+    uint32_t i;
+    uint32_t cur;
+
+    if (n == NULL || seen == NULL || (msgs == NULL && count > 0u)) {
+        return -2;
+    }
+    cur = net_mqtt_connects(n);
+    if (cur == *seen) {
+        return 0;
+    }
+    for (i = 0u; i < count; i++) {
+        if (!msg_valid(&msgs[i])) {
+            return -2;
+        }
+    }
+    if (count > MQTT_OUTBOX_N - mqtt_outbox_count(&n->mqtt)) {
+        return -1;
+    }
+    for (i = 0u; i < count; i++) {
+        if (mqtt_enqueue(&n->mqtt, msgs[i].topic, msgs[i].payload, msgs[i].len, msgs[i].retain) != 0) {
+            return -2;   /* nicht erreichbar nach der Pruefung oben */
+        }
+    }
+    *seen = cur;
+    return 0;
+}

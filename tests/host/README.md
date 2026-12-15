@@ -17,6 +17,7 @@ Host-Tests für die Phase-2-Anwendungslogik (`firmware/app/phase2/app_logic.h/.c
 | `test_wifi_step.c` | 14 Testfunktionen (T01–T14), 91 Prüfungen. WLAN-Zustandsautomat (`firmware/app/phase2/wifi_step.c`) gegen einen Fake-Port: Zustandsfolge, Backoff mit Verdopplung und Deckel, Timeout, Verbindungsverlust, Abschalten, Zeitüberlauf, Eingabeprüfung der Zugangsdaten, ein Port-Aufruf je Schritt. Kein WLAN-Treiber, kein Funknachweis |
 | `test_mqtt_step.c` | 23 Testfunktionen (T01–T23), 128 Prüfungen. FIFO (Kapazität, Argumente, Reihenfolge, Verlust beim Abbruch), Retain, Last Will, Verbindungszähler, MQTT-Zustandsautomat (`firmware/app/phase2/mqtt_step.c`) gegen einen Fake-Port: Broker-Prüfung, Nachrichtenplatz (neueste gewinnt), Wartezeit mit Verdopplung und Deckel, Verbindungs-Timeout, Prüfabstand, Netzverlust, Zeitüberlauf, zufällige Folge mit höchstens einem Port-Aufruf je Schritt. Kein MQTT-Client, kein Broker |
 | `test_net_step.c` | 11 Testfunktionen (T01–T11), 52 Prüfungen. Verbindungsschicht (`firmware/app/phase2/net_step.c`) mit beiden Automaten gegen zwei Fake-Ports: 100-ms-Raster, abwechselnd WLAN und MQTT, höchstens ein Port-Aufruf je Tick, MQTT wartet auf WLAN, Abschalten, Zufallsfolge. Kein WLAN-Treiber, kein Broker |
+| `port_contract/test_port_contract.c` | 9 Vertragstests (T1–T9), 62 Prüfungen. Port-Adapter (`port_contract/port_adapter.c`) gegen einen Test-Shim (`port_contract/wlan_shim.h`): Join-Fehler, Join-Timeout mit `leave()`, Link-Abbruch, publish-Fehler mit FIFO-Leerung und `mqtt_lost`, unvollständiger Port, Zugangsdaten-Grenzen, `net_tick`-Takt (100 ms, abwechselnd WLAN und MQTT), Neuaufbau mit erneut eingereihter Discovery (`net_announce_pending`), Grenzfälle der Einreihung. Kein mico-os-Code, kein Treiber. Entwurf und Entscheidungspunkte: `port_contract/README.md` |
 | `build.sh` | baut und startet alle Tests zweimal: mit ASan/UBSan (`-O1`) und ohne Sanitizer (`-O2`) |
 
 Die getestete Logik liegt in `firmware/app/phase2/`:
@@ -35,7 +36,7 @@ Die getestete Logik liegt in `firmware/app/phase2/`:
 sh tests/host/build.sh
 ```
 
-Erwartete Ausgabe jedes Laufs: `ERGEBNIS: 116 bestanden, 0 fehlgeschlagen` (app_logic) und `ERGEBNIS: 91 bestanden, 0 fehlgeschlagen` (WLAN-Automat), `ERGEBNIS: 128 bestanden, 0 fehlgeschlagen` (MQTT-Automat) und `ERGEBNIS: 52 bestanden, 0 fehlgeschlagen` (Verbindungsschicht). Das Skript endet mit Rückgabe 0 nur, wenn alle Läufe fehlerfrei sind.
+Erwartete Ausgabe jedes Laufs: `ERGEBNIS: 116 bestanden, 0 fehlgeschlagen` (app_logic) und `ERGEBNIS: 91 bestanden, 0 fehlgeschlagen` (WLAN-Automat), `ERGEBNIS: 128 bestanden, 0 fehlgeschlagen` (MQTT-Automat), `ERGEBNIS: 52 bestanden, 0 fehlgeschlagen` (Verbindungsschicht) und `port_contract: 62 bestanden, 0 fehlgeschlagen` (Port-Adapter). Das Skript endet mit Rückgabe 0 nur, wenn alle Läufe fehlerfrei sind.
 
 Das Skript legt nur ein temporäres Verzeichnis an und löscht es beim Beenden.
 

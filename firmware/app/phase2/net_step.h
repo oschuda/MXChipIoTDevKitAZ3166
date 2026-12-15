@@ -47,6 +47,22 @@ int net_queue(net_t *n, const char *topic, const uint8_t *payload, uint32_t len)
 /* Delegiert an mqtt_enqueue() (FIFO, fuer Discovery und Availability). 0 = eingereiht, -1 = voll oder ungueltig. */
 int net_enqueue(net_t *n, const char *topic, const uint8_t *payload, uint32_t len, int retain);
 
+/* Eine Nachricht fuer net_announce_pending(). Die Zeiger muessen bis zum Einreihen gueltig bleiben. */
+typedef struct {
+    const char    *topic;
+    const uint8_t *payload;
+    uint32_t       len;
+    int            retain;
+} net_msg_t;
+
+/* Reiht msgs (count Nachrichten) je MQTT-Verbindungsaufbau genau einmal in die FIFO ein.
+ * *seen merkt sich den Verbindungszaehler, bei dem zuletzt eingereiht wurde (Anfang: 0).
+ * Rueckgabe:
+ *   0  = nichts zu tun (kein neuer Aufbau) oder alles eingereiht; *seen wird nachgezogen.
+ *  -1  = FIFO hat nicht genug Platz; es wurde nichts eingereiht, *seen bleibt. Naechster Aufruf versucht es erneut.
+ *  -2  = ungueltige Argumente (NULL, count > 0 ohne msgs) oder eine Nachricht wurde abgelehnt. *seen bleibt. */
+int net_announce_pending(net_t *n, uint32_t *seen, const net_msg_t *msgs, uint32_t count);
+
 /* Zaehler der MQTT-Verbindungsaufbauten. Die Anwendung reiht Discovery neu ein, wenn er steigt. */
 uint32_t net_mqtt_connects(const net_t *n);
 
