@@ -1,0 +1,69 @@
+#!/bin/bash
+# Fuehrt den SDIO-Basistest im RAM aus. Nur mit ausdruecklicher Freigabe, als root.
+#   run.sh <Ordner mit sdio_basis.elf> <SHA-256 von sdio_basis.bin> <SHA-256 Basisstand> <Groesse Basisstand> [Dienst ...]
+# Dienste: systemd-Units, deren Zustand vorher und nachher nur angezeigt wird. Namen nicht im Repo ablegen.
+# Kein Schreiben, kein Loeschen im Flash, kein Restore. OpenOCD-Flashbefehle kommen nicht vor.
+set -euo pipefail
+D=$1; WANT=$2; BASE=$3; SIZE=$4; shift 4
+SVC=("$@")
+DEV=/dev/ttyACM0
+OCD=(openocd -s /usr/share/openocd/scripts -f interface/stlink.cfg -f target/stm32f4x.cfg
+     -c "gdb_port disabled" -c "tcl_port disabled" -c "telnet_port disabled")
+fail() { echo "ABBRUCH: $*"; exit 1; }
+sha() { sha256sum "$1" | cut -d' ' -f1; }
+services() {
+    [ ${#SVC[@]} -gt 0 ] || { echo "nicht geprueft, keine angegeben"; return 0; }
+    systemctl show "${SVC[@]}" -p Id,ActiveState,MainPID,NRestarts | paste -sd' '
+}
+free() { ! fuser "$DEV" "$NODE" > /dev/null 2>&1; }
+
+[ "$(id -u)" = 0 ] || fail "braucht root fuer die Belegungspruefung"
+[ "$(sha "$D/sdio_basis.bin")" = "$WANT" ] || fail "Testprogramm hat eine andere Pruefsumme"
+ADDR=$(lsusb -d 0483:374b | sed -nE 's/^Bus ([0-9]+) Device ([0-9]+):.*/\1\/\2/p')
+NODE=/dev/bus/usb/$ADDR
+[ -c "$NODE" ] || fail "nicht genau ein ST-LINK gefunden"
+free || fail "ttyACM0 oder ST-LINK belegt"
+ENTRY=$(arm-none-eabi-nm "$D/sdio_basis.elf" | awk '$3=="entry"{print "0x"$1}')
+echo "Dienste vorher: $(services)"
+
+TOUCHED=0
+finish() {
+    if [ "$TOUCHED" = 1 ]; then
+        echo "--- Abschluss: Reset in die normale Firmware"
+        "${OCD[@]}" -c init -c "reset run" -c shutdown > "$D/ocd_end.log" 2>&1 && echo "Reset ok" || { echo "RESET FEHLGESCHLAGEN"; cat "$D/ocd_end.log"; }
+    fi
+    echo "Dienste nachher: $(services)"
+}
+trap finish EXIT
+TOUCHED=1
+
+echo "--- 1 Reset, Halt, Flash lesen"
+"${OCD[@]}" -c init -c "reset halt" -c "reg pc" -c "dump_image $D/vorher.bin 0x08000000 0x100000" -c shutdown > "$D/ocd1.log" 2>&1 || { cat "$D/ocd1.log"; fail "Lesen"; }
+grep -E "halted|pc|dumped|Warn|Error" "$D/ocd1.log" || true
+head -c "$SIZE" "$D/vorher.bin" > "$D/v.bin"
+[ "$(sha "$D/v.bin")" = "$BASE" ] || fail "Flash entspricht nicht dem Basisstand"
+echo "Flash vorher: erste $SIZE Byte = $BASE, 1 MiB = $(sha "$D/vorher.bin")"
+
+echo "--- 2 Testprogramm ins RAM laden und starten, Einsprung $ENTRY"
+stty -F $DEV 115200 raw -echo -crtscts
+timeout 170 cat $DEV > "$D/uart.log" & CAT=$!
+sleep 0.5
+"${OCD[@]}" -c init -c "reset halt" -c "load_image $D/sdio_basis.bin 0x20000000 bin" -c "resume $ENTRY" -c shutdown > "$D/ocd2.log" 2>&1 || { cat "$D/ocd2.log"; fail "Laden"; }
+grep -E "halted|downloaded|written|Warn|Error" "$D/ocd2.log" || true
+for _ in $(seq 1 320); do grep -q "=== ENDE\|!!! Fault" "$D/uart.log" 2> /dev/null && break; sleep 0.5; done
+sleep 0.5
+kill $CAT 2> /dev/null || true; wait $CAT 2> /dev/null || true
+cat "$D/uart.log"
+
+echo "--- 3 Reset, Halt, Flash erneut lesen"
+"${OCD[@]}" -c init -c "reset halt" -c "dump_image $D/nachher.bin 0x08000000 0x100000" -c shutdown > "$D/ocd3.log" 2>&1 || { cat "$D/ocd3.log"; fail "Lesen nachher"; }
+head -c "$SIZE" "$D/nachher.bin" > "$D/n.bin"
+echo "Flash nachher: erste $SIZE Byte = $(sha "$D/n.bin"), 1 MiB = $(sha "$D/nachher.bin")"
+[ "$(sha "$D/n.bin")" = "$BASE" ] && cmp "$D/vorher.bin" "$D/nachher.bin" && echo "FLASH UNVERAENDERT (1 MiB byteweise gleich)" || echo "FLASH WEICHT AB"
+
+timeout 15 cat $DEV > "$D/base.log" & CAT=$!
+sleep 0.5
+finish; TOUCHED=0
+wait $CAT 2> /dev/null || true
+echo "--- 4 Ausgabe der normalen Firmware nach dem Reset"
+head -c 1500 "$D/base.log"
