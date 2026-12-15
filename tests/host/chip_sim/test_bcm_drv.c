@@ -81,6 +81,8 @@ static bcm_config_t make_cfg(void)
     return c;
 }
 
+static int g_cores_running;     /* 1: Kerne laufen nach dem Einschalten, Gegenfall zum echten Chip */
+
 static void fresh(void)
 {
     bcm_bus_t    b = make_bus();
@@ -93,6 +95,7 @@ static void fresh(void)
     g_s.nvram_len = NV_LEN;
     g_s.ap_ssid = SSID;
     g_s.ap_psk = PSK;
+    g_s.cores_running = g_cores_running;
     g_now = 1000u;
     chip_sim_time(&g_s, g_now);
     (void)bcm_drv_init(&g_d, &b, &c);
@@ -180,7 +183,8 @@ static void s01_boot(void)
 
     fresh();
     t = run_until(BCM_ST_READY, 5000);
-    printf("  Start bis bereit: %lu ms simuliert, %lu Buszugriffe\n", (unsigned long)t, (unsigned long)g_s.ops);
+    printf("  Start bis bereit, Kerne %s: %lu ms simuliert, %lu Buszugriffe\n",
+           g_cores_running ? "laufend" : "im Reset", (unsigned long)t, (unsigned long)g_s.ops);
     CHECK("S01", g_d.state == BCM_ST_READY && g_d.err == BCM_ERR_NONE);
     CHECK("S01", g_s.boots == 1u && g_s.mail_acks == 1u);
     CHECK("S01", memcmp(g_s.ram, g_fw, FW_LEN) == 0);
@@ -204,7 +208,6 @@ static void s02_options(void)
     c.oob_irq = 1u;
     c.country[0] = 'D';
     c.country[1] = 'E';
-    g_s.arm_in_reset = 1;
     CHECK("S02", bcm_drv_init(&g_d, &b, &c) == 0);
     (void)run_until(BCM_ST_READY, 5000);
     CHECK("S02", g_d.state == BCM_ST_READY && g_s.f0[0xF2] == 7u);
@@ -300,7 +303,8 @@ static void s05_boot_bus_sweep(void)
             up += (uint32_t)connect_now(8000);
         }
     }
-    printf("  Busfehler beim Start: %lu Stellen, %lu sauber erkannt\n", (unsigned long)total, (unsigned long)ok);
+    printf("  Busfehler beim Start, Kerne %s: %lu Stellen, %lu sauber erkannt\n",
+           g_cores_running ? "laufend" : "im Reset", (unsigned long)total, (unsigned long)ok);
     CHECK("S05", total > 100u && ok == total && up == total / 16u);
 }
 
@@ -783,6 +787,111 @@ static void s19_random(void)
     CHECK("S19", viol == 0u && stuck == 0u && first == 0u);
 }
 
+/* --- Verhalten des Simulators nach dem Befund am echten Chip (tests/board/sdio_basis) --- */
+
+static void at(uint32_t ms) { g_now += ms; chip_sim_time(&g_s, g_now); }
+
+static int wr8(uint8_t fn, uint32_t a, uint8_t v) { return chip_sim_write(&g_s, fn, a, &v, 1u); }
+static int rd8(uint8_t fn, uint32_t a)
+{
+    uint8_t v = 0x5Au;
+    return chip_sim_read(&g_s, fn, a, &v, 1u) == 0 ? (int)v : -1;
+}
+static int reg(int write, uint32_t a, uint32_t *v)
+{
+    uint8_t b[4] = { (uint8_t)*v, (uint8_t)(*v >> 8), (uint8_t)(*v >> 16), (uint8_t)(*v >> 24) };
+    int     rc = wr8(1u, 0x1000Au, (uint8_t)(a >> 8 & 0x80u)) | wr8(1u, 0x1000Bu, (uint8_t)(a >> 16)) |
+                 wr8(1u, 0x1000Cu, (uint8_t)(a >> 24));
+
+    if (rc != 0) {
+        return rc;
+    }
+    if (write) {
+        return chip_sim_write(&g_s, 1u, (a & 0x7FFFu) | 0x8000u, b, 4u);
+    }
+    rc = chip_sim_read(&g_s, 1u, (a & 0x7FFFu) | 0x8000u, b, 4u);
+    *v = (uint32_t)b[0] | (uint32_t)b[1] << 8 | (uint32_t)b[2] << 16 | (uint32_t)b[3] << 24;
+    return rc;
+}
+static int reg_is(uint32_t a, uint32_t want) { uint32_t v = ~want; return reg(0, a, &v) == 0 && v == want; }
+static int reg_set(uint32_t a, uint32_t v) { return reg(1, a, &v) == 0; }
+
+/* Einschalten bis Grundtakt, ohne Treiber */
+static int bring_up(void)
+{
+    fresh();
+    (void)chip_sim_power(&g_s, 1);
+    at(16u);                                            /* gemessen: Erkennung 16 ms nach dem Reset */
+    if (chip_sim_enumerate(&g_s) != 0 || wr8(0u, 2u, 2u) != 0) {
+        return 0;
+    }
+    at(5u);
+    if (rd8(0u, 3u) != 2 || wr8(1u, 0x1000Eu, 0x29u) != 0) {
+        return 0;
+    }
+    at(5u);
+    return rd8(1u, 0x1000Eu) == 0x69;
+}
+
+static void s20_measured(void)
+{
+    static const uint8_t cccr[] = { 0x32, 0x02, 0x02, 0x02, 0, 0, 0, 0x40, 0x02, 0x70, 0x10, 0, 0, 0, 0, 0, 0, 0, 1, 1 };
+    uint8_t  b[4];
+    uint32_t i, v = 0u;
+
+    /* Kerne nach dem Reset und nach Anhalten (ARM) und Starten (RAM) */
+    CHECK("S20", bring_up());
+    CHECK("S20", reg_is(0x18103408u, 0u) && reg_is(0x18103800u, 1u) && reg_is(0x18104408u, 0u) && reg_is(0x18104800u, 1u));
+    CHECK("S20", reg_is(0x18002020u, 0x00020000u));
+    CHECK("S20", reg_set(0x18103408u, 3u) && reg_set(0x18104408u, 3u) && reg_set(0x18104800u, 0u) && reg_set(0x18104408u, 1u));
+    CHECK("S20", reg_is(0x18103408u, 3u) && reg_is(0x18103800u, 1u) && reg_is(0x18104408u, 1u) && reg_is(0x18104800u, 0u));
+
+    /* 0x18000508 scheitert beim Lesen, der naechste Zugriff geht wieder */
+    CHECK("S20", reg(0, 0x18000508u, &v) != 0 && reg_is(0x18000000u, 0x1591A962u));
+
+    /* Kennung ohne 32-Bit-Kennzeichen und byteweise */
+    CHECK("S20", chip_sim_read(&g_s, 1u, 0x0000u, b, 4u) == 0 && b[0] == 0x62u && b[1] == 0xA9u && b[2] == 0x91u && b[3] == 0x15u);
+    CHECK("S20", rd8(1u, 0u) == 0x62 && rd8(1u, 1u) == 0xA9 && rd8(1u, 2u) == 0x91 && rd8(1u, 3u) == 0x15);
+
+    /* Funktion 0 */
+    for (i = 0; i < sizeof cccr; i++) {
+        CHECK("S20", rd8(0u, i) == (int)cccr[i]);
+    }
+    CHECK("S20", rd8(0u, 0xF0u) == 0 && rd8(0u, 0xF1u) == 1 && rd8(0u, 0xF2u) == 4 && rd8(0u, 0xF3u) == 0);
+    CHECK("S20", wr8(0u, 0x110u, 0x55u) == 0 && rd8(0u, 0x110u) == 0x55 && rd8(0u, 0x111u) == 0);
+    violations("S20");
+
+    /* Takt: Nachlauf nach der Ruecknahme, danach weg; neue Anforderung bringt ihn zurueck */
+    CHECK("S20", wr8(1u, 0x1000Eu, 0u) == 0 && rd8(1u, 0x1000Eu) == 0x40);
+    at(1u);
+    CHECK("S20", rd8(1u, 0x1000Eu) == 0x40 && reg_is(0x18000000u, 0x1591A962u));
+    at(1u);
+    CHECK("S20", rd8(1u, 0x1000Eu) == 0x00);
+    CHECK("S20", wr8(1u, 0x1000Eu, 0u) == 0 && rd8(1u, 0x1000Eu) == 0x00);      /* kein zweiter Nachlauf */
+    CHECK("S20", wr8(1u, 0x1000Eu, 0x29u) == 0 && rd8(1u, 0x1000Eu) == 0x29);
+    at(5u);
+    CHECK("S20", rd8(1u, 0x1000Eu) == 0x69);
+    violations("S20");
+
+    /* Antwort wie am Chip, aber weiter als Fehler des Treibers gezaehlt */
+    CHECK("S20", rd8(0u, 0x1FFFFu) == 0 && g_s.violations == 1u);
+    CHECK("S20", rd8(7u, 0u) == -1 && wr8(7u, 0u, 0u) == -1 && g_s.violations == 3u);
+    CHECK("S20", reg_is(0x18002020u, 0x00020000u) && chip_sim_read(&g_s, 1u, 0x2020u, b, 4u) == -1 && g_s.violations == 4u);
+    CHECK("S20", bring_up() && reg_set(0x18104800u, 1u) && rd8(1u, 0x1000Eu) == 0x69);
+    CHECK("S20", wr8(1u, 0x1000Au, 0u) == 0 && wr8(1u, 0x1000Bu, 0u) == 0 && wr8(1u, 0x1000Cu, 0u) == 0);
+    CHECK("S20", g_s.violations == 0u && rd8(1u, 0u) == 0xEE && g_s.violations == 1u);  /* RAM-Kern steht noch */
+
+    /* Offene Frage am Chip: Der Treiber laedt ohne Taktanforderung. Braucht der innere Bus sie doch,
+     * endet der Start sauber mit einem Busfehler. */
+    fresh();
+    g_s.bus_needs_alp = 1;
+    (void)run_until(BCM_ST_FAILED, 5000);
+    CHECK("S20", g_d.state == BCM_ST_FAILED && g_d.err == BCM_ERR_BUS && g_s.boots == 0u && !g_s.powered);
+    g_s.bus_needs_alp = 0;
+    CHECK("S20", connect_now(8000));
+    violations("S20");
+}
+
 int main(void)
 {
     uint32_t i;
@@ -793,11 +902,14 @@ int main(void)
     for (i = 0; i < NV_LEN; i++) {
         g_nv[i] = (uint8_t)rnd();
     }
-    s01_boot();
-    s02_options();
+    for (g_cores_running = 1; g_cores_running >= 0; g_cores_running--) {
+        s01_boot();
+        s02_options();
+        s05_boot_bus_sweep();
+    }
+    g_cores_running = 0;
     s03_boot_faults();
     s04_images();
-    s05_boot_bus_sweep();
     s06_join();
     s07_rejected();
     s08_silent_ap();
@@ -812,6 +924,7 @@ int main(void)
     s17_time_wrap_and_off();
     s18_chain();
     s19_random();
+    s20_measured();
     printf("  Buszugriffe je Schritt: hoechstens %lu (Grenze %u)\n", (unsigned long)g_max_ops, BCM_STEP_BUS_MAX);
     CHECK("Schrittgrenze", g_max_ops <= BCM_STEP_BUS_MAX);
     printf("bcm_drv: %d bestanden, %d fehlgeschlagen\n", g_pass, g_fail);

@@ -165,6 +165,9 @@ int main(void)
     CHECK(nx_start() != 0);
     g_ref.corrupt_ram_write = 0;
     CHECK(nx_start() == 0 && nx_join(SSID, PSK) == 0);
+    nx_stop();                                                  /* Gegenfall: Kerne laufen nach dem Einschalten */
+    g_ref.cores_running = 1;
+    CHECK(nx_start() == 0 && nx_join(SSID, PSK) == 0);
     CHECK(g_ref.violations == 0u && g_own.violations == 0u);
     show("NuttX", &g_ref);
     show("eigener Treiber", &g_own);

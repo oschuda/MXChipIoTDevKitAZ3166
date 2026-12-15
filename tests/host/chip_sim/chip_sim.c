@@ -4,7 +4,8 @@
 #include <string.h>
 
 #define FN1_MS   2u
-#define ALP_MS   3u
+#define ALP_MS   3u                     /* Board-Test: FN1 und ALP schon nach 0,3 ms, hier absichtlich laenger */
+#define ALP_OFF_MS 1u                   /* Nachlauf: nach 1 ms gemessen noch da, das Ende ist nicht gemessen */
 #define HT_MS    4u
 #define RUN_MS   150u
 #define ANSWER_MS 1u
@@ -29,6 +30,12 @@ static void b32(uint8_t *p, uint32_t v)
 {
     p[3] = (uint8_t)v; p[2] = (uint8_t)(v >> 8); p[1] = (uint8_t)(v >> 16); p[0] = (uint8_t)(v >> 24);
 }
+
+/* CCCR nach dem Reset, gelesen am echten Chip (Adresse, Wert), Rest 0 */
+static const uint8_t k_cccr[][2] = {
+    { 0x00, 0x32 }, { 0x01, 0x02 }, { 0x07, 0x40 }, { 0x08, 0x02 }, { 0x09, 0x70 }, { 0x0A, 0x10 },
+    { 0x12, 0x01 }, { 0x13, 0x01 }, { 0xF1, 0x01 }, { 0xF2, 0x04 }
+};
 
 void chip_sim_init(chip_sim_t *s) { memset(s, 0, sizeof *s); }
 
@@ -333,24 +340,29 @@ static int frame_in(chip_sim_t *s, const uint8_t *f, uint32_t len)
 int chip_sim_power(void *ctx, int on)
 {
     chip_sim_t *s = ctx;
+    uint32_t    i;
 
     if (on && !s->powered) {
         s->t_power = s->now;
         s->present = 0;
         memset(s->f0, 0, sizeof s->f0);
+        for (i = 0u; i < sizeof k_cccr / sizeof k_cccr[0]; i++) {
+            s->f0[k_cccr[i][0]] = k_cccr[i][1];
+        }
         memset(s->blk, 0, sizeof s->blk);
         memset(s->win, 0, sizeof s->win);
         memset(s->ram, 0xEE, sizeof s->ram);
         memset(s->evmask, 0, sizeof s->evmask);
         s->clk = 0u;
-        s->alp_seen = s->fn2_seen = 0;
+        s->alp_seen = s->alp_held = s->fn2_seen = 0;
         s->ram_writes = 0u;
-        s->ioctl[0] = 1u;                       /* Kern laeuft aus dem ROM */
-        s->reset[0] = s->arm_in_reset ? 1u : 0u;
-        s->ioctl[1] = 1u;
-        s->reset[1] = 0u;
+        for (i = 0u; i < 2u; i++) {             /* ARM- und RAM-Kern: Takt aus, im Reset */
+            s->ioctl[i] = s->cores_running ? 1u : 0u;
+            s->reset[i] = s->cores_running ? 0u : 1u;
+        }
         s->running = s->announced = 0;
-        s->intstatus = s->hostmask = 0u;
+        s->intstatus = 0x00020000u;             /* Bedeutung des Bits nicht bekannt */
+        s->hostmask = 0u;
         s->funcmask = 0u;
         s->rx_seq = s->credit = s->out_seq = 0u;
         s->q_n = s->q_pos = 0u;
@@ -405,11 +417,21 @@ static int fn2_ready(const chip_sim_t *s)
 {
     return (s->f0[2] & 4u) != 0u && s->running && s->announced && !s->no_fn2;
 }
+/* Ohne Anforderung laeuft ein schon vorhandener Grundtakt kurz nach. */
+static int alp_now(const chip_sim_t *s)
+{
+    uint32_t t = s->now - s->t_clk;
+
+    if (s->no_alp) {
+        return 0;
+    }
+    return (s->clk & 0x1Bu) != 0u ? s->alp_held || t >= ALP_MS : s->alp_held && t <= ALP_OFF_MS;
+}
 static uint8_t clock_now(const chip_sim_t *s)
 {
     uint8_t v = s->clk;
 
-    if (!s->no_alp && (s->clk & 0x1Bu) != 0u && s->now - s->t_clk >= ALP_MS) {
+    if (alp_now(s)) {
         v |= 0x40u;
     }
     if (!s->no_ht && s->running && (s->clk & 0x12u) != 0u && s->now - s->t_clk >= HT_MS) {
@@ -437,6 +459,9 @@ static int backplane(chip_sim_t *s, int write, uint32_t addr, uint8_t *rd, const
 
     if (!s->alp_seen) {
         bad(s, "innerer Bus ohne Takt", a);
+    }
+    if (s->bus_needs_alp && (clock_now(s) & 0xC0u) == 0u) {
+        return -1;
     }
     if ((addr & 0x7FFFu) + len > 0x8000u) {
         bad(s, "Transfer ueber die Fenstergrenze", a);
@@ -467,6 +492,17 @@ static int backplane(chip_sim_t *s, int write, uint32_t addr, uint8_t *rd, const
         s->funcmask = wr[0];
         return 0;
     }
+    if (!write && a >= 0x18000000u && a + len <= 0x18000004u) {
+        /* Die Kennung liefert der Chip auch byteweise und ohne 32-Bit-Kennzeichen in der Adresse.
+         * Fuer andere Register ist das nicht geprueft, dort bleibt es ein Verstoss. */
+        uint8_t id[4];
+        p32(id, s->wrong_chip ? 0x15914330u : 0x1591A962u);
+        memcpy(rd, id + (a & 3u), len);
+        return 0;
+    }
+    if (!write && a == 0x18000508u) {
+        return -1;                              /* echter Chip: Pruefsummenfehler, danach geht es normal weiter */
+    }
     if (len != 4u || (addr & 0x8000u) == 0u || (a & 3u) != 0u) {
         bad(s, "Register nicht als 32-Bit-Wort angesprochen", a);
         return -1;
@@ -491,8 +527,6 @@ static int backplane(chip_sim_t *s, int write, uint32_t addr, uint8_t *rd, const
         v = *r;
     } else {
         switch (a) {
-        case 0x18000000u: v = s->wrong_chip ? 0x00014330u : 0x0001A962u; break;
-        case 0x18000508u: v = 0u; break;        /* NuttX fragt hier nach einer Stromsparfunktion */
         case 0x18002020u:
             if (write) {
                 s->intstatus &= ~v;
@@ -567,6 +601,10 @@ int chip_sim_write(void *ctx, uint8_t fn, uint32_t addr, const uint8_t *buf, uin
         }
         return 0;
     }
+    if (fn > 2u) {
+        bad(s, "Funktion gibt es nicht", fn);
+        return -1;
+    }
     if (len >= 64u && s->blk[fn] != 64u) {
         bad(s, "Blocktransfer ohne eingestellte Blockgroesse", fn);
     }
@@ -583,7 +621,11 @@ int chip_sim_write(void *ctx, uint8_t fn, uint32_t addr, const uint8_t *buf, uin
         }
         switch (addr) {
         case 0x1000Au: case 0x1000Bu: case 0x1000Cu: s->win[addr - 0x1000Au] = buf[0]; break;
-        case 0x1000Eu: s->clk = buf[0] & 0x3Fu; s->t_clk = s->now; break;
+        case 0x1000Eu:
+            s->alp_held = alp_now(s);
+            s->clk = buf[0] & 0x3Fu;
+            s->t_clk = s->now;
+            break;
         case 0x10008u: case 0x1000Du: case 0x1000Fu: break;
         default: bad(s, "unbekanntes Register", addr); break;
         }
@@ -600,15 +642,32 @@ int chip_sim_read(void *ctx, uint8_t fn, uint32_t addr, uint8_t *buf, uint32_t l
         return -1;
     }
     if (fn == 0u) {
-        if (len != 1u || addr > 0xFFu) {
+        if (len != 1u) {
             bad(s, "Funktion 0: nur einzelne Register", addr);
             return -1;
+        }
+        if (addr > 0xFFu) {                     /* der Chip meldet auch bei 0x1FFFF keinen Fehler */
+            buf[0] = 0u;
+            if (addr > 0x2FFu) {
+                bad(s, "Funktion 0: Adresse nicht nachgebildet", addr);
+            }
+        }
+        if (addr <= 0x2FFu && (addr & 0xFEu) == 0x10u) {
+            buf[0] = (uint8_t)(s->blk[addr >> 8] >> (8u * (addr & 1u)));
+            return 0;
+        }
+        if (addr > 0xFFu) {
+            return 0;
         }
         if (addr == 3u && fn2_ready(s)) {
             s->fn2_seen = 1;
         }
         buf[0] = addr == 3u ? (uint8_t)((fn1_ready(s) ? 2u : 0u) | (fn2_ready(s) ? 4u : 0u)) : s->f0[addr];
         return 0;
+    }
+    if (fn > 2u) {
+        bad(s, "Funktion gibt es nicht", fn);
+        return -1;
     }
     if (fn == 2u) {
         uint32_t left;

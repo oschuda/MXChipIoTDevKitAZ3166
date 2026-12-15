@@ -66,7 +66,7 @@ Befehle zum Löschen oder Schreiben des Flash kommen nicht vor.
 |---|---|
 | Erkennung | 16 ms nach dem Reset, OCR `0xA0FFFF00`, zwei Funktionen |
 | Kennung `0x18000000` | `0x1591A962`, untere 16 Bit = 43362, 1000-mal gleich |
-| CCCR | Version `0x32`, Fähigkeiten `0x02`, kein High-Speed-Modus (`0x13` = 0) |
+| CCCR | Version `0x32`, Fähigkeiten `0x02`, High-Speed wird als möglich gemeldet (`0x13` = `0x01`), nicht genutzt |
 | CIS | Hersteller `0x02D0`, Produkt `0xA962`, Blockgröße höchstens 64 (F1) und 512 (F2) Byte |
 | Register | 600 Schreib-/Lesepaare und 1000 × CMD52 ohne Fehler |
 | Chip-RAM | 5 Takte × 2 Busbreiten × 10 Längen (4 bis 1024 Byte) zu je 50 Runden, kein Fehler |
@@ -90,6 +90,8 @@ Nach jedem Fehler war der Chip wieder ansprechbar.
 
 ## Abweichungen zum simulierten Chip (`tests/host/chip_sim/chip_sim.c`)
 
+Spalte „Simulator“: Stand vor dem Abgleich. Seitdem bildet der Simulator diese Punkte nach, außer der letzten Zeile.
+
 | Punkt | Simulator | Echter Chip |
 |---|---|---|
 | Kennung, obere 16 Bit | `0x0001` | `0x1591`. Der Treiber prüft nur die unteren |
@@ -101,7 +103,9 @@ Nach jedem Fehler war der Chip wieder ansprechbar.
 | Funktion 0, Adresse `0x1FFFF` | Fehler | kein Fehler gemeldet |
 | Kartensuche (CMD5, CMD3, CMD7), CRC, Busbreite | nicht nachgebildet | getestet |
 
-Keine Abweichung spricht gegen den Treiberablauf. Der Simulator ist noch nicht angepasst.
+Keine Abweichung spricht gegen den Treiberablauf.
+
+**Nicht abgedeckt:** Kernregister und Chip-RAM wurden mit angefordertem ALP-Takt geprüft. Der Treiber lädt die Firmware ohne Anforderung. Dafür ist nur ein Lesezugriff nach 1 ms belegt.
 
 ## Offen
 
