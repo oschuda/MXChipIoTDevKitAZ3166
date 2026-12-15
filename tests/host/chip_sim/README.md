@@ -71,7 +71,7 @@ S01, S02 und S05 laufen zweimal: mit Kernen im Reset (wie am echten Chip) und mi
 | Andere Register ohne 32-Bit-Kennzeichen | Verstoß | nicht gemessen |
 | Funktion 1 und Grundtakt bereit | nach 2 und 3 ms | am Chip nach höchstens 0,3 ms, hier absichtlich länger |
 
-**Upload ohne Taktanforderung `[BEWIESEN]` für RAM-Zugriffe:** Der Treiber nimmt die Anforderung vor dem Upload zurück, NuttX ebenso. Auf dem Board liefen Schreiben und Lesen des ganzen Chip-RAM so ohne Fehler (Schritt A). Frühere Fassungen des Simulators ließen den Takt nach 1 ms enden; das war eine Annahme und ist widerlegt.
+**Upload ohne Taktanforderung `[BEWIESEN]` für RAM-Zugriffe:** Der Treiber nimmt die Anforderung vor dem Upload zurück, NuttX ebenso. Auf dem Board liefen Schreiben und Lesen des ganzen Chip-RAM so ohne Fehler (Schritt A), ebenso der Upload der Chip-Firmware mit zweimaligem Zurücklesen (Schritt B, `../../board/fw_upload/SCHRITT_B.md`). Frühere Fassungen des Simulators ließen den Takt nach 1 ms enden; das war eine Annahme und ist widerlegt.
 
 - `[UNBEKANNT]` Ob der Takt ohne Anforderung durchläuft oder der Chip ihn bei jedem Zugriff selbst einschaltet.
 - Der Schalter `bus_needs_alp` behält den Gegenfall: Der Takt endet nach 1 ms, der innere Bus antwortet dann nicht. Der Start endet dabei sauber mit einem Busfehler (S20).
@@ -97,7 +97,7 @@ Befund für die Anbindung: `wifi_step` ruft `init()` nach **jeder** Wartezeit au
 
 ## Grenzen
 
-- Der Simulator enthält, was aus NuttX bekannt ist, und die Messwerte oben. Ab dem Firmware-Upload ist nichts am echten Chip geprüft. Dass NuttX daran fehlerfrei läuft, zeigt Übereinstimmung mit NuttX, **nicht** mit dem echten Chip.
+- Der Simulator enthält, was aus NuttX bekannt ist, und die Messwerte oben. Der Upload ist am echten Chip belegt, aber mit dem Testprogramm aus Schritt B, nicht mit `bcm_drv.c`. Alles danach, ab NVRAM und Start des ARM-Kerns, ist nicht am echten Chip geprüft. Dass NuttX daran fehlerfrei läuft, zeigt Übereinstimmung mit NuttX, **nicht** mit dem echten Chip.
 - `enumerate()` steht für Kartensuche, 4-Bit-Umschaltung und Takt. Der echte Ablauf (CMD5, CMD3, CMD7; NuttX wartet nach dem Umschalten 500 ms) gehört zum SDIO-Teil in Stufe 3. Die simulierten 247 ms bis „bereit“ sind deshalb keine Vorhersage für das Board.
 - Verzögerungen und Ereigniswerte des Simulators sind gewählt, nicht gemessen. Ausnahmen stehen im Abgleich.
 - Hängt der Chip, während nichts zu senden ist, bleibt die Verbindung scheinbar stehen (S12). Erst die nächste Anfrage fällt auf. Für MQTT müsste dessen Verbindungsprüfung das abdecken.

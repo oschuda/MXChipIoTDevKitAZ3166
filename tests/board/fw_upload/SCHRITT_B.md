@@ -1,18 +1,38 @@
 # Schritt B: Firmware-Upload und zweimal Zurücklesen
 
-Stand: 2026-12-15. **GESPERRT bis zur Lizenz- und SWD-Freigabe. Programm vorbereitet, auf dem Host geprüft, noch nie auf dem Board gelaufen.**
+Stand: 2026-12-15. **Auf dem Board ausgeführt und bestanden: 11 von 11 Prüfungen im ersten und einzigen Lauf.** Lizenz- und SWD-Freigabe galten für diesen einen Lauf und sind verbraucht. Ein weiterer Lauf braucht beide neu.
 
-## Sperre
+## Ergebnis `[BEWIESEN]`
 
-Vor dem Lauf müssen **beide** Freigaben ausdrücklich vorliegen:
+8 MHz, 4 Bit, HSI 16 MHz, Polling, nur im RAM. Programm `dd51233f…`, gebaut aus Commit `7a5f135`. Chip-Firmware 213 732 Byte, SHA-256 `bdda2ad3…`.
 
-| Freigabe | Stand |
+| Prüfung | Ergebnis |
 |---|---|
-| **Lizenz:** Verwendung der Chip-Firmware in genau diesem lokalen Lauf | offen |
-| **SWD:** ein Lauf auf dem AZ3166 mit genau dem Programm unten | offen |
+| Firmware im RAM des STM32 | SHA-256 richtig, auf dem STM32 berechnet, vor dem ersten Zugriff auf den Chip |
+| Anlauf | Kennung `0x1591A962`, Kartensuche nach 16 ms, Funktion 1 und Grundtakt nach 264 µs |
+| Kerne nach dem Reset (IOCTL / RESET) | ARM 0 / 1, RAM 0 / 1 |
+| Kerne vor dem Upload und am Ende | ARM 3 / 1, im Reset gehalten und nie gestartet. RAM 1 / 0 |
+| Takt, Variante 1 | Anforderung zurückgenommen, Taktregister `0x40` |
+| Testmuster | ganzes Chip-RAM, 245 760 Byte, ohne Busfehler belegt |
+| **Upload** | einmal, 106 Übertragungen in **71,2 ms**, kein Busfehler |
+| **Erstes Zurücklesen** | 213 732 Byte, 0 falsch, SHA-256 richtig, 210 Übertragungen in **70,2 ms** |
+| **Zweites Zurücklesen nach 1 s** | 213 732 Byte, 0 falsch, SHA-256 richtig, 210 Übertragungen in **70,2 ms** |
+| Bereich hinter der Firmware | 32 000 Byte, Testmuster unverändert |
+| Flash | vorher und nachher `5b1c0705…`, 1 MiB byteweise gleich |
+| Normale Firmware danach | läuft, alle drei Sensoren `rc=0` |
+| Beide Hintergrunddienste auf dem Pi | aktiv, gleiche PIDs, keine Neustarts |
 
-- `run.sh` bricht ohne `FREIGABE_B=<SHA-256 des Programms>` ab, **vor** dem ersten OpenOCD-Aufruf. Die Variable erst setzen, wenn beide Freigaben erteilt sind. Sie schützt vor Versehen und ersetzt keine Freigabe.
-- Gate G-B bleibt für Repository und Auslieferung bestehen, auch nach einem bestandenen Lauf (`PLAN.md`, Abschnitt 1).
+**Folgerung:** Der Upload funktioniert mit der Stückelung und dem Taktverhalten des Treibers. Die Zeiten sind reine Buszeit, ohne Prüfsumme und Vergleich.
+
+**Nicht geprüft:** Der Treiber `bcm_drv.c` selbst lief nicht auf dem Board, das Testprogramm bildet seinen Upload nach. Offen sind auch Start der Firmware, NVRAM, Funktion 2, Interrupts, DMA und mehr als 8 MHz.
+
+**Dateien:** `schritt_b_lauf1.txt` bleibt außerhalb des Repositories, weil es Dienstnamen und PIDs enthält. Firmware-Datei und Flash-Abzüge sind auf Pi und PC gelöscht.
+
+## Was weiter gesperrt ist
+
+- **Weiterer Lauf von B:** neue Lizenz- und SWD-Freigabe. `run.sh` bricht ohne `FREIGABE_B=<SHA-256 des Programms>` **vor** dem ersten OpenOCD-Aufruf ab. Die Variable schützt vor Versehen und ersetzt keine Freigabe.
+- **Start der Firmware** (NVRAM, ARM-Start, Funktion 2): eigener Plan und neue Freigabe.
+- **Gate G-B** bleibt für Repository und Auslieferung bestehen (`PLAN.md`, Abschnitt 1).
 
 ## Programm
 
@@ -64,7 +84,7 @@ Der ARM-Kern startet nie. Kein NVRAM, keine Funktion 2, kein Funk.
 | `=== ENDE: bestanden 11 nicht bestanden 0` | bestanden |
 | alles andere | nicht bestanden. Die letzte `FEHLT`-Zeile nennt den Schritt, die Zeile darüber Adresse und Fehlercode oder Zahl der Abweichungen |
 
-Erwartet, hochgerechnet aus Schritt A und dem Basistest: Upload rund 71 ms, jedes Zurücklesen rund 70 ms reine Buszeit. Prüfsummen und Vergleich kommen dazu, ihre Dauer ist nicht gemessen.
+Vorab hochgerechnet waren rund 71 ms für den Upload und 70 ms je Zurücklesen. Die Messung bestätigt das.
 
 ## Befehle
 
@@ -72,13 +92,13 @@ Bauen (kein Board-Zugriff, keine Herstellerdatei nötig):
 
     sh tests/board/common/build.sh tests/board/fw_upload/schritt_b.c <Ordner> tests/board/fw_upload/schritt_b.ld
 
-Firmware bereitstellen, **erst nach der Lizenzfreigabe**. Quelle und Ziel liegen außerhalb des Repos, nach dem Lauf beides löschen:
+Firmware bereitstellen, **nur nach neuer Lizenzfreigabe**. Quelle und Ziel liegen außerhalb des Repos, nach dem Lauf beides löschen:
 
     python3 tests/board/fw_upload/blob_vorbereiten.py <extern>/43362A2_bin.c <extern>/fw.blob
 
 Das Skript prüft SHA-256 von Quelldatei und Inhalt und lehnt Pfade in einem Git-Repository ab. Es lädt nichts herunter.
 
-Ausführen (**nur nach beiden Freigaben**):
+Ausführen (**nur nach neuer Lizenz- und SWD-Freigabe**):
 
     sudo env BLOB=<extern>/fw.blob \
         FREIGABE_B=dd51233fbdfe49a60f01bf77af3cb6c09ae2069a74733949eeef8f2e5ea700ff \
@@ -88,7 +108,7 @@ Ausführen (**nur nach beiden Freigaben**):
 
 ### Genau diese OpenOCD-Aufrufe
 
-Im Trockenlauf mit einer Attrappe aufgezeichnet. Jeder Aufruf beginnt mit:
+Vorab im Trockenlauf mit einer Attrappe aufgezeichnet, im Lauf so verwendet. Jeder Aufruf beginnt mit:
 
     openocd -s /usr/share/openocd/scripts -f interface/stlink.cfg -f target/stm32f4x.cfg \
         -c "gdb_port disabled" -c "tcl_port disabled" -c "telnet_port disabled"
@@ -118,4 +138,4 @@ Im Trockenlauf mit einer Attrappe aufgezeichnet. Jeder Aufruf beginnt mit:
 | `blob_vorbereiten.py` mit der echten Datei, außerhalb des Repos | Länge und SHA-256 `bdda2ad3…` richtig. Veränderte Quelle und Ziel im Repo abgelehnt. Dateien danach gelöscht |
 | Schritt A und Basistest | Abbilder unverändert (`06f76fb9…`, `9baa6f8c…`) |
 
-**Grenze:** Auf dem Host fehlen SDIO-Host, FIFO und echter Takt. Die SHA-256-Rechnung lief noch nicht auf dem STM32. Das zeigt erst der Lauf auf dem Board.
+**Grenze:** Auf dem Host fehlen SDIO-Host, FIFO und echter Takt. Diese Punkte hat erst der Lauf auf dem Board gezeigt.
