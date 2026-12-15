@@ -19,7 +19,7 @@ wifi_step ─► port_adapter ─► wlan_shim_t ─► bcm_drv.c ─► bcm_bus
 
 - Der Simulator nutzt `bcm_frame.c` absichtlich nicht. Sonst könnten sich Fehler gegenseitig aufheben.
 - Er zählt Regelverstöße des Treibers, zum Beispiel: RAM beschrieben, während der Prozessorkern läuft; Transfer über die Fenstergrenze; gesendet ohne Guthaben; Join ohne vollständige Vorbereitung.
-- Zustand nach dem Reset, Grundtakt und einzelne Register folgen dem Board-Test `../../board/sdio_basis/README.md`, siehe „Abgleich mit dem echten Chip“.
+- Zustand nach dem Reset, Grundtakt und einzelne Register folgen den Board-Tests `../../board/sdio_basis/README.md` und `../../board/fw_upload/SCHRITT_A.md`, siehe „Abgleich mit dem echten Chip“.
 - Firmware und NVRAM im Test sind Zufallsbytes in der echten Größe (213 732 Byte). Zugangsdaten sind synthetisch.
 
 ## Ablauf des Treibers
@@ -49,7 +49,7 @@ wifi_step ─► port_adapter ─► wlan_shim_t ─► bcm_drv.c ─► bcm_bus
 | S17 | Überlauf der Millisekundenzeit an 400 Stellen von Start und Join, Ausschalten, NULL |
 | S18 | ganze Kette ab `wifi_step`: verbinden, Abmeldung, 15-s-Frist, toter Chip |
 | S19 | 300 Zufallsfolgen von Störungen; danach muss die Kette von selbst wieder verbinden |
-| S20 | Verhalten des Simulators gegen die Messwerte vom Board; Start, wenn der innere Bus eine Taktanforderung braucht |
+| S20 | Verhalten des Simulators gegen die Messwerte vom Board; Takt und RAM-Zugriff 1 bis 500 ms nach Rücknahme der Anforderung; Gegenfall, in dem der Takt endet |
 | S21 | Sperre nach drei gescheiterten Starts in Folge; hält gegen Join, Ausschalten und zweites `init()`; Aufheben |
 | S22 | Sperre bei instabilem Chip: Ausfall nach 0 s bis knapp 10 min, gemischte Fehler, hängender Chip, Rücksetzen nach stabilem Betrieb, ganze Kette über zwei Stunden |
 
@@ -60,7 +60,8 @@ S01, S02 und S05 laufen zweimal: mit Kernen im Reset (wie am echten Chip) und mi
 | Punkt | Simulator | Beleg |
 |---|---|---|
 | Kerne nach dem Reset | ARM und RAM-Kern im Reset, IOCTL 0 | gemessen |
-| Grundtakt (ALP) nach Rücknahme der Anforderung | noch 1 ms sichtbar, danach weg | nach 1 ms gemessen, das Ende ist angenommen |
+| Grundtakt (ALP) nach Rücknahme der Anforderung | bleibt gemeldet (`0x40`), RAM und Kennung bleiben erreichbar | gemessen nach 1, 2, 10, 50, 100 und 500 ms. Ein Ende wurde nicht gefunden |
+| Chip-RAM | 245 760 Byte ab Adresse 0 durchgehend beschreibbar | gemessen mit 5 Mustern |
 | Kennung `0x18000000` | `0x1591A962`, auch byteweise und ohne 32-Bit-Kennzeichen | gemessen |
 | `0x18000508` | Lesen scheitert, der nächste Zugriff geht wieder | gemessen |
 | Interrupt-Status `0x18002020` | Startwert `0x00020000`, durch Schreiben löschbar | Startwert gemessen, Löschen angenommen |
@@ -70,11 +71,14 @@ S01, S02 und S05 laufen zweimal: mit Kernen im Reset (wie am echten Chip) und mi
 | Andere Register ohne 32-Bit-Kennzeichen | Verstoß | nicht gemessen |
 | Funktion 1 und Grundtakt bereit | nach 2 und 3 ms | am Chip nach höchstens 0,3 ms, hier absichtlich länger |
 
-**Offen am echten Chip `[UNBEKANNT]`:** Der Treiber nimmt die Taktanforderung vor dem Upload zurück, NuttX ebenso. Gemessen ist ohne Anforderung nur ein Zugriff nach 1 ms. Die RAM-Tests auf dem Board liefen mit Anforderung. Im Simulator geht der Upload ohne Anforderung. Mit dem Schalter `bus_needs_alp` geht er nicht, dann endet der Start sauber mit einem Busfehler (S20).
+**Upload ohne Taktanforderung `[BEWIESEN]` für RAM-Zugriffe:** Der Treiber nimmt die Anforderung vor dem Upload zurück, NuttX ebenso. Auf dem Board liefen Schreiben und Lesen des ganzen Chip-RAM so ohne Fehler (Schritt A). Frühere Fassungen des Simulators ließen den Takt nach 1 ms enden; das war eine Annahme und ist widerlegt.
+
+- `[UNBEKANNT]` Ob der Takt ohne Anforderung durchläuft oder der Chip ihn bei jedem Zugriff selbst einschaltet.
+- Der Schalter `bus_needs_alp` behält den Gegenfall: Der Takt endet nach 1 ms, der innere Bus antwortet dann nicht. Der Start endet dabei sauber mit einem Busfehler (S20).
 
 ## Ergebnis
 
-- `bcm_drv: 1941 bestanden, 0 fehlgeschlagen`, mit ASan/UBSan (`-O1`) und mit `-O2`.
+- `bcm_drv: 1978 bestanden, 0 fehlgeschlagen`, mit ASan/UBSan (`-O1`) und mit `-O2`.
 - NuttX am selben Simulator: startet und verbindet mit **0 Regelverstößen** (`sim_nuttx: 63 bestanden, 0 fehlgeschlagen`). Gleich bei beiden Treibern: alle 16 Anfragen, das gesamte Chip-RAM nach dem Upload und die verglichenen Register.
 - Gegenprobe mit 25 absichtlich eingebauten Fehlern in Kopien von `bcm_drv.c`: Im ersten Durchgang blieben zwei unentdeckt (verbunden ohne Netz-Bestätigung, Zeitüberlauf in einer Wartezeit). Dafür sind Tests ergänzt (S06, S17), seitdem werden alle 25 erkannt. Nach dem Abgleich mit dem echten Chip kamen zehn weitere dazu (sieben im Simulator, drei im Treiber), alle erkannt, dann 15 für die Sperre, ebenfalls alle erkannt. Die Gegenprobe liegt nicht als Skript im Repo.
 - Größe (Cortex-M4, `-Os`): `bcm_drv.c` 4 320 Byte, `bcm_frame.c` 952 Byte, RAM 1 904 Byte je Treiberinstanz. Firmware des Chips nicht mitgezählt.

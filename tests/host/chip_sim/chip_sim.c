@@ -5,7 +5,7 @@
 
 #define FN1_MS   2u
 #define ALP_MS   3u                     /* Board-Test: FN1 und ALP schon nach 0,3 ms, hier absichtlich laenger */
-#define ALP_OFF_MS 1u                   /* Nachlauf: nach 1 ms gemessen noch da, das Ende ist nicht gemessen */
+#define ALP_OFF_MS 1u                   /* nur mit bus_needs_alp: so lange laeuft der Grundtakt ohne Anforderung nach */
 #define HT_MS    4u
 #define RUN_MS   150u
 #define ANSWER_MS 1u
@@ -418,7 +418,8 @@ static int fn2_ready(const chip_sim_t *s)
 {
     return (s->f0[2] & 4u) != 0u && s->running && s->announced && !s->no_fn2;
 }
-/* Ohne Anforderung laeuft ein schon vorhandener Grundtakt kurz nach. */
+/* Ein einmal vorhandener Grundtakt bleibt auch ohne Anforderung gemeldet (Board-Test Schritt A: bis 500 ms
+ * geprueft, kein Ende gefunden). Nur im Gegenfall bus_needs_alp endet er nach ALP_OFF_MS. */
 static int alp_now(const chip_sim_t *s)
 {
     uint32_t t = s->now - s->t_clk;
@@ -426,7 +427,7 @@ static int alp_now(const chip_sim_t *s)
     if (s->no_alp) {
         return 0;
     }
-    return (s->clk & 0x1Bu) != 0u ? s->alp_held || t >= ALP_MS : s->alp_held && t <= ALP_OFF_MS;
+    return (s->clk & 0x1Bu) != 0u ? s->alp_held || t >= ALP_MS : s->alp_held && (!s->bus_needs_alp || t <= ALP_OFF_MS);
 }
 static uint8_t clock_now(const chip_sim_t *s)
 {

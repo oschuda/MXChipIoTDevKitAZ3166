@@ -1,6 +1,32 @@
-# Schritt A: Vorab-Prüfung vor dem Board-Lauf
+# Schritt A: Takt, 2048-Byte-Blöcke und ganzes Chip-RAM
 
-Stand: 2026-12-15. **Gebaut und auf dem Host geprüft, nicht auf dem Board ausgeführt.** Der Lauf braucht eine eigene SWD-Freigabe (Text in `PLAN.md`, Abschnitt 9).
+Stand: 2026-12-15. **Auf dem Board ausgeführt und bestanden: 10 von 10 Prüfungen im ersten und einzigen Lauf.** Die Freigabe galt für diesen einen Lauf und ist verbraucht. Ein weiterer Lauf braucht eine neue.
+
+## Ergebnis `[BEWIESEN]`
+
+8 MHz, 4 Bit, HSI 16 MHz, Polling, nur im RAM. Programm `06f76fb9…`, gebaut aus Commit `9ccc9d6`.
+
+| Prüfung | Ergebnis |
+|---|---|
+| Anlauf | Kennung `0x1591A962`, Kartensuche nach 16 ms, Funktion 1 und Grundtakt beim ersten Nachsehen nach 264 µs |
+| A1: 1024 Byte schreiben und lesen, 2, 10, 50, 100 und 500 ms nach Rücknahme der Anforderung | je zweimal, 10 von 10 fehlerfrei, auch wenn der RAM-Zugriff der allererste war. Taktregister immer `0x40` |
+| A1: Dauerlauf 1 s ohne Anforderung, mit Pausen von 20 ms | 208 Blöcke zu 2048 Byte geschrieben und gelesen, kein Fehler |
+| A2: 2048-Byte-Blöcke | 2 × 50 Runden (mit und ohne Anforderung), kein Fehler. **Schreiben 678 µs, Lesen 636 µs** je Block |
+| A3: ganzes Chip-RAM, 245 760 Byte, 5 Muster | mit und ohne Anforderung 0 falsche Worte, auch beim erneuten Lesen nach 1 s Pause |
+| Kerne | ARM durchgehend angehalten (3 / 1), nie gestartet. RAM-Kern 1 / 0 |
+| Flash | vorher und nachher `5b1c0705…`, 1 MiB byteweise gleich |
+| Normale Firmware danach | läuft, alle drei Sensoren `rc=0` |
+| Dienste auf dem Pi | aktiv, gleiche PIDs, keine Neustarts |
+
+**Folgerung: Variante 1.** Der Treiber darf die Taktanforderung vor dem Upload zurücknehmen. Der Ablauf in `bcm_drv.c` bleibt unverändert.
+
+**Takt:** Das Taktbit stand auch 500 ms nach der Rücknahme noch. Die frühere Annahme, der Takt ende nach rund 1 ms, ist widerlegt. `[UNBEKANNT]` bleibt, ob er durchläuft oder der Chip ihn bei jedem Zugriff selbst einschaltet. Für den Upload spielt das keine Rolle.
+
+**Nicht geprüft:** Firmware-Upload, Start des ARM-Kerns, Interrupts während einer Übertragung, DMA, mehr als 8 MHz.
+
+**Protokoll:** `schritt_a_lauf1.txt` bleibt außerhalb des Repositories, weil es Dienstnamen und PIDs enthält.
+
+**Schritt B bleibt gesperrt.** Dieses Ergebnis ist keine Freigabe dafür (`PLAN.md`, Abschnitte 1 und 8).
 
 ## Programm
 
@@ -44,7 +70,7 @@ Bauen (kein Board-Zugriff):
 
     sh tests/board/common/build.sh tests/board/fw_upload/schritt_a.c <Ordner>
 
-Ausführen (**nur nach Freigabe**):
+Ausführen (**nur nach neuer Freigabe**):
 
     sudo bash tests/board/common/run.sh <Ordner>/schritt_a \
         06f76fb9ca0a01308c57d247f11a646ecec29271f2b14006562d941d6f0d80a5 \
@@ -52,7 +78,7 @@ Ausführen (**nur nach Freigabe**):
 
 ### Genau diese OpenOCD-Aufrufe
 
-Aufgezeichnet im Trockenlauf mit einer Attrappe. Jeder Aufruf beginnt mit:
+Vorab im Trockenlauf mit einer Attrappe aufgezeichnet, im Lauf so verwendet. Jeder Aufruf beginnt mit:
 
     openocd -s /usr/share/openocd/scripts -f interface/stlink.cfg -f target/stm32f4x.cfg \
         -c "gdb_port disabled" -c "tcl_port disabled" -c "telnet_port disabled"
@@ -74,8 +100,8 @@ Aufgezeichnet im Trockenlauf mit einer Attrappe. Jeder Aufruf beginnt mit:
 
 | Prüfung | Ergebnis |
 |---|---|
-| Ablauf gegen den simulierten Chip (`tests/host/test_schritt_a.c`) | 866 bestanden, 0 fehlgeschlagen |
+| Ablauf gegen den simulierten Chip (`tests/host/test_schritt_a.c`) | 682 bestanden, 0 fehlgeschlagen |
 | Fehlerfälle darin | gekippte Bits an 7 Stellen, einzelne Busfehler über den ganzen Ablauf nach dem Anlauf, stehendes Fenster, falscher Chip, laufende Kerne, keine Karte: alle gemeldet |
 | `run.sh` mit Attrappen | gut, Flash verändert, Test nicht bestanden, falsche Abbildsumme, falscher Basisstand (nichts geladen), falsches Programm (kein OpenOCD-Aufruf): alle richtig |
 
-**Grenze:** Auf dem Host fehlen SDIO-Host, FIFO und echter Takt. 2048-Byte-Blöcke und das Verhalten ohne Taktanforderung zeigt erst das Board.
+**Grenze:** Auf dem Host fehlen SDIO-Host, FIFO und echter Takt. Diese Punkte hat erst der Lauf auf dem Board gezeigt.

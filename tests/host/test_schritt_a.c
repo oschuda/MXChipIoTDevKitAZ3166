@@ -22,11 +22,14 @@ static int says(const char *s) { return strstr(g_out, s) != NULL; }
 int main(int argc, char **argv)
 {
     uint32_t i, n, w;
+    char    *p;
 
     (void)argv;
-    begin(); go();                                      /* gesunder Chip, Takt ohne Anforderung egal */
+    begin(); go();                                      /* wie auf dem Board: 10 Pruefungen, Variante 1 */
     if (argc > 1) printf("%s", g_out);
     CHECK("gut", g_fail == 0u && g_pass == 10u && says("VARIANTE 1") && says("ohne Anforderung\r\n"));
+    for (i = 0, n = 0; (p = strstr(g_out + i, "CSR danach=0x40")) != NULL; i = (uint32_t)(p - g_out) + 1u) n++;
+    CHECK("gut", n == 10u && !says("CSR danach=0x00") && says("rc=0x00000000 CSR=0x40\r\nERGEBNIS A1"));
     CHECK("gut", g_sim.violations == 0u && g_sim.boots == 0u && g_sim.reset[0] == 1u);
     CHECK("gut", g_big > 2u * (100u + 11u * 120u));     /* A2 und A3 je zweimal mit 2048 Byte */
     for (i = 0, n = 0; i < CHIP_RAM / 4u; i++) {        /* letztes Muster steht im ganzen RAM */
@@ -37,7 +40,7 @@ int main(int argc, char **argv)
     CHECK("gut", n == CHIP_RAM / 4u);
     w = g_sim.ram_writes;
 
-    begin(); g_sim.bus_needs_alp = 1; go();             /* Chip braucht die Anforderung */
+    begin(); g_sim.bus_needs_alp = 1; go();             /* Gegenfall: Chip braucht die Anforderung */
     CHECK("Variante 2", g_fail == 0u && g_pass == 8u && says("VARIANTE 2") && !says("[A3] ganzes Chip-RAM, ohne"));
     CHECK("Variante 2", g_sim.violations == 0u);
 

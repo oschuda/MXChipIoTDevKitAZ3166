@@ -4,7 +4,8 @@
  * Eigener Code. Bildet nur nach, was Treiber sehen: Register, RAM, Kernsteuerung, Rahmen, Ereignisse.
  * Nutzt absichtlich NICHT bcm_frame.c, damit sich Fehler dort nicht gegenseitig aufheben.
  * Regelverstoesse des Treibers werden in "violations" gezaehlt. Kein Nachweis am echten Chip.
- * Zustand nach dem Reset, Grundtakt und Registerverhalten folgen dem Board-Test tests/board/sdio_basis,
+ * Zustand nach dem Reset, Grundtakt und Registerverhalten folgen den Board-Tests tests/board/sdio_basis
+ * und tests/board/fw_upload (Schritt A),
  * alles ab dem Start der Firmware ist weiter eine Annahme.
  */
 #ifndef CHIP_SIM_H
@@ -53,7 +54,7 @@ typedef struct {
     int      ap_silent;             /* Join bleibt ohne Ereignis */
     int      psk_first;             /* Ereignisse in anderer Reihenfolge */
     int      cores_running;         /* Kerne laufen nach dem Einschalten (echter Chip: beide im Reset) */
-    int      bus_needs_alp;         /* innerer Bus antwortet nur mit Grundtakt (am Chip nicht geklaert) */
+    int      bus_needs_alp;         /* Gegenfall zum echten Chip: Grundtakt endet ohne Anforderung, Bus braucht ihn */
     int      hang;                  /* Chip antwortet auf nichts mehr */
 
     /* --- Beobachtung --- */

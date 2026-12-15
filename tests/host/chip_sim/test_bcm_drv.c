@@ -817,7 +817,7 @@ static void s19_random(void)
     CHECK("S19", viol == 0u && stuck == 0u && first == 0u && locked > 0u && locked < 300u);
 }
 
-/* --- Verhalten des Simulators nach dem Befund am echten Chip (tests/board/sdio_basis) --- */
+/* --- Verhalten des Simulators nach dem Befund am echten Chip (tests/board/sdio_basis, tests/board/fw_upload) --- */
 
 static void at(uint32_t ms) { g_now += ms; chip_sim_time(&g_s, g_now); }
 
@@ -866,6 +866,7 @@ static int bring_up(void)
 static void s20_measured(void)
 {
     static const uint8_t cccr[] = { 0x32, 0x02, 0x02, 0x02, 0, 0, 0, 0x40, 0x02, 0x70, 0x10, 0, 0, 0, 0, 0, 0, 0, 1, 1 };
+    static const uint16_t idle[] = { 1, 2, 10, 50, 100, 500 };
     uint8_t  b[4];
     uint32_t i, v = 0u;
 
@@ -891,17 +892,46 @@ static void s20_measured(void)
     CHECK("S20", wr8(0u, 0x110u, 0x55u) == 0 && rd8(0u, 0x110u) == 0x55 && rd8(0u, 0x111u) == 0);
     violations("S20");
 
-    /* Takt: Nachlauf nach der Ruecknahme, danach weg; neue Anforderung bringt ihn zurueck */
-    CHECK("S20", wr8(1u, 0x1000Eu, 0u) == 0 && rd8(1u, 0x1000Eu) == 0x40);
+    /* Takt: Ohne Anforderung bleibt das Bit stehen und das RAM erreichbar, gemessen bis 500 ms (Schritt A) */
+    CHECK("S20", wr8(0u, 0x110u, 64u) == 0 && wr8(0u, 0x111u, 0u) == 0);
+    CHECK("S20", wr8(1u, 0x1000Au, 0u) == 0 && wr8(1u, 0x1000Bu, 0u) == 0 && wr8(1u, 0x1000Cu, 0u) == 0);
+    for (i = 0; i < sizeof idle / sizeof idle[0]; i++) {
+        uint8_t w[64], r[64];
+
+        memset(w, (int)(0xA0u + i), sizeof w);
+        CHECK("S20", wr8(1u, 0x1000Eu, 0x29u) == 0);
+        at(5u);
+        CHECK("S20", rd8(1u, 0x1000Eu) == 0x69 && wr8(1u, 0x1000Eu, 0u) == 0);
+        at(idle[i]);
+        CHECK("S20", chip_sim_write(&g_s, 1u, 0x100u, w, sizeof w) == 0);       /* erster Zugriff nach der Pause */
+        CHECK("S20", chip_sim_read(&g_s, 1u, 0x100u, r, sizeof r) == 0 && memcmp(w, r, sizeof w) == 0);
+        CHECK("S20", rd8(1u, 0x1000Eu) == 0x40);
+    }
+    CHECK("S20", wr8(1u, 0x1000Eu, 0u) == 0 && rd8(1u, 0x1000Eu) == 0x40);      /* nochmals zuruecknehmen aendert nichts */
+    violations("S20");
+
+    /* Ein Neustart des Chips loescht den Takt, er kommt erst mit neuer Anforderung */
+    (void)chip_sim_power(&g_s, 0);
+    (void)chip_sim_power(&g_s, 1);
+    at(16u);
+    CHECK("S20", chip_sim_enumerate(&g_s) == 0 && wr8(0u, 2u, 2u) == 0);
+    at(500u);
+    CHECK("S20", rd8(1u, 0x1000Eu) == 0x00);
+    violations("S20");
+
+    /* Gegenfall: Der Takt endet kurz nach der Ruecknahme, der innere Bus antwortet dann nicht */
+    CHECK("S20", bring_up());
+    g_s.bus_needs_alp = 1;
+    CHECK("S20", wr8(1u, 0x1000Eu, 0u) == 0);
     at(1u);
     CHECK("S20", rd8(1u, 0x1000Eu) == 0x40 && reg_is(0x18000000u, 0x1591A962u));
     at(1u);
-    CHECK("S20", rd8(1u, 0x1000Eu) == 0x00);
-    CHECK("S20", wr8(1u, 0x1000Eu, 0u) == 0 && rd8(1u, 0x1000Eu) == 0x00);      /* kein zweiter Nachlauf */
+    CHECK("S20", rd8(1u, 0x1000Eu) == 0x00 && !reg_is(0x18000000u, 0x1591A962u));
     CHECK("S20", wr8(1u, 0x1000Eu, 0x29u) == 0 && rd8(1u, 0x1000Eu) == 0x29);
     at(5u);
-    CHECK("S20", rd8(1u, 0x1000Eu) == 0x69);
+    CHECK("S20", rd8(1u, 0x1000Eu) == 0x69 && reg_is(0x18000000u, 0x1591A962u));
     violations("S20");
+    g_s.bus_needs_alp = 0;
 
     /* Antwort wie am Chip, aber weiter als Fehler des Treibers gezaehlt */
     CHECK("S20", rd8(0u, 0x1FFFFu) == 0 && g_s.violations == 1u);
@@ -911,7 +941,7 @@ static void s20_measured(void)
     CHECK("S20", wr8(1u, 0x1000Au, 0u) == 0 && wr8(1u, 0x1000Bu, 0u) == 0 && wr8(1u, 0x1000Cu, 0u) == 0);
     CHECK("S20", g_s.violations == 0u && rd8(1u, 0u) == 0xEE && g_s.violations == 1u);  /* RAM-Kern steht noch */
 
-    /* Offene Frage am Chip: Der Treiber laedt ohne Taktanforderung. Braucht der innere Bus sie doch,
+    /* Der Treiber laedt ohne Taktanforderung. Am echten Chip geht das (Schritt A). Im Gegenfall
      * endet der Start sauber mit einem Busfehler. */
     fresh();
     g_s.bus_needs_alp = 1;

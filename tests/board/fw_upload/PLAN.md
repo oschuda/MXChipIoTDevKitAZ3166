@@ -1,6 +1,6 @@
 # Plan: Firmware-Upload in den BCM43362 (Stufe 3, Schritt 2)
 
-Stand: 2026-12-15. **Schritt A ist gebaut und auf dem Host geprüft (`SCHRITT_A.md`), nicht auf dem Board ausgeführt. Schritt B ist nur geplant.**
+Stand: 2026-12-15. **Schritt A ist auf dem Board bestanden (`SCHRITT_A.md`). Schritt B ist nur geplant und bleibt gesperrt.**
 
 **Ziel:** Die Chip-Firmware (213 732 Byte) einmal in das RAM des BCM43362 laden und vollständig zurücklesen. Der ARM-Kern des Chips bleibt dabei im Reset.
 
@@ -12,7 +12,7 @@ Grundlage: Basistest `../sdio_basis/README.md`, Treiber `firmware/drivers/bcm433
 
 | Punkt | Stand | Was fehlt |
 |---|---|---|
-| **Board-Zugriff (SWD)** | nicht erteilt | Eigene Freigabe **vor jedem** Zugriff, mit Umfang und Ziel. Die Freigabe für den Basistest ist verbraucht |
+| **Board-Zugriff (SWD)** | für B nicht erteilt | Eigene Freigabe **vor jedem** Zugriff, mit Umfang und Ziel. Die Freigaben für den Basistest und für Schritt A sind verbraucht |
 | **Gate G-B, Lizenz** | **offen**, blockiert Schritt B nicht | Für `wiced_sdk` gibt es keinen Lizenztext des Herstellers; das Quell-Repo selbst steht unter MIT. Herkunft, Version und SHA-256 sind belegt. Reichweite siehe unten |
 | **Einzelfreigabe nach ADR-08 Regel 5** | erteilt, für Schritt B ergänzt | `docs/phase2-vorbereitung.md` 2.61 A deckt die Verwendung außerhalb des Repos, aber keinen Betrieb, keine Weitergabe, kein SWD und kein Flash. Den lokalen Test in Schritt B hat der Nutzer am 2026-12-15 zusätzlich abgedeckt |
 | **D7 / `EDGE_WLAN_ENABLE`** | gesperrt | Bleibt gesperrt. Das Testprogramm ist eigenständig und ändert daran nichts |
@@ -75,22 +75,21 @@ Beide Schritte laufen wie der Basistest aus dem RAM, mit HSI 16 MHz, SDIO 8 MHz 
 - RAM-Kern starten: anhalten, RESET = 0, IOCTL = 1, jeweils mit Rücklesen und 1 ms Pause.
 - Stimmt ein Wert nicht: Abbruch, kein Schreiben ins Chip-RAM.
 
-### Schritt A: ohne Herstellerdatei
+### Schritt A: ohne Herstellerdatei (bestanden am 2026-12-15, Variante 1)
 
 | Nr. | Prüfung | Bestanden, wenn |
 |---|---|---|
 | A1 | **Taktfrage:** Anforderung zurücknehmen (`0x1000E` = 0). Nach 2, 10, 50, 100 und 500 ms je CSR, Kennung und 1024 Byte RAM schreiben und lesen | alle Zugriffe ohne Fehler. Sonst gilt Variante 2 |
-| A2 | Blöcke zu **2048 Byte** (so lädt der Treiber), 50 Runden | kein Fehler. Bisher sind höchstens 1024 Byte geprüft |
+| A2 | Blöcke zu **2048 Byte** (so lädt der Treiber), 50 Runden | kein Fehler |
 | A3 | Muster aus der Adresse über das ganze Chip-RAM (`0x00000`–`0x3BFFF`, 8 Fenster zu 32 KB, das letzte halb) schreiben, **danach** alles lesen | 0 Abweichungen. Findet auch vertauschte oder doppelt belegte Fenster |
 
-**Warum A1 nötig ist `[UNBEKANNT]`:** Treiber und NuttX nehmen die Taktanforderung vor dem Upload zurück. Am Chip ist ohne Anforderung nur ein Lesezugriff nach 1 ms belegt. Alle RAM-Tests liefen mit Anforderung.
+**Warum A1 nötig war:** Treiber und NuttX nehmen die Taktanforderung vor dem Upload zurück. Im Basistest war ohne Anforderung nur ein Lesezugriff nach 1 ms belegt.
 
-- **Variante 1:** A1 besteht. Schritt B läuft wie im Treiber ohne Anforderung.
-- **Variante 2:** A1 scheitert. Schritt B läuft mit angefordertem ALP, und der Treiber muss die Rücknahme hinter den Upload verschieben.
+**Ergebnis `[BEWIESEN]`:** Alle Zugriffe gingen auch ohne Anforderung, bis 500 ms nach der Rücknahme. Es gilt **Variante 1**: Schritt B läuft wie im Treiber ohne Anforderung. Variante 2 (Upload mit angefordertem ALP) entfällt.
 
 ### Schritt B: Upload und Prüfung
 
-Nur wenn A bestanden ist und die SWD-Freigabe für B vorliegt.
+**Gesperrt.** A ist bestanden. Es fehlen das Testprogramm, das Linkerskript und die eigene SWD-Freigabe für B.
 
 | Nr. | Inhalt |
 |---|---|
@@ -103,7 +102,7 @@ Nur wenn A bestanden ist und die SWD-Freigabe für B vorliegt.
 
 **Bestanden, wenn:** kein Busfehler, beide Prüfläufe mit 0 Abweichungen, Prüfsumme stimmt, ARM-Kern nie gestartet.
 
-Erwartete Dauer, hochgerechnet aus 1024-Byte-Messungen: Schreiben rund 75 ms, Lesen rund 70 ms.
+Erwartete Dauer, hochgerechnet aus den Messungen in Schritt A und im Basistest: Schreiben rund 71 ms (678 µs je 2048 Byte), Lesen rund 70 ms (334 µs je 1024 Byte), ohne Vergleich und Ausgabe.
 
 ### Gemeinsames Ende
 
@@ -163,17 +162,17 @@ Das Chip-RAM nutzt sich durch Uploads nicht ab. Es geht um Laufzeit und Stromspi
 | Schritt | Inhalt | Board | Freigabe |
 |---|---|---|---|
 | 0 | Testprogramm und Ablaufskript für A | nein | **erledigt**, siehe `SCHRITT_A.md` |
-| A | Takt, 2048-Byte-Blöcke, ganzes Chip-RAM mit Muster | **ja** | eigene SWD-Freigabe |
+| A | Takt, 2048-Byte-Blöcke, ganzes Chip-RAM mit Muster | ja | **erledigt**, 10 von 10. Freigabe verbraucht |
 | B | Upload und zweimal Rücklesen der Firmware | **ja** | eigene SWD-Freigabe. Lizenzseitig als lokaler Test abgedeckt |
 | – | Sperre im Treiber, mit Host-Tests | nein | **erledigt** |
 | offen | Testprogramm und Linkerskript für B | nein | Auftrag genügt |
 | später | NVRAM, Start des ARM-Kerns, Funktion 2 | ja | eigener Plan, eigene Freigabe |
 
-A und B getrennt auszuführen ist die Empfehlung: Ein Fehler in A zeigt sich dann ohne Herstellerdatei.
+A und B laufen getrennt. A hat den Weg ohne Herstellerdatei belegt. Das ist **keine** Freigabe für B.
 
 ## 9. Textvorschläge für die Freigaben
 
-**Schritt A:**
+**Schritt A** (erteilt und mit einem Lauf verbraucht)**:**
 > Freigabe für einen Lauf von Schritt A aus `tests/board/fw_upload/PLAN.md` auf dem AZ3166 über ST-LINK/SWD, nur im RAM, ohne Herstellerdatei, mit dem Programm SHA-256 `06f76fb9…`. Flash nur lesen. Kein Löschen, Schreiben oder Restore.
 
 **Schritt B:**
@@ -183,5 +182,6 @@ A und B getrennt auszuführen ist die Empfehlung: Ein Fehler in A zeigt sich dan
 
 - Board bleibt auf `5b1c0705…`. Kein Flash-Löschen, kein Flash-Schreiben, kein Restore.
 - `<dienst-A>` und `<dienst-B>` laufen ungestört weiter. Prüfung vorher und nachher.
+- Laufprotokolle wie `schritt_a_lauf1.txt` bleiben außerhalb des Repos.
 - Keine Herstellerdatei im Repo, auch nicht in Protokollen oder Testdaten.
 - Keine Zugangsdaten, internen Adressen, Gerätekennungen oder Dienstnamen im Repo. Das Ablaufskript bekommt Dienstnamen als Parameter.

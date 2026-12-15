@@ -106,7 +106,7 @@ Spalte „Simulator“: Stand vor dem Abgleich. Seitdem bildet der Simulator die
 
 Keine Abweichung spricht gegen den Treiberablauf.
 
-**Nicht abgedeckt:** Kernregister und Chip-RAM wurden mit angefordertem ALP-Takt geprüft. Der Treiber lädt die Firmware ohne Anforderung. Dafür ist nur ein Lesezugriff nach 1 ms belegt.
+**Nachtrag:** Kernregister und Chip-RAM wurden hier mit angefordertem ALP-Takt geprüft. Den Fall ohne Anforderung, wie ihn der Treiber nutzt, hat Schritt A belegt: Das Taktbit bleibt stehen, RAM-Zugriffe gehen bis mindestens 500 ms nach der Rücknahme (`../fw_upload/SCHRITT_A.md`).
 
 ## Offen
 

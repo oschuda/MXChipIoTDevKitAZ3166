@@ -20,8 +20,8 @@ Host-Tests für die Phase-2-Anwendungslogik (`firmware/app/phase2/app_logic.h/.c
 | `port_contract/test_port_contract.c` | 11 Vertragstests (T1–T11), 82 Prüfungen. Port-Adapter (`port_contract/port_adapter.c`) gegen einen Test-Shim (`port_contract/wlan_shim.h`): Join-Fehler, Join-Timeout mit `leave()`, Link-Abbruch, publish-Fehler mit FIFO-Leerung und `mqtt_lost`, unvollständiger Port, Zugangsdaten-Grenzen, `net_tick`-Takt (100 ms, abwechselnd WLAN und MQTT), Neuaufbau mit erneut eingereihter Discovery (`net_announce_pending`), Grenzfälle der Einreihung, MQTT bei WLAN-Abbruch, Aufräumen vor dem nächsten Join. Kein mico-os-Code, kein Treiber. Entwurf und Entscheidungspunkte: `port_contract/README.md` |
 | `test_discovery.c` | 5 Testfunktionen (D1–D5), 105 Prüfungen. Discovery-Configs (`firmware/app/phase2/discovery.c`): Länge (232 und 227 Byte), Pflichtfelder, Reihenfolge, erneutes Senden nach WLAN-Abbruch und nach publish-Fehler, ohne Port keine Wirkung. Kein Broker, kein Home Assistant |
 | `test_bcm_frame.c` | 10 Testfunktionen (F01–F10), 58 Prüfungen. Rahmenformat SDPCM/CDC/BDC des WLAN-Chips (`firmware/drivers/bcm43362/bcm_frame.c`) mit festen Bytefolgen, Grenzwerten und 100 000 Zufallsrahmen. Kein Chip, kein SDIO |
-| `chip_sim/` | Treiberablauf (`firmware/drivers/bcm43362/bcm_drv.c`) gegen einen simulierten Chip: 22 Testgruppen, 1941 Prüfungen. Start, Firmware-Upload, Join, Fristen, Fehlerpfade. Siehe `chip_sim/README.md` |
-| `test_schritt_a.c` | Ablauf des Board-Testprogramms `../board/fw_upload/schritt_a.c` gegen den simulierten Chip, 866 Prüfungen. Kein Board |
+| `chip_sim/` | Treiberablauf (`firmware/drivers/bcm43362/bcm_drv.c`) gegen einen simulierten Chip: 22 Testgruppen, 1978 Prüfungen. Start, Firmware-Upload, Join, Fristen, Fehlerpfade. Siehe `chip_sim/README.md` |
+| `test_schritt_a.c` | Ablauf des Board-Testprogramms `../board/fw_upload/schritt_a.c` gegen den simulierten Chip, 682 Prüfungen. Kein Board |
 | `nuttx_ref/` | Differenztest desselben Codecs gegen unveränderten NuttX-Code. Braucht `NUTTX_DIR`, läuft **nicht** in `build.sh`. Siehe `nuttx_ref/README.md` |
 | `build.sh` | baut und startet alle Tests zweimal: mit ASan/UBSan (`-O1`) und ohne Sanitizer (`-O2`) |
 
@@ -43,7 +43,7 @@ Der eigene WLAN-Treiber (Rahmen-Codec und Ablauf) liegt in `firmware/drivers/bcm
 sh tests/host/build.sh
 ```
 
-Erwartete Ausgabe jedes Laufs: `ERGEBNIS: 116 bestanden, 0 fehlgeschlagen` (app_logic) und `ERGEBNIS: 91 bestanden, 0 fehlgeschlagen` (WLAN-Automat), `ERGEBNIS: 128 bestanden, 0 fehlgeschlagen` (MQTT-Automat), `ERGEBNIS: 52 bestanden, 0 fehlgeschlagen` (Verbindungsschicht) und `port_contract: 82 bestanden, 0 fehlgeschlagen` (Port-Adapter) und `discovery: 105 bestanden, 0 fehlgeschlagen` (Discovery) und `bcm_frame: 58 bestanden, 0 fehlgeschlagen` (Rahmen-Codec) und `bcm_drv: 1941 bestanden, 0 fehlgeschlagen` (Treiberablauf) und `schritt_a: 866 bestanden, 0 fehlgeschlagen` (Board-Testprogramm Schritt A). Das Skript endet mit Rückgabe 0 nur, wenn alle Läufe fehlerfrei sind.
+Erwartete Ausgabe jedes Laufs: `ERGEBNIS: 116 bestanden, 0 fehlgeschlagen` (app_logic) und `ERGEBNIS: 91 bestanden, 0 fehlgeschlagen` (WLAN-Automat), `ERGEBNIS: 128 bestanden, 0 fehlgeschlagen` (MQTT-Automat), `ERGEBNIS: 52 bestanden, 0 fehlgeschlagen` (Verbindungsschicht) und `port_contract: 82 bestanden, 0 fehlgeschlagen` (Port-Adapter) und `discovery: 105 bestanden, 0 fehlgeschlagen` (Discovery) und `bcm_frame: 58 bestanden, 0 fehlgeschlagen` (Rahmen-Codec) und `bcm_drv: 1978 bestanden, 0 fehlgeschlagen` (Treiberablauf) und `schritt_a: 682 bestanden, 0 fehlgeschlagen` (Board-Testprogramm Schritt A). Das Skript endet mit Rückgabe 0 nur, wenn alle Läufe fehlerfrei sind.
 
 Das Skript legt nur ein temporäres Verzeichnis an und löscht es beim Beenden.
 

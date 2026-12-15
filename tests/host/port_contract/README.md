@@ -143,7 +143,7 @@ Shim                wlan_shim.h                         WAS ein Treiber können 
 Treiber (geplant)   firmware/drivers/bcm43362/          WIE der Chip angesprochen wird
        ├─ bcm_frame.c   Rahmenformat SDPCM/CDC/BDC       vorhanden, nur Host-Test
        ├─ bcm_drv.c     Chipstart, Upload, Anfragen, Join  vorhanden, nur am simulierten Chip geprüft
-       └─ SDIO-Zugriff  Pins, Takt, DMA, Interrupt       offen (Stufe 3)
+       └─ SDIO-Zugriff  Pins, Takt, DMA, Interrupt       nur als Testprogramm (Polling), Treiberteil offen
 ```
 
 - Jede Schicht kennt nur die nächste darunter. Die Automaten wissen nichts vom Chip, der Treiber nichts von Backoff oder Discovery.
@@ -160,7 +160,7 @@ Treiber (geplant)   firmware/drivers/bcm43362/          WIE der Chip angesproche
 |---|---|---|
 | 1 | Rahmenformat auf dem Host, Vergleich gegen NuttX | umgesetzt: `tests/host/nuttx_ref/README.md` |
 | 2 | Simulierter Chip: Start, Firmware-Upload, Join, Timeouts | umgesetzt: `tests/host/chip_sim/README.md` |
-| 3 | Gleiche Fälle auf dem Board | offen, nur mit ausdrücklicher Flash-Freigabe |
+| 3 | Auf dem Board | SDIO-Basistest und Schritt A (Takt, 2048-Byte-Blöcke, ganzes Chip-RAM) bestanden: `tests/board/`. Firmware-Upload (Schritt B) gesperrt, alles Weitere offen. Jeder Board-Zugriff braucht eine eigene Freigabe |
 
 ### Grenzen bei Firmware und Lizenz
 
@@ -172,7 +172,7 @@ Treiber (geplant)   firmware/drivers/bcm43362/          WIE der Chip angesproche
 
 ### Grenzen bei der Hardware
 
-- `[UNBEKANNT]` Die SDIO-Pins zwischen STM32F412 und WLAN-Modul sind nicht durch einen Schaltplan belegt.
+- Die SDIO-Pins zwischen STM32F412 und WLAN-Modul stehen in keinem Schaltplan. Auf dem Board sind sie durch den Basistest bestätigt (`tests/board/sdio_basis/README.md`).
 - Takt, Interrupts, DMA, Stromversorgung, Antenne und Funk sind auf dem Host nicht prüfbar.
 - Ein bestandener Vergleich zeigt nur: gleiches Verhalten wie NuttX. Er zeigt nicht, dass der Chip auf diesem Board antwortet.
 - Platzbedarf als Anhaltspunkt `[BEWIESEN]`: Das öffentliche Beispiel `eclipse-threadx/iot-devkit` (Commit `4d8a667`, ThreadX, NetX Duo und WICED) braucht im Release-Bau 308 640 Byte Flash, davon 213 732 Byte Chip-Firmware, und 74 688 Byte RAM. Gemessen am 2026-12-15 mit `arm-none-eabi-gcc` 10.3.1, nur gebaut, nicht geflasht. Der eigene Treiber belegt ohne SDIO-Teil, TCP/IP und Chip-Firmware 5 272 Byte Flash (`bcm_drv.c` 4 320, `bcm_frame.c` 952) und 1 904 Byte RAM (`-Os`, Cortex-M4).
