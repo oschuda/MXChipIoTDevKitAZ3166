@@ -2714,3 +2714,68 @@ Diese Punkte sind offen. Der Nutzer entscheidet, ob er sie vor dem Flash erledig
 - `<dienst-A>` (PID `<PID-A>`) und `<dienst-B>` (PID `<PID-B>`) laufen unverändert und wurden nicht angefasst.
 - Release-Abbild `736c657a…` und Restore-Abbild `495b6cf9…` unverändert.
 - Kein Git-Commit, kein Push. `LPS22HB`, `NAU88C10`, `STSAFE-A100` unberührt. `D7` (WLAN) gesperrt. `E-065` bis Projektende zurückgestellt. MQTT nachgelagert. Kennwort-Rotation bis nach Projektende vorgemerkt.
+
+### 2.51 WLAN (`D7`): Ausgangslage, Blocker, Konzept für die Freischaltung (Stand 2026-12-15)
+
+**Status: Konzept und Vorbereitung. Nicht umgesetzt, nichts gebaut, nichts geflasht.** `D7` bleibt gesperrt. Es gibt keinen Netzcode im Phase-2-Abbild. Kein Flash, kein Restore, kein ST-LINK- oder SWD-Zugriff, kein Commit, kein Eingriff in die Dienste.
+
+**A. Zugangsdaten**
+
+- Die WLAN-Zugangsdatei liegt lokal im Projektroot, als PDF. Sie ist per `.gitignore` (Regel `*.pdf`) vom Commit ausgeschlossen. Die Prüfung mit `git check-ignore` bestätigt das.
+- Den Inhalt habe ich nicht gelesen und keine Werte in die Sitzung übernommen. Für dieses Konzept sind die Werte nicht nötig.
+- Weder Zugangsdaten noch SSID, Kennwort oder Schlüssel stehen in diesem Abschnitt oder in einer anderen Git-Datei.
+
+**B. Ausgangslage im Repo**
+
+- Das Phase-2-Abbild enthält kein WLAN. In `firmware/cmake/phase2.cmake` sind nur die Sensor-, Anzeige- und Plattformquellen gelistet.
+- Die WLAN-Abhängigkeiten in `docs/abhaengigkeiten.md` sind für eine Übernahme nicht freigegeben:
+  - WICED SDK (WLAN-Treiber): keine LICENSE-Datei, „nur mit Herstellerlizenz“.
+  - WLAN-Firmware (Binär, 213 732 B): kein Lizenzhinweis, „nicht übernehmen ohne Einzelfreigabe (ADR-08, Regel 5)“.
+  - Vorkompilierte WICED-Bibliothek (492 828 B): keine Lizenzdatei, ebenfalls nur mit Einzelfreigabe.
+- `D7` ist in `docs/adr/gate-entscheidungen.md` als Notiz geführt. Es ist keine Gate-Bedingung für Phase 2, solange der WLAN-Pfad nicht freigegeben ist.
+
+**C. Blocker vor jeder Freischaltung**
+
+| # | Blocker | Stand | Wirkung |
+|---|---|---|---|
+| 1 | Lizenz der WLAN-Binärdateien (ADR-08 Regel 5, G-W1) | offen | Ohne Klärung und Einzelfreigabe wird nichts eingebunden, auch nicht zum Messen |
+| 2 | Sektor-0-Grenze | 16 384 B, Abbild 14 836 B, Rest 1 548 B | Die WLAN-Firmware allein (213 732 B) passt nicht. Es braucht das Vollflash-Verfahren mit eigener Prüfung (G-W3) |
+| 3 | RAM mit WLAN-Stack | nicht gemessen (G-W2) | ADR-01 Kriterium 1 (64 KB) ist ungeprüft |
+| 4 | Watchdog 2 000 ms | aktiv im Abbild `5b1c0705…` | WLAN-Assoziation und DHCP dauern oft Sekunden. Ein blockierender Aufruf in der Hauptschleife führt zum Reset und zur Neustart-Schleife |
+| 5 | Strom mit aktivem Funk | nicht gemessen, keine Messtechnik (2.48 A.1) | Das Modul kann nach Datenblatt Spitzen bis 342 mA bei 3,3 V ziehen (Easylink, 2.25 D2). Im Standalone-Betrieb über VBUS ist das unbelegt |
+| 6 | Transportsicherheit | nicht entschieden (G-W6) | Ohne Entscheidung kein Netzpfad |
+
+**D. Technischer Plan für die Freischaltung (nach Freigabe der Blocker)**
+
+1. **Schalter:** `EDGE_WLAN_ENABLE`, Standard `OFF`. Die WLAN-Quellen liegen in einer eigenen CMake-Datei, die nur bei `ON` eingebunden wird. Das Phase-2-Abbild bleibt bei `OFF` unverändert.
+2. **Nicht blockierend:** Der WLAN-Pfad ist eine Zustandsmaschine mit den Zuständen `AUS`, `INIT`, `VERBINDEN`, `VERBUNDEN`, `WARTEN`. Jeder `app_step()`-Aufruf macht höchstens einen kurzen Schritt. Es gibt keine Warteschleife und keinen Aufruf, der länger als ein kleines Budget braucht. Das Zeitbudget pro Schritt ist festzulegen und zu messen (Vorschlag: deutlich unter 2 000 ms, Wert offen).
+3. **Watchdog:** Gefüttert wird nur in der Hauptschleife (wie im Abbild `5b1c0705…`). Der WLAN-Pfad darf nicht selbst füttern, damit ein hängender Netzaufruf den Reset auslöst und nicht überdeckt wird.
+4. **Abbruchverhalten:** Ein WLAN-Ausfall ändert nichts am Sensorpfad und am ABBRUCH-Pfad. Die OLED-Anzeige zeigt nur den Zustand (eine Zeile), die Sensorzeilen bleiben unverändert. Wiederverbindung mit steigendem Abstand (Backoff), keine Dauerschleife.
+5. **Anzeige:** Eine zusätzliche Zeile für `WLAN` im OLED-Layout. Das Layout hat heute vier Zeilen (2.44 D). Die Zeile braucht eine Entscheidung, weil der Platz begrenzt ist.
+6. **Datenweitergabe:** Nur aggregierte Werte nach 2.40 B (Snapshot, kein Zugriff auf Sensorslots). Die Netzschnittstelle selbst ist nicht Teil dieses Abschnitts. MQTT bleibt nachgelagert.
+
+**E. Zugangsdaten sauber halten**
+
+- **Nie im Repo:** keine Werte im Quellcode, in Dokumentation, Commit-Nachrichten, Logs oder OLED-Ausgaben. Logs melden nur „WLAN verbunden“ oder „WLAN nicht verbunden“.
+- **Nie im Build:** Die Werte werden nicht in das Build-Skript oder die CMake-Konfiguration geschrieben.
+- **Externe Ablage:** Die Quelle bleibt außerhalb der Versionsverwaltung. Auf dem Pi liegt sie als Datei mit Rechten `600` in einem Ordner außerhalb jedes Repos.
+- **Gerätespeicher:** Die Werte kommen über eine lokale Konfigurationsschnittstelle in einen eigenen Flash-Sektor, nicht in das Abbild. Das braucht das Vollflash-Verfahren (C.2) und eine Entscheidung (siehe F.2).
+- **Abbilder sind Geheimnisse:** Ein Abbild mit eingebetteten Werten gilt als Geheimnis. Es verlässt den Pi nicht und wird nicht veröffentlicht.
+
+**F. Nächste Schritte vor einem Test- oder Flash-Lauf**
+
+1. **Lizenzklärung WLAN (G-W1):** Entscheidung des Nutzers, Einzelfreigabe nach ADR-08 Regel 5.
+2. **Provisionierung der Zugangsdaten:** Entscheidung zwischen (a) Konfiguration über eine lokale Schnittstelle in einen eigenen Flash-Sektor, und (b) Einbettung zu Testzwecken im Testabbild. Empfehlung: (a) für den Betrieb, (b) nur für einen Laborlauf mit Abbildern, die als Geheimnis behandelt werden.
+3. **Speichermessung WLAN (G-W2):** Nur nach Schritt 1, weil das Verlinken der WLAN-Bibliothek die Binärdateien benutzt.
+4. **Strommessung mit aktivem Funk (G-W4):** Widerspricht der Festlegung „keine Messtechnik“ aus 2.48. Der Nutzer muss das neu entscheiden, sonst bleibt der Standalone-Betrieb mit WLAN unbelegt.
+5. **Watchdog-Hängertest (G-W5)** mit dem WLAN-Zustandsautomaten.
+6. **Transportsicherheit (G-W6):** Entscheidung über Verschlüsselung und Authentifizierung.
+7. **Flash (G-W7):** Eigene Freigabe je Aufruf. Vollflash mit Rücklese und ohne Restore nur nach ausdrücklicher Freigabe.
+
+**G. Schutzregeln (eingehalten)**
+
+- Keine Zugangsdaten, Kennwörter, internen IPs, Hostnamen, Benutzernamen, Dienstnamen oder PIDs in diesem Abschnitt.
+- Kein Flash, kein Restore, kein ST-LINK- oder SWD-Zugriff. Kein Commit, kein Push.
+- `<dienst-A>` (PID `<PID-A>`) und `<dienst-B>` (PID `<PID-B>`) nicht angefasst.
+- Release-Abbild `736c657a…`, Restore-Abbild `495b6cf9…` und Kandidaten unverändert. Board bleibt bei `5b1c0705…`.
+- `LPS22HB`, `NAU88C10`, `STSAFE-A100` unberührt. `D7` (WLAN) gesperrt. `E-065` bis Projektende zurückgestellt. MQTT nachgelagert. Kennwort-Rotation bis nach Projektende vorgemerkt.
