@@ -46,8 +46,7 @@ void log_abort(const app_t &a)
     char l0[24];
     char l1[24];
     (void)app_fmt_abort_lines(&a, l0, sizeof l0, l1, sizeof l1);
-    core::log::write("ABBRUCH ");
-    core::log::write(l0);
+    core::log::write(l0); /* l0 enthaelt bereits das Praefix "ABBRUCH E<code>" */
     core::log::write(" Sensoren: ");
     core::log::write(l1);
     core::log::line(" (Sensoren gestoppt, kein Neustart)");

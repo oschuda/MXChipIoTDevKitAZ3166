@@ -2033,3 +2033,387 @@ Beim ersten Versuch des Flash-Laufs wurde das `sudo`-Kennwort als Zeile in das R
 **7. Stand am Board**
 
 Das Board läuft nach dem Restore wieder mit dem Ausgangsabbild (Sektor 0 `ec647d4c…`). Die Phase-2-Firmware ist nicht mehr auf dem Board.
+
+### 2.38 Hardware-Testlauf des ABBRUCH-Pfads mit Restore (Stand 2026-12-15)
+
+**Status: Testabbild geflasht, ABBRUCH-Pfad beobachtet, Restore verifiziert.** Freigabe ausschließlich für diesen Testlauf mit anschließendem Restore. Kein Git-Commit. Keine Änderung an den laufenden Diensten.
+
+**1. Testabbild (nicht das Abbild aus 2.37)**
+
+- Das Abbild aus 2.37 enthält keinen Sensorfehler, der einen ABBRUCH auslöst. Für den Test wurde deshalb eine Kopie im Temp-Ordner angepasst: In `phase2_slots.c` liefert der HTS221-Slot immer `rc=-1` und fragt den Sensor nicht mehr ab (simulierte Sensorstörung).
+- Die Änderung existiert nur in der Temp-Kopie. Das Repository ist unverändert, es gab keinen Commit.
+- Abbild: `phase2.bin`, 14 220 B, SHA-256 `2f67c3b9f3e0b484c3a83b78250ded064349091cad6131b213720a64e97ff946`, SP `0x20020000`, Reset `0x08000481`. Symbolprüfung ohne Treffer, keine Warnungen.
+- Build-Flags: Release, `EDGE_IWDG_ENABLE=OFF`, `EDGE_IWDG_TEST_HANG_MS=0`. Der Watchdog war damit **aus**.
+
+**2. Ablauf**
+
+| Schritt | Ergebnis |
+|---|---|
+| Sektor 0 vor dem Flash | SHA-256-Anfang `ec647d4c…` (Ausgangszustand) |
+| `tools/flash.sh` (`EDGE_FLASH_EXECUTE=1`) | Prüfungen OK, `Programming Finished`, `Verified OK`, Reset, rc 0 |
+| Konsolenmitschnitt, 70 s nach dem Reset | 839 Byte, Auswertung unten |
+| Sektor 0 nach dem Test | ersten 14 220 B: SHA-256-Anfang `2f67c3b9…` |
+| `tools/restore-backup.sh` (`sector0`, `EDGE_RESTORE_EXECUTE=1`) | `wrote 16384 bytes`, `verified 16384 bytes`, rc 0 |
+| Sektor 0 nach dem Restore | SHA-256-Anfang `ec647d4c…` |
+
+**3. Beobachtung auf dem Ziel (Konsole)**
+
+- Frame 1 und Frame 2: `HTS rc=1`, `LSM rc=0`, `LIS rc=0`.
+- Frame 3: keine `F`-Zeile. Der dritte Fehler in Folge löste den ABBRUCH aus.
+- Danach: `ABBRUCH E2 Sensoren: HTS (Sensoren gestoppt, kein Neustart)`, dann einmal `I2C1 stillgelegt (Abbruch)`.
+- Die Abbruchzeile kam in 70 s siebenmal: sofort, danach alle 10 s. Das entspricht der Vorgabe.
+- Kein automatischer Neustart. Die Zeilen liefen über den gesamten Mitschnitt weiter.
+
+**4. Befunde**
+
+- **Textfehler:** Die Abbruchzeile lautet `ABBRUCH ABBRUCH E2 …`. Das Präfix steht doppelt in `phase2_main.cpp` (`log_abort`). Der Code ist dadurch nicht falsch, aber die Ausgabe ist falsch. Die Korrektur ist für ein neues Abbild vorgesehen und nicht Teil dieses Laufs.
+- **Pufferreste:** Am Anfang des Mitschnitts stehen Zeilen `F 59` bis `F 63` aus einem früheren Lauf, dazu ein Binärbyte und eine Zeile `MXChip -SETUP bits=…`. Die Zeilen stammen aus dem Puffer des ST-LINK-Ports und gehören nicht zu diesem Lauf (wie in 2.17).
+
+**5. Nicht geprüft bzw. offen**
+
+- **OLED:** Die Anzeige wurde nicht von mir beobachtet. Erwartet sind die Zeilen `ABBRUCH E2`, `HTS`, `Sensoren gestoppt`, `UART alle 10 s`. Eine Bestätigung durch den Nutzer steht aus.
+- **Busverhalten nach dem Stopp:** Auf den Leitungen nicht gemessen (kein Logikanalysator). Die Stilllegung ist im Log bestätigt, ihre Wirkung auf den Bus nicht.
+- **Watchdog:** Aus, also nicht geprüft. Die Fütterung in der Hauptschleife lief im Code, eine Wirkung auf das Board ist nicht belegt.
+- **Stack-Watermark:** nicht gemessen.
+- **Sensorstörung:** simuliert (Temp-Kopie), nicht durch eine echte Störung am Sensor.
+
+**6. Aufräumen und Schutzregeln**
+
+- Temp-Ordner auf dem Pi gelöscht und geprüft. Belege liegen neben dem Backup: `phase2-abbruch-testabbild-console.raw`, `-flash.log`, `-restore.log`.
+- Keine Holder auf der Gerätedatei nach dem Lauf.
+- Release-Abbild `736c657a…` (3 160 B), Restore-Abbild `495b6cf9…` (1 048 576 B) und die Kandidaten sind unverändert.
+- `<dienst-A>` und `<dienst-B>` laufen unverändert. Kein Eingriff.
+- Kein weiterer Flash. Kein Git-Commit. `LPS22HB`, `NAU88C10`, `STSAFE-A100` unberührt. `D7` gesperrt. `E-065` bis Projektende zurückgestellt. Die Kennwort-Rotation bleibt bis nach Projektende vorgemerkt.
+
+### 2.39 Entscheidungsgrundlage und Checkliste für das dauerhafte Aufspielen von `phase2.bin` (Stand 2026-12-15)
+
+**Status: Vorbereitung, nicht ausgeführt.** Kein Flash, kein ST-LINK- oder SWD-Zugriff, kein Git-Commit, kein Eingriff in laufende Dienste. Das Board bleibt im Restore-Zustand (Sektor 0 `ec647d4c…`).
+
+**1. Was „dauerhaft“ bedeutet**
+
+- `phase2.bin` (14 720 B, SHA-256 `da460a82…`, Stand 2.37) bleibt auf dem Board. Danach folgt **kein Restore**. Das Release-Abbild `736c657a…` ist dann nicht mehr auf dem Board, bleibt aber als Datei erhalten.
+- Das Aufspielen braucht eine **eigene, ausdrückliche Freigabe**. Die Freigaben aus 2.37 und 2.38 gelten dafür nicht.
+
+**2. Prüfpunkte**
+
+| Punkt | Stand | Offen | Bewertung |
+|---|---|---|---|
+| ABBRUCH-Pfad | Auf dem Board nur mit simuliertem HTS-Fehler geprüft (2.38, Testabbild 14 220 B). Das Abbild des Dauerbetriebs hat den Pfad nur per Code und Host-Test T23 belegt. | OLED-Bestätigung durch den Nutzer, Busverhalten nach dem Stopp, Textfehler `ABBRUCH ABBRUCH E2` | **teilweise erfüllt** |
+| Sektor-0-Limit (Option A) | 14 720 B von 16 384 B, Rest **1 664 B** (ca. 10 %) | Jede Erweiterung über 1 664 B sprengt die Grenze | **erfüllt, Rand knapp** |
+| RAM-Budget | bss 1 436 B + Stack-Reserve 8 192 B = 9 628 B. Das sind 8,2 % von 115,2 KB (117 965 B) und 7,8 % von 120 KB (122 880 B) | Stack-Watermark auf dem Board (S2) | **rechnerisch erfüllt** |
+| Watchdog (IWDG) | Im Abbild **aus** (`EDGE_IWDG_ENABLE=OFF`), nie auf dem Board getestet | Entscheidung, ob er aktiv bleibt (siehe 7b) | **Entscheidung offen** |
+| Versorgung über VBUS | Einzige 5-V-Einspeisung auf Blatt 1 ist VBUS (2.26 A). Pi-USB muss abgezogen sein, SWD-Header P2 frei | Strom und Temperatur nicht gemessen. 500 mA und 50 °C sind nicht belegt (2.26 C, D) | **offen** |
+| Konsole ohne Pi-USB | Ohne USB gibt es keine UART-Ausgabe. Die Abbruchkriterien 1 bis 4 und 7 sind dann nicht beobachtbar (2.26 G) | Entscheidung, ob ein anderer Kanal nötig ist (7d) | **Entscheidung offen** |
+| Textfehler `log_abort` | `ABBRUCH` steht doppelt. Die Korrektur braucht ein neues Abbild | Korrektur, Build, Host-Test, Hardwarelauf | **offen** |
+| Rückweg ohne Restore | Kein Restore vorgesehen. Ein Fehler nach dem Flash lässt sich nur durch einen neuen Flash über den ST-LINK beheben | ST-LINK-Blockade (Halter-Prüfung `<dienst-A>`, 2.15) muss vorher geklärt sein | **kritisch, offen** |
+| WLAN (`D7`) | nicht im Abbild, gesperrt | keine | **erfüllt** |
+| Lizenzen (D8) | HTS221 (Variante B), LSM6DSL, LIS2MDL in `NOTICE.md` | Prüfung, dass die Hash-Tabelle zum Abbild passt | **erfüllt, vor dem Flash erneut prüfen** |
+
+**3. Checkliste vor dem Flash (alles abhaken, sonst kein Flash)**
+
+- [ ] Ausdrückliche Freigabe für das dauerhafte Aufspielen liegt vor, mit Abbild-SHA `da460a82…` (oder dem korrigierten Nachfolger).
+- [ ] Entscheidung zum Textfehler `log_abort` getroffen. Bei Korrektur: neuer Build, Symbolprüfung, Host-Test und Release-Regression sind neu gelaufen.
+- [ ] Entscheidung zum Watchdog getroffen und dokumentiert.
+- [ ] Entscheidung zur Konsole getroffen (ohne UART oder mit eigenem Kanal).
+- [ ] Standalone-Aufbau beschrieben: VBUS-Einspeisung, Pi-USB abgezogen, P2 frei, Messort für Strom und Temperatur.
+- [ ] Strom- und Temperaturgrenzen aus 2.26 D und E sind an einem Messaufbau bestätigt. Ohne Messung kein Dauerbetrieb.
+- [ ] ST-LINK-Blockade geklärt: Halter-Prüfung von `/dev/ttyACM0` und des ST-LINK ist ohne offene Frage. Ein Rückweg über den ST-LINK ist damit möglich.
+- [ ] Sektor-0-Rücklese vor dem Flash gegen `ec647d4c…` vorgesehen.
+- [ ] Verzicht auf den Restore ist schriftlich festgehalten (Nutzerentscheidung).
+- [ ] Der Dienst `<dienst-A>` und `<dienst-B>` sind unverändert. Keine Eingriffe vorgesehen.
+
+**4. Ablauf nach der Freigabe (nur mit Freigabe)**
+
+1. Sektor-0-Rücklese (OpenOCD `dump_image`, 16 384 B). Erwartung `ec647d4c…`. Weicht der Befund ab, wird nicht geflasht.
+2. Probelauf `tools/flash.sh` ohne `EDGE_FLASH_EXECUTE`. Alle Prüfungen müssen OK sein, kein Halter auf `ttyACM0` oder dem ST-LINK.
+3. Schreiben mit `EDGE_FLASH_EXECUTE=1`. Erwartung: `Verified OK`, Reset.
+4. Rücklese der ersten 14 720 B. SHA-256-Anfang muss `da460a82…` sein. Der Rest muss `0xFF` sein.
+5. **Kein Restore.** Die Sektor-0-Rücklese dient nur der Kontrolle, nicht einer Rückführung.
+6. Konsolenmitschnitt nur mit eigener Freigabe, und nur wenn ein UART-Weg gewählt ist (7d).
+
+**5. Rückweg, wenn der Dauerbetrieb versagt**
+
+- Die Abbruchkriterien aus 2.19 E gelten weiter. Die Reaktion ändert sich: Es gibt keinen Restore im Lauf. Ein Eingriff ist nur ein **neuer Flash über den ST-LINK**, mit eigener Freigabe und Abbild-SHA.
+- Das Restore-Abbild `495b6cf9…` bleibt auf dem Pi. Es ist der Rückweg auf den Ausgangszustand, aber nur mit eigener Freigabe.
+- Ohne freigegebenen ST-LINK-Zugang ist kein Rückweg möglich. Das ist der Grund für die Checkpunkte in Abschnitt 3.
+
+**6. Schutzregeln**
+
+- Kein Flash, kein ST-LINK- oder SWD-Zugriff, kein Git-Commit, bis die Freigabe ausdrücklich erteilt ist.
+- Keine temporären Scratch-Dateien auf dem Pi belassen.
+- `<dienst-A>` und `<dienst-B>` werden weder angefasst, gestartet, gestoppt noch neu gestartet.
+- Kandidaten, Release-Abbild `736c657a…` und Restore-Abbild `495b6cf9…` bleiben unverändert.
+- `LPS22HB`, `NAU88C10`, `STSAFE-A100` unberührt. `D7` gesperrt. `E-065` bis Projektende zurückgestellt. Die Kennwort-Rotation ist bis nach Projektende vorgemerkt.
+
+**7. Entscheidungen des Nutzers (vor einer Freigabe)**
+
+- **a) Textfehler vor dem Dauerbetrieb korrigieren?** Empfehlung: ja. Das ist ein neues Abbild mit neuem Build, Symbolprüfung, Host-Test und einem erneuten Hardwarelauf mit Restore. Die Freigabe dafür ist getrennt zu erteilen.
+- **b) Watchdog aus oder an?** Empfehlung: für den ersten Dauerbetrieb aus lassen. Ein gestarteter IWDG ist nicht abschaltbar. Aktivieren nur nach eigenem Hardwaretest mit Fütterung aus der Hauptschleife und einem Fehlerfall.
+- **c) Strom und Temperatur vor dem Dauerbetrieb messen?** Empfehlung: ja. Ohne Messung ist die 500-mA-Grenze und die 50-°C-Grenze nicht belegt.
+- **d) Konsole ohne Pi-USB?** Entweder akzeptiert der Nutzer, dass die UART-Kriterien im Dauerbetrieb nicht beobachtet werden, oder es braucht einen anderen Kanal (eigene Freigabe, neues Abbild).
+- **e) Verzicht auf den Restore.** Der Nutzer bestätigt schriftlich, dass nach dem Flash kein Restore folgt. Der Rückweg bleibt der ST-LINK mit neuer Freigabe.
+
+**Empfehlung:** Den Dauerflash **noch nicht** freigeben. Zuerst a) umsetzen, dann b) bis d) entscheiden, dann die Checkliste aus Abschnitt 3 abarbeiten.
+
+### 2.40 Nachgelagerte WLAN-Stufe: Architektur, Sicherheitsrahmen und Gates (Konzept, Stand 2026-12-15)
+
+**Status: Konzept. Nicht umgesetzt, nicht eingebunden, nicht geflasht.** `D7` (WLAN) bleibt in Phase 2 gesperrt. Diese Stufe beginnt erst nach Abschluss und dauerhafter Freigabe von Phase 2 und nach einer eigenen Freigabe für `D7`. Kein Flash, kein ST-LINK- oder SWD-Zugriff, kein Git-Commit, kein Eingriff in laufende Dienste.
+
+**A. Ziel der Stufe**
+
+- Mess- und Statusdaten aus `app_logic` über WLAN abrufbar machen (Pull durch einen Client im Netz). Der Abruf ist eine Lesefunktion, keine Steuerung des Boards.
+- Umfang: nur aggregierte Werte (Temperatur, Feuchte, ACC, MAG, Rahmenzähler, Abbruchstatus). Keine Rohdaten, keine Konfiguration über das Netz.
+- MQTT bleibt nachgelagert (frühestens Phase 4, siehe 2.23 E). Diese Stufe ist ein Vorläufer, kein MQTT.
+
+**B. Entkopplung der Schichten**
+
+Die Schichten sind strikt getrennt. Jede Schicht kennt nur die Schnittstelle der nächsten.
+
+| Schicht | Aufgabe | Darf | Darf nicht |
+|---|---|---|---|
+| Sensorschleife (`app_step`, Slots aus `phase2_slots`) | Messen, Plausibilität, Abbruchzähler | Werte in den Snapshot schreiben | Netz, Puffer, Warten auf andere Schichten |
+| Snapshot (`app_snapshot_t`) | Festgeschriebene Kopie des letzten vollständigen Rahmens | Nur von der Sensorschleife am Rahmenende geschrieben, von anderen nur gelesen (Kopie per Wert) | Verweise auf interne Puffer des Sensorpfads |
+| ABBRUCH-Pfad (`app_raise_abort`, `app_abort_bus_stop_due`) | Sensorausfall, Stilllegung des I²C1, UART-Zeile | Sein Zustand wird als Feld im Snapshot mitgegeben | Auf das Netz warten. Ein fehlender oder hängender Netzpfad darf den Abbruch nicht verzögern oder verhindern |
+| Transportpfad (später) | Versand über WLAN, Antwort auf Abruf | Snapshot kopieren, Ringpuffer lesen | Sensorslots aufrufen, I²C1 anfassen, Abbruchzustand ändern |
+
+**Regeln für die Übergabe:**
+- Die Übergabe erfolgt **nur über Kopie am Rahmenende**. Kein Zeiger aus der Sensorschleife zeigt in den Transportpfad.
+- Der Transportpfad läuft als **eigener Schritt** im Hauptschleifen-Aufruf mit festem Zeitbudget, nie innerhalb eines Sensorslots.
+- Der Abbruchpfad bleibt vollständig lokal. UART-Zeile und OLED bleiben die Anzeige, auch wenn der Netzpfad ausgefallen ist.
+- Puffer haben feste Größe und verwerfen den ältesten Eintrag (kein dynamischer Speicher, kein Blockieren).
+
+**C. Leitplanken**
+
+1. **RAM-Budget.** Heute: bss 1 436 B, Stack-Reserve 8 192 B, Summe 9 628 B (8,2 % von 115,2 KB). Der WLAN-Stack ist der große Posten. ADR-01 Kriterium 1 löst eine Revision aus, wenn ThreadX, NetX Duo und WICED zusammen über 64 KB ohne Audio und KWS liegen. Der WICED-Laufzeitpuffer ist nicht gemessen (S4). Die Messung entscheidet, nicht die Schätzung aus 2.3.
+2. **Sektor-0-Budget.** Heute 14 720 B von 16 384 B, Rest 1 664 B. Jeder WLAN-Stack liegt weit darüber. Option A (nur Sektor 0 über `tools/flash.sh`) ist dann nicht mehr tragfähig. Das Schreibverfahren für größere Abbilder braucht eine eigene Freigabe und eine eigene Prüfung (Abschnitt 3 G5). Ohne sie gibt es keinen WLAN-Flash.
+3. **Watchdog-Verträglichkeit.** Der IWDG ist nicht abschaltbar, sobald er läuft. Er darf nur aus der Hauptschleife gefüttert werden, nie aus dem Transportpfad oder einem Sensorslot. Ein WLAN-Aufruf kann Sekunden dauern (Assoziation, DHCP). Jeder Schritt muss daher **nicht blockierend** sein: Zustandsmaschine mit Zeitbudget pro Aufruf, kein Warten in einer Schleife. Bevor der IWDG aktiv ist, ist ein Hardwaretest mit Hängerfall nötig (siehe 2.32 B.4).
+4. **Leistung.** Die WLAN-Datenblattwerte aus 2.25 D2 gelten nur für das Modul (Spitze bis 342 mA im Easylink-Modus, bei 3,3 V). Ein WLAN-Betrieb muss in der Strommessung aus 2.26 C mit aktivem Funk gemessen werden. Die 500-mA-Grenze gilt dann für den Funkbetrieb. Sie ist nicht übertragbar.
+5. **`D7`-Gate.** Die Lizenz der WLAN-Binärdateien ist nicht geklärt (ADR-08 Regel 5). Ohne Klärung und ohne Einzelfreigabe nach ADR-08 wird nichts eingebunden.
+6. **Kein Zugangsdaten-Klartext im Repo.** Zugangsdaten werden nicht im Quellcode oder in der Dokumentation abgelegt. Die Bereitstellung der Zugangsdaten am Gerät ist ein eigener Entwurf, der noch aussteht. `login.txt` bleibt vom Repo ausgeschlossen (`.gitignore`).
+7. **Transportsicherheit.** Verschlüsselung und Authentifizierung des Abrufs sind nicht entschieden **[UNBEKANNT]**. Ohne Entscheidung wird kein Netzpfad freigegeben.
+8. **`E-065` und Kennwort.** Die Kennwort-Rotation bleibt bis Projektende zurückgestellt. Der WLAN-Pfad ändert daran nichts.
+
+**D. Gates für die WLAN-Stufe (in dieser Reihenfolge)**
+
+| Gate | Inhalt | Nachweis | Freigabe |
+|---|---|---|---|
+| G-W0 | Phase 2 dauerhaft freigegeben, Checkliste 2.39 erfüllt | Protokoll des Dauerflash-Laufs | Nutzer, ausdrücklich |
+| G-W1 | Lizenzklärung der WLAN-Binärdateien (`D7`) | Lizenztext, `NOTICE.md`-Eintrag | Nutzer (ADR-08) |
+| G-W2 | RAM-Messung mit WLAN-Stack (S3/S4) | Map und Stack-Messung, Summe gegen 115,2 KB und 120 KB | Nutzer |
+| G-W3 | Schreibverfahren für größere Abbilder | Prüfskript, Rücklese, Restore-Abbild für den Vollbereich (1 048 576 B) | Nutzer, je Aufruf |
+| G-W4 | Strommessung mit aktivem Funk | Messprotokoll (2.26 C) | Nutzer |
+| G-W5 | Watchdog-Test mit Hängerfall, Hauptschleifen-Fütterung | Protokoll mit Hängerfall | Nutzer |
+| G-W6 | Transportsicherheit entschieden (7 oben) | Entscheidungsvermerk | Nutzer |
+| G-W7 | Flash-Freigabe für das WLAN-Abbild, mit Restore-Pfad | Probelauf, Sektor-Rücklese, Freigabe je Aufruf | Nutzer, ausdrücklich |
+
+Jeder Schritt ist eine eigene Freigabe. Eine Freigabe für G-W3 gilt nicht für G-W7.
+
+**E. Schutzregeln (gelten für diese Stufe)**
+
+- Kein Flash, kein ST-LINK- oder SWD-Zugriff, bis G-W7 freigegeben ist. Kein Git-Commit ohne ausdrückliche Anforderung.
+- `D7` (WLAN) bleibt gesperrt, bis G-W1 bis G-W6 erfüllt sind.
+- `<dienst-A>` und `<dienst-B>` werden nicht angefasst, gestartet, gestoppt oder neu gestartet.
+- Kandidaten, Release-Abbild (`736c657a…`) und Restore-Abbild (`495b6cf9…`) bleiben unverändert.
+- `LPS22HB`, `NAU88C10` und `STSAFE-A100` bleiben unberührt. `E-065` bleibt bis Projektende zurückgestellt. Die Kennwort-Rotation bleibt bis nach Projektende vorgemerkt.
+- MQTT bleibt nachgelagert.
+
+### 2.41 Korrektur des Textfehlers `ABBRUCH ABBRUCH` und Prüfbau (Stand 2026-12-15)
+
+**Status: Quelltext korrigiert, Host-Tests und Prüfbau auf dem Pi grün. Nicht geflasht, kein ST-LINK- oder SWD-Zugriff, kein Git-Commit, kein Eingriff in laufende Dienste.** Das Board bleibt im Restore-Zustand (Sektor 0 `ec647d4c…`).
+
+**A. Ursache und Korrektur**
+
+- Ursache: `log_abort` in `firmware/app/phase2/phase2_main.cpp` schrieb das Präfix `ABBRUCH ` selbst. Die Zeile `l0` aus `app_fmt_abort_lines` (`app_logic.c`) beginnt aber bereits mit `ABBRUCH E<code>`. Die Ausgabe war daher `ABBRUCH ABBRUCH E2 …`.
+- Korrektur: die doppelte Schreibung entfällt. `l0` wird einmal ausgegeben. Die Ausgabe lautet jetzt `ABBRUCH E2 Sensoren: <Liste> (Sensoren gestoppt, kein Neustart)`.
+- Unverändert: das 10-s-Intervall der Abbruchzeile, die einmalige Anzeige auf dem OLED (Renderslot nach dem Abbruch), `i2c1_poll_disable()` nach dem Abbruch und der Verzicht auf Neustart. Die Änderung betrifft nur die Textausgabe in `log_abort`.
+- Host-Tests wurden nicht geändert, weil sie `phase2_main.cpp` nicht abdecken (reines C in `app_logic`).
+
+**B. Ergebnisse (Pi, temporärer Ordner, danach gelöscht)**
+
+| Prüfung | Ergebnis |
+|---|---|
+| Host-Test `sh tests/host/build.sh` (ASan/UBSan `-O1`, `-O2`) | 116 bestanden, 0 fehlgeschlagen, beide Läufe |
+| Ziel-Build `phase2.elf` / `phase2.bin` (`EDGE_PHASE2=ON`, Release, `EDGE_IWDG_ENABLE=OFF`) | rc 0, 0 Warnungen |
+| Symbolprüfung (`check_phase2_symbols.sh`) | keine verbotenen Libc-Symbole |
+| Größe `phase2.elf` | text 14 700 B, data 0, bss 1 436 B |
+| `phase2.bin` | **14 700 B**, SHA-256 `db4d4e93…` |
+| Release-Regression (`EDGE_PHASE2=OFF`) | rc 0, 0 Warnungen, `edgenode.bin` 3 160 B, SHA-256 **`736c657a…`** (identisch zur Referenz) |
+| Temporärer Ordner auf dem Pi | nach dem Lauf vollständig gelöscht |
+
+**C. Auswirkungen auf die Vorgaben**
+
+- Das Abbild ist 20 B kleiner als das in 2.37 und 2.39 genannte Abbild (14 720 B, SHA `da460a82…`). Die Angaben dort sind für den damaligen Stand korrekt, gelten aber für dieses Abbild nicht mehr.
+- Sektor-0-Rest: 16 384 − 14 700 = **1 684 B**.
+- Für einen dauerhaften Flash gilt das **neue** Abbild `db4d4e93…`. Vor einer Freigabe ist der Hardware-Testlauf mit diesem Abbild zu wiederholen. Der Lauf aus 2.37 zählt nur für das alte Abbild, nicht für die Textkorrektur.
+- Der Punkt „Textfehler `log_abort`“ aus 2.39 Abschnitt 2 ist damit im Quelltext erledigt. Die Checkliste 2.39 Abschnitt 3 (Punkt 2) gilt als erfüllt, sobald dieser Stand freigegeben wird.
+
+**D. Offen (unverändert)**
+
+- Die Ausgabe `ABBRUCH E2 …` auf dem Board ist mit dem neuen Abbild nicht beobachtet. Erst ein Hardwarelauf mit Restore zeigt die korrigierte Zeile.
+- OLED-Bestätigung, Busverhalten, Watchdog und Stack-Watermark sind unverändert offen (siehe 2.38 Abschnitt 5).
+
+**E. Schutzregeln (eingehalten)**
+
+- Kein Flash, kein ST-LINK- oder SWD-Zugriff. Kein Git-Commit (die Änderung liegt im Arbeitsbaum).
+- Kandidaten, Release-Abbild `736c657a…` und Restore-Abbild `495b6cf9…` unverändert. Das Board bleibt im Zustand `ec647d4c…`.
+- `<dienst-A>` und `<dienst-B>` nicht angefasst.
+- `LPS22HB`, `NAU88C10`, `STSAFE-A100` unberührt. `D7` (WLAN) gesperrt. `E-065` bis Projektende zurückgestellt. MQTT nachgelagert. Die Kennwort-Rotation ist bis nach Projektende vorgemerkt.
+
+### 2.42 Vorbereitung des Hardware-Testlaufs für `phase2.bin` (`db4d4e93…`) mit Restore (Stand 2026-12-15)
+
+**Status: Vorbereitung, nicht ausgeführt.** Kein Flash, kein ST-LINK- oder SWD-Zugriff, kein Git-Commit, kein Eingriff in laufende Dienste. Das Board bleibt im Restore-Zustand (Sektor 0 `ec647d4c…`).
+
+**A. Abbild**
+
+- Abbild: `phase2.bin`, 14 700 B, SHA-256 `db4d4e93…` (Prüfbau aus 2.41, Release-Flags, `EDGE_IWDG_ENABLE=OFF`, `EDGE_IWDG_TEST_HANG_MS=0`).
+- Auf dem Pi liegt dieses Abbild nicht mehr (der temporäre Ordner aus 2.41 ist gelöscht). Vor dem Lauf wird es **neu gebaut** in einem Kandidatenordner (Vorschlag `~/edgenode-phase2-candidate/`). Der Neubau ist kein Flash.
+- Pflicht vor dem Lauf: Die SHA-256 des Neubaus muss `db4d4e93…` sein. Weicht sie ab, wird nicht geflasht. Die Ursache wird dokumentiert.
+- Vektorkopf (SP, Reset) des Neubaus auslesen und im Protokoll festhalten. Erwartung: SP im SRAM (`0x2002xxxx`), Reset in Thumb-Adresse im Flash.
+- Warnungen 0, Symbolprüfung ohne Treffer (2.41).
+
+**B. Ausgangszustand und Freigabebedingungen**
+
+1. Sektor-0-Rücklese per OpenOCD `dump_image` (16 384 B aus `0x08000000`). Erwartung SHA-256 `ec647d4c…`. Weicht sie ab, wird nicht geflasht.
+2. Halterprüfung: `/dev/ttyACM0` und der ST-LINK dürfen von keinem Prozess gehalten sein. `tools/flash.sh` meldet das im Probelauf. Ist die Prüfung ohne root nicht vollständig (2.15), gilt sie nicht als bestanden. Dann braucht es eine gesonderte Freigabe für den root-Aufruf.
+3. Restore-Quelle `~/edgenode/backup/flash-0x08000000-1M.bin`: 1 048 576 B, SHA-256 `495b6cf9…` vor dem Lauf prüfen.
+
+**C. Ablauf (nur mit Freigabe, Schritt für Schritt)**
+
+1. Neubau des Kandidaten, SHA-Prüfung `db4d4e93…`, Vektorkopf protokollieren.
+2. Sektor-0-Rücklese, Erwartung `ec647d4c…`.
+3. Probelauf `tools/flash.sh` **ohne** `EDGE_FLASH_EXECUTE`. Erwartung: Größe 14 700 ≤ 16 384, SHA, Vektorkopf und Halterprüfung OK.
+4. Konsolenmitschnitt auf `/dev/ttyACM0` (115 200 Bd, 8N1), **vor** dem Reset starten, ca. 90 s Aufnahme.
+5. Schreiben mit `EDGE_FLASH_EXECUTE=1`. Erwartung: `Programming Finished`, `Verified OK`, Reset.
+6. Rücklese der ersten 14 700 B. SHA-256-Anfang `db4d4e93…`. Der Rest bis 16 384 B ist `0xFF`.
+7. Mitschnitt auswerten (Abschnitt D und F).
+8. **Restore (Pflicht, auch bei Erfolg):** `tools/restore-backup.sh` im Modus `sector0` mit `EDGE_RESTORE_EXECUTE=1`. Quelle `495b6cf9…`, 16 384 B, Ausgabe `verified 16384 bytes`.
+9. Rücklese Sektor 0. Erwartung SHA-256 `ec647d4c…`. Abweichung ist ein Fehlschlag, der dokumentiert und nicht still übergangen wird.
+10. Belege neben dem Backup ablegen. Pi-Ordner entfernen, Halter- und Dienstprüfung dokumentieren.
+
+**D. Erwartete Ausgabe im Normalbetrieb**
+
+- Start: `PHASE2 start (EDGE_PHASE2, app_step, 3-s-Rahmen, I2C1 100 kHz)`, `reset flags=0x…`, `IWDG aus (EDGE_IWDG_ENABLE=0)`, `SETUP bits=0x00000000`.
+- Frames: `F n HTS rc=0 LSM rc=0 LIS rc=0` in einem Abstand von ca. 3 s. Der Zähler `n` ist lückenlos.
+- LPS22HB-Slot bei 750 ms: kein Buszugriff, keine UART-Zeile. Das ist nur über den Code belegt, nicht über den Bus gemessen.
+- OLED (Sichtprüfung durch den Nutzer): vier Zeilen (Temperatur/Feuchte, ACC, MAG, Status `H0 A0 M0 #n`), Aktualisierung bei jedem Rahmen.
+- Keine `ABBRUCH`-Zeile, kein Neustart (keine zweite Startzeile, `reset flags` ändert sich nicht).
+
+**E. Prüfung der korrigierten ABBRUCH-Zeile**
+
+- Mit dem Normalabbild wird der ABBRUCH nicht ausgelöst, weil kein Sensorfehler vorliegt. Die korrigierte Zeile ist damit auf dem Board **nur** mit einer Testkopie prüfbar, wie in 2.38: der HTS-Slot liefert `rc=-1`.
+- Die Testkopie ist ein **anderes Abbild** (eigener Build, eigene SHA-256, eigene Freigabe). Sie wird nur dann in diesem Lauf geprüft, wenn der Nutzer Teil B ausdrücklich einschließt. Sonst bleibt die Prüfung offen.
+- Erwartete Zeilen im Teil B: genau eine Zeile `ABBRUCH E2 Sensoren: HTS (Sensoren gestoppt, kein Neustart)`, danach einmal `I2C1 stillgelegt (Abbruch)`, danach alle 10 s dieselbe ABBRUCH-Zeile.
+- Akzeptanz: **kein** `ABBRUCH ABBRUCH` in der Ausgabe.
+
+**F. Akzeptanzkriterien (Lauf bestanden, wenn alle erfüllt sind)**
+
+1. Sektor 0 vor dem Lauf `ec647d4c…`.
+2. Probelauf ohne Fehler, Halterprüfung ohne Befund.
+3. `Verified OK`, Rücklese `db4d4e93…` (14 700 B), Rest `0xFF`.
+4. Startzeilen wie in D, `SETUP bits=0x00000000`.
+5. Frames lückenlos, alle drei `rc=0`, Abstand ca. 3 s (Zeitstempel fehlen im UART-Protokoll, daher **[PLAUSIBEL]**).
+6. Keine ABBRUCH-Zeile, kein Neustart (Teil A).
+7. OLED durch den Nutzer bestätigt (vier Zeilen).
+8. Restore verifiziert, Sektor 0 `ec647d4c…`.
+9. Keine Halter auf `ttyACM0` oder dem ST-LINK nach dem Lauf. Temp-Ordner entfernt.
+10. Teil B (falls eingeschlossen): kein Doppelpräfix, `I2C1 stillgelegt` genau einmal, 10-s-Intervall eingehalten.
+
+**Abbruchkriterien während des Laufs** (sinngemäß aus 2.19 E): `SETUP bits` ungleich 0; `rc=1` bei HTS, LSM oder LIS in drei Rahmen in Folge; keine `F`-Zeile über 4 s; keine UART-Ausgabe über 10 s; OLED zeigt nicht die vier Zeilen. Bei jedem Abbruchkriterium: sofort Schritt 8 (Restore).
+
+**G. Freigabetext (Vorlage, abgrenzbar)**
+
+> Freigabe ausschließlich für **einen** kontrollierten Hardware-Testlauf von `phase2.bin`, 14 700 B, SHA-256 `db4d4e93…`, aus dem Kandidatenordner nach Neubau-Prüfung. Ablauf: Sektor-0-Rücklese (Erwartung `ec647d4c…`), Probelauf und Schreiben über `tools/flash.sh` mit `EDGE_FLASH_EXECUTE=1` (einmal), Konsolenmitschnitt über `/dev/ttyACM0` (115 200 Bd, ca. 90 s, vor dem Reset), Sichtprüfung des OLED durch den Nutzer, danach **zwingend** Restore über `tools/restore-backup.sh` (Modus `sector0`, `EDGE_RESTORE_EXECUTE=1`, Quelle `495b6cf9…`) und Rücklese (Erwartung `ec647d4c…`). Nicht Teil dieser Freigabe: ABBRUCH-Testkopie (Teil B, nur wenn ausdrücklich eingeschlossen), Dauerbetrieb, Git-Commit, `sudo` (nur gesondert), Eingriffe in `<dienst-A>` oder `<dienst-B>`, ST-LINK außerhalb dieses Ablaufs.
+
+**H. Offen vor einer Freigabe**
+
+- Neubau-Prüfung erledigt: Der Kandidat wurde im temporären Ordner auf dem Pi neu gebaut. Größe 14 700 B, SHA-256 `db4d4e93…` identisch reproduziert, 0 Warnungen, `printf`, `malloc`, `_malloc_r`, `_write`, `_sbrk` im ELF ohne Treffer. Der Ordner wurde danach gelöscht. Der Kandidat liegt nicht auf dem Pi (Schritt C.1 ist damit bei einem späteren Lauf zu wiederholen).
+- Entscheidung des Nutzers: Teil B (ABBRUCH-Testkopie) einschließen oder in einen eigenen Lauf verschieben.
+- Falls die Halterprüfung root braucht: gesonderte Freigabe.
+- Der Nutzer muss das OLED während des Laufs beobachten.
+
+**I. Schutzregeln (eingehalten)**
+
+- Kein Flash, kein ST-LINK- oder SWD-Zugriff. Kein Git-Commit. Keine Scratch-Ordner auf dem Pi.
+- `<dienst-A>` und `<dienst-B>` nicht angefasst, gestartet, gestoppt oder neu gestartet.
+- Kandidaten, Release-Abbild `736c657a…` und Restore-Abbild `495b6cf9…` unverändert.
+- `LPS22HB`, `NAU88C10`, `STSAFE-A100` unberührt. `D7` (WLAN) gesperrt. `E-065` bis Projektende zurückgestellt. MQTT nachgelagert. Kennwort-Rotation bis nach Projektende vorgemerkt.
+
+### 2.43 Teil A: Vorstufe vor dem Flash, Flash ausstehend (Stand 2026-12-15)
+
+**Status: Vorstufe abgeschlossen. Flash nicht ausgeführt.** Die Freigabe für Teil A (2.42) umfasst keinen `sudo`-Aufruf. `tools/flash.sh` und `tools/restore-backup.sh` verlangen root (`require_root`, `check_holders`). Deshalb wurde nicht geschrieben.
+
+**A. Ergebnisse der Vorstufe (Pi)**
+
+| Prüfung | Ergebnis |
+|---|---|
+| Neubau `phase2.bin` (`EDGE_PHASE2=ON`, `EDGE_IWDG_ENABLE=OFF`) | rc 0, 0 Warnungen |
+| Größe | 14 700 B |
+| SHA-256 (Hash-Gate) | `db4d4e938c5e3c981197353a3e337124eb4a3a2ba5ff1a52ab8f7973750e38ba`, identisch |
+| Symbolprüfung | keine verbotenen Libc-Symbole |
+| Sektor-0-Rücklese vor dem Flash (OpenOCD, 16 384 B) | SHA-256-Anfang `ec647d4c…`, identisch zum Ausgangszustand |
+| Kandidat | `~/edgenode-phase2-candidate/phase2-db4d4e93.bin`, SHA-256 geprüft |
+| Temporärer Build-Ordner | gelöscht |
+
+**B. Was fehlt**
+
+- **Freigabe für `sudo`:** Der Probelauf und das Schreiben über `tools/flash.sh` laufen nur als root. Eine ausdrückliche Freigabe für genau diesen Aufruf fehlt.
+- Ohne diese Freigabe wurde weder der Probelauf noch der Schreibvorgang gestartet. Das Board ist unverändert.
+
+**C. Stand und Schutzregeln**
+
+- Kein Flash, kein Restore nötig (nichts geschrieben). Kein Git-Commit.
+- `<dienst-A>` (PID <PID-A>) und `<dienst-B>` (PID <PID-B>) laufen unverändert. Nicht angefasst.
+- Release-Abbild `736c657a…`, Restore-Abbild `495b6cf9…` (1 048 576 B, Prüfsumme unverändert) und die Kandidaten unberührt.
+- `LPS22HB`, `NAU88C10`, `STSAFE-A100` unberührt. `D7` gesperrt. `E-065` bis Projektende zurückgestellt. MQTT nachgelagert. Kennwort-Rotation bis nach Projektende vorgemerkt.
+
+**D. Nächster Schritt (nach ausdrücklicher sudo-Freigabe)**
+
+1. Probelauf: `sudo tools/flash.sh <kandidat> db4d4e93…` ohne `EDGE_FLASH_EXECUTE`.
+2. Konsolenmitschnitt vor dem Reset, Schreiben mit `EDGE_FLASH_EXECUTE=1`, Rücklese, Auswertung.
+3. Pflicht-Restore über `sudo EDGE_RESTORE_EXECUTE=1 tools/restore-backup.sh` (Modus `sector0`) und Rücklese gegen `ec647d4c…`.
+
+### 2.44 Teil A: Hardware-Testlauf `phase2.bin` (`db4d4e93…`) mit Restore (Stand 2026-12-15)
+
+**Status: durchgeführt. Flash, Normalbetrieb und Restore abgeschlossen. Sektor 0 wieder auf `ec647d4c…`.** Freigabe: 2.42 (Teil A), sudo-Freigabe für genau diesen Ablauf. Kein Teil-B-Lauf (keine ABBRUCH-Testkopie), kein Git-Commit, kein Eingriff in `<dienst-A>` (PID <PID-A>) oder `<dienst-B>` (PID <PID-B>).
+
+**A. Ablauf und Ergebnisse**
+
+| Schritt | Ergebnis |
+|---|---|
+| Hash-Gate: Neubau `phase2.bin` | 14 700 B, SHA-256 `db4d4e93…` identisch, 0 Warnungen, keine verbotenen Libc-Symbole |
+| Sektor-0-Rücklese vor dem Flash | `ec647d4c…` (Ausgangszustand) |
+| Probelauf `tools/flash.sh` ohne Schreibfreigabe | SP `0x20020000`, Reset `0x08000481`, Backup-Prüfsumme `495b6cf9…` OK, kein Halter auf ttyACM / ST-LINK, Schreiben nicht ausgeführt |
+| Schreiben `tools/flash.sh` mit `EDGE_FLASH_EXECUTE=1` | Programming Finished, **Verified OK**, Reset |
+| Konsolenmitschnitt (115 200 Bd, 8N1, ca. 95 s, Reset per OpenOCD nach Start der Aufnahme) | Startzeile `PHASE2 start …`, `reset flags=0x14000000`, `IWDG aus`, `SETUP bits=0x00000000` |
+| Rahmen | **32 Frames**, Nummern lückenlos 1 bis 32, alle `HTS rc=0 LSM rc=0 LIS rc=0`. Ca. 3 s je Rahmen aus der Laufzeit (ca. 95 s / 32), Zeitstempel fehlen **[PLAUSIBEL]** |
+| ABBRUCH nach dem Start | **0** Zeilen. Kein Neustart (eine Startzeile) |
+| Rücklese nach dem Flash | ersten 14 700 B SHA-256 `db4d4e93…`, Rest bis 16 384 B vollständig `0xFF` |
+| Restore `tools/restore-backup.sh` (Modus `sector0`, `EDGE_RESTORE_EXECUTE=1`) | Quelle `495b6cf9…` geprüft, `wrote` und `verified 16384 bytes`, `reset run` |
+| Rücklese Sektor 0 nach dem Restore | SHA-256 **`ec647d4c…`**, identisch mit Restore-Abbild |
+
+**B. Befunde aus dem Mitschnitt**
+
+- Vor der Startzeile stehen zwei Zeilen `ABBRUCH ABBRUCH E2 Sensoren: HTS (…)` und Restreste aus dem Lauf von 2.38. Sie stammen aus dem Puffer des USB-Ports, nicht aus diesem Lauf. Sie sind mit dem Lauf nicht verknüpft. Der Textfehler ist im neuen Abbild nicht mehr vorhanden, dafür steht die korrigierte Zeile bei einem späteren ABBRUCH-Lauf an.
+- Die Frames aus dem Puffer (`F 59` bis `F 63` aus 2.38) stehen ebenfalls davor. Die gezählten Frames nach der Startzeile sind alle aus diesem Lauf.
+
+**C. Nicht geprüft oder offen**
+
+- **OLED-Sichtprüfung:** durch den Nutzer bestätigt (während des Laufs beobachtet). Erwartet waren vier Zeilen (T/H, ACC, MAG, `H0 A0 M0 #n`) mit Aktualisierung pro Rahmen. Ich habe die Anzeige nicht selbst gesehen.
+- Busverhalten (LPS22HB-Slot ohne Buszugriff, Taktflanken) nicht gemessen.
+- Watchdog aus, nicht geprüft.
+- Zeitstempel fehlen, der 3-s-Takt ist nur aus der Gesamtlaufzeit geschätzt.
+- Die korrigierte ABBRUCH-Zeile ist auf dem Board **nicht** beobachtet (Teil B, nicht freigegeben).
+
+**D. Belege auf dem Pi**
+
+- `~/edgenode/backup/phase2-db4d4e93-run-console.raw` (Konsolenmitschnitt, 1 479 B).
+- `~/edgenode/backup/phase2-db4d4e93-post-sector0.bin` (Rücklese nach dem Flash, 16 384 B).
+- Lokale Protokolldatei des Flashlaufs liegt im Scratchpad, nicht im Repo.
+
+**E. Pi-Stand und Schutzregeln**
+
+- Kandidat `~/edgenode-phase2-candidate/phase2-db4d4e93.bin` bleibt als Kandidat liegen. Der temporäre Build-Ordner ist gelöscht.
+- Release-Abbild `736c657a…` (3 160 B) und Restore-Abbild `495b6cf9…` (1 048 576 B) unverändert.
+- `<dienst-A>` (PID <PID-A>) und `<dienst-B>` (PID <PID-B>) laufen unverändert.
+- Kein weiterer Flash nach dem Restore. Kein ST-LINK- oder SWD-Zugriff außerhalb von Probelauf, Flash, Rücklese und Restore. Kein Git-Commit.
+- `LPS22HB`, `NAU88C10`, `STSAFE-A100` unberührt. `D7` (WLAN) gesperrt. `E-065` bis Projektende zurückgestellt. MQTT nachgelagert. Kennwort-Rotation bis nach Projektende vorgemerkt.
