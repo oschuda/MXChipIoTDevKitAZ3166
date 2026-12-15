@@ -107,6 +107,30 @@ static void f05_rx_credit(void)
     f[7] = 12;
     f[9] = 20;
     CHECK("F05", bcm_rx_parse(&l, f, 12, &rx) == BCM_RX_CREDIT && l.tx_max == 20);
+    {                                           /* Board-Test Schritt C: erster Rahmen auf Kanal 1, Guthaben bis 6 */
+        bcm_request_t r = { 0 };
+        uint8_t       b[64];
+        uint32_t      ch, n;
+
+        r.set = 1u;
+        r.cmd = 2u;
+        for (ch = 0; ch < 16u; ch++) {          /* ein reiner Kopf zaehlt auf jedem Kanal nur als Guthaben */
+            bcm_link_t k = { 0 };
+
+            f[5] = (uint8_t)ch;
+            f[9] = 6;
+            CHECK("F05", bcm_build_control(&k, &r, b, sizeof b) == BCM_E_CREDIT);
+            CHECK("F05", bcm_rx_parse(&k, f, 12, &rx) == BCM_RX_CREDIT && rx.kind == BCM_RX_CREDIT && k.tx_max == 6 && k.pending == 0);
+            for (n = 0; n < 10u && bcm_build_control(&k, &r, b, sizeof b) > 0; n++) {
+                CHECK("F05", b[4] == n);
+            }
+            CHECK("F05", n == 6u && k.tx_seq == 6 && bcm_build_control(&k, &r, b, sizeof b) == BCM_E_CREDIT);
+            f[9] = 7;                           /* neues Guthaben, waehrend eine Antwort aussteht */
+            CHECK("F05", bcm_rx_parse(&k, f, 12, &rx) == BCM_RX_CREDIT && k.tx_max == 7 && k.pending == 1);
+            CHECK("F05", bcm_build_control(&k, &r, b, sizeof b) > 0 && b[4] == 6);
+        }
+        f[5] = 0;
+    }
     f[9] = 30;
     f[7] = 11;
     CHECK("F05", bcm_rx_parse(&l, f, 12, &rx) == BCM_E_OFFSET && l.tx_max == 20);

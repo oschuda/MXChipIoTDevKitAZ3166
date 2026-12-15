@@ -24,14 +24,13 @@ Stand: 2026-12-15. **Auf dem Board ausgeführt und bestanden: 11 von 11 Prüfung
 
 **Folgerung:** Der Upload funktioniert mit der Stückelung und dem Taktverhalten des Treibers. Die Zeiten sind reine Buszeit, ohne Prüfsumme und Vergleich.
 
-**Nicht geprüft:** Der Treiber `bcm_drv.c` selbst lief nicht auf dem Board, das Testprogramm bildet seinen Upload nach. Offen sind auch Start der Firmware, NVRAM, Funktion 2, Interrupts, DMA und mehr als 8 MHz.
+**Nicht geprüft:** Der Treiber `bcm_drv.c` selbst lief nicht auf dem Board, das Testprogramm bildet seinen Upload nach. Start der Firmware, NVRAM und Funktion 2 sind danach in Schritt C bestanden (`SCHRITT_C.md`). Offen sind Interrupts, DMA und mehr als 8 MHz.
 
 **Dateien:** `schritt_b_lauf1.txt` bleibt außerhalb des Repositories, weil es Dienstnamen und PIDs enthält. Firmware-Datei und Flash-Abzüge sind auf Pi und PC gelöscht.
 
 ## Was weiter gesperrt ist
 
 - **Weiterer Lauf von B:** neue Lizenz- und SWD-Freigabe. `run.sh` bricht ohne `FREIGABE_B=<SHA-256 des Programms>` **vor** dem ersten OpenOCD-Aufruf ab. Die Variable schützt vor Versehen und ersetzt keine Freigabe.
-- **Start der Firmware** (NVRAM, ARM-Start, Funktion 2): Plan in `SCHRITT_C.md`, eigene Lizenz- und SWD-Freigabe nötig.
 - **Gate G-B** bleibt für Repository und Auslieferung bestehen (`PLAN.md`, Abschnitt 1).
 
 ## Programm

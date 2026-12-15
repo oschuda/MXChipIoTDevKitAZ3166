@@ -7,7 +7,9 @@
 #define ALP_MS   3u                     /* Board-Test: FN1 und ALP schon nach 0,3 ms, hier absichtlich laenger */
 #define ALP_OFF_MS 1u                   /* nur mit bus_needs_alp: so lange laeuft der Grundtakt ohne Anforderung nach */
 #define HT_MS    4u
-#define RUN_MS   150u
+#define RUN_MS   240u                   /* Board-Test Schritt C: Funktion 2 nach 240 ms bereit */
+#define CREDIT   6u                     /* Board-Test Schritt C: erster Rahmen erlaubt die Nummern 0 bis 5 */
+#define INT_READY 0x00800080u           /* Board-Test Schritt C: Meldung 0x80, dazu 0x00800000 (Bedeutung nicht bekannt) */
 #define ANSWER_MS 1u
 
 static void bad(chip_sim_t *s, const char *what, uint32_t v)
@@ -118,13 +120,13 @@ void chip_sim_time(chip_sim_t *s, uint32_t now_ms)
     uint32_t i;
 
     s->now = now_ms;
-    if (s->running && !s->announced && s->now - s->t_run >= RUN_MS) {
+    if (s->running && !s->announced && s->now - s->t_run >= (s->run_ms != 0u ? s->run_ms : RUN_MS)) {
         s->announced = 1;
-        s->intstatus |= 0x80u;                  /* Meldung der Firmware an den Host */
+        s->intstatus |= INT_READY;              /* Meldung der Firmware an den Host */
         if (!s->no_credit) {
-            s->credit = s->credit_window != 0u ? s->credit_window : 4u;
+            s->credit = s->credit_window != 0u ? s->credit_window : CREDIT;
         }
-        (void)q_new(s, 12u, 0u, 0u);            /* erstes Sendeguthaben */
+        (void)q_new(s, 12u, 1u, 0u);            /* erstes Sendeguthaben: nur Kopf, auf dem Ereigniskanal */
         if (s->shared != 0u) {
             p32(s->ram + SIM_RAM - 4u, s->shared);
             p32(s->ram + s->shared, s->shared_flags);
@@ -320,7 +322,7 @@ static int frame_in(chip_sim_t *s, const uint8_t *f, uint32_t len)
     }
     s->rx_seq = (uint8_t)(f[4] + 1u);
     if (!s->no_credit) {
-        s->credit = (uint8_t)(s->rx_seq + (s->credit_window != 0u ? s->credit_window : 4u));
+        s->credit = (uint8_t)(s->rx_seq + (s->credit_window != 0u ? s->credit_window : CREDIT));
     }
     if (f[5] == 0u) {
         control(s, f + off, n - off);

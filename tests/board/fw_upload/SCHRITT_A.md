@@ -22,7 +22,7 @@ Stand: 2026-12-15. **Auf dem Board ausgeführt und bestanden: 10 von 10 Prüfung
 
 **Takt:** Das Taktbit stand auch 500 ms nach der Rücknahme noch. Die frühere Annahme, der Takt ende nach rund 1 ms, ist widerlegt. `[UNBEKANNT]` bleibt, ob er durchläuft oder der Chip ihn bei jedem Zugriff selbst einschaltet. Für den Upload spielt das keine Rolle.
 
-**Hier nicht geprüft:** Firmware-Upload (danach in Schritt B bestanden), Start des ARM-Kerns, Interrupts während einer Übertragung, DMA, mehr als 8 MHz.
+**Hier nicht geprüft:** Firmware-Upload (danach in Schritt B bestanden), Start des ARM-Kerns (danach in Schritt C bestanden), Interrupts während einer Übertragung, DMA, mehr als 8 MHz.
 
 **Protokoll:** `schritt_a_lauf1.txt` bleibt außerhalb des Repositories, weil es Dienstnamen und PIDs enthält.
 

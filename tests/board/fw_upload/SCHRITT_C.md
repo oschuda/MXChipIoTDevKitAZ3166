@@ -1,8 +1,49 @@
 # Schritt C: Start der Chip-Firmware bis zur Bereitschaft
 
-Stand: 2026-12-15. **GESPERRT bis zur eigenen Lizenz- und SWD-Freigabe für Schritt C. Programm vorbereitet, auf dem Host geprüft, noch nie auf dem Board gelaufen.**
+Stand: 2026-12-16. **Auf dem Board ausgeführt und bestanden: 13 von 13 Prüfungen im ersten und einzigen Lauf.** Lizenz- und SWD-Freigabe galten für diesen einen Lauf und sind verbraucht. Ein weiterer Lauf braucht beide neu.
 
 **Ziel:** Firmware und NVRAM laden, den ARM-Kern des BCM43362 starten und warten, bis sich die Firmware bereit meldet. Danach wird der Chip abgeschaltet.
+
+## Ergebnis `[BEWIESEN]`
+
+8 MHz, 4 Bit, HSI 16 MHz, Polling, nur im RAM. Programm `4a84b5d3…`, gebaut aus Commit `da122d4`. Firmware SHA-256 `bdda2ad3…`, NVRAM SHA-256 `e2fca9d5…`.
+
+| Prüfung | Ergebnis |
+|---|---|
+| Firmware und NVRAM im RAM des STM32 | beide SHA-256 richtig, vor dem ersten Zugriff auf den Chip |
+| Anlauf | Kennung `0x1591A962`, Kartensuche nach 16 ms, Funktion 1 und Grundtakt nach 264 µs |
+| Kerne nach dem Reset (IOCTL / RESET) | ARM 0 / 1, RAM 0 / 1 |
+| Kerne vor dem Upload | ARM 3 / 1, RAM 1 / 0 |
+| Upload der Firmware | einmal, 213 732 Byte, 106 Übertragungen in 71,6 ms, kein Busfehler |
+| Zurücklesen der Firmware | 0 falsch, SHA-256 richtig, 210 Übertragungen in 70,3 ms |
+| NVRAM und Längenwort | 1 088 Byte ab `0x3BBBC`, 0 falsche Worte, Längenwort `0xFEEF0110` richtig |
+| **ARM-Kern nach dem Start und am Ende** | **1 / 0**, läuft. RAM-Kern nicht im Reset |
+| **Funktion 2** | nach **240 ms** bereit |
+| **Schneller Takt** | beim ersten Nachsehen nach 17 µs bereit |
+| Meldung im Postfach | `0x00040008`, Interrupt-Status dabei `0x008200C0` |
+| **Erster Rahmen** | 12 Byte, nur Kopf: Nummer 0, **Kanal 1, Guthaben bis 6**. Gelesen nach 5,8 ms |
+| Statusadresse der Firmware | RAM-Ende `0x000214EC`, Statuswort `0x00000001`, kein Absturz gemeldet |
+| Anfragen an die Firmware | 0. Kein Funk eingeschaltet, kein Join, keine Zugangsdaten |
+| Flash | vorher und nachher `5b1c0705…`, 1 MiB byteweise gleich |
+| Normale Firmware danach | läuft, alle drei Sensoren `rc=0` |
+| Beide Hintergrunddienste auf dem Pi | aktiv, gleiche PIDs, keine Neustarts |
+
+**Zu den Zeiten:**
+- Die 240 ms zählen ab dem Warten auf Funktion 2. Seit dem Start des ARM-Kerns sind einige Millisekunden mehr vergangen (Kernprüfung und Textausgabe).
+- Die 5,8 ms bis zum ersten Rahmen sind **keine Reaktionszeit des Chips**. Der Interrupt-Status zeigte den Rahmen schon beim ersten Nachsehen (Bit `0x40`). Dazwischen lag fast nur die Textausgabe.
+
+**Folgerung:** Reihenfolge, Registerwerte und Fristen des Startablaufs, die das Programm aus `bcm_drv.c` nachbildet, funktionieren am echten Chip. Das NVRAM von MXCHIP reicht für den Start.
+
+**Nicht geprüft:** Der Treiber `bcm_drv.c` selbst lief nicht auf dem Board. Offen sind auch Anfragen an die Firmware, Schreiben auf Funktion 2, Funk, Join, Interrupts, DMA, mehr als 8 MHz, Dauerbetrieb und der Stromverbrauch. `[UNBEKANNT]`: die Bedeutung von `0x00800000` im Interrupt-Status und ob die NVRAM-Werte für den Funk zu diesem Board passen.
+
+**Dateien:** `schritt_c_lauf1.txt` bleibt außerhalb des Repositories, weil es Dienstnamen und PIDs enthält. Firmware, NVRAM und Flash-Abzüge sind auf Pi und PC gelöscht.
+
+## Was weiter gesperrt ist
+
+- **Weiterer Lauf von C:** neue Lizenz- und SWD-Freigabe. `run.sh` bricht ohne `FREIGABE_C=<SHA-256 des Programms>` **vor** dem ersten OpenOCD-Aufruf ab. Die Variable schützt vor Versehen und ersetzt keine Freigabe.
+- **Gate G-B** bleibt für Repository und Auslieferung bestehen.
+- **Funkbetrieb:** Vorher muss der Widerspruch bei den NVRAM-Werten geklärt sein (siehe unten).
+- **Treiber auf dem Board, Anfragen, Funk, Join:** eigener Plan und neue Freigabe.
 
 ## Grenzen
 
@@ -11,18 +52,14 @@ Stand: 2026-12-15. **GESPERRT bis zur eigenen Lizenz- und SWD-Freigabe für Schr
 - **Funk wird nicht eingeschaltet.** Der Befehl dafür (`UP`) wird nicht gesendet. `[PLAUSIBEL]`, dass die Firmware ohne ihn nicht sendet; gemessen ist das nicht.
 - Nur im RAM, ein Upload je Lauf, keine Wiederholung. Keine Interrupts, kein DMA.
 
-## Voraussetzungen für den Lauf
+## Voraussetzungen für einen weiteren Lauf
 
-Beide Freigaben müssen ausdrücklich für Schritt C vorliegen. Die Freigaben für A und B sind verbraucht und gelten hier nicht.
+| Freigabe | Muss nennen |
+|---|---|
+| **Lizenz** | die Firmware in diesem lokalen Lauf **auf dem Chip auszuführen** und das NVRAM dafür zu verwenden |
+| **SWD** | einen Lauf auf dem AZ3166 mit genau dem Programm unten, Flash nur lesen |
 
-| Freigabe | Muss nennen | Stand |
-|---|---|---|
-| **Lizenz** | die Firmware in diesem lokalen Lauf nicht nur zu laden, sondern **auf dem Chip auszuführen**, und das NVRAM dafür zu verwenden | offen |
-| **SWD** | einen Lauf auf dem AZ3166 mit genau dem Programm unten, Flash nur lesen | offen |
-
-- `run.sh` bricht ohne `FREIGABE_C=<SHA-256 des Programms>` **vor** dem ersten OpenOCD-Aufruf ab. Die Variable schützt vor Versehen und ersetzt keine Freigabe.
-- Gate G-B bleibt für Repository und Auslieferung bestehen, auch nach einem bestandenen Lauf.
-- **Strom:** Mit laufender Firmware kann der Chip mehr Strom ziehen als in A und B. Gemessen ist das nicht (Gate G-G ist offen). Das Board hängt am USB-Anschluss des Pi.
+**Strom:** Mit laufender Firmware kann der Chip mehr Strom ziehen als in A und B. Das Board lief im Lauf am USB-Anschluss des Pi ohne Auffälligkeit, gemessen ist der Strom nicht (Gate G-G ist offen).
 
 ## Dateien des Herstellers
 
@@ -45,7 +82,7 @@ Das NVRAM ist eine Liste von Einstellungen für Funkteil, Antennenschalter und K
 
 **`[WIDERSPRUCH]` Die Werte in der Bibliothek sind andere.** Sie nennen einen anderen Boardtyp und unterscheiden sich bei Sendeleistung, Kalibrierung und Antennenschalter.
 
-**Entscheidung:** Schritt C nimmt die Datei von MXCHIP. Sie ist ausdrücklich für das AZ3166 abgelegt, liegt in zwei Repos gleich vor und hat einen Lizenzhinweis. `[PLAUSIBEL]`, dass sie zu diesem Board passt; am Board ist das nicht belegt. Für den Start ohne Funk ist der Unterschied voraussichtlich ohne Folgen. **Vor dem ersten Funkbetrieb muss er geklärt sein**, weil Sendeleistung und Antenne davon abhängen.
+**Entscheidung:** Schritt C nimmt die Datei von MXCHIP. Sie ist ausdrücklich für das AZ3166 abgelegt, liegt in zwei Repos gleich vor und hat einen Lizenzhinweis. `[PLAUSIBEL]`, dass sie zu diesem Board passt; am Board belegt ist nur, dass die Firmware damit startet. Für den Start ohne Funk war der Unterschied ohne sichtbare Folgen. **Vor dem ersten Funkbetrieb muss er geklärt sein**, weil Sendeleistung und Antenne davon abhängen.
 
 **Lizenzlage:**
 - **NVRAM:** Der Dateikopf nennt Apache 2.0. Ob MXCHIP alle Werte selbst unter diese Lizenz stellen durfte, ist nicht belegt `[UNBEKANNT]`. Deshalb gilt dieselbe Regel wie für die Firmware: nicht ins Repo, nicht ausliefern, Gate G-B bleibt.
@@ -83,7 +120,7 @@ Reihenfolge, Registerwerte und Fristen entsprechen dem Startablauf in `bcm_drv.c
 
 **Bereit heißt:** Funktion 2 meldet sich bereit und der schnelle Takt steht. Beides kommt erst, wenn die Firmware läuft.
 
-**Nur beobachtet, kein Kriterium:** die Meldung der Firmware im Postfach, der erste Rahmen mit dem Sendeguthaben und die Statusadresse am RAM-Ende. Ob und wann die echte Firmware sie liefert, ist nicht belegt. Vom Rahmen erscheinen nur Länge, Nummer, Kanal und Guthaben im Protokoll, nie der Inhalt.
+**Nur beobachtet, kein Kriterium:** die Meldung der Firmware im Postfach, der erste Rahmen mit dem Sendeguthaben und die Statusadresse am RAM-Ende. Vor dem Lauf war nicht belegt, ob die echte Firmware sie liefert; sie lieferte alle drei. Vom Rahmen erscheinen nur Länge, Nummer, Kanal und Guthaben im Protokoll, nie der Inhalt.
 
 ## Abbruchregeln
 
@@ -111,12 +148,12 @@ Bauen (kein Board-Zugriff, keine Herstellerdatei nötig):
 
     sh tests/board/common/build.sh tests/board/fw_upload/schritt_c.c <Ordner> tests/board/fw_upload/schritt_c.ld
 
-Herstellerdateien bereitstellen, **erst nach der Lizenzfreigabe**, außerhalb des Repos. Nach dem Lauf löschen:
+Herstellerdateien bereitstellen, **nur nach neuer Lizenzfreigabe**, außerhalb des Repos. Nach dem Lauf löschen:
 
     python3 tests/board/fw_upload/blob_vorbereiten.py <extern>/43362A2_bin.c <extern>/fw.blob
     python3 tests/board/fw_upload/blob_vorbereiten.py <extern>/wifi_nvram_image.h <extern>/nv.blob
 
-Ausführen (**nur nach beiden Freigaben**):
+Ausführen (**nur nach neuer Lizenz- und SWD-Freigabe**):
 
     sudo env BLOB=<extern>/fw.blob NVRAM=<extern>/nv.blob \
         FREIGABE_C=4a84b5d3590350b8ae5020da1a78da0ebee49d23fbc7ff5966328684fe9e8610 \
@@ -126,7 +163,7 @@ Ausführen (**nur nach beiden Freigaben**):
 
 ### Genau diese OpenOCD-Aufrufe
 
-Im Trockenlauf mit einer Attrappe aufgezeichnet. Jeder Aufruf beginnt mit:
+Vorab im Trockenlauf mit einer Attrappe aufgezeichnet, im Lauf so verwendet. Jeder Aufruf beginnt mit:
 
     openocd -s /usr/share/openocd/scripts -f interface/stlink.cfg -f target/stm32f4x.cfg \
         -c "gdb_port disabled" -c "tcl_port disabled" -c "telnet_port disabled"
@@ -144,9 +181,11 @@ Kein `flash`, `program`, `erase`, `write_image` oder `unlock`.
 
 ## Prüfung ohne Board
 
+Stand vor dem Lauf, soweit nicht anders vermerkt. Danach sind die Messwerte in Simulator und Test übernommen.
+
 | Prüfung | Ergebnis |
 |---|---|
-| Ablauf gegen den simulierten Chip (`tests/host/test_schritt_c.c`), mit Zufallsbytes statt Firmware und NVRAM | 5744 bestanden, 0 fehlgeschlagen. Mit Sanitizern jede 11. Fehlerstelle: 566 bestanden |
+| Ablauf gegen den simulierten Chip (`tests/host/test_schritt_c.c`), mit Zufallsbytes statt Firmware und NVRAM | 7999 bestanden, 0 fehlgeschlagen. Mit Sanitizern jede 11. Fehlerstelle: 775 bestanden (beides nach dem Abgleich) |
 | In jedem dieser Läufe | 0 Anfragen an die Firmware, 0 Schreibzugriffe auf Funktion 2, Funk aus, höchstens ein Upload |
 | Fehlerfälle darin | falsche Firmware oder falsches NVRAM (Chip nicht angefasst), gekipptes Bit in jeder der 109 Übertragungen (kein Start), Busfehler an jeder Stelle nach dem Anlauf, ARM startet nicht, Funktion 2 oder schneller Takt fehlt, kein Rahmen, ungültiger Rahmen, gemeldeter Absturz, laufende Kerne, falscher Chip, keine Karte |
 | Absichtlich eingebaute Fehler | 13 von 13 erkannt |
@@ -154,4 +193,4 @@ Kein `flash`, `program`, `erase`, `write_image` oder `unlock`.
 | `blob_vorbereiten.py` mit der echten NVRAM-Datei, außerhalb des Repos | Länge und SHA-256 richtig, fremde Quelle und Ziel im Repo abgelehnt. Dateien danach gelöscht |
 | Basistest, Schritt A und B | Abbilder unverändert (`9baa6f8c…`, `06f76fb9…`, `dd51233f…`) |
 
-**Wichtigste Grenze:** Ab dem Start des ARM-Kerns beruht der Simulator auf NuttX und Annahmen, nicht auf Messungen. Der Host-Test belegt, dass das Programm richtig reagiert, **nicht**, dass die echte Firmware startet. Der Treiber `bcm_drv.c` läuft auch in Schritt C nicht selbst, das Programm bildet seinen Ablauf nach.
+**Grenze:** Vor dem Lauf beruhte der Simulator ab dem Start des ARM-Kerns auf NuttX und Annahmen. Bis zum ersten Rahmen ist er jetzt an die Messung angeglichen, alles danach bleibt Annahme.

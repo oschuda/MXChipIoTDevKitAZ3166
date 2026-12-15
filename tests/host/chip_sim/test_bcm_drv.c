@@ -1149,6 +1149,61 @@ static void s22_unstable_lock(void)
     }
 }
 
+/* Start der Firmware nach den Messwerten aus Schritt C (tests/board/fw_upload/SCHRITT_C.md) */
+static void s23_first_frame(void)
+{
+    static const uint32_t ms[] = { 1u, 150u, 240u, 1000u, 2900u };
+    static const uint8_t  head[12] = { 12, 0, 0xF3, 0xFF, 0, 1, 0, 12, 0, 6, 0, 0 };
+    uint8_t  f[12];
+    uint32_t i, seq, bad;
+
+    /* Vorgaben des Simulators = Messwerte */
+    fresh();
+    while (!g_s.announced && g_now < 20000u) {
+        run(1);
+    }
+    CHECK("S23", g_s.announced && g_now - g_s.t_run == 240u && g_d.state == BCM_ST_BOOT);
+    CHECK("S23", (g_s.intstatus & 0x008200C0u) == 0x008200C0u);
+    CHECK("S23", g_s.q_n == 1u && g_s.q[0].len == 12u && memcmp(g_s.q[0].f, head, 12u) == 0);
+    /* Der Treiber sendet erst, wenn er diesen Rahmen gelesen hat */
+    CHECK("S23", g_d.link.tx_max == 0u && g_s.requests == 0u);
+    while (g_s.q_n != 0u && g_s.requests == 0u && g_now < 20000u) {
+        g_now++;
+        chip_sim_time(&g_s, g_now);
+        one_step();
+    }
+    CHECK("S23", g_d.link.tx_max == 6u && g_d.rx_bad == 0u && g_d.rx_errs == 0u && g_d.state == BCM_ST_CONFIG);
+    CHECK("S23", run_until(BCM_ST_READY, 1000) < 1000u && g_d.resends == 0u && g_d.rx_bad == 0u);
+    CHECK("S23", g_d.link.tx_max == (uint8_t)(g_d.link.tx_seq + 6u) && connect_now(8000));
+
+    /* Reiner Kopf auf Kanal 1 im Betrieb: nur das Guthaben aendert sich */
+    for (i = 0; i < 3u; i++) {
+        seq = g_d.link.tx_seq;
+        bad = g_d.rx_bad;
+        memcpy(f, head, sizeof f);
+        f[9] = (uint8_t)(seq + 9u + i);
+        chip_sim_raw(&g_s, f, sizeof f);
+        run(200);
+        CHECK("S23", g_d.link.tx_max == (uint8_t)(seq + 9u + i) && g_d.link.tx_seq == seq);
+        CHECK("S23", g_d.rx_bad == bad && bcm_drv_is_up(&g_d) && g_d.link_lost == 0u);
+    }
+    violations("S23");
+
+    /* Andere Startzeiten innerhalb der Frist von 3 s */
+    for (i = 0; i < sizeof ms / sizeof ms[0]; i++) {
+        fresh();
+        g_s.run_ms = ms[i];
+        CHECK("S23", run_until(BCM_ST_READY, 6000) < 6000u && g_s.boots == 1u && g_d.starts == 1u);
+        violations("S23");
+    }
+    /* Danach: eigener Fehlercode, Chip aus */
+    fresh();
+    g_s.run_ms = 3200u;
+    (void)run_until(BCM_ST_FAILED, 6000);
+    CHECK("S23", g_d.state == BCM_ST_FAILED && g_d.err == BCM_ERR_FN2 && !g_s.powered && g_s.requests == 0u);
+    violations("S23");
+}
+
 int main(void)
 {
     uint32_t i;
@@ -1184,6 +1239,7 @@ int main(void)
     s20_measured();
     s21_start_lock();
     s22_unstable_lock();
+    s23_first_frame();
     printf("  Buszugriffe je Schritt: hoechstens %lu (Grenze %u)\n", (unsigned long)g_max_ops, BCM_STEP_BUS_MAX);
     CHECK("Schrittgrenze", g_max_ops <= BCM_STEP_BUS_MAX);
     printf("bcm_drv: %d bestanden, %d fehlgeschlagen\n", g_pass, g_fail);

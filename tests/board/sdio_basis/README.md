@@ -110,7 +110,7 @@ Keine Abweichung spricht gegen den Treiberablauf.
 
 ## Offen
 
-- Start des ARM-Kerns: vorbereitet als Schritt C, gesperrt (`../fw_upload/SCHRITT_C.md`). Der Firmware-Upload ist in Schritt B bestanden (`../fw_upload/SCHRITT_B.md`)
+- Anfragen an die Firmware, Funk und Join. Firmware-Upload und Start des ARM-Kerns sind in Schritt B und C bestanden (`../fw_upload/SCHRITT_B.md`, `../fw_upload/SCHRITT_C.md`)
 - Funktion 2 im Betrieb, Interrupts (SDIO-DAT1 oder PC0)
 - DMA
 - Funk, WPA2-Join

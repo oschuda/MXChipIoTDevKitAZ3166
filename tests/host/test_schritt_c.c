@@ -65,10 +65,18 @@ int main(int argc, char **argv)
     begin(); go();                                      /* gesunder Chip */
     if (argc > 1) printf("%s", g_out);
     CHECK("gut", g_fail == 0u && g_pass == 13u && g_sim.boots == 1u && g_sim.violations == 0u);
-    CHECK("gut", g_sim.ram_writes == 106u + 2u + 1u && says("MELDUNG der Firmware") && says("Laenge=12 Nummer=0 Kanal=0 Guthaben bis 4"));
+    CHECK("gut", g_sim.ram_writes == 106u + 2u + 1u && says("MELDUNG der Firmware") && says("Laenge=12 Nummer=0 Kanal=1 Guthaben bis 6"));
     CHECK("gut", says("HINWEIS keine Statusadresse") && g_sim.mail_acks == 1u);
     n = g_sim.ops;
 
+    begin(); g_sim.shared = 0x214ECu; g_sim.shared_flags = 1u; go();    /* Messwerte des Laufs auf dem Board */
+    CHECK("Messwerte", g_fail == 0u && g_pass == 13u && says("INTSTATUS=0x008200C0 Daten=0x00040008"));
+    CHECK("Messwerte", says("RAM-Ende=0x000214EC") && says("Wert=0x00000001 kein Absturz gemeldet"));
+    {
+        const char   *p = strstr(g_out, "Funktion 2: rc=0x00000000 Wert=0x06 us=");
+        unsigned long us = 0;
+        CHECK("Messwerte", p != NULL && sscanf(p, "Funktion 2: rc=0x00000000 Wert=0x06 us=%lu", &us) == 1 && us > 230000u && us < 245000u);
+    }
     begin(); g_sim.shared = 0x1000u; g_sim.shared_flags = 0x101u; go();
     CHECK("Status", g_fail == 0u && says("kein Absturz gemeldet"));
     begin(); g_sim.shared = 0x1000u; g_sim.shared_flags = 0x401u; go();

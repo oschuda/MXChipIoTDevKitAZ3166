@@ -5,8 +5,8 @@
  * Nutzt absichtlich NICHT bcm_frame.c, damit sich Fehler dort nicht gegenseitig aufheben.
  * Regelverstoesse des Treibers werden in "violations" gezaehlt. Kein Nachweis am echten Chip.
  * Zustand nach dem Reset, Grundtakt und Registerverhalten folgen den Board-Tests tests/board/sdio_basis
- * und tests/board/fw_upload (Schritt A),
- * alles ab dem Start der Firmware ist weiter eine Annahme.
+ * und tests/board/fw_upload (Schritt A bis C): bis zum ersten Rahmen der Firmware.
+ * Alles danach (Antworten, Ereignisse, Join) ist weiter eine Annahme.
  */
 #ifndef CHIP_SIM_H
 #define CHIP_SIM_H
@@ -41,7 +41,7 @@ typedef struct {
     uint32_t bus_fail_n;            /* ... schlagen so viele Zugriffe fehl */
     int      irq_dead;
     int      no_credit;
-    uint8_t  credit_window;         /* 0 = Vorgabe 4 */
+    uint8_t  credit_window;         /* 0 = Vorgabe 6 */
     uint32_t drop_at;               /* ab dieser Anfrage (ab 1) ... */
     uint32_t drop_n;                /* ... bleiben so viele unbeantwortet */
     uint32_t slow_at;               /* diese Anfrage wird erst nach slow_ms beantwortet */
@@ -57,6 +57,7 @@ typedef struct {
     int      bus_needs_alp;         /* Gegenfall zum echten Chip: Grundtakt endet ohne Anforderung, Bus braucht ihn */
     int      hang;                  /* Chip antwortet auf nichts mehr */
 
+    uint32_t run_ms;                /* Zeit vom Start des ARM-Kerns bis bereit, 0 = Vorgabe 240 */
     uint32_t shared;                /* ungleich 0: Firmware schreibt beim Start diese Adresse ans RAM-Ende */
     uint32_t shared_flags;          /* ... und diesen Wert dorthin */
 
