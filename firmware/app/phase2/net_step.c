@@ -25,12 +25,12 @@ int net_set_wifi_credentials(net_t *n, const char *ssid, const char *psk)
     return wifi_set_credentials(&n->wifi, ssid, psk);
 }
 
-int net_set_mqtt_broker(net_t *n, const char *host, uint16_t port, const char *topic)
+int net_set_mqtt_broker(net_t *n, const char *host, uint16_t port, const char *avail_topic)
 {
     if (n == NULL) {
         return -1;
     }
-    return mqtt_set_broker(&n->mqtt, host, port, topic);
+    return mqtt_set_broker(&n->mqtt, host, port, avail_topic);
 }
 
 void net_enable(net_t *n)
@@ -51,12 +51,12 @@ void net_disable(net_t *n, const wifi_port_t *wp, const mqtt_port_t *mp)
     wifi_disable(&n->wifi, wp);
 }
 
-int net_queue(net_t *n, const uint8_t *payload, uint32_t len)
+int net_queue(net_t *n, const char *topic, const uint8_t *payload, uint32_t len)
 {
     if (n == NULL) {
         return -1;
     }
-    return mqtt_queue(&n->mqtt, payload, len);
+    return mqtt_queue(&n->mqtt, topic, payload, len);
 }
 
 void net_tick(net_t *n, uint32_t now_ms, const wifi_port_t *wp, const mqtt_port_t *mp)
@@ -117,4 +117,17 @@ char net_mqtt_code(mqtt_state_t s)
     case MQTT_ST_OFF:
     default:                return 'A';
     }
+}
+
+int net_enqueue(net_t *n, const char *topic, const uint8_t *payload, uint32_t len, int retain)
+{
+    if (n == NULL) {
+        return -1;
+    }
+    return mqtt_enqueue(&n->mqtt, topic, payload, len, retain);
+}
+
+uint32_t net_mqtt_connects(const net_t *n)
+{
+    return (n == NULL) ? 0u : mqtt_connects(&n->mqtt);
 }

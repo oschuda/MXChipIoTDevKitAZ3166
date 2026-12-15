@@ -3265,3 +3265,66 @@ Nicht gemessen: Objektgröße und RAM-Bedarf. Die Quellen sind nicht im Phase-2-
 - `<dienst-A>` (PID `<PID-A>`) und `<dienst-B>` (PID `<PID-B>`) nicht angefasst.
 - Release-Abbild `736c657a…` und Restore-Abbild `495b6cf9…` unverändert.
 - `LPS22HB`, `NAU88C10`, `STSAFE-A100` unberührt. `E-065` bis Projektende zurückgestellt. Kennwort-Rotation bis nach Projektende vorgemerkt.
+
+### 2.60 Discovery-Umsetzung in `mqtt_step` und Gliederung des Funk-Ports `D7` (Stand 2026-12-15)
+
+**Status: Discovery-Änderungen aus 2.59 D umgesetzt und host-getestet. Funk-Port weiterhin NICHT vorhanden. Nicht geflasht, nicht committet. `D7` bleibt gesperrt.**
+
+**A. Umgesetzte Discovery-Änderungen (2.59 D)**
+
+1. **Puffer:** `MQTT_PAYLOAD_MAX` von 128 auf 256 Byte. Die kompakte Discovery-Nachricht (232 Byte) passt, die Standardform (282 Byte) nicht. Der Test prüft beide Fälle (T18). Nicht gemessen: RAM-Zuwachs ist eine Abschätzung von rund 1,3 KB für die FIFO.
+2. **FIFO:** Vier Einträge (Konfiguration, Availability). `mqtt_enqueue()` verwirft nichts. Ist sie voll, meldet der Aufruf -1. Der State-Platz bleibt „neueste gewinnt“ mit Zähler `dropped`.
+3. **Sendereihenfolge pro Schritt:** FIFO zuerst, dann State. Genau ein Port-Aufruf pro Schritt.
+4. **Retain-Flag:** `publish(ctx, topic, payload, len, retain)`. FIFO-Nachrichten senden mit `retain=1`, State mit `retain=0`.
+5. **Last Will:** `connect_start()` bekommt das Availability-Topic in `b->avail`. Der Port setzt damit den Last Will `offline`, retained. Der Automat setzt beim Verbinden selbst `online` (retained) als erste FIFO-Nachricht.
+6. **Verbindungszähler:** `mqtt_connects()` steigt bei jedem Verbinden. Die Anwendung reiht Discovery nach jedem Anstieg neu ein (2.59 B.4).
+7. **Verlustregel:** Beim Verbinden und beim Abbruch wird die FIFO geleert. Die geleerten Einträge zählt `mqtt_lost()`. Nachrichten, die vor dem Verbinden eingereiht wurden, gehen damit verloren. Die Anwendung muss Discovery deshalb nach jedem Verbindungsaufbau neu einreihen.
+8. **Topics:** Discovery-Topic 42 Zeichen, unter dem Limit 64. State-Topic `edge/<node>/state` bleibt unter 64.
+
+**B. Prüfergebnisse (Pi, temporärer Ordner, danach gelöscht)**
+
+| Prüfung | Ergebnis |
+|---|---|
+| Host `app_logic` (ASan/UBSan `-O1`, `-O2`) | 116 / 0, beide Läufe |
+| Host `wifi_step` | 91 / 0, beide Läufe |
+| Host `mqtt_step` (23 Funktionen, FIFO, Retain, Last Will, Zähler) | 128 / 0, beide Läufe |
+| Host `net_step` | 52 / 0, beide Läufe |
+| ARM Cortex-M4, `-std=c99 -pedantic -Wall -Wextra -Werror` für `mqtt_step.c`, `net_step.c`, `wifi_step.c` | rc 0 |
+| `phase2.elf`, `EDGE_NET_ENABLE=OFF` | 0 Warnungen, **14 836 B, SHA-256 `5b1c0705…`**: unverändert zum Board-Abbild |
+| `phase2.elf`, `EDGE_NET_ENABLE=ON` | 0 Warnungen, Symbolprüfung sauber, **16 296 B, SHA-256 `270ae19c…`**. Nur Prüfbau, nicht geflasht |
+
+**C. Funk-Port `D7` (ADR-08 Regel 5): Was für die Einbindung nötig ist**
+
+Die Einbindung ist ein eigener Freigabeschritt. Die folgenden Punkte müssen **alle** erfüllt sein. Solange auch nur einer fehlt, bleibt `EDGE_WLAN_ENABLE` durch die bestehende Sperre (FATAL) gesperrt.
+
+1. **Einzelfreigabe des Nutzers** (ADR-08 Regel 5), schriftlich, mit Verweis auf diesen Abschnitt. Sie muss nennen:
+   - die WLAN-Firmware `43362A2_bin.c` (213 732 B),
+   - die vorkompilierte WICED-Bibliothek `libwiced_sdk_bin.a` (492 828 B),
+   - die WICED-Header (`lib/wiced_sdk/inc/`),
+   - den Einsatzzweck und die Weitergabe (Gerät im Projekt, keine Weitergabe von Binärdateien über das Repo).
+2. **Lizenznachweis** zu jeder Datei: Herstellerlizenz oder schriftliche Freigabe, Quelle und Version des SDK-Pakets, SHA-256 der Dateien. Die Recherche in 2.54 hat keine Lizenz gefunden. Der Nachweis kommt vom Nutzer oder vom Hersteller (2.54 D).
+3. **Herstellercode außerhalb des Repos.** Der Port liegt in einem Verzeichnis außerhalb von Git. Der Pfad kommt über eine CMake-Variable `EDGE_WLAN_PORT_DIR` beim Konfigurieren, nicht als fester Eintrag im Repo. Die Datei `wifi_port_<ziel>.c` implementiert `wifi_port_t` gegen den Herstellerstack. Das Repo enthält nur die Schnittstelle (`wifi_step.h`), nicht den Port.
+4. **Freischaltung im Repo** erst in einem eigenen Commit, der auf die Freigabe verweist. Dazu gehört: `EDGE_WLAN_ENABLE` darf ON werden, die FATAL-Sperre entfällt. Der Commit enthält keine Herstellerdatei.
+5. **Flash-Verfahren:** Das Abbild mit WLAN braucht mehr als Sektor 0. Das aktuelle `tools/flash.sh` prüft die Größe auf höchstens 16 384 B und schreibt nur Sektor 0 (Option A). Ein Abbild mit WLAN (rund 721 KB) kann damit **nicht** geflasht werden. Eine eigene Freigabe braucht ein neues Flash-Verfahren mit Sicherung und Rückweg. Dieser Punkt ist ein Gate.
+6. **Speicherbudget:** Anerkannt durch den Nutzer (2.58 A.6) für die Funkvariante. Die formale Änderung von ADR-01 ist eigener Schritt.
+7. **Zugangsdaten** kommen nur über den Eingabeweg (2.57 A) zur Laufzeit. Die Schnittstelle dafür ist nicht gebaut (Konsoleneingabe: RX-Ansteuerung fehlt, siehe 2.58 D.2).
+8. **Messungen vor dem Betrieb:** Dauer je Port-Aufruf (Obergrenze 50 ms, Vorschlag) und Schleifenlaufzeit mit Funk (2.55 G5). Der Watchdog-Fall ist durch Messung zu belegen, nicht durch Schätzung.
+9. **Strom:** Risikoentscheidung des Nutzers ohne Messwert (2.52 A, G4), oder Messung nachgeholt.
+
+**D. Ablauf nach Freigabe (Stufen, nicht ausgeführt)**
+
+| Stufe | Inhalt | Voraussetzung |
+|---|---|---|
+| F0 | Port außerhalb des Repos bauen, nur Prüfbau (ARM, Symbole, Größe) | Punkte 1 bis 3 |
+| F1 | Repo-Freischaltung (Punkt 4) und Prüfbau mit Port | Punkt 4 |
+| F2 | Flash-Verfahren für > 16 KB, nur Probelauf ohne Schreiben | Punkt 5 |
+| F3 | Flash eines Testabbilds mit Sicherung und Rückweg | Punkte 5 und 8, eigene Freigabe |
+| F4 | Netzbetrieb: WLAN, dann MQTT mit Discovery | erfolgreicher F3, eigene Freigabe |
+
+**E. Schutzregeln (eingehalten)**
+
+- Keine Zugangsdaten, Kennwörter, SSIDs, Broker-Adressen, internen IPs, Hostnamen, Benutzernamen, Dienstnamen oder PIDs in diesem Abschnitt oder in den Quelldateien. Die Tests verwenden `net-example`, `broker.example`, `edge1`.
+- Keine Herstellerdatei im Repo. Kein Flash, kein Restore, kein ST-LINK- oder SWD-Zugriff. Das Board bleibt bei `5b1c0705…`.
+- `<dienst-A>` (PID `<PID-A>`) und `<dienst-B>` (PID `<PID-B>`) nicht angefasst.
+- Release-Abbild `736c657a…` und Restore-Abbild `495b6cf9…` unverändert.
+- `LPS22HB`, `NAU88C10`, `STSAFE-A100` unberührt. `E-065` bis Projektende zurückgestellt. Kennwort-Rotation bis nach Projektende vorgemerkt.

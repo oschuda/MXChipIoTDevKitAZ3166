@@ -33,7 +33,7 @@ void net_init(net_t *n);
 int net_set_wifi_credentials(net_t *n, const char *ssid, const char *psk);
 
 /* Delegiert an mqtt_set_broker(). 0 = ok, -1 = ungueltig. */
-int net_set_mqtt_broker(net_t *n, const char *host, uint16_t port, const char *topic);
+int net_set_mqtt_broker(net_t *n, const char *host, uint16_t port, const char *avail_topic);
 
 /* Schaltet WLAN ein. MQTT wird nur eingeschaltet, wenn ein Broker gesetzt ist. */
 void net_enable(net_t *n);
@@ -41,8 +41,14 @@ void net_enable(net_t *n);
 /* Schaltet beides aus. Ruft die Port-Funktionen nur bei offenen Verbindungen. */
 void net_disable(net_t *n, const wifi_port_t *wp, const mqtt_port_t *mp);
 
-/* Delegiert an mqtt_queue(). 0 = gemerkt, -1 = ungueltig. */
-int net_queue(net_t *n, const uint8_t *payload, uint32_t len);
+/* Delegiert an mqtt_queue() (State-Platz, neueste gewinnt). 0 = gemerkt, -1 = ungueltig. */
+int net_queue(net_t *n, const char *topic, const uint8_t *payload, uint32_t len);
+
+/* Delegiert an mqtt_enqueue() (FIFO, fuer Discovery und Availability). 0 = eingereiht, -1 = voll oder ungueltig. */
+int net_enqueue(net_t *n, const char *topic, const uint8_t *payload, uint32_t len, int retain);
+
+/* Zaehler der MQTT-Verbindungsaufbauten. Die Anwendung reiht Discovery neu ein, wenn er steigt. */
+uint32_t net_mqtt_connects(const net_t *n);
 
 /* Ein Tick. Ohne Wirkung, wenn seit dem letzten Tick weniger als NET_TICK_MS vergangen sind. */
 void net_tick(net_t *n, uint32_t now_ms, const wifi_port_t *wp, const mqtt_port_t *mp);

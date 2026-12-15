@@ -47,11 +47,11 @@ static int mf_start(void *c, const mqtt_broker_t *b)
 }
 static int mf_poll(void *c) { fake_t *f = c; f->m_calls++; f->calls++; return f->m_poll_rc; }
 static int mf_isc(void *c) { fake_t *f = c; f->m_calls++; f->calls++; return f->m_isc; }
-static int mf_pub(void *c, const char *topic, const uint8_t *pl, uint32_t len)
+static int mf_pub(void *c, const char *topic, const uint8_t *pl, uint32_t len, int retain)
 {
     fake_t *f = c;
     f->m_calls++; f->calls++; f->m_pubs++;
-    (void)topic; (void)pl; (void)len;
+    (void)topic; (void)pl; (void)len; (void)retain;
     return f->m_pub_rc;
 }
 static void mf_close(void *c) { fake_t *f = c; f->m_calls++; f->calls++; f->m_closes++; }
@@ -95,7 +95,7 @@ static void setup(net_t *n)
 {
     net_init(n);
     (void)net_set_wifi_credentials(n, "net-example", "passphrase-example");
-    (void)net_set_mqtt_broker(n, "broker.example", 1883u, "devices/edge/telemetry");
+    (void)net_set_mqtt_broker(n, "broker.example", 1883u, "devices/edge/avail");
     net_enable(n);
 }
 
@@ -138,11 +138,12 @@ static void t03_happy_path(void)
     t = run(&n, &f, 0u, 30u);                        /* 3 s */
     CHECK("T03 WLAN verbunden", net_wifi_state(&n) == WIFI_ST_CONNECTED);
     CHECK("T03 MQTT verbunden", net_mqtt_state(&n) == MQTT_ST_CONNECTED);
-    CHECK("T03 noch keine Nachricht", f.m_pubs == 0u);
-    CHECK("T03 queue ok", net_queue(&n, pl, 2u) == 0);
+    CHECK("T03 nur 'online' gesendet", f.m_pubs == 1u);
+    CHECK("T03 ein Verbindungsaufbau", net_mqtt_connects(&n) == 1u);
+    CHECK("T03 queue ok", net_queue(&n, "edge/edge1/state", pl, 2u) == 0);
     (void)run(&n, &f, t, 10u);                       /* 1 s */
-    CHECK("T03 Nachricht gesendet", f.m_pubs == 1u);
-    CHECK("T03 published gezaehlt", mqtt_published(&n.mqtt) == 1u);
+    CHECK("T03 Nachricht gesendet", f.m_pubs == 2u);
+    CHECK("T03 published gezaehlt (online + State)", mqtt_published(&n.mqtt) == 2u);
 }
 
 static void t04_at_most_one_call_per_tick(void)
@@ -157,7 +158,7 @@ static void t04_at_most_one_call_per_tick(void)
     f.w_poll_rc = WIFI_JOIN_PENDING;
     f.m_poll_rc = MQTT_CONN_PENDING;
     t = run(&n, &f, 0u, 20u);
-    (void)net_queue(&n, pl, 1u);
+    (void)net_queue(&n, "edge/edge1/state", pl, 1u);
     f.w_poll_rc = WIFI_JOIN_OK;
     f.m_poll_rc = MQTT_CONN_OK;
     f.m_pub_rc = -1;
@@ -251,7 +252,7 @@ static void t09_random_bounded(void)
         case 4: f.m_poll_rc = (int)((seed >> 4) % 3u) - 1; break;
         case 5: f.m_isc = (int)((seed >> 4) & 1u); break;
         case 6: f.m_pub_rc = (seed & 3u) ? 0 : -1; break;
-        default: (void)net_queue(&n, pl, 3u); break;
+        default: (void)net_queue(&n, "edge/edge1/state", pl, 3u); break;
         }
         tick(&n, &f, t);
     }
@@ -268,7 +269,7 @@ static void t10_null_safety(void)
     net_tick(NULL, 0u, NULL, NULL);
     CHECK("T10 set_wifi(NULL)", net_set_wifi_credentials(NULL, "a", "bbbbbbbb") == -1);
     CHECK("T10 set_mqtt(NULL)", net_set_mqtt_broker(NULL, "h", 1u, "t") == -1);
-    CHECK("T10 queue(NULL)", net_queue(NULL, NULL, 1u) == -1);
+    CHECK("T10 queue(NULL)", net_queue(NULL, NULL, NULL, 1u) == -1);
     CHECK("T10 wifi_state(NULL)", net_wifi_state(NULL) == WIFI_ST_DISABLED);
     CHECK("T10 mqtt_state(NULL)", net_mqtt_state(NULL) == MQTT_ST_OFF);
     net_init(&n);

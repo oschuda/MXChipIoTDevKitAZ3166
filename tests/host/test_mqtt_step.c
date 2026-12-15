@@ -27,6 +27,13 @@ typedef struct {
     int broker_ok;      /* connect_start hat gueltige Broker-Daten gesehen */
     uint32_t last_len;  /* Laenge der letzten Nachricht */
     uint8_t  last_first;/* erstes Byte der letzten Nachricht */
+    /* Protokoll der angenommenen Publikationen (Reihenfolge, Topic, Retain, Laenge) */
+    int      log_n;
+    char     log_topic[12][MQTT_TOPIC_MAX + 1u];
+    int      log_retain[12];
+    uint32_t log_len[12];
+    uint8_t  log_first[12];
+    int      last_will_ok;   /* connect_start hat Will = Availability-Topic gesehen */
     uint32_t n_start;
     uint32_t n_poll;
     uint32_t n_isc;
@@ -39,7 +46,8 @@ static int f_start(void *c, const mqtt_broker_t *b)
 {
     fake_t *f = (fake_t *)c;
     f->n_start++; f->n_calls++;
-    f->broker_ok = (b != NULL && b->host[0] != '\0' && b->topic[0] != '\0' && b->port != 0u);
+    f->broker_ok = (b != NULL && b->host[0] != '\0' && b->avail[0] != '\0' && b->port != 0u);
+    f->last_will_ok = (b != NULL && strcmp(b->avail, "devices/edge/avail") == 0);
     return f->start_rc;
 }
 static int f_poll(void *c)
@@ -54,13 +62,25 @@ static int f_isc(void *c)
     f->n_isc++; f->n_calls++;
     return f->connected;
 }
-static int f_pub(void *c, const char *topic, const uint8_t *payload, uint32_t len)
+static int f_pub(void *c, const char *topic, const uint8_t *payload, uint32_t len, int retain)
 {
     fake_t *f = (fake_t *)c;
     f->n_pub++; f->n_calls++;
     if (topic != NULL && payload != NULL && len > 0u) {
         f->last_len = len;
         f->last_first = payload[0];
+    }
+    if (f->publish_rc == 0 && topic != NULL && f->log_n < 12) {
+        size_t lt = strlen(topic);
+        if (lt > MQTT_TOPIC_MAX) {
+            lt = MQTT_TOPIC_MAX;
+        }
+        memcpy(f->log_topic[f->log_n], topic, lt);
+        f->log_topic[f->log_n][lt] = '\0';
+        f->log_retain[f->log_n] = retain;
+        f->log_len[f->log_n] = len;
+        f->log_first[f->log_n] = (payload != NULL && len > 0u) ? payload[0] : 0u;
+        f->log_n++;
     }
     return f->publish_rc;
 }
@@ -100,7 +120,7 @@ static mqtt_state_t step(mqtt_t *m, fake_t *f, uint32_t t, int net)
 static void setup(mqtt_t *m)
 {
     mqtt_init(m);
-    (void)mqtt_set_broker(m, "broker.example", 1883u, "devices/edge/telemetry");
+    (void)mqtt_set_broker(m, "broker.example", 1883u, "devices/edge/avail");
     (void)mqtt_enable(m);
 }
 
@@ -108,7 +128,8 @@ static void setup(mqtt_t *m)
 static uint32_t connect_now(mqtt_t *m, fake_t *f, uint32_t t)
 {
     (void)step(m, f, t, 1);            /* WAIT_NET -> CONNECTING */
-    (void)step(m, f, t, 1);            /* connect_poll -> OK */
+    (void)step(m, f, t, 1);            /* connect_poll -> OK, FIFO: "online" */
+    (void)step(m, f, t + 1u, 1);       /* "online" wird gesendet (FIFO vor State) */
     return t;
 }
 
@@ -157,12 +178,12 @@ static void t03_queue_latest_wins(void)
     uint8_t big[MQTT_PAYLOAD_MAX + 1u];
     memset(big, 0, sizeof big);
     mqtt_init(&m);
-    CHECK("T03 NULL", mqtt_queue(&m, NULL, 4u) == -1);
-    CHECK("T03 Laenge 0", mqtt_queue(&m, p1, 0u) == -1);
-    CHECK("T03 zu lang", mqtt_queue(&m, big, MQTT_PAYLOAD_MAX + 1u) == -1);
-    CHECK("T03 gueltig", mqtt_queue(&m, p1, 4u) == 0);
+    CHECK("T03 NULL", mqtt_queue(&m, "t/s", NULL, 4u) == -1);
+    CHECK("T03 Laenge 0", mqtt_queue(&m, "t/s", p1, 0u) == -1);
+    CHECK("T03 zu lang", mqtt_queue(&m, "t/s", big, MQTT_PAYLOAD_MAX + 1u) == -1);
+    CHECK("T03 gueltig", mqtt_queue(&m, "t/s", p1, 4u) == 0);
     CHECK("T03 noch nichts verworfen", mqtt_dropped(&m) == 0u);
-    CHECK("T03 neue ersetzt alte", mqtt_queue(&m, p2, 2u) == 0);
+    CHECK("T03 neue ersetzt alte", mqtt_queue(&m, "t/s", p2, 2u) == 0);
     CHECK("T03 eine verworfen", mqtt_dropped(&m) == 1u);
 }
 
@@ -205,14 +226,14 @@ static void t06_publish_and_retry(void)
     fake_init(&f);
     setup(&m);
     (void)connect_now(&m, &f, 0u);
-    (void)mqtt_queue(&m, pl, 3u);
+    (void)mqtt_queue(&m, "t/s", pl, 3u);
     CHECK("T06 Versand: CONNECTED bleibt", step(&m, &f, 100u, 1) == MQTT_ST_CONNECTED);
-    CHECK("T06 eine Publikation", f.n_pub == 1u);
+    CHECK("T06 online plus eine Nachricht", f.n_pub == 2u);
     CHECK("T06 Laenge uebergeben", f.last_len == 3u && f.last_first == 0x5Au);
-    CHECK("T06 published gezaehlt", mqtt_published(&m) == 1u);
+    CHECK("T06 published gezaehlt (online + State)", mqtt_published(&m) == 2u);
 
     /* Fehlschlag: Nachricht bleibt gemerkt, Neuaufbau, danach erneut senden. */
-    (void)mqtt_queue(&m, pl, 3u);
+    (void)mqtt_queue(&m, "t/s", pl, 3u);
     f.publish_rc = -1;
     CHECK("T06 Fehler: BACKOFF", step(&m, &f, 200u, 1) == MQTT_ST_BACKOFF);
     CHECK("T06 close steht aus, wird im naechsten Schritt gerufen", f.n_close == 0u);
@@ -222,7 +243,7 @@ static void t06_publish_and_retry(void)
     f.publish_rc = 0;
     (void)connect_now(&m, &f, 1300u);
     CHECK("T06 nach Neuaufbau erneut gesendet", step(&m, &f, 1400u, 1) == MQTT_ST_CONNECTED);
-    CHECK("T06 published jetzt 2", mqtt_published(&m) == 2u);
+    CHECK("T06 published jetzt 4 (online x2, State x2)", mqtt_published(&m) == 4u);
     CHECK("T06 keine Nachricht verloren", mqtt_dropped(&m) == 0u);
 }
 
@@ -352,10 +373,10 @@ static void t14_pending_survives_backoff(void)
     fake_init(&f);
     setup(&m);
     (void)connect_now(&m, &f, 0u);
-    (void)mqtt_queue(&m, a, 1u);
+    (void)mqtt_queue(&m, "t/s", a, 1u);
     f.publish_rc = -1;
     (void)step(&m, &f, 10u, 1);                      /* Fehlschlag, BACKOFF */
-    (void)mqtt_queue(&m, b, 1u);                     /* ersetzt A, zaehlt 1 */
+    (void)mqtt_queue(&m, "t/s", b, 1u);                     /* ersetzt A, zaehlt 1 */
     CHECK("T14 Ersatz gezaehlt", mqtt_dropped(&m) == 1u);
     f.publish_rc = 0;
     (void)step(&m, &f, 11u, 1);                      /* close */
@@ -363,7 +384,7 @@ static void t14_pending_survives_backoff(void)
     (void)connect_now(&m, &f, 1100u);
     (void)step(&m, &f, 1200u, 1);
     CHECK("T14 neueste Nachricht gesendet", f.last_first == 0xBBu && f.last_len == 1u);
-    CHECK("T14 eine Publikation nach Ersatz", mqtt_published(&m) == 1u);
+    CHECK("T14 online x2 plus State nach Ersatz", mqtt_published(&m) == 3u);
 }
 
 /* Pseudozufaellige Folge aus Netz, Ergebnissen und Nachrichten; prueft die Obergrenze je Schritt. */
@@ -386,7 +407,7 @@ static void t15_bounded_calls_random(void)
         case 1: f.poll_rc = (int)((seed >> 4) % 3u) - 1; break;   /* -1, 0, 1 */
         case 2: f.connected = (int)((seed >> 4) & 1u); break;
         case 3: f.publish_rc = (seed & 3u) ? 0 : -1; break;
-        case 4: (void)mqtt_queue(&m, pl, 2u); break;
+        case 4: (void)mqtt_queue(&m, "t/s", pl, 2u); break;
         default: break;
         }
         {
@@ -409,7 +430,7 @@ static void t16_null_safety(void)
     mqtt_init(NULL);
     CHECK("T16 set_broker(NULL)", mqtt_set_broker(NULL, "h", 1u, "t") == -1);
     CHECK("T16 enable(NULL)", mqtt_enable(NULL) == -1);
-    CHECK("T16 queue(NULL)", mqtt_queue(NULL, NULL, 1u) == -1);
+    CHECK("T16 queue(NULL)", mqtt_queue(NULL, NULL, NULL, 1u) == -1);
     CHECK("T16 step(NULL)", mqtt_step(NULL, 0u, 1, NULL) == MQTT_ST_OFF);
     CHECK("T16 state(NULL)", mqtt_state(NULL) == MQTT_ST_OFF);
     CHECK("T16 published(NULL)", mqtt_published(NULL) == 0u);
@@ -420,8 +441,165 @@ static void t16_null_safety(void)
     CHECK("T16 disable ohne Port sicher", mqtt_state(&m) == MQTT_ST_OFF);
 }
 
+/* FIFO: Kapazitaet und Argumentpruefung. */
+static void t17_fifo_capacity(void)
+{
+    mqtt_t m;
+    mqtt_t m2;
+    fake_t f;
+    uint8_t pl[4] = {1u, 2u, 3u, 4u};
+    uint32_t i;
+    uint32_t ok = 0u;
+    fake_init(&f);
+    setup(&m);
+    for (i = 0u; i < MQTT_OUTBOX_N; i++) {
+        if (mqtt_enqueue(&m, "homeassistant/sensor/edge1/x/config", pl, 4u, 1) == 0) {
+            ok++;
+        }
+    }
+    CHECK("T17 N Eintraege angenommen", ok == MQTT_OUTBOX_N);
+    CHECK("T17 voll: abgelehnt", mqtt_enqueue(&m, "t/x", pl, 4u, 1) == -1);
+    CHECK("T17 Zaehler gleich N", mqtt_outbox_count(&m) == MQTT_OUTBOX_N);
+
+    mqtt_init(&m2);
+    CHECK("T17 topic NULL", mqtt_enqueue(&m2, NULL, pl, 4u, 1) == -1);
+    CHECK("T17 payload NULL", mqtt_enqueue(&m2, "t/x", NULL, 4u, 1) == -1);
+    CHECK("T17 Laenge 0", mqtt_enqueue(&m2, "t/x", pl, 0u, 1) == -1);
+    CHECK("T17 Laenge zu gross", mqtt_enqueue(&m2, "t/x", pl, MQTT_PAYLOAD_MAX + 1u, 1) == -1);
+    CHECK("T17 Topic leer", mqtt_enqueue(&m2, "", pl, 4u, 1) == -1);
+    CHECK("T17 Topic zu lang", mqtt_enqueue(&m2, "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopq", pl, 4u, 1) == -1);
+    CHECK("T17 nach Fehlern leer", mqtt_outbox_count(&m2) == 0u);
+}
+
+/* Discovery: kompakt 232 Byte passt, Standardform 282 Byte passt nicht in 256. */
+static void t18_discovery_sizes(void)
+{
+    mqtt_t m;
+    uint8_t pl[300];
+    memset(pl, 'x', sizeof pl);
+    mqtt_init(&m);
+    CHECK("T18 232 Byte angenommen", mqtt_enqueue(&m, "homeassistant/sensor/edge1/hts_temp/config", pl, 232u, 1) == 0);
+    CHECK("T18 256 Byte angenommen", mqtt_enqueue(&m, "homeassistant/sensor/edge1/hts_hum/config", pl, 256u, 1) == 0);
+    CHECK("T18 257 Byte abgelehnt", mqtt_enqueue(&m, "t/x", pl, 257u, 1) == -1);
+    CHECK("T18 282 Byte (Standardform) abgelehnt", mqtt_enqueue(&m, "t/x", pl, 282u, 1) == -1);
+    CHECK("T18 State 256 Byte angenommen", mqtt_queue(&m, "edge/edge1/state", pl, 256u) == 0);
+    CHECK("T18 State 257 Byte abgelehnt", mqtt_queue(&m, "edge/edge1/state", pl, 257u) == -1);
+}
+
+/* Reihenfolge nach dem Verbinden: "online" (retained), dann FIFO, dann State (nicht retained). */
+static void t19_order_online_fifo_state(void)
+{
+    mqtt_t m;
+    fake_t f;
+    uint8_t a[3] = {1u, 2u, 3u};
+    uint8_t b[2] = {4u, 5u};
+    uint8_t s[1] = {9u};
+    fake_init(&f);
+    setup(&m);
+    connect_now(&m, &f, 0u);
+    CHECK("T19 online gesendet", f.log_n == 1);
+    (void)mqtt_enqueue(&m, "homeassistant/sensor/edge1/a/config", a, 3u, 1);
+    (void)mqtt_enqueue(&m, "homeassistant/sensor/edge1/b/config", b, 2u, 1);
+    (void)mqtt_queue(&m, "edge/edge1/state", s, 1u);
+    (void)step(&m, &f, 100u, 1);
+    (void)step(&m, &f, 300u, 1);
+    (void)step(&m, &f, 500u, 1);
+    CHECK("T19 Anzahl Publikationen", f.log_n == 4);
+    CHECK("T19 online zuerst, retained", strcmp(f.log_topic[0], "devices/edge/avail") == 0 &&
+          f.log_retain[0] == 1 && f.log_first[0] == 'o');
+    CHECK("T19 Discovery A danach, retained", strcmp(f.log_topic[1], "homeassistant/sensor/edge1/a/config") == 0 &&
+          f.log_retain[1] == 1);
+    CHECK("T19 Discovery B danach, retained", strcmp(f.log_topic[2], "homeassistant/sensor/edge1/b/config") == 0 &&
+          f.log_retain[2] == 1);
+    CHECK("T19 State zuletzt, nicht retained", strcmp(f.log_topic[3], "edge/edge1/state") == 0 &&
+          f.log_retain[3] == 0 && f.log_first[3] == 9u);
+    CHECK("T19 FIFO leer", mqtt_outbox_count(&m) == 0u);
+    CHECK("T19 keine Nachricht verloren", mqtt_lost(&m) == 0u && mqtt_dropped(&m) == 0u);
+}
+
+/* Discovery geht nicht verloren, wenn der State-Platz ersetzt wird. */
+static void t20_state_replacement_keeps_fifo(void)
+{
+    mqtt_t m;
+    fake_t f;
+    uint8_t a[2] = {7u, 7u};
+    uint8_t s1[1] = {1u};
+    uint8_t s2[1] = {2u};
+    fake_init(&f);
+    setup(&m);
+    connect_now(&m, &f, 0u);
+    (void)mqtt_enqueue(&m, "homeassistant/sensor/edge1/a/config", a, 2u, 1);
+    (void)mqtt_queue(&m, "edge/edge1/state", s1, 1u);
+    (void)mqtt_queue(&m, "edge/edge1/state", s2, 1u);
+    CHECK("T20 eine State-Nachricht ersetzt", mqtt_dropped(&m) == 1u);
+    (void)step(&m, &f, 100u, 1);
+    (void)step(&m, &f, 300u, 1);
+    CHECK("T20 Discovery gesendet", strcmp(f.log_topic[f.log_n - 2], "homeassistant/sensor/edge1/a/config") == 0);
+    CHECK("T20 neueste State-Nachricht gesendet", f.log_first[f.log_n - 1] == 2u);
+    CHECK("T20 keine FIFO-Verluste", mqtt_lost(&m) == 0u);
+}
+
+/* Verbindungsabbruch leert die FIFO und zaehlt die Eintraege. */
+static void t21_disconnect_clears_fifo(void)
+{
+    mqtt_t m;
+    fake_t f;
+    uint8_t a[2] = {1u, 2u};
+    fake_init(&f);
+    setup(&m);
+    connect_now(&m, &f, 0u);
+    (void)mqtt_enqueue(&m, "t/a", a, 2u, 1);
+    (void)mqtt_enqueue(&m, "t/b", a, 2u, 1);
+    CHECK("T21 zwei eingereiht", mqtt_outbox_count(&m) == 2u);
+    CHECK("T21 Netz weg: BACKOFF", step(&m, &f, 100u, 0) == MQTT_ST_BACKOFF);
+    CHECK("T21 FIFO geleert", mqtt_outbox_count(&m) == 0u);
+    CHECK("T21 zwei gezaehlt als verloren", mqtt_lost(&m) == 2u);
+}
+
+/* Fehlschlag einer FIFO-Nachricht: Backoff, Eintrag bleibt nicht im Puffer. */
+static void t22_fifo_publish_failure(void)
+{
+    mqtt_t m;
+    fake_t f;
+    uint8_t a[2] = {1u, 2u};
+    fake_init(&f);
+    setup(&m);
+    connect_now(&m, &f, 0u);
+    (void)mqtt_enqueue(&m, "t/a", a, 2u, 1);
+    f.publish_rc = -1;
+    CHECK("T22 Fehlschlag: BACKOFF", step(&m, &f, 100u, 1) == MQTT_ST_BACKOFF);
+    CHECK("T22 Eintrag verworfen und gezaehlt", mqtt_lost(&m) == 1u && mqtt_outbox_count(&m) == 0u);
+}
+
+/* Last Will ist das Availability-Topic; Verbindungszaehler steigt je Aufbau. */
+static void t23_last_will_and_connects(void)
+{
+    mqtt_t m;
+    fake_t f;
+    uint32_t t;
+    fake_init(&f);
+    setup(&m);
+    CHECK("T23 Verbindungszaehler 0 vor Verbinden", mqtt_connects(&m) == 0u);
+    connect_now(&m, &f, 0u);
+    CHECK("T23 Last Will = Availability-Topic", f.last_will_ok == 1);
+    CHECK("T23 Zaehler 1 nach erstem Verbinden", mqtt_connects(&m) == 1u);
+    (void)step(&m, &f, 100u, 0);                     /* Netz weg: BACKOFF */
+    (void)step(&m, &f, 101u, 0);                     /* close */
+    t = 1101u;
+    (void)step(&m, &f, t, 0);                        /* Backoff 1 s abgelaufen: WAIT_NET */
+    connect_now(&m, &f, t + 100u);
+    CHECK("T23 Zaehler 2 nach zweitem Verbinden", mqtt_connects(&m) == 2u);
+}
+
 int main(void)
 {
+    t17_fifo_capacity();
+    t18_discovery_sizes();
+    t19_order_online_fifo_state();
+    t20_state_replacement_keeps_fifo();
+    t21_disconnect_clears_fifo();
+    t22_fifo_publish_failure();
+    t23_last_will_and_connects();
     t01_initial_off();
     t02_broker_validation();
     t03_queue_latest_wins();
