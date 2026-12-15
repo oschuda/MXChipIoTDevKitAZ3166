@@ -1,4 +1,4 @@
-/* schritt_a_host.h - Ersatz fuer tests/board/common/sdio_hw.h auf dem Host: gleiche Funktionen, simulierter Chip. */
+/* schritt_a_host.h - fuer Schritt A und B: Ersatz fuer tests/board/common/sdio_hw.h auf dem Host: gleiche Funktionen, simulierter Chip. */
 #ifndef SCHRITT_A_HOST_H
 #define SCHRITT_A_HOST_H
 
@@ -19,6 +19,8 @@ static uint32_t   g_out_n;
 static uint32_t   g_big;            /* CMD53 mit 2048 Byte */
 static int        g_stuck_window;   /* Stoerung: Fensterregister 0x1000B bleibt stehen */
 static int        g_short_big;      /* Stoerung: 2048-Byte-Transfers scheitern */
+static uint32_t   g_reads;          /* CMD53 lesend, mindestens 64 Byte */
+static uint32_t   g_flip_read;      /* Stoerung: in diesem Lesezugriff (ab 1) kippt ein Bit */
 #define CYCCNT g_cyc
 
 static void tick(uint32_t us) { g_cyc += us * 16u; chip_sim_time(&g_sim, 1000u + (uint32_t)(g_cyc / 16000u)); }
@@ -68,6 +70,7 @@ static uint32_t cmd53(int wr, uint32_t fn, uint32_t addr, uint32_t *buf, uint32_
     memcpy(b, buf, len);
     rc = wr ? chip_sim_write(&g_sim, (uint8_t)fn, addr, b, len) : chip_sim_read(&g_sim, (uint8_t)fn, addr, b, len);
     if (rc == 0 && !wr) memcpy(buf, b, len);
+    if (rc == 0 && !wr && len >= 64u && ++g_reads == g_flip_read) buf[0] ^= 0x100u;
     return rc ? E_BUS : 0u;
 }
 static uint32_t enumerate(uint32_t limit_ms, uint32_t *ms, uint32_t *tries)

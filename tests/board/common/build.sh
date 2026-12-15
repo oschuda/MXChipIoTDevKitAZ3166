@@ -1,13 +1,14 @@
 #!/bin/sh
 # Baut ein RAM-Testprogramm. Kein Board-Zugriff.
-#   sh build.sh <Quelldatei.c> <Zielordner>
+#   sh build.sh <Quelldatei.c> <Zielordner> [Linkerskript]
 set -eu
 H=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 C=$1
 O=$2
+L=${3:-$H/ram.ld}
 N=$(basename "$C" .c)
 arm-none-eabi-gcc -std=gnu11 -O2 -mcpu=cortex-m4 -mthumb -mfloat-abi=soft -ffreestanding -fno-builtin \
-    -fno-tree-loop-distribute-patterns -Wall -Wextra -Werror -Wno-unused-function -nostdlib -Wl,--build-id=none -T "$H/ram.ld" "$C" -lgcc -o "$O/$N.elf"
+    -fno-tree-loop-distribute-patterns -Wall -Wextra -Werror -Wno-unused-function -nostdlib -Wl,--build-id=none -T "$L" "$C" -lgcc -o "$O/$N.elf"
 arm-none-eabi-objcopy -O binary "$O/$N.elf" "$O/$N.bin"
 arm-none-eabi-size "$O/$N.elf"
 arm-none-eabi-readelf -lS "$O/$N.elf" | grep -E "LOAD|image|bss|Entry" || true

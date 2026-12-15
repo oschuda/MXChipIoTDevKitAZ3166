@@ -1,6 +1,6 @@
 # Plan: Firmware-Upload in den BCM43362 (Stufe 3, Schritt 2)
 
-Stand: 2026-12-15. **Schritt A ist auf dem Board bestanden (`SCHRITT_A.md`). Schritt B ist nur geplant und bleibt gesperrt.**
+Stand: 2026-12-15. **Schritt A ist auf dem Board bestanden (`SCHRITT_A.md`). Schritt B ist vorbereitet (`SCHRITT_B.md`) und bleibt bis zur Lizenz- und SWD-Freigabe gesperrt.**
 
 **Ziel:** Die Chip-Firmware (213 732 Byte) einmal in das RAM des BCM43362 laden und vollständig zurücklesen. Der ARM-Kern des Chips bleibt dabei im Reset.
 
@@ -13,7 +13,7 @@ Grundlage: Basistest `../sdio_basis/README.md`, Treiber `firmware/drivers/bcm433
 | Punkt | Stand | Was fehlt |
 |---|---|---|
 | **Board-Zugriff (SWD)** | für B nicht erteilt | Eigene Freigabe **vor jedem** Zugriff, mit Umfang und Ziel. Die Freigaben für den Basistest und für Schritt A sind verbraucht |
-| **Gate G-B, Lizenz** | **offen**, blockiert Schritt B nicht | Für `wiced_sdk` gibt es keinen Lizenztext des Herstellers; das Quell-Repo selbst steht unter MIT. Herkunft, Version und SHA-256 sind belegt. Reichweite siehe unten |
+| **Gate G-B, Lizenz** | **offen**. Der Lauf von B wartet auf die ausdrückliche Lizenzfreigabe | Für `wiced_sdk` gibt es keinen Lizenztext des Herstellers; das Quell-Repo selbst steht unter MIT. Herkunft, Version und SHA-256 sind belegt. Reichweite siehe unten |
 | **Einzelfreigabe nach ADR-08 Regel 5** | erteilt, für Schritt B ergänzt | `docs/phase2-vorbereitung.md` 2.61 A deckt die Verwendung außerhalb des Repos, aber keinen Betrieb, keine Weitergabe, kein SWD und kein Flash. Den lokalen Test in Schritt B hat der Nutzer am 2026-12-15 zusätzlich abgedeckt |
 | **D7 / `EDGE_WLAN_ENABLE`** | gesperrt | Bleibt gesperrt. Das Testprogramm ist eigenständig und ändert daran nichts |
 
@@ -23,7 +23,7 @@ Schritt A (Abschnitt 4) kommt ohne Herstellerdatei aus.
 
 | Vorgang | Stand |
 |---|---|
-| **Schritt B:** Firmware flüchtig ins RAM laden, zweimal zurücklesen, ARM-Kern nicht starten. Lokal, ohne Veröffentlichung und ohne Weitergabe | **abgedeckt** |
+| **Schritt B:** Firmware flüchtig ins RAM laden, zweimal zurücklesen, ARM-Kern nicht starten. Lokal, ohne Veröffentlichung und ohne Weitergabe | grundsätzlich **abgedeckt**. Der Lauf bleibt gesperrt, bis Lizenz- **und** SWD-Freigabe dafür ausdrücklich erteilt sind |
 | Firmware oder Teile davon ins Repository aufnehmen, auch als Array, Archiv oder Testdatei | **blockiert durch G-B** |
 | Firmware ausliefern: Abbild, Release, Update oder Gerät mit enthaltener Chip-Firmware | **blockiert durch G-B** |
 
@@ -89,7 +89,7 @@ Beide Schritte laufen wie der Basistest aus dem RAM, mit HSI 16 MHz, SDIO 8 MHz 
 
 ### Schritt B: Upload und Prüfung
 
-**Gesperrt.** A ist bestanden. Es fehlen das Testprogramm, das Linkerskript und die eigene SWD-Freigabe für B.
+**Gesperrt bis zur Lizenz- und SWD-Freigabe.** Testprogramm und Linkerskript sind fertig und auf dem Host geprüft: `SCHRITT_B.md`.
 
 | Nr. | Inhalt |
 |---|---|
@@ -98,7 +98,7 @@ Beide Schritte laufen wie der Basistest aus dem RAM, mit HSI 16 MHz, SDIO 8 MHz 
 | B3 | Upload ab Chip-Adresse 0: 104 Stücke zu 2048 Byte, dann 704 Byte, dann 36 Byte mit Nullen auf 64 aufgefüllt. Zusammen 106 Übertragungen und 213 760 Byte, 7 Fenster |
 | B4 | Alles in Stücken zu höchstens 1024 Byte zurücklesen und byteweise vergleichen. Zusätzlich die Prüfsumme über die gelesenen 213 732 Byte bilden |
 | B5 | 1 s warten, B4 wiederholen |
-| B6 | Kernzustände lesen: ARM weiter 3 / 1. Danach PA9 low |
+| B6 | Bereich hinter der Firmware prüfen: Das vor B3 geschriebene Testmuster muss unverändert sein. Kernzustände lesen: ARM weiter 3 / 1. Danach PA9 low |
 
 **Bestanden, wenn:** kein Busfehler, beide Prüfläufe mit 0 Abweichungen, Prüfsumme stimmt, ARM-Kern nie gestartet.
 
@@ -163,9 +163,9 @@ Das Chip-RAM nutzt sich durch Uploads nicht ab. Es geht um Laufzeit und Stromspi
 |---|---|---|---|
 | 0 | Testprogramm und Ablaufskript für A | nein | **erledigt**, siehe `SCHRITT_A.md` |
 | A | Takt, 2048-Byte-Blöcke, ganzes Chip-RAM mit Muster | ja | **erledigt**, 10 von 10. Freigabe verbraucht |
-| B | Upload und zweimal Rücklesen der Firmware | **ja** | eigene SWD-Freigabe. Lizenzseitig als lokaler Test abgedeckt |
+| B | Upload und zweimal Rücklesen der Firmware | **ja** | **gesperrt**: Lizenz- und SWD-Freigabe ausdrücklich nötig |
 | – | Sperre im Treiber, mit Host-Tests | nein | **erledigt** |
-| offen | Testprogramm und Linkerskript für B | nein | Auftrag genügt |
+| – | Testprogramm und Linkerskript für B | nein | **erledigt**, siehe `SCHRITT_B.md` |
 | später | NVRAM, Start des ARM-Kerns, Funktion 2 | ja | eigener Plan, eigene Freigabe |
 
 A und B laufen getrennt. A hat den Weg ohne Herstellerdatei belegt. Das ist **keine** Freigabe für B.
@@ -176,7 +176,7 @@ A und B laufen getrennt. A hat den Weg ohne Herstellerdatei belegt. Das ist **ke
 > Freigabe für einen Lauf von Schritt A aus `tests/board/fw_upload/PLAN.md` auf dem AZ3166 über ST-LINK/SWD, nur im RAM, ohne Herstellerdatei, mit dem Programm SHA-256 `06f76fb9…`. Flash nur lesen. Kein Löschen, Schreiben oder Restore.
 
 **Schritt B:**
-> Freigabe für einen Lauf von Schritt B aus `tests/board/fw_upload/PLAN.md` auf dem AZ3166 über ST-LINK/SWD, nur im RAM. Die WLAN-Firmware (213 732 Byte, SHA-256 `bdda2ad3…`) darf dafür außerhalb des Repos bereitgestellt und in das RAM des BCM43362 geladen werden. Lokaler Test ohne Veröffentlichung und Weitergabe; G-B bleibt für Repository und Auslieferung bestehen. Kein Start der Firmware, kein Funk. Flash nur lesen. Kein Löschen, Schreiben oder Restore.
+> Freigabe für einen Lauf von Schritt B aus `tests/board/fw_upload/PLAN.md` auf dem AZ3166 über ST-LINK/SWD, nur im RAM, mit dem Programm SHA-256 `dd51233f…`. Lizenzfreigabe für diesen Lauf: Die WLAN-Firmware (213 732 Byte, SHA-256 `bdda2ad3…`) darf dafür außerhalb des Repos bereitgestellt und in das RAM des BCM43362 geladen werden. Lokaler Test ohne Veröffentlichung und Weitergabe; G-B bleibt für Repository und Auslieferung bestehen. Kein Start der Firmware, kein Funk. Flash nur lesen. Kein Löschen, Schreiben oder Restore.
 
 ## 10. Schutzregeln
 

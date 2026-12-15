@@ -3,6 +3,7 @@
 #   run.sh <Ordner>/<Programm> <SHA-256 von Programm.bin> <SHA-256 Basisstand> <Groesse Basisstand> [Dienst ...]
 # Dienste: systemd-Units, deren Zustand vorher und nachher nur angezeigt wird. Namen nicht im Repo ablegen.
 # Kein Schreiben, kein Loeschen im Flash, kein Restore. OpenOCD-Flashbefehle kommen nicht vor.
+# Schritt B braucht zusaetzlich: env BLOB=<Firmware ausserhalb des Repos> FREIGABE_B=<SHA-256 von schritt_b.bin>
 set -euo pipefail
 P=$1; D=$(dirname "$P"); WANT=$2; BASE=$3; SIZE=$4; shift 4
 SVC=("$@")
@@ -17,6 +18,16 @@ services() {
 }
 free() { ! fuser "$DEV" "$NODE" > /dev/null 2>&1; }
 
+LOAD=()
+if [ "$(basename "$P")" = schritt_b ]; then     # Sperre vor jedem Geraetezugriff
+    [ "${FREIGABE_B:-}" = "$WANT" ] || fail "Schritt B ist gesperrt: Freigabe fuer Lizenz und SWD fehlt"
+    BLOB=$(realpath -e "${BLOB:-}" 2> /dev/null) || fail "BLOB fehlt"
+    [[ "$BLOB" =~ ^[A-Za-z0-9/._-]+$ ]] || fail "BLOB-Pfad enthaelt Sonderzeichen"
+    G=$BLOB
+    while [ "$G" != / ]; do G=$(dirname "$G"); [ ! -e "${G%/}/.git" ] || fail "BLOB liegt in einem Git-Repository"; done
+    [ "$(sha "$BLOB")" = bdda2ad334081d5394bb7a3c8b731eb7cfad73a0f5c89cd4f463ffd95022b51f ] || fail "BLOB hat eine andere Pruefsumme"
+    LOAD=(-c "load_image $BLOB 0x2000A000 bin")
+fi
 [ "$(id -u)" = 0 ] || fail "braucht root fuer die Belegungspruefung"
 [ "$(sha "$P.bin")" = "$WANT" ] || fail "Testprogramm hat eine andere Pruefsumme"
 ADDR=$(lsusb -d 0483:374b | sed -nE 's/^Bus ([0-9]+) Device ([0-9]+):.*/\1\/\2/p')
@@ -49,7 +60,7 @@ echo "--- 2 Testprogramm ins RAM laden und starten, Einsprung $ENTRY"
 stty -F $DEV 115200 raw -echo -crtscts
 timeout 170 cat $DEV > "$D/uart.log" & CAT=$!
 sleep 0.5
-"${OCD[@]}" -c init -c "reset halt" -c "load_image $P.bin 0x20000000 bin" -c "resume $ENTRY" -c shutdown > "$D/ocd2.log" 2>&1 || { cat "$D/ocd2.log"; fail "Laden"; }
+"${OCD[@]}" -c init -c "reset halt" "${LOAD[@]}" -c "load_image $P.bin 0x20000000 bin" -c "resume $ENTRY" -c shutdown > "$D/ocd2.log" 2>&1 || { cat "$D/ocd2.log"; fail "Laden"; }
 grep -E "halted|downloaded|written|Warn|Error" "$D/ocd2.log" || true
 for _ in $(seq 1 320); do grep -aq "=== ENDE\|!!! Fault" "$D/uart.log" 2> /dev/null && break; sleep 0.5; done
 sleep 0.5

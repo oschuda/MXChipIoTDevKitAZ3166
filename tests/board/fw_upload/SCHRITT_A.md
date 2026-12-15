@@ -32,7 +32,7 @@ Stand: 2026-12-15. **Auf dem Board ausgeführt und bestanden: 10 von 10 Prüfung
 
 | Punkt | Wert |
 |---|---|
-| Quelle | `schritt_a.c`, gemeinsamer SDIO-Teil in `../common/` |
+| Quelle | `schritt_a.c`, `ablauf.h`, gemeinsamer SDIO-Teil in `../common/` |
 | Größe | 11 276 Byte, nur im RAM ab `0x20000000` |
 | Einsprung | `0x20000188` |
 | Abbildsumme | `0xA0BB6879`, das Programm meldet sie beim Start |
