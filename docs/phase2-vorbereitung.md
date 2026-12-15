@@ -1,0 +1,2035 @@
+# Phase 2: Vorbereitung (freigegeben)
+
+**Stand:** 2026-12-15
+**Status:** **Freigegeben durch Nutzerentscheidung 2026-12-15.** E-071 gilt nach dem geänderten Kriterium als bestanden, Phase-1-Abnahme erfolgt. E-065 (Passwortrotation) ist bis Projektabschluss zurückgestellt, das trägt die Freigabe. Vor jeder Firmware-Änderung am Board: D8 (ST-Treiber-Lizenzen) prüfen. Gate-Bedingungen: `docs/adr/gate-entscheidungen.md`, Abschnitt 3.
+
+Dieses Dokument ist eine reine Vorbereitung. Es enthält keinen Code, keinen Build und keinen Schreibzugriff aufs Board. `<dienst-A>` (<PID-A>) und `<dienst-B>` (<PID-B>) bleiben unberührt.
+
+## 0. Grundlagen (entschieden)
+
+| Punkt | Festlegung | Quelle |
+|---|---|---|
+| Laufzeitmodell | Phase 1 bare-metal, ThreadX ab Messstufe S3 (unter Vorbehalt) | D4, ADR-01 |
+| SRAM-Budget | 128 KB Linker-Budget (131 072 B), Reserve 10 % = 12,8 KB (13 107 B) | D2, Linker `RAM` |
+| Stack-Reserve | 8 KB, im Linker per `_stack_reserve` und `ASSERT` erzwungen | `firmware/platform/stm32f412rg/` Linker |
+| Nutzbares Budget | 128 KB − 12,8 KB = **115,2 KB** (117 965 B) | Rechnung |
+| Lizenz eigener Code | proprietär, intern | D6 |
+| WLAN-Pfad | gesperrt, bis die Lizenz der Binärdateien geklärt ist (D7, ADR-08 Regel 5) | D7 |
+| Lizenzprüfung ST-Treiber | vor Übernahme ins Repo | D8 |
+
+## 1. Ruhige Sensor-Rotation und Edge-Node-Grundgerüst (Vorschlag)
+
+**Bestätigt durch den Nutzer (2026-12-14):** Die Sensoren werden nacheinander in festen, ruhigen Zeitfenstern abgefragt, z. B. im 3-Sekunden-Takt, ohne hektisches Polling. Kein einzelner Lesevorgang darf den Gesamtablauf unbegrenzt blockieren. Bei Ausfall oder Verzögerung läuft das System mit Timeout weiter.
+
+**Grundgerüst (Phase 2, Messstufe S2):**
+- Superloop mit festem Zeitraster, getrieben vom SysTick (1 kHz, siehe `firmware/platform/stm32f412rg/system_clock.cpp`).
+- Jeder Sensor ist ein Slot mit eigenem Intervall, eigener Diagnose und einem Fehlerzähler.
+- Ein Slot hat ein festes Zeitbudget (Timeout). Überschreitet ein Lesevorgang es, wird er abgebrochen, als Fehler gezählt, und der Ablauf läuft mit dem nächsten Slot weiter. Das passiert nicht im Interrupt. Ein hängender Sensor darf die Rotation nicht anhalten.
+- Ereignisse gehen in einen Dispatcher. Sensorik ruft das Netzwerk nicht direkt auf (PROJEKTPLAN Abschnitt 6, „Keine direkten Aufrufe zwischen Sensorik und Netzwerk“).
+- Netzwerk und MQTT laufen in einem eigenen Slot. Sie dürfen den Sensorpfad nicht blockieren (PROJEKTPLAN, Qualitätsziel „Keine Blockierung von Sensor- oder Audiopfad durch Netzwerk“).
+
+**Rotation im 3-Sekunden-Rahmen (Startwerte zur Prüfung, keine Messung):**
+
+| Reihenfolge | Sensor | Messgröße | Zeitfenster im Rahmen (Start) | Timeout je Lesevorgang (Start) | Bus |
+|---|---|---|---|---|---|
+| 1 | HTS221 | Temperatur, Feuchte | 0,00 s | 200 ms | I²C |
+| 2 | LPS22HB | Luftdruck | 0,75 s | 200 ms | I²C |
+| 3 | LSM6DSL | Beschleunigung, Gyro | 1,50 s | 200 ms | I²C |
+| 4 | LIS2MDL | Magnetometer | 2,25 s | 200 ms | I²C |
+
+Der Rahmen ist 3 s lang. Jeder Sensor erhält einen festen Platz darin. Die Zeitfenster und Timeouts sind Startwerte. Der Nutzer legt sie nach der ersten Messung fest. Die I²C-Adressen und Kalibrierwerte sind bei Phase 2 Arbeitspaket 1 und 2 zu prüfen [UNBEKANNT].
+
+**Arbeitspakete (aus PROJEKTPLAN Phase 2, Reihenfolge übernommen):**
+1. HTS221, LPS22HB
+2. LSM6DSL, LIS2MDL
+3. OLED (Init, Framebuffer, Zeichen)
+4. LEDs, Tasten (Entprellung)
+5. NAU88C10 (Codec, Mikrofonpfad)
+6. IR-Sender, Motor-Ausgang (nur Grundfunktion)
+
+**Abnahme Phase 2:** Alle Komponenten sind am echten Board ansprechbar, jeder Treiber liefert Diagnosewerte (PROJEKTPLAN).
+
+## 2. SRAM-Reserve und Messstufen
+
+### 2.1 Rechnung mit den vorhandenen Werten
+
+Werte aus `docs/speicherbudget.md` (Netzwerk, Audio und Diagnose sind Schätzungen, siehe dort).
+
+| Verbraucher | Wert | Status |
+|---|---|---|
+| Netzwerkpfad (NetX-Pakete, IP, ARP) | ≈ 47 KB | [PLAUSIBEL] |
+| Audio-Ringpuffer, 16 kHz, 1 s | 32 KB | [PLAUSIBEL] |
+| Audio-Frames, Doppelpuffer | 1,3 KB | [PLAUSIBEL] |
+| OLED-Framebuffer | 1 KB | [BEWIESEN] (Rechnung) |
+| MQTT-Puffer | 2 KB | [PLAUSIBEL] |
+| Sensor-Historie | < 2 KB | [PLAUSIBEL] |
+| Diagnose-Ringpuffer | 4 KB | [UNBEKANNT] |
+| **Summe der bekannten Werte** | **≈ 89,3 KB** | |
+| Stack (Reserve, Linker) | 8 KB | [BEWIESEN] (Linker) |
+| **Summe mit Stack** | **≈ 97,3 KB** | |
+| Noch frei bis 115,2 KB (nutzbares Budget) | **≈ 17,9 KB** | Rechnung |
+
+**Offen und nicht in der Summe:** KWS-Arbeitspuffer (modellabhängig, [UNBEKANNT]) und WICED-Laufzeitpuffer (nicht gelesen, [UNBEKANNT]). Wenn beide zusammen mehr als etwa 17,9 KB brauchen, wird die Reserve angegriffen.
+
+### 2.2 Zwei Grenzen, getrennt geführt (Nutzerentscheidung 2026-12-14)
+
+| Grenze | Wert | Herkunft | Rolle |
+|---|---|---|---|
+| Planungsbudget (10 % Reserve) | 115,2 KB | D2 | **Reguläres Planungsbudget** für alle Messungen in Phase 2 |
+| Revisionsschwelle „Summe überschreitet 128 KB − 8 KB“ | 120 KB | ADR-01, Kriterium 2 | **Eigenständiges Kriterium** für die Revision von ADR-01 |
+
+Die beiden Werte werden nicht vermischt. Das Planungsbudget steuert die Arbeit. Die 120-KB-Schwelle prüft ausschließlich, ob ADR-01 revidiert werden muss. Eine Überschreitung von 115,2 KB ohne Erreichen von 120 KB ist also kein Revisionsfall, muss aber als Planungsverletzung behandelt werden.
+
+### 2.3 Revisionskriterium 1 (WLAN-Stack)
+
+ADR-01 Kriterium 1: ThreadX, NetX Duo und WICED zusammen über 64 KB ohne Audio und KWS.
+
+- Netzwerkpfad allein: ≈ 47 KB.
+- Verbleibende Luft für den WICED-Laufzeitpuffer bis 64 KB: ≈ 17 KB.
+- WICED-Laufzeitpuffer ist nicht gemessen. Liegt er über etwa 17 KB, löst Kriterium 1 die Revision aus.
+
+Das ist eine Schätzung auf Basis unbelegter Werte [PLAUSIBEL]. Die Messung in S4 entscheidet.
+
+### 2.4 Messung der Reserve
+
+| Messung | Methode | Stufe | Nachweis |
+|---|---|---|---|
+| Statischer Speicher (.data + .bss) | `arm-none-eabi-size -B` nach jedem Build, `tools/build.sh` | S1 (erledigt: 40 B) | `build/<typ>/speicher-*.map.txt` |
+| Verbrauch der Abschnitte | `.map`-Datei gegen `RAM 128K` | S2 | Map-Auszug in `docs/evidenz.md` |
+| Stack-Watermark | Stack beim Start mit Muster `0xA5A5A5A5` füllen, Verbrauch nach Lauf an der Grenze ablesen. Die Funktion existiert noch nicht. | S2 | Eintrag in `docs/evidenz.md` |
+| Stack-Watermark je Thread | wie oben, je Thread (ThreadX) | S3 | nach Freigabe |
+| WICED-Laufzeitpuffer | nach Einbindung der Binärdateien | S4 | nur nach ADR-08 Einzelfreigabe |
+
+**Prüfregel für jede Messung:** Die Summe aus statischem RAM, Stack-Watermark und den gemessenen Puffern muss unter dem Planungsbudget von 115,2 KB bleiben. Die Stack-Reserve von 8 KB ist darin enthalten. Zusätzlich wird Kriterium 2 (120 KB) separat geprüft, wie in 2.2 beschrieben. Ein Messwert ohne Nachweis (Befehl und Ausgabe) bleibt [PLAUSIBEL] oder [UNBEKANNT].
+
+### 2.5 Messstufen S1 bis S4 (D1, übernommen)
+
+| Stufe | Inhalt | Messung | Voraussetzung | Status |
+|---|---|---|---|---|
+| S1 | Grundgerüst bare-metal | statisch 40 B | keine | erledigt |
+| S2 | Phase-2-Treiber | statisch und Stack-Watermark | Phase-2-Freigabe | teilweise: statische Stack-Analyse erledigt (Abschnitt 2.5), Watermark auf dem Board offen |
+| S3 | ThreadX + NetX Duo ohne WICED | Teilwert zu Kriterium 1 und 3 | Freigabe, MIT-Quellen | offen |
+| S4 | mit WICED | Kriterien 1 und 2 vollständig | ADR-08 Einzelfreigabe | offen, gesperrt |
+
+## 3. Weitere Punkte vor Phase 2
+
+- **Sektor-0-Grenze (G5):** `tools/flash.sh` schreibt nur Sektor 0 (16 KB). Die Treiber aus Phase 2 überschreiten das voraussichtlich. Das Schreibverfahren für größere Abbilder ist vor Phase 2 zu klären. Dafür ist eine eigene Freigabe nötig.
+- **Passwort `<host-user>` (E-065):** bewusst bis Projektabschluss zurückgestellt (Nutzerentscheidung 2026-12-14). Das Kennwort bleibt unverändert, siehe G-8 in `gate-entscheidungen.md`.
+- **Watchdog:** Der IWDG ist im Phase-1-Stand getestet (E-067). In Phase 2 darf er nur mit einer Fütterung aus der Hauptschleife aktiv bleiben. Die Fütterung darf nicht aus einem Sensorslot kommen, der hängen kann.
+- **Fault-Ausgabe:** gebaut, nie ausgelöst (E-063). Vor Phase 2 einmal auslösen, damit die Ausgabe belegt ist.
+
+## 4. Gate-Stand
+
+| Bedingung | Stand |
+|---|---|
+| D1 bis D6 | entschieden (Gate-Datei) |
+| D7, D8 | kein Gate |
+| E-071: Kaltstart vor Ort | **nach geändertem Kriterium bestanden** (Nutzer 2026-12-15, Option b) |
+| E-065: Passwortrotation `<host-user>` | **zurückgestellt bis Projektabschluss** (Nutzerentscheidung 2026-12-14). Gate-Wirkung für Phase 2 **bestätigt** (Nutzer 2026-12-15) |
+| Phase-1-Abnahme | **erfolgt** (Nutzer 2026-12-15) |
+| Grenzen 115,2 KB (Planung) / 120 KB (ADR-01, Kriterium 2) (2.2) | **entschieden**: getrennt geführt |
+| Sensor-Rotation im 3-s-Rahmen mit Timeouts (1) | **bestätigt** (Startwerte zu messen) |
+
+Phase 2 ist freigegeben (Nutzer 2026-12-15). Die Zurückstellung von E-065 trägt die Freigabe. Offen bleiben die Messungen S2 (Stack-Watermark) und die D8-Prüfung vor der ersten Änderung.
+
+**D8-Befund (2026-12-15, Quellen aus `microsoft/devkit-sdk` abgerufen):**
+- **Übernommen:** HTS221 und LSM6DSL (STMicroelectronics, BSD-3-Clause) nach `firmware/third_party/st-mems/`. Herkunft, Hashes und Lizenz in `NOTICE.md`. Nicht in den Build eingebunden.
+- **SSD1306 (OLED), übernommen:** `afiskon/stm32-ssd1306`, MIT (LICENSE gelesen, Copyright 2018 Aleksander Alekseev, Ursprung 4ilo 2016). Lage: `firmware/third_party/ssd1306/`. Der Treiber ist ohne HAL: Reset, `WriteCommand`, `WriteData` und Delay laufen über `ssd1306_port.h`. Schrift reduziert auf `Font_6x8`. Messung mit `--gc-sections` (Link auf dem Pi, Stub-Port): 2506 B Flash, 1034 B RAM (`-Os`, Neumessung; erster Lauf 2508 B / 1032 B), keine `HAL_`-Symbole. Ohne gc: 8820 B. Offen: Port-Implementierung für das Board (Bus und Pins nicht bestätigt) und Stack-Messung.
+- **Druckpfad (LPS22HB), vorerst nicht aktiv eingebunden:** MXCHIP-Variante (Apache-2.0) nicht verwendet, sie bindet `mico.h` ein. Geprüft wurde die ST-Quelle `lps22hb-pid` (BSD-3-Clause, Lizenztext vollständig gelesen, Hashes in `st-mems/NOTICE.md`). Übernahme ist ein eigener Schritt nach Freigabe. Ohne Druckwert ist der Phase-2-Umfang eingeschränkt.
+- **LIS2MDL, übernommen (2026-12-15):** ST-Quelle `lis2mdl-pid`, BSD-3-Clause. Hashes und Lizenz in `st-mems/NOTICE.md`. Anbindung an die Phase-2-Logik ist ein eigener Schritt.
+- **Ausgeschlossen:** Arduino-C++-Wrapper, verbindlich für den Bare-Metal-Pfad (Festlegung 2026-12-15).
+- **Audio:** NAU88C10-Dateien (BSD-3) und Microsoft-Audioklasse (MIT) mit Lizenzkopf belegt, Übernahme noch nicht erfolgt.
+
+**Speicher (2026-12-15):** Gemessen am Objekt, nicht gelinkt: HTS221 2645 B Flash, LSM6DSL 13302 B Flash, RAM (data und bss) je 0 B. Der Stack ist ungemessen. Die Rechnung aus Abschnitt 2 bleibt der Stand: bekannte Werte ca. 89,3 KB, mit Stack ca. 97,3 KB, Restbudget ca. 17,9 KB bis 115,2 KB. KWS und WICED-Puffer sind weiterhin ungemessen. Die beiden Treiber belegen kein statisches RAM, aber rund 16 KB Flash vor dem Linken. Damit wird die Sektor-0-Grenze (G5) relevant, sobald sie eingebunden werden.
+
+**Zusammenfassung 2026-12-15 (Objektgrößen, nicht gelinkt):**
+
+| Komponente | Flash (text inkl. Schriften) | RAM (bss) | Status |
+|---|---|---|---|
+| HTS221 | 2645 B | 0 B | übernommen, nicht im Build |
+| LSM6DSL | 13302 B | 0 B | übernommen, nicht im Build |
+| SSD1306 (Kandidat, Stub-Build, alle Schriften) | 21781 B (2424 + 19357) | 1030 B | nicht übernommen, HAL-Portierung nötig |
+| **Summe Treiber** | **37728 B ≈ 36,8 KB** | **≈ 1,0 KB** | |
+
+- **Sektor-0-Grenze (G5):** 16 384 B. Die Summe der Treiber liegt vor dem Linken rund 21 KB darüber. Ein Linker mit `--gc-sections` entfernt ungenutzte Funktionen, und ein reduzierter Schriftsatz verkleinert die Schriftdaten deutlich. Beides ist nicht gemessen. Das Schreibverfahren mit nur Sektor 0 (`tools/flash.sh`) reicht für dieses Abbild nicht mehr aus.
+- **RAM:** Die 1 KB für den OLED-Puffer ist im Speicherbudget schon enthalten (1 KB Framebuffer). Die gemessenen 1030 B ändern das Restbudget daher praktisch nicht: ca. 17,9 KB bis 115,2 KB, ohne Stack-Messung, KWS und WICED.
+- **Nicht gemessen:** echter Link mit HAL, Stack-Watermark auf dem Board, KWS, WICED, LPS22HB (geprüft, nicht übernommen). Die Stub-Messung gilt als Richtwert.
+
+### 2.5 Stack-Messung (statisch, Stand 2026-12-15)
+
+Methode: `arm-none-eabi-gcc` 10.3.1 auf dem Pi mit `-mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mfloat-abi=hard -O2 -fstack-usage`. Alle Frames sind statisch (keine dynamischen Allokationen). Die längste Aufrufkette wurde aus dem Disassembly (`objdump -d`) der gelinkten Objekte berechnet (`--gc-sections`). Die Port-Callbacks sind Stubs mit 0 B Frame. Die Werte sind Untergrenzen für die Treiberketten, nicht für das Board.
+
+| Pfad | Längste Kette | Bemerkung |
+|---|---|---|
+| Sensor-Rotation (HTS221 Messung, LSM6DSL Beschleunigung/Gyro) | 96 B inkl. Test-`main` | Kette über `HTS221_Get_Temperature` |
+| OLED-Anzeige (`WriteString` → `WriteChar` → `DrawPixel`) | 148 B inkl. Test-`main` | `ssd1306_UpdateScreen` 16 B |
+| Gesamt, sequentiell gemäß Schleife | höchstens 148 B | keine Verschachtelung der beiden Pfade angenommen |
+
+Vergleich mit der Reserve: 8 KB Stack-Reserve (`_stack_reserve`) gegenüber 148 B gemessen. Der Watermark-Wert auf dem Board fehlt weiterhin (S2). Hinzu kommen noch nicht gemessene Anteile: echte I²C/SPI-Callbacks (Frame unbekannt), die Interrupt-Rahmen (Richtwert ca. 104 B mit FPU-Stacking, nicht gemessen), LPS22HB und LIS2MDL, KWS und WICED. Die 8 KB bleiben daher im Planungsbudget (D2). Die Messung zeigt, dass sie für die gemessenen Pfade weit überdimensioniert ist.
+
+Belegt durch: Compile-Ausgabe mit 0 Warnungen (7 Objekte, rc=0), `.su`-Dateien im Pi-Ordner `~/edgenode/scratch-stack/O2` (nach Sicherung der Werte am 2026-12-15 gelöscht), Analyse-Skript mit der Ausgabe oben. Die Tabellenwerte sind das Protokoll der Messung.
+
+### 2.6 Gesamtlink, Option A (Stand 2026-12-15)
+
+Zweck: die Rechnung aus 2.4 gegen echte Linkwerte prüfen. Es wurde nichts geflasht. Alles lief in einem Scratch-Ordner auf dem Pi (`~/edgenode-gesamt`, nach der Messung gelöscht).
+
+| Messung | text (Flash) | data | bss (RAM) | Binärabbild |
+|---|---|---|---|---|
+| Basis: Release-Quellen, CMake/Ninja, `-O3`, `--gc-sections` | 3160 B | 0 | 40 B | 3160 B, SHA-256 `736c657a…` (identisch mit dem Board-Abbild) |
+| Gesamt: Release + HTS221, LSM6DSL, LIS2MDL, SSD1306 mit `Font_6x8`, Port-Stub, Referenzobjekt (`-u drivers_reference`) | 7984 B | 0 | 1072 B | **7988 B** |
+
+- **Sektor 0 (G5):** 7988 B von 16 384 B belegt, 8396 B frei (rund 51 %). Option A bleibt haltbar. Die Rechnung aus 2.4 (ca. 8 KB) ist durch den echten Link bestätigt.
+- **RAM:** statisch 1072 B (bss, davon 1032 B OLED-Puffer) plus Stack-Reserve 8192 B = 9264 B. Das liegt bei rund 7,9 % des Planungsbudgets 115,2 KB. Die Revisionsschwelle 120 KB (ADR-01, Kriterium 2) wird separat geprüft und ist ebenfalls eingehalten. Der Link selbst prüft `_ebss + _stack_reserve <= _estack` und war erfolgreich.
+- **Bewertung für das Gesamtbudget:** Die übrigen Blöcke (Netz ca. 47 KB, Audio-Ring 32 KB, Rahmen, MQTT, Diagnose) sind nicht in diesem Link enthalten und bleiben Schätzungen. Die Summe aus 2.4 (ca. 97 KB mit Stack) ändert sich durch die gemessenen Werte praktisch nicht.
+- **HAL-Symbole im Link:** 0. Treiber-Symbole im Link: 23.
+- **Grenzen der Messung:**
+  - Das Referenzobjekt ruft die Treiber mit Stub-Callbacks auf (0 B). Die echten Bus-Callbacks sind noch nicht implementiert und können Flash und Stack nachträglich erhöhen.
+  - `ssd1306_port.h` ist ein Stub. Die Implementierung wartet auf den Schaltplan.
+  - Netz, MQTT, Audio, KWS und WICED sind nicht enthalten. Der Wert ist eine untere Grenze für die Gesamt-Firmware, nicht deren Endgröße.
+  - Die Basis wurde zusätzlich mit einem eigenen Link (`g++`, eigene Map) neu gelinkt. Das Ergebnis war gleich groß (3160 B), aber mit anderem Hash. Maßgeblich ist der CMake-Build, der das Board-Abbild reproduziert.
+- **Einbindung der LIS2MDL-Quelle:** Der Gesamtlink kompiliert die Datei mit rc=0 und 0 Warnungen. Die Einbindung in die Phase-2-Logik ist ein eigener Schritt.
+
+### 2.7 Bus-Callbacks als Mess-Stub (Stand 2026-12-15)
+
+Freigegeben als klar markierter Stub im Mess- und Testpfad. Ordner `tests/measure/` (nicht in CMake, nicht im Release-Build). Es gibt darin keine Pins, Bus-Adressen oder Board-Annahmen. Die Produktions-Port-Schicht (`ssd1306_port.h`, Sensor-Port) bleibt offen, bis der Schaltplan vorliegt.
+
+- Callbacks mit den echten Signaturen: `HTS221_io_write/read`, `LSM6DSL_io_write/read`, LIS2MDL über `stmdev_ctx_t.write_reg/read_reg`. Alle leiten an `sensor_mstub_xfer` weiter. Diese Funktion ist eine leere Schleife ohne Hardware.
+- Der Gesamtlink wurde mit denselben Quellen neu gebaut, auf dem Pi in einem Scratch-Ordner (danach gelöscht).
+
+| Messung | text (Flash) | bss (RAM) | Binärabbild | Sektor 0 frei |
+|---|---|---|---|---|
+| Gesamt ohne Bus-Callbacks (2.6) | 7984 B | 1072 B | 7988 B | 8396 B |
+| Gesamt mit Mess-Stub-Callbacks (2.7) | 8280 B | 1072 B | **8284 B** | **8100 B** (rund 49 %) |
+
+- **HAL-Symbole:** 0. Mess-Stub-Symbole im Link: 2 (`mstub_lis_read`, `mstub_lis_write`). `sensor_mstub_xfer` ist bei `-O3` in die HTS221- und LSM6DSL-Callbacks eingeschmolzen (gleiche Übersetzungseinheit). Die Stack-Ketten unten sind deshalb die kombinierten Frames.
+- **Stack-Ketten** (statisch, aus `-fstack-usage` und Disassembly, `-O3`):
+
+| Pfad | Längste Kette | Bemerkung |
+|---|---|---|
+| OLED-Anzeige (`WriteString` → `WriteChar`) | 104 B | höchster echter Treiberpfad |
+| HTS221 Messung (`Get_Measurement` → `Get_Humidity` → `io_read`) | 80 B | |
+| LSM6DSL Beschleunigung/Gyro (→ `io_read`) | 56 B je Aufruf | |
+| LIS2MDL (`magnetic_raw_get` → `read_reg`, Callback über Funktionszeiger) | 20 B + 16 B Callback = 36 B | Funktionszeiger sind im Graph nicht sichtbar, daher konservativ addiert |
+| Referenzaufruf `drivers_reference` (nur Messharness, kein Produktionscode) | 184 B | enthält 80 B eigene Locals des Harness |
+
+- **Bewertung:** Die höchste echte Kette liegt bei 104 B. Mit der Stub-Callback-Ebene bleibt sie unter 200 B. Gegenüber der 8-KB-Reserve ist das vernachlässigbar. Die Planung (D2, 115,2 KB) und die Schwelle (120 KB, ADR-01 Kriterium 2) bleiben unverändert.
+- **Nicht gemessen:** der Stack einer echten Bus-Funktion (HAL-Aufruf oder eigene Transfer-Routine, je nach Schaltplan) und Interrupt-Rahmen (Richtwert ca. 104 B mit FPU-Stacking). Beides gehört zur Produktions-Port-Schicht, sobald der Schaltplan vorliegt.
+
+### 2.8 Pin- und Bus-Lage nach Quellenprüfung (Stand 2026-12-15)
+
+Die Prüfung nutzt die Quellen des MXCHIP-SDK (`microsoft/devkit-sdk`, Commit `a026766…`) und die Repo-Doku. Ein Schaltplan liegt nicht vor. Jede Zuordnung unten ist deshalb als Quellenaussage gekennzeichnet.
+
+| Teil | Stand | Beleg | Offen |
+|---|---|---|---|
+| Sensorbus I²C1 | PB8 (SCL), PB9 (SDA) | [BEWIESEN] als SDK-Quellenaussage: `PinNames.h` (`I2C_SCL`, `I2C_SDA`), `BoardInit.ino` (`DevI2C(D14, D15)`) | Schaltplan-Abgleich. Welche Sensoren am Board auf diesem Bus liegen. |
+| Sensor LPS22HB (I²C 0x5C) | Adresse aus dem ST-Treiber/SDK-Konfiguration | [BEWIESEN] als Quellenaussage | Start-Phase ohne Druckpfad (siehe 2.7). |
+| Sensoren HTS221 (0x5F), LSM6DSL (0x6A), LIS2MDL (0x1E) | Adressen aus [PLAUSIBEL], Herkunft Datenblatt | [PLAUSIBEL] | Adresse hängt vom Strap-Pin am Sensor ab. Am Board nicht belegt. |
+| OLED: Bus-Typ, `DC`, `CS`, `SCLK`, `SDIN`, `RST` | nicht festgelegt | [UNBEKANNT]. `oled.h` nennt nur Makronamen, Vorgabe `MICO_GPIO_NONE`. Im SDK-Ausschnitt ist keine Zuordnung zu finden. | Alle Pins und die Board-Zuordnung. `RST` ist in `oled.h` nicht beschaltet (leere Makros). |
+| Arduino-Vorgaben (`D4`, `D5`, `CS`) | `D4 = PB_10`, `D5 = PC_13` | [BEWIESEN] als Quellenaussage. `PC_13` ist laut `PinNames.h` die Benutzer-LED (`LED3`). | Nicht als OLED- oder Sensorpin übernehmen. Nur Hinweis für Konflikte. |
+
+**Konsequenz für `ssd1306_port.h`:** bleibt offen. Die Pins können nicht festgeschrieben werden, ohne den Schaltplan zu haben (Vorgabe aus `docs/hardware.md`).
+
+**Konsequenz für die Sensor-Port-Schicht:** Der Bus I²C1 auf PB8/PB9 ist als SDK-Quellenaussage gut belegt. Eine Port-Schicht auf dieser Basis wäre trotzdem eine Pin-Festlegung ohne Schaltplan-Abgleich. Für die Entscheidung siehe 2.9.
+
+### 2.9 Phase-2-Display-Demo, Skizze (ohne Flash)
+
+Ziel: Standalone-Betrieb an einem 5-V-Netzteil ohne Host- oder Debug-Anbindung. Der Ablauf ist reines C, ohne HAL-Zwang, mit den bestehenden Treiberschnittstellen.
+
+1. **Start:** Takt und UART-Konsole (wie Phase 1), Reset-Ursache loggen, Sensoren initialisieren (HTS221, LSM6DSL, LIS2MDL), SSD1306 initialisieren und Font `6x8` setzen. Fehler werden auf dem Display angezeigt, nicht still geschluckt.
+2. **Zyklus (3-s-Rahmen, feste Slots, Timeout 200 ms je Leseaufruf):**
+   - HTS221 bei 0,00 s (Temperatur, Feuchte)
+   - LSM6DSL bei 1,50 s (Beschleunigung, Gyro)
+   - LIS2MDL bei 2,25 s (Magnetfeld)
+   - Der frühere Slot des LPS22HB bei 0,75 s bleibt frei, weil der Druckpfad vorerst nicht eingebunden ist.
+3. **Anzeige:** 4 Zeilen mit `Font_6x8` (das Display hat 8 Zeilen, es werden die Zeilen 0, 2, 4, 6 belegt), zum Beispiel: Status, T/H, Magnetfeld/Lage, `NET: OFF (USB/Local)`. Die Anzeige wird nur bei Änderung neu gezeichnet.
+4. **Watchdog:** Die IWDG-Logik aus Phase 1 bleibt unverändert. Ein blockierender Lesevorgang darf den Zyklus nicht anhalten (Timeout).
+5. **Standalone:** keine Konsolenabhängigkeit für den Ablauf. Die Konsole gibt nur Diagnosezeilen aus.
+
+**Freigaben, die vor einem realen Flash nötig sind:**
+- Ausdrückliche Freigabe für den Flash-Befehl (`tools/flash.sh`, mit `EDGE_FLASH_EXECUTE=1`, je Aufruf).
+- Sektor-0-Prüfung auf dem Abbild (aktuell 8284 B von 16 384 B, Option A).
+- Schaltplan-Abgleich für `ssd1306_port.h` und die Sensor-Port-Schicht. Ohne ihn kein Flash mit echten Bus-Callbacks.
+- Standalone-Test am 5-V-Netzteil: nur mit ausdrücklicher Freigabe und mit Abbruchkriterium (Reset-Schleife, Watchdog-Auslösung, Anzeige ausgefallen).
+
+### 2.10 I²C1-Mess-Port in reinem C, Registerebene (Stand 2026-12-15)
+
+**Status: MESS-PORT. Nicht schaltplanbestätigt. Nicht im Release- oder Produktionspfad.**
+
+- Pins PB8 (SCL) und PB9 (SDA) stammen aus einer SDK-Quellenaussage ([BEWIESEN] als Quelle, Schaltplan offen). D5 / PC13 (Benutzer-LED) ist ausgeschlossen.
+- Adressen (7 Bit): HTS221 `0x5F`, LSM6DSL `0x6A`, LIS2MDL `0x1E` ([PLAUSIBEL], aus Datenblatt-Angaben, am Board nicht geprüft). LPS22HB `0x5C` bleibt offen und ist nicht gebunden.
+- Umfang: `tests/measure/i2c1_reg_meas.h/.c` (Polling-Master, Register direkt, kein HAL) und `tests/measure/sensor_bus_i2c1_meas.c` (dieselben Callback-Namen wie der Stub in 2.7). Jede Warteschleife ist auf 20 000 Durchläufe begrenzt. Fehlercodes: OK, ARG, TOUT, NACK, BUS.
+- Takt: Standard-Mode 100 kHz bei PCLK1 16 MHz (`CCR` = 80, `TRISE` = 17, `CR2.FREQ` = 16). **Abweichung:** Die Zeile I²C1 in `docs/hardware.md` nennt Fast-Mode. Der Mess-Port nutzt 100 kHz. Das ist vor einem Produktionsport zu klären.
+- Nicht gemessen: Bus-Timing am Draht, Pull-up-Verhalten, Verhalten bei Sensor-NACK am echten Board. Kein Hardwaretest, kein Flash.
+
+**Statische Messung auf dem Pi** (Quellen aus dem Repo, `-fstack-usage`, `--gc-sections`, `-u drivers_reference`, ohne `sensor_bus_stub.o`; Release-Abbild nicht Teil dieses Laufs):
+
+| Messgröße | -O2 | -Os |
+|---|---|---|
+| Binärabbild (bin) | 8792 B | 7772 B |
+| bss (RAM) | 1072 B | 1072 B |
+| Sektor 0 frei (16 384 B minus bin) | 7592 B (46 %) | 8612 B (53 %) |
+| Abstand zum Stub-Abbild 8284 B (2.7) | +508 B | −512 B |
+| HAL-Symbole | 0 | 0 |
+| Warnungen beim Compile (`-Wall -Wextra`) | 0 | 0 |
+
+Stack-Ketten (Byte, Summe aus Frames entlang des größten Pfads):
+
+| Pfad | -O2 | -Os |
+|---|---|---|
+| OLED `WriteString → WriteChar → DrawPixel` | 108 | 124 |
+| HTS221 `io_read` | 44 | 48 |
+| HTS221 `io_write` | 16 | 48 |
+| LSM6DSL `io_read` | 44 | 48 |
+| LSM6DSL `io_write` | 8 | 8 |
+| LIS2MDL `read` (Stub-Callback) | 36 | 40 |
+| LIS2MDL `write` (Stub-Callback) | 8 | 40 |
+| Harness `drivers_reference` (nur Messung, nicht Produktion) | 188 | 204 |
+
+Einzelframes des Ports (Byte):
+
+| Funktion | -O2 | -Os |
+|---|---|---|
+| `i2c1m_init` | 4 | 0 |
+| `i2c1m_write_reg` | 8 | 24 |
+| `i2c1m_read_reg` | 32 | 24 |
+| `send_addr` | 4 | 8 |
+| `wait_sr1`, `start_cond` | inline | 8 / 0 |
+
+**Einordnung:**
+- Der größte Produktionspfad ist der OLED-Pfad mit 124 B (-Os). Der Port selbst kommt auf höchstens 48 B je Sensor-Callback. Gegen die 8 KB Stack-Reserve ist das unkritisch. Der Harness-Wert (204 B) enthält 80 B eigene Locals und fließt nicht in die Produktionsrechnung ein.
+- Interrupt-Schätzung aus 2.5 (ca. 104 B mit FPU-Stacking) bleibt eine Schätzung. Der Port nutzt keine I²C-Interrupts, die Messung dazu steht aus.
+- RAM-Rechnung gegen das Planungsbudget 115,2 KB: bss 1072 B plus 8 KB Stack-Reserve = 9264 B, also rund 7,9 %. Der Port ändert die bss nicht. Das 120-KB-Kriterium (ADR-01, Kriterium 2) wird gesondert geführt und wird durch diese Messung nicht berührt.
+- Das Binärabbild wächst gegenüber dem Stub um 508 B (-O2). Option A bleibt mit weitem Abstand zu Sektor 0 erfüllt.
+
+**Offen vor einem realen Flash mit diesem Port:** Schaltplanabgleich (PB8/PB9, Adressen, Bus-Typ), Hardwaretest am Bus, Sektor-0-Prüfung am finalen Abbild, ausdrückliche Freigabe des Flash-Befehls.
+
+### 2.11 Randnotizen und Stand der offenen Punkte (Stand 2026-12-15)
+
+**Dienste auf dem Pi (rein lesend geprüft, kein Eingriff):**
+- `<dienst-B>` (PID <PID-B>): systemd-Unit, `active (running)` seit 2026-12-14 17:51 CET, Benutzer `<dienst-B>`. Auffälligkeit: keine.
+- `<dienst-A>` (PID <PID-A>): **keine systemd-Unit**. Der Prozess läuft als `<dienst-A-user>` (`/usr/bin/python3 /home/<dienst-A-user>/<dienst-A>/app.py`) mit PPID 1, ohne Unit-Verwaltung, ca. 15 h 28 min. Ein früherer Befund „inactive“ war falsch: `systemctl` kannte den Namen `<dienst-A>` gar nicht. Laut `/proc` hält der Prozess keinen TTY-Handle. Für `/dev/ttyACM0` (ST-LINK) gilt weiter: nicht anfassen, bis die Freigabe der Dustsensor-Klärung vorliegt. Die Einordnung als erwartet oder auffällig braucht die Herkunft des Starts (wer hat den Prozess ohne Unit gestartet). Diese Information liegt nicht im Repo.
+
+**Randnotiz E-071 (Wiedererscheinen des Ports nach Neustart):**
+- Nach einem Neustart können bis zum Wiedererscheinen des Ports rund 25 s vergehen. Das ist der bekannte Timing-Befund E-071 und kein Blocker für Phase 2 oder die 5-V-OLED-Demo.
+- Für spätere Diagnosephasen kommen alternative Kanäle in Betracht: SWO, ein zweiter UART oder ein gepufferter Start-Log im RAM. Die Wahl hängt von der Pin- und Board-Lage ab, die erst der Schaltplan klärt.
+
+**Offen (unverändert):**
+- `docs/hardware.md`: Abweichung I²C1 „Fast-Mode“ gegenüber dem Mess-Port mit 100 kHz. Die Zeile bleibt bis zum Schaltplanabgleich unverändert. Die Abweichung ist in 2.10 als unbestätigt geführt.
+- `ssd1306_port.h` und die Produktions-Port-Schicht: offen, bis der Schaltplan Bus-Typ, DC, CS, SCLK, SDIN, RST, Board-Zuordnung und Sensorbus-Adressen liefert.
+- Vier getrennte Freigaben vor einem realen Flash: Schaltplanabgleich, Sektor-0-Prüfung am finalen Abbild, konkreter Flash-Befehl, 5-V-Standalone-Test mit Abbruchkriterium.
+
+**Schutzregeln (unverändert):** kein Flash auf das Board. Release-Abbild `736c657a…` und das Restore-Abbild bleiben unverändert. `<dienst-A>` und `<dienst-B>` werden nicht angefasst und nicht neu gestartet. D7 (WLAN) bleibt gesperrt. E-065 bleibt bis Projektende zurückgestellt. Scratch-Ordner auf dem Pi sind aufgeräumt.
+
+### 2.12 SSD1306-Port über I²C1, reines C (Stand 2026-12-15)
+
+**Status: Umsetzung, NICHT im Release-Pfad, NICHT hardwaregeprüft.** Nicht in `firmware/CMakeLists.txt` eingebunden. Die Schnittstelle `ssd1306_port.h` ist unverändert.
+
+**Dateien (neu, nicht in CMake):**
+- `firmware/platform/stm32f412rg/i2c1_poll.h/.c`: I²C1-Polling-Master, nur Schreiben, reines C auf Registerebene, ohne Interrupts, Warteschleifen begrenzt.
+- `firmware/platform/stm32f412rg/ssd1306_port_i2c1.c`: Implementierung der Port-Funktionen (`ssd1306_port_reset`, `write_command`, `write_data`, `delay_ms`).
+
+**Belegte Festlegungen:**
+- Bus: PB8 (SCL) und PB9 (SDA), AF4, Open-Drain, Pull-up. Schaltplan EVK3166MS Blatt 2, Netzname und Bildprüfung.
+- Adresse 0x3C (7 Bit). Datenblatt SSD1306 Rev 1.1, Abschnitt 8.1.5, und SA0 = D/C# an GND (Schaltplan).
+- I²C-Modus: BS0=0, BS1=1, BS2=0 (Datenblatt Tabelle 7-1, Schaltplan BS0/BS2 an GND, BS1 an VDD).
+- Reset: kein eigener GPIO. RES# liegt am MCU-Reset. `ssd1306_port_reset()` bringt nur den Bus in Betrieb.
+- Takt: 100 kHz bei PCLK1 16 MHz (HSI). Die Taktrate auf dem Schaltplan ist nicht genannt, siehe 6.
+
+**Protokoll:** Jede Übertragung beginnt mit einem Steuerbyte. 0x00 für Kommando, 0x40 für Daten. `i2c1_poll_write` sendet Kopf und Körper hintereinander, ohne Kopie des Framebuffers.
+
+**Verzögerung:** `ssd1306_port_delay_ms` liest das COUNTFLAG-Bit von SysTick. Voraussetzung: `clock_init()` ist vorher gelaufen. Ohne SysTick endet jede Warteschleife nach begrenzten Durchläufen, damit nichts hängt. Die Release-Funktion `millis()` wird nicht genutzt, weil sie C++ ist.
+
+**Messung (Pi, statisch, ohne Flash).** Quellen aus dem Repo, `-Wall -Wextra`, `-fstack-usage`, `--gc-sections`, Link mit `-u ssd1306_Init -u ssd1306_UpdateScreen -u ssd1306_WriteString`. Die Sensor-Stubs sind **nicht** im Link. Der Release-Startcode und die Release-Quellen sind enthalten. Das Abbild ist daher nur ein OLED-Teilabbild und nicht mit 8 792 B (2.10) vergleichbar.
+
+| Messgröße | -O2 | -Os |
+|---|---|---|
+| Warnungen | 0 | 0 |
+| Binärabbild (OLED-Teilabbild) | 4 280 B | 3 648 B |
+| bss | 1 080 B | 1 080 B |
+| HAL-Symbole | 0 | 0 |
+
+| Stack-Kette | -O2 | -Os |
+|---|---|---|
+| `ssd1306_WriteString → WriteChar → DrawPixel` | 108 B | 124 B |
+| `ssd1306_Init` (über Kommandopfad) | 60 B | 96 B |
+| `ssd1306_UpdateScreen` (über Kommandopfad) | 60 B | 88 B |
+
+Einzelframes (Byte): `i2c1_poll_write` 12 (O2) / 32 (Os), `wait_sr1` 8 (Os), `ssd1306_port_write_command` 32 (Os), `ssd1306_port_write_data` 24 (Os).
+
+**Einordnung:**
+- Der größte OLED-Pfad bleibt 124 B (-Os). Der neue Port fügt keinen Pfad hinzu, der die 8-KB-Stack-Reserve berührt.
+- Das OLED-Teilabbild liegt mit 4 280 B (-O2) weit unter Sektor 0 (16 384 B). Die Gesamtgröße mit Sensoren und Port ist noch nicht gemessen. Die Sektor-0-Prüfung am vollständigen Abbild steht aus.
+
+**Offen, bevor der Port in den Release-Pfad kommt:**
+- Hardwaretest am Board. Erst dort lässt sich das ACK-Verhalten des Displays prüfen.
+- Freigabe des Einbaus in den Release-Pfad (CMake). Das ist eine eigene Entscheidung.
+- Sektor-0-Prüfung am finalen Abbild.
+- Schaltplanabgleich bleibt Voraussetzung für einen Flash, siehe 2.9.
+
+**Schutzregeln (unverändert):** Kein Flash auf das Board. Release-Abbild (`736c657a…`) und Restore-Abbild bleiben unverändert. `<dienst-A>` (PID <PID-A>) und `<dienst-B>` (PID <PID-B>) werden nicht angefasst oder neu gestartet. D7 (WLAN) bleibt gesperrt. E-065 bleibt bis Projektende zurückgestellt. Der Scratch-Ordner `~/edgenode-ssd` und die Hilfsdateien auf dem Pi sind entfernt.
+
+### 2.13 Sensor-Port über I²C1 und Lesezugriffe im Bus (Stand 2026-12-15)
+
+**Status: Umsetzung, NICHT im Release-Pfad, NICHT hardwaregeprüft.** Nicht in `firmware/CMakeLists.txt`. `ssd1306_port.h` und `tests/measure/` sind unverändert.
+
+**Dateien (neu bzw. erweitert, nicht in CMake):**
+- `firmware/platform/stm32f412rg/i2c1_poll.h/.c`: Erweitert um `i2c1_poll_read_reg()` (Registerlesen, RM0402-Sequenz für 1, 2 und n ≥ 3 Bytes). `i2c1_poll_init()` nimmt jetzt die Taktrate als Parameter (`I2C1_POLL_SPEED_100K` oder `I2C1_POLL_SPEED_400K`).
+- `firmware/platform/stm32f412rg/sensor_port_i2c1.h/.c`: Callbacks für HTS221, LSM6DSL und LIS2MDL, WHO_AM_I-Prüfung, LIS2MDL-Kontext.
+- `firmware/platform/stm32f412rg/ssd1306_port_i2c1.c`: nur die Init-Signatur angepasst, Verhalten unverändert.
+
+**Adressen und IDs:**
+- HTS221 `0x5F`, WHO_AM_I `0x0F` = `0xBC`.
+- LSM6DSL `0x6A` (SA0 an GND), WHO_AM_I `0x0F` = `0x6A`.
+- LIS2MDL `0x1E`, WHO_AM_I `0x4F` = `0x40` (Datenblatt DS12144 Rev. 6).
+- LPS22HB (`0x5C`), NAU88C10 (`0x1A`) und STSAFE-A100 werden nicht angesprochen.
+
+**Taktrate (konfigurierbar, `SENSOR_PORT_I2C1_SPEED`):**
+- 100 kHz: CCR = 80, TRISE = 17 (Standard-Mode, Standardeinstellung).
+- 400 kHz-Klasse: Fast-Mode, DUTY = 0, CCR = 14, TRISE = 6. Ergibt ca. 381 kHz, bleibt unter 400 kHz.
+- Der Schaltplan nennt keine Taktrate. Die Auswahl bleibt offen, bis der Bus am Board geprüft ist.
+
+**Adressierungsregeln (aus den Datenblättern):**
+- HTS221: der Treiber setzt das Auto-Increment-Bit (0x80) bei Mehrbyte-Zugriffen selbst.
+- LSM6DSL: `CTRL3_C.IF_INC` ist ab Werk 1 (Datenblatt, CTRL3_C). Kein Zusatzbit nötig.
+- LIS2MDL: Mehrbyte-Zugriffe brauchen das oberste Bit der Registeradresse (Datenblatt DS12144, I²C-Abschnitt). Der Port setzt es bei `len > 1`. **Der ST-Treiber setzt es nicht.** Die Messvariante in `tests/measure/` setzt es ebenfalls nicht und ist daher für Mehrbyte-Werte nicht aussagekräftig.
+
+**Messung auf dem Pi (statisch, ohne Flash).** Kombinierter Link aus Release-Startcode, OLED-Port und Sensor-Port, `-Wall -Wextra`, `-fstack-usage`, `--gc-sections`. Eingebunden über `-u` für `ssd1306_Init`, `ssd1306_UpdateScreen`, `ssd1306_WriteString`, `sensor_port_i2c1_whoami`, `sensor_port_i2c1_lis2mdl_ctx`, `HTS221_Get_Temperature`, `LSM6DSL_ACC_GYRO_R_WHO_AM_I`, `lis2mdl_magnetic_raw_get`.
+
+| Messgröße | -O2 | -Os |
+|---|---|---|
+| Warnungen (alle Objekte) | 0 | 0 |
+| HAL-Symbole | 0 | 0 |
+| Binärabbild | 5 844 B | 4 888 B |
+| Sektor 0 frei (16 384 B) | 10 540 B (64 %) | 11 496 B (70 %) |
+| bss (RAM) | 1 080 B | 1 080 B |
+
+**Stack-Ketten (Byte):**
+
+| Pfad | -O2 | -Os |
+|---|---|---|
+| OLED `WriteString → WriteChar → DrawPixel` | 108 | 124 |
+| OLED `Init` / `UpdateScreen` (über Kommandopfad) | 64 | 96 / 88 |
+| Sensor `whoami` | 40 | 64 |
+| HTS221 `Get_Temperature` | 64 | 96 |
+| LSM6DSL WHO_AM_I | 32 | 64 |
+| LIS2MDL `magnetic_raw_get` | 20 | 20 |
+
+Der Interrupt-Richtwert von ca. 104 B (FPU-Rahmen, aus 2.5) ist **nicht gemessen**, sondern weiterhin ein Richtwert. Der Port nutzt keine I²C-Interrupts. Selbst mit dem Richtwert liegt der tiefste Pfad bei ca. 230 B (124 + 104) und damit weit unter der 8-KB-Stack-Reserve.
+
+**Einordnung:**
+- **Sektor 0:** Option A bleibt erfüllt. Das Abbild liegt bei 5 844 B (-O2), frei sind 10 540 B. Der Link enthält aber nur die eingebundenen Treiberpfade, noch nicht die Anwendung. Die endgültige Sektor-0-Prüfung am vollständigen Abbild steht aus.
+- **RAM-Budget:** bss 1 080 B plus 8 KB Stack-Reserve = 9 272 B. Das sind rund 7,9 % der 115,2 KB Planungsbudget und rund 7,5 % der 120-KB-Schwelle (ADR-01, Kriterium 2). Beide Werte bleiben getrennt geführt.
+
+**Offen, vor einem Hardwaretest:**
+- Die Bus-Aufrufe sind nicht am Board geprüft. ACK-Verhalten, Lesesequenzen und Zeiten sind ungetestet.
+- WHO_AM_I-Lesetest am Board für HTS221, LSM6DSL und LIS2MDL. Das LIS2MDL-Ergebnis (`0x40` gegen `0x3D`) klärt, ob der verbaute Baustein ein LIS2MDL ist.
+- Fast-Mode oder 100 kHz. Festlegung erst nach dem Lesetest.
+- Freigabe des Einbaus in den Release-Pfad (CMake). Das ist eine eigene Entscheidung.
+
+**Schutzregeln (unverändert):** Kein Flash auf das Board. Release-Abbild (`736c657a…`) und Restore-Abbild bleiben unverändert. `<dienst-A>` (PID <PID-A>) und `<dienst-B>` (PID <PID-B>) werden nicht angefasst oder neu gestartet. D7 (WLAN) bleibt gesperrt. E-065 bleibt bis Projektende zurückgestellt. Die Scratch-Ordner `~/edgenode-ph2` und die Hilfsdateien auf dem Pi sind entfernt.
+
+**Eckpunkte für Schritt 2 (Vorbereitung, ohne Flash):**
+1. **Hardware-Lesetest (WHO_AM_I):** Nur lesend. Ergebnis je Sensor: ACK ja/nein, ID-Wert. Braucht eine eigene Freigabe, weil es das Board betrifft.
+2. **ACK- und Timing-Test:** Am Bus messen (Logikanalysator oder Oszilloskop), Taktrate prüfen.
+3. **Freigaben vor einem Flash:** Schaltplanabgleich (Bestätigung durch die Person mit Schaltplan-Zugriff), Sektor-0-Prüfung am finalen Abbild, konkreter Flash-Befehl, 5-V-Standalone-Test mit Abbruchkriterium.
+4. **Blocker-Liste:** Taste A (PB0 oder PA4), Zielprozessor im Modul, Bus-Taktrate, OLED-Modulcontroller.
+
+### 2.14 Klärungen vor dem Hardwaretest und Status des Tests (Stand 2026-12-15)
+
+**Klärungen (offen markiert, nicht als Startvoraussetzung gesetzt):**
+- **Bustaktrate:** Für den ersten Hardwaretest und den Phase-2-Start gilt **100 kHz**. Die 400-kHz-Klasse (ca. 381 kHz) bleibt zurückgestellt. Der Schaltplan nennt keine Taktrate.
+- **OLED (SSD1306, 0x3C):** Plausibel aus Datenblatt (BS0=0, BS1=1, BS2=0 laut Tabelle 7-1; SA0 = D/C# an GND) und Schaltplan (D0/D1 an PB8/PB9). Der reale Beleg am verbauten Modul erfolgt erst über die ACK-Prüfung.
+- **Zielprozessor im Modul gegen STM32F103 (DAP Link):** Der F103 ist laut Schaltplan der Debugger. Ob der Zielprozessor im EMW3166-Modul tatsächlich F412 ist, ist **offen und nur hardwareseitig belegbar**. Die Doku führt das gegenüber dem Schaltplan-Debugger als offenen Punkt.
+- **Taste A (PB0/KEY2 gegen PA4):** Widerspruch bleibt **offen**. Taste A wird nicht als kritischer Eingang für den Start vorausgesetzt.
+
+**Status des WHO_AM_I- und ACK-Tests (OLED 0x3C, HTS221 0x5F, LSM6DSL 0x6A, LIS2MDL 0x1E, Register 0x4F → 0x40): NICHT AUSGEFÜHRT.**
+
+Gründe:
+1. Der Test braucht Code auf dem Zielprozessor. Dafür müsste ein Testabbild geflasht werden. Das ist ohne ausdrückliche Freigabe je Aufruf nicht erlaubt.
+2. Die Alternative wäre ein Bus-Zugriff per SWD über den ST-LINK (`/dev/ttyACM0`). Das ist laut Projektregeln bis zur Klärung des `<dienst-A>` gesperrt und braucht eine eigene Freigabe.
+3. Der Pi ist nicht mit den I²C-Leitungen der Sensoren oder des OLEDs verbunden. Er hat nur USB zum ST-LINK und kann den Bus nicht direkt lesen.
+
+**Ergebnis:** Keine Rückgabewerte, keine ACK-Ergebnisse. Die Hypothesen (Adressen, WHO_AM_I-Werte) bleiben unbelegt, bis der Test läuft.
+
+**Nächste Schritte (nur mit ausdrücklicher Freigabe):**
+- Freigabe für ein minimales Testabbild, das nur WHO_AM_I liest und per UART ausgibt. Umfang: ein Flash je Aufruf, Sektor-0-Prüfung, Restore-Abbild bereit.
+- Alternativ: Freigabe für lesenden SWD-Zugriff, sobald die ST-LINK-Klärung mit dem `<dienst-A>` abgeschlossen ist.
+- Klärung der Herkunft des `<dienst-A>`-Prozesses (ohne systemd-Unit, Benutzer `<dienst-A-user>`), bevor der ST-LINK genutzt wird.
+
+**Schutzregeln (unverändert und eingehalten):** Kein Flash, kein SWD-Zugriff, kein Eingriff in den ST-LINK. Release-Abbild (`736c657a…`) und Restore-Abbild bleiben unverändert. `<dienst-A>` (PID <PID-A>) und `<dienst-B>` (PID <PID-B>) nicht angefasst oder neu gestartet. `LPS22HB`, `NAU88C10` und `STSAFE-A100` unberührt. D7 (WLAN) gesperrt. E-065 bis Projektende zurückgestellt. Scratch-Ordner auf dem Pi sind entfernt.
+
+### 2.15 Korrektur <dienst-A> / ST-LINK und Stand WHO_AM_I-Abbild (Stand 2026-12-15)
+
+**Korrektur zu 2.11:** Der Prozess PID <PID-A> (`/usr/bin/python3 /home/<dienst-A-user>/<dienst-A>/app.py`) ist **nicht ohne Unit**. Er gehört zur systemd-Unit `<dienst-A>.service` (Status `active`, `enabled`). Die Unit läuft als `<dienst-A-user>`, mit `SupplementaryGroups=dialout i2c`, `Restart=on-failure` und `WorkingDirectory=/home/<dienst-A-user>/<dienst-A>`. Die frühere Aussage, der Prozess sei ohne Unit gestartet, war falsch. Mein Suchbegriff war der Prozessname, nicht der Unit-Name.
+
+**Was die Unit nicht beantwortet:** Ob der Prozess `/dev/ttyACM0` (ST-LINK-VCP) geöffnet hat. Die `dialout`-Gruppe erlaubt den Zugriff, belegt die Nutzung aber nicht. Die Dateideskriptoren von PID <PID-A> sind für `<host-user>` nicht lesbar (Eigentümer `<dienst-A-user>`). Ein Test als `<host-user>` ergab deshalb keinen Befund und kein Ausschlusskriterium.
+
+**Blockade ST-LINK / SWD:** Bleibt bestehen. Die Halter-Prüfung in `tools/flash.sh` (`check_holders`) braucht root, damit alle Dateideskriptoren lesbar sind. Ohne diese Prüfung ist nicht belegt, dass kein Prozess den ST-LINK hält. Der Flash über OpenOCD und SWD ist daher nicht freigegeben, bis eine der beiden Klärungen vorliegt:
+- Bestätigung durch den Betreiber des `<dienst-A>`, dass `/dev/ttyACM0` nicht genutzt wird, oder
+- eine einzelne Freigabe für `sudo ls -l /proc/<PID-A>/fd` (nur lesend).
+
+**Nicht getan:** kein Start, kein Stopp, kein Restart der Unit, kein Eingriff in `<dienst-B>` (PID <PID-B>).
+
+**Stand WHO_AM_I-Testabbild (gebaut, nicht geflasht):**
+- Quelle: `tests/whoami/whoami_main.cpp` mit `i2c1_poll_probe` (neu, ACK-Probe ohne Datenbyte) und dem Sensor-Port. Nur lesende Zugriffe.
+- Kandidat auf dem Pi: `~/edgenode-whoami-candidate/whoami-Os.bin`, 3 696 B, SHA-256 `6d769c27bc6693aae2e4b558d34999f12d1780b15aa06276da129d8e05e07a37`. ELF daneben.
+- Vektorkopf: SP `0x20020000` (8-Byte-ausgerichtet, im SRAM), Reset `0x080008D5` (Thumb). Der Kopf besteht die Prüfung in `tools/flash.sh`.
+- Sektor 0: 3 696 B von 16 384 B. Option A eingehalten.
+- Keine HAL-Symbole. bss 44 B.
+- **Nicht verifiziert in diesem Lauf:** Warnungen beim Compile. Die Ausgabe des Build-Laufs war abgeschnitten. Die Zahl ist vor einer Freigabe nachzuholen.
+- Der Kandidat liegt bewusst unter `~/edgenode-whoami-candidate/` und nicht im Scratch-Ordner, damit das geprüfte Abbild für einen späteren Flash erhalten bleibt.
+
+**Restore-Backup:** `/home/<host-user>/edgenode/backup/flash-0x08000000-1M.bin`, 1 048 576 B, SHA-256 `495b6cf9…` (unverändert, geprüft).
+
+**Schutzregeln (eingehalten):** Kein Flash. Kein SWD-Zugriff. Release-Abbild (`736c657a…`) und Restore-Abbild unverändert. `<dienst-A>` (PID <PID-A>) und `<dienst-B>` (PID <PID-B>) nicht angefasst oder neu gestartet. `LPS22HB`, `NAU88C10` und `STSAFE-A100` unberührt. D7 gesperrt. E-065 bis Projektende zurückgestellt.
+
+### 2.16 Ungekürzte Warnungsprüfung des WHO_AM_I-Kandidaten (Stand 2026-12-15)
+
+Vollständiger Neubau auf dem Pi, ohne Kürzung der Ausgabe. Alle Compiler-Aufrufe im Protokoll. Nur bauen und prüfen, kein Flash.
+
+**Ergebnis:**
+- **Compile-Warnungen: 0** (`-Wall -Wextra`, alle elf Übersetzungseinheiten, je `rc=0`).
+- **Fehler: 0.**
+- **Linker-Ausgabe: leer**, `rc=0`.
+- **Binärgröße: 3 696 B**, `text 3696`, `data 0`, `bss 44`. Entspricht dem erwarteten Wert.
+- **SHA-256 des neu gebauten Abbilds:** `6d769c27bc6693aae2e4b558d34999f12d1780b15aa06276da129d8e05e07a37`. Identisch mit dem Kandidaten `~/edgenode-whoami-candidate/whoami-Os.bin`. Der Build ist damit reproduzierbar.
+- **Sektor 0:** 3 696 B von 16 384 B belegt, 12 688 B frei. Option A eingehalten.
+- **HAL-Symbole: 0.**
+- **Vektorkopf:** SP `0x20020000`, Reset `0x080008D5`.
+
+**Geprüft wurde nur `-Os`.** Die frühere `-O2`-Variante ist in diesem Lauf nicht neu geprüft. Ihre Warnungszahl steht damit nicht unter dieser Prüfung.
+
+**Hinweis zur Ausgabe 2.15:** Die dort genannten Warnungen waren nicht verifiziert, weil die Ausgabe abgeschnitten war. Mit diesem Lauf ist das geschlossen.
+
+**Aufräumen:** Der Build-Ordner `~/edgenode-whoami-check`, das Quell-Tar und das Skript sind auf dem Pi entfernt. Der Kandidat `~/edgenode-whoami-candidate/` bleibt bewusst liegen, weil er das geprüfte Abbild für eine spätere Flash-Freigabe enthält. Er ist kein Scratch-Ordner.
+
+**Schutzregeln (eingehalten):** Kein Flash. Kein SWD- oder ST-LINK-Zugriff. Release-Abbild (`736c657a…`) und Restore-Abbild (`495b6cf9…`) unverändert. `<dienst-A>.service` / `<dienst-A>` (PID <PID-A>) und `<dienst-B>` (PID <PID-B>) nicht angefasst oder neu gestartet. `LPS22HB`, `NAU88C10` und `STSAFE-A100` unberührt. D7 gesperrt. E-065 bis Projektende zurückgestellt.
+
+### 2.17 Testflash WHO_AM_I, Boot-Mitschnitt und Restore (Stand 2026-12-15)
+
+Ablauf mit Freigabe des Nutzers: Testflash, Rücklesen, Boot-Mitschnitt, Restore. Alle Schritte über `tools/flash.sh` bzw. `tools/restore-backup.sh` oder einzelne OpenOCD-Aufrufe mit denselben Parametern.
+
+**1. Testflash (`tools/flash.sh`, `EDGE_FLASH_EXECUTE=1`):**
+- Abbild `~/edgenode-whoami-candidate/whoami-Os.bin`, 3 696 B, SHA-256 `6d769c27…`, SP `0x20020000`, Reset `0x080008D5`.
+- Vorab: keine Belegung von `/dev/ttyACM0` oder des ST-LINK (`/dev/bus/usb/001/009`), Backup-Prüfsumme `495b6cf9…` korrekt.
+- OpenOCD 0.11.0: Gerät `0x30006441`, Flash 1024 kB, `Programming Finished`, `Verified OK`, Reset.
+
+**2. Rücklesen von Sektor 0 (OpenOCD `dump_image`, 16 384 B):**
+- Gesamt-SHA-256 der 16 384 B: `8bd73982…`. Dieser Wert ist kein Vergleichswert für das Abbild, weil der Rest mit 0xFF aufgefüllt ist.
+- Die ersten 3 696 B sind **byteidentisch** mit dem Kandidaten (SHA-256 `6d769c27…`).
+- Die Bytes 3 697 bis 16 384 sind 0xFF. Der Flash enthält also das WHO_AM_I-Testabbild.
+
+**3. Boot-Mitschnitt (115200 Bd, 8N1, 745 B in 45 s, Aufnahme vor dem Reset gestartet):**
+- Der Reset erfolgte per OpenOCD (`init`, `reset run`). Der Mitschnitt zeigt den vollständigen Lauf nach dem Reset:
+  - `WHOAMI-TEST start (nur lesen, I2C1 100 kHz, PB8/PB9)`
+  - `INIT rc=0`
+  - `ACK OLED addr=0x3C rc=0 (ACK)`
+  - `ACK HTS221 addr=0x5F rc=0 (ACK)`
+  - `ACK LSM6DSL addr=0x6A rc=0 (ACK)`
+  - `ACK LIS2MDL addr=0x1E rc=0 (ACK)`
+  - `WHO HTS221 addr=0x5F rc=0 id=0xBC erwartet=0xBC OK`
+  - `WHO LSM6DSL addr=0x6A rc=0 id=0x6A erwartet=0x6A OK`
+  - `WHO LIS2MDL addr=0x1E rc=0 id=0x40 erwartet=0x40 OK`
+  - `SUMMARY whoami=0 (0 = alle drei IDs stimmen)`
+  - `WHOAMI-TEST ende, Schleife`
+- Der Lauf startet nach dem Reset einmal und wiederholt sich danach nicht. Die Schleife am Ende läuft ohne Ausgabe weiter.
+- Im Mitschnitt steht vor dem `start`-Block ein früherer Durchlauf (Rest im USB-CDC-Puffer des ST-LINK), der identisch endet. Dazu gibt es ein 0xFF-Byte vor `WHOAMI-TEST start`. Beides ist kein Fehler des Tests.
+
+**Ergebnis:** Alle drei Sensoren (HTS221 `0x5F`, LSM6DSL `0x6A`, LIS2MDL `0x1E`) antworten per ACK und liefern die erwartete WHO_AM_I-ID. Der OLED-Adresse `0x3C` antwortet ebenfalls mit ACK. Die OLED-Ausgabe selbst ist nicht geprüft (reine ACK-Prüfung). `SUMMARY whoami=0`.
+
+**Offen aus dem Lauf:** Die früheren Konsolenmitschnitte vom Start vor diesem Lauf zeigten `alive ms=74000 … 78000 reset=0x04000000`. Das ist das Format von `firmware/app/main.cpp` (Release). Wie diese Zeilen in den Puffer kamen und warum danach keine Ausgabe mehr kam, ist nicht geklärt. Mit diesem Mitschnitt ist der Befund des WHO_AM_I-Laufs belegt, die alte Auffälligkeit aber nicht.
+
+**4. Restore (`tools/restore-backup.sh`, Modus `sector0`, `EDGE_RESTORE_EXECUTE=1`):**
+- Quelle: `~/edgenode/backup/flash-0x08000000-1M.bin`, Prüfsumme `495b6cf9…` korrekt.
+- Abbild: die ersten 16 384 B des Backups, SHA-256 `ec647d4c…`.
+- Vorab: keine Belegung von `ttyACM0` oder ST-LINK.
+- OpenOCD: `flash write_image erase` (16 384 B geschrieben), `verify_image` (16 384 B verifiziert), `reset run`.
+- Ein erneutes Rücklesen nach dem Restore ist nicht erfolgt. Die Prüfung liegt bei OpenOCD `verify_image`.
+
+**5. Aufräumen auf dem Pi:** Scratch-Ordner `~/edgenode-readback/` (Rücklesedatei, Mitschnitt `boot.raw`, Skripte, OpenOCD-Log) wird entfernt. Der Kandidat `~/edgenode-whoami-candidate/` bleibt erhalten, weil er das geprüfte WHO_AM_I-Abbild ist.
+
+**Schutzregeln (eingehalten):** `<dienst-A>.service` / `<dienst-A>` (PID <PID-A>) und `<dienst-B>` (PID <PID-B>) nicht angefasst oder neu gestartet. Release-Abbild (`736c657a…`) und Restore-Abbild (`495b6cf9…`) unverändert. `LPS22HB`, `NAU88C10` und `STSAFE-A100` unberührt. D7 gesperrt. E-065 bis Projektende zurückgestellt.
+
+### 2.18 OLED-Beobachtung und OLED-Sensorwert-Testabbild (Stand 2026-12-15)
+
+**A. Beobachtung auf dem Display (Nutzermeldung, nicht von Claude gemessen)**
+
+Auf dem OLED wurde die Folge `Wifi connection ...` → `Starting, please wait ...` beobachtet. Einordnung:
+
+- Die Meldungen stammen **nicht** aus dem reinen C-WHO_AM_I-Testabbild (`tests/whoami/`). Dieses Abbild schreibt nicht auf das Display. Die Meldungen stammen aus der Firmware, die zum Beobachtungszeitpunkt auf dem Board lief (bestehende Firmware oder wiederhergestellter Stand aus 2.17). Der Zeitpunkt der Beobachtung ist nicht protokolliert, deshalb ist die genaue Quelle **[UNBEKANNT]**.
+- Belegt ist: Das Display am Bus `0x3C` stellt Text dar. Damit ist die physische Funktions- und Darstellungsfähigkeit des OLED-Moduls belegt. Dass der Bus dabei PB8/PB9 nutzt, folgt aus Schaltplan und Quellenlage, ist aber auf dieser Stufe **[PLAUSIBEL]** und nicht selbst gemessen.
+- **WLAN (`D7`) bleibt gesperrt.** Die Meldung zeigt, dass die bestehende Firmware einen WLAN-Verbindungsaufbau beginnt. Dieses Verhalten gehört nicht zur lokalen Phase-2-Firmware und nicht zur 5-V-OLED-Demo. Zugangsdaten sind nicht konfiguriert, und das WLAN wurde nicht freigeschaltet.
+
+**B. Testabbild OLED-Sensorwerte (`tests/oled_sensor/oled_sensor_main.cpp`, nicht im CMake, nicht geflasht)**
+
+Zweck: Sensorwerte von HTS221 (`0x5F`), LSM6DSL (`0x6A`) und LIS2MDL (`0x1E`) auf dem SSD1306 (`0x3C`) in 4 Zeilen (`Font_6x8`, 21 Zeichen je Zeile), rein lokal. Bus I²C1, 100 kHz, Polling, ohne HAL, ohne Interrupts.
+
+Rahmen 3 000 ms, Zeiten ab Rahmenbeginn:
+
+| Zeit | Aktion | Buszugriff |
+|---|---|---|
+| 0 ms | HTS221 lesen (Temperatur und Feuchte) | ja |
+| 250 ms | LSM6DSL lesen (Beschleunigung) | ja |
+| 500 ms | LIS2MDL lesen (Magnetfeld) | ja |
+| 750 ms | **reservierter LPS22HB-Slot** | **nein** |
+| 1 000 ms | OLED neu zeichnen (4 Zeilen) und UART-Zeile | ja (nur Schreiben) |
+| bis 3 000 ms | Leerlauf | nein |
+
+Anzeige (`Font_6x8`, Zeilen bei y = 0, 16, 32, 48):
+- Zeile 1: `T` in 0,1 °C und `H` in 0,1 %RH (HTS221)
+- Zeile 2: `ACC` in mg, x/y/z (LSM6DSL, ±2 g)
+- Zeile 3: `MAG` in mG, x/y/z (LIS2MDL)
+- Zeile 4: Status `H`, `A`, `M` (`0` = OK, `E` = Fehler) und Rahmenzähler
+
+Bei Fehlern erscheint in der Datenzeile `---` statt der Werte. Pro Rahmen gibt die UART-Konsole eine Zeile `F <n> HTS rc=… LSM rc=… LIS rc=…` aus.
+
+**Zugriffsart (wichtig):** Der WHO_AM_I-Test war rein lesend. Dieses Abbild **schreibt Konfigurationsregister** auf die drei Sensoren, weil ohne Konfiguration keine Messwerte entstehen:
+- HTS221: Blockaktualisierung, Ausgabedatenrate 1 Hz, Einschalten
+- LSM6DSL: Blockaktualisierung, Messbereich ±2 g, Ausgabedatenrate 104 Hz
+- LIS2MDL: Blockaktualisierung, Ausgabedatenrate 10 Hz, Dauerbetrieb
+
+Auf OLED wird nur geschrieben. LPS22HB, NAU88C10 und STSAFE-A100 werden **nicht** angesprochen. Die Konfigurationsschreibzugriffe brauchen eine ausdrückliche Freigabe vor dem Flash, weil sie die Sensoren verändern.
+
+**Einheiten und Belege:**
+- HTS221: Temperatur und Feuchte kommen aus `HTS221_Get_Temperature` und `HTS221_Get_Humidity` in Zehnteln. Der Treiberkommentar sagt „durch 10 teilen“. **[BEWIESEN als Treiberaussage]**, nicht am Board gemessen.
+- LSM6DSL: 0,061 mg/LSB bei ±2 g. Im Datenblatt-Auszug (`scratchpad/lsm.txt`) steht „1LSb = 0.061 mg at ±2 g full scale“. **[BEWIESEN als Datenblattaussage]**, nicht gemessen.
+- LIS2MDL: 1,5 mG/LSB. Die Empfindlichkeitszeile des Datenblatts (DS12144 Rev. 6, Parameter `So`, Sensitivity) lautet: −7 %, 1.5, +7 %, mgauss/LSB. Das hat der Nutzer aus dem Datenblatt abgelesen. **[BEWIESEN als Datenblattaussage]**, nicht am Board gemessen. Der maschinelle Textauszug in `scratchpad/lis2.txt` war für diese Zeile verstümmelt.
+
+**C. Statische Prüfung auf dem Pi (kein Flash, Quellen aus dem Repo, `-Wall -Wextra`)**
+
+| Variante | Abbild | Sektor 0 (16 384 B) | text | data | bss | Hauptpfad `main` (Stack) | SHA-256 |
+|---|---|---|---|---|---|---|---|
+| `-Os` | **14 880 B** | passt, frei **1 504 B** | 14 768 | 100 | 1 096 | 124 B | `400e9213…` |
+| `-O2` | **16 972 B** | **passt nicht** (588 B über Sektor 0) | 16 860 | 100 | 1 096 | 108 B | `d61c283e…` |
+
+Ergebnisse, die für beide Varianten gelten:
+- Compile-Warnungen **0**, Compile-Fehler **0**, Linker-Ausgabe **leer**, HAL-Symbole **0**. Vektorkopf SP `0x20020000`, Reset in Thumb-Adresse.
+- Statischer RAM (data + bss) **1 196 B**. Mit 8 KB Stack-Reserve ergibt sich ein Planungswert von ca. 9,2 KB. Das liegt weit unter dem Planungsbudget von 115,2 KB und der 120-KB-Schwelle (ADR-01, Kriterium 2). Die Schwellenwerte gelten für das Gesamtsystem, nicht für dieses Testabbild.
+- Stack-Ketten (`-Os`, Berechnung ohne indirekte Aufrufe): `main` 124 B (über `ssd1306_WriteString` → `WriteChar` → `DrawPixel`), `ssd1306_UpdateScreen` 88 B, `HTS221_Get_Measurement` 112 B, `LSM6DSL_ACC_GYRO_GetRawAccData` 72 B, `lis2mdl_magnetic_raw_get` 20 B. Der Interrupt-Anteil (ca. 104 B) bleibt eine Schätzung, weil dieses Abbild keine Interrupts nutzt.
+
+**D. Was vor einem späteren Test-Flash erforderlich ist**
+
+1. **Ausdrückliche Freigabe für genau dieses Abbild** (`-Os`, SHA-256 `400e9213…`). `-O2` ist für Sektor 0 **nicht** zulässig, weil das Abbild größer als 16 384 B ist (Option A).
+2. **Sektor-0-Prüfung am finalen Abbild** mit `tools/flash.sh` (Größe, SHA-256, Vektorfeld, Backup, ST-LINK-Belegung).
+3. **Rücklesen von Sektor 0 vor dem Flash** (Vergleichswert für den Ausgangszustand) und Restore-Bereitschaft über `tools/restore-backup.sh`, mit eigener Freigabe.
+4. **Eigene Freigabe für das Konsolen-Lesen** über `/dev/ttyACM0`.
+5. **Sichtprüfung des Displays** durch den Nutzer (Lesbarkeit, Zeilenlage).
+6. **Abbruchkriterien:** Setup-Bits ungleich 0; ein Gerät ohne ACK; Rahmenzähler bleibt stehen; UART-Ausgabe bleibt länger als 10 s aus; Anzeige zeigt nur Fehler; Temperatur- oder Feuchtewerte offensichtlich unplausibel. Bei einem Abbruch: Restore mit `tools/restore-backup.sh`, Ausgangszustand prüfen.
+
+Vor der **5-V-Standalone-Demo** braucht es zusätzlich eine eigene Freigabe mit Abbruchkriterium für Stromaufnahme und Erwärmung, einen festgelegten Aufbau und ein Protokoll. Die Demo läuft ohne WLAN, D7 bleibt gesperrt.
+
+**E. Offen aus diesem Schritt**
+
+- Die Größe von `-Os` (14 880 B) ist gegenüber dem Stand 2.13 (`-Os` 4 888 B) um ca. 10 KB gewachsen. Die Ursache ist in 2.19 B aufgeschlüsselt: größtenteils die `printf`-Kette über den HTS221-Assert-Pfad.
+- Der 1 504 B große Rest in Sektor 0 ist knapp. Jede Erweiterung des Testabbilds kann Option A verletzen.
+- Die LIS2MDL-Empfindlichkeit ist durch das Datenblatt belegt (1,5 mG/LSB, ±7 %). Die ±7 % Toleranz ist in der Anzeige nicht berücksichtigt.
+- Die Rahmenzeiten sind nicht gemessen, weil nicht geflasht wurde.
+- Die Anzeige ist nicht geprüft, bis der Test auf dem Board läuft.
+
+**F. Stand des Pi und Schutzregeln**
+
+Scratch-Ordner `~/edgenode-oledsensor/`, das Quellarchiv, das Build-Skript und `stackpath.py` sind entfernt. Der Kandidat `~/edgenode-oled-sensor-candidate/oled-Os.bin` (14 880 B) und `oled-Os.elf` bleiben bewusst liegen. `~/edgenode-whoami-candidate/` ist unverändert. `<dienst-A>.service` (PID <PID-A>) und `<dienst-B>` (PID <PID-B>) laufen unverändert weiter. Kein Flash, kein SWD- oder ST-LINK-Zugriff. Release-Abbild (`736c657a…`) und Restore-Abbild (`495b6cf9…`) unverändert. `LPS22HB`, `NAU88C10` und `STSAFE-A100` unberührt. D7 gesperrt. E-065 bis Projektende zurückgestellt.
+
+### 2.19 Konsequenzen der Messung, Modul-Aufschlüsselung, Flash-Vorbereitung und Abbruchkriterium (Stand 2026-12-15)
+
+Alle Messungen in diesem Abschnitt sind statisch (Build auf dem Pi, Kopien im Scratch-Ordner). **Kein Flash. Kein ST-LINK-Zugriff.** Der Kandidat `~/edgenode-oled-sensor-candidate/oled-Os.bin` (SHA-256 `400e9213…`) wurde nicht verändert. Der Neubau ergab dieselbe SHA-256.
+
+**A. LIS2MDL-Empfindlichkeit: Konsequenzen für Umrechnung und Anzeige**
+
+- Datenblattzeile `So`: −7 %, 1.5, +7 % mGauss/LSB (vom Nutzer aus DS12144 Rev. 6 abgelesen). **[BEWIESEN als Datenblattaussage]**, nicht am Board gemessen.
+- Umrechnung im Testkandidaten: `mG = (raw × 3) / 2`, ganzzahlig, Abrundung zur Null. Der Rundungsfehler beträgt höchstens 0,5 mG.
+- Die ±7 % Toleranz ist die größere Unsicherheit. Bei 500 mG bedeutet sie ±35 mG, bei 50 mG ±3,5 mG. Die Rundung spielt dagegen keine Rolle.
+- **Folgerung:** Die Anzeige bleibt in ganzen mG. Am Code ändert sich nichts, der Kandidat bleibt unverändert.
+- Die Werte sind **Nennwerte**, keine kalibrierten Feldstärken. Für Absolutwerte braucht es eine Kalibrierung am Board. Das ist nicht Teil dieses Schritts. Die Sichtprüfung kann Relativänderungen beurteilen, Absolutwerte nur mit ±7 %.
+- Für die Beschleunigung gilt sinngemäß: 0,061 mg/LSB bei ±2 g (Datenblatt, [BEWIESEN als Datenblattaussage]). Die Rundung `(raw × 61) / 1000` liegt unter 1 mg. Die Toleranz des LSM6DSL ist in diesem Schritt **nicht geprüft**.
+
+**B. Modul-Aufschlüsselung des `-Os`-Kandidaten**
+
+Gemessen aus dem Symbol-Layout des fertigen ELF (`nm -S`), dedupliziert nach Adresse und Größe, weil Aliase (z. B. `_vfprintf_r` und `_vfiprintf_r`) sonst doppelt zählen:
+
+| Gruppe | Flash B | RAM B |
+|---|---|---|
+| Eigene Module (ssd1306, HTS221/LSM6DSL/LIS2MDL-Treiber, i2c1-Port, sensor_port, board, core, main) | 6 533 | 1 032 |
+| printf/stdio/malloc-Kette (newlib-nano) | 5 390 | 0 |
+| Rest (Startup, libc-Rest, libgcc, Vektortabelle) | 2 016 | 159 |
+| Summe der Gruppen | 13 939 | 1 191 |
+
+Die Summe liegt rund 0,8 kB unter dem Textsegment (14 768 B). Der Rest ist nicht zugeordnet und bleibt offen.
+
+**Ursache der printf-Kette:** In `firmware/third_party/st-mems/HTS221_driver.h`, Zeile 49, ist `#define USE_FULL_ASSERT_HTS221` **aktiv**. Damit wird `HTS221_assert_param(…)` in den Treiberfunktionen zu einem Aufruf von `HTS221_assert_failed`. Diese Funktion ruft `printf` auf (`HTS221_driver.c`, Zeile 962) und läuft bei einem Fehler in einer Endlosschleife. Die Kette `printf` → `vfprintf` → `malloc` → stdio kommt dadurch in das Abbild.
+
+**Messung der Variante ohne diesen Assert (nur Scratch-Kopie, Kandidat unberührt):**
+
+| Variante | Abbild | Sektor-0-Rest | printf-Symbole |
+|---|---|---|---|
+| A: aktueller Kandidat | 14 880 B | 1 504 B | vorhanden |
+| B: `USE_FULL_ASSERT_HTS221` auskommentiert (nur Kopie) | **8 440 B** | 7 944 B | **nicht vorhanden** |
+
+Die Differenz beträgt 6 440 B. Die printf-Symbolgruppe zählt 5 390 B. Der Rest von etwa 1 050 B gehört zu weiteren Teilen, die nur durch den Assert-Pfad mitkamen. Das ist **[PLAUSIBEL]**, nicht zerlegt.
+
+**Entscheidung für den Nutzer (nicht umgesetzt):** Variante B ist eine Änderung an Drittanbieter-Code. Dafür braucht es einen Eintrag im `NOTICE.md`, eine neue Hash-Prüfung und einen neuen Kandidaten mit eigener statischer Prüfung und Freigabe. Eine Alternative wäre eine eigene `HTS221_assert_failed` im Port ohne `printf`. Empfehlung: Variante B, weil sie den Abbildumfang halbiert und die Endlosschleife aus dem Pfad nimmt.
+
+**C. Schreibende Sensor-Konfiguration beim Start (einmal vor dem Rahmen, I²C1 100 kHz, PB8/PB9)**
+
+| Sensor (7-Bit-Adresse) | Register (Adresse) | Geschriebene Bits | Zweck |
+|---|---|---|---|
+| HTS221 (`0x5F`) | CTRL_REG1 (`0x20`) | BDU = 1 (Bit 2); ODR = 01 (1 Hz, Bits 0–1); PD = 1 (Bit 7) | Blockaktualisierung, 1 Hz, Einschalten |
+| LSM6DSL (`0x6A`) | CTRL3_C (`0x12`) | BDU = 1 (Bit 6) | Blockaktualisierung |
+| LSM6DSL (`0x6A`) | CTRL1_XL (`0x10`) | FS_XL = 00 (±2 g, Bits 2–3); ODR_XL = 0100 (104 Hz, Bits 4–7) | Messbereich, Datenrate |
+| LIS2MDL (`0x1E`) | CFG_REG_C (`0x62`) | BDU = 1 (Bit 4) | Blockaktualisierung |
+| LIS2MDL (`0x1E`) | CFG_REG_A (`0x60`) | MD = 00 (Dauerbetrieb, Bits 0–1); ODR = 00 (10 Hz, Bits 2–3) | Betriebsmodus, Datenrate |
+
+- Alle Änderungen sind **Lese-Modifizieren-Schreiben**. Die Treiber lesen das Register, setzen nur die genannten Bits und schreiben zurück. Andere Bits behalten ihren Ausgangswert. Das ist für HTS221 (`HTS221_Set_BduMode`, `HTS221_Set_Odr`, `HTS221_Activate`), LSM6DSL (`W_BDU`, `W_FS_XL`, `W_ODR_XL`) und LIS2MDL (`CFG_REG_A`/`CFG_REG_C`-Helfer) im Quelltext belegt.
+- Die Bitpositionen stammen aus Datenblatt und Treiberdefinitionen. Am Board ist kein Bit einzeln geprüft.
+- **Skalierung HTS221:** Temperatur und Feuchte kommen aus `HTS221_Get_Temperature` und `HTS221_Get_Humidity`. Diese Funktionen werten die Kalibrierregister aus. Der Treiberkommentar sagt, dass der Rückgabewert durch 10 zu teilen ist, also in 0,1 °C bzw. 0,1 %RH. **[BEWIESEN als Treiberaussage]**, am Board ungemessen.
+- Ohne diese Schreibzugriffe liefern die Sensoren keine Messwerte. Der WHO_AM_I-Test kam ohne sie aus.
+
+**D. Flash-Vorbereitung (Prüfstand, ohne Flash)**
+
+1. **Kandidat:** `~/edgenode-oled-sensor-candidate/oled-Os.bin`, 14 880 B, SHA-256 `400e9213…`, Vektorkopf SP `0x20020000`, Reset `0x08002945` (Thumb). `-O2` (16 972 B) passt **nicht** in Sektor 0 und ist nicht zulässig.
+2. **Sektor-0-Rücklesen vor dem Flash:** OpenOCD `dump_image` für 16 384 B aus `0x08000000`. Erwarteter Zustand nach dem Restore aus 2.17: SHA-256 der ersten 16 384 B `ec647d4c…`. Weicht der Befund ab, wird nicht geflasht. Der Befund wird dokumentiert.
+3. **Restore-Abbild:** `~/edgenode/backup/flash-0x08000000-1M.bin` (1 048 576 B, SHA-256 `495b6cf9…`). `tools/restore-backup.sh` (Modus `sector0`, 16 384 B) braucht `EDGE_RESTORE_EXECUTE=1` und eine eigene Freigabe.
+4. **Flash-Rahmen:** `tools/flash.sh` zuerst ohne `EDGE_FLASH_EXECUTE` (Prüfung und Befehl), danach mit Freigabe. Die Belegungsprüfung von `ttyACM0` und ST-LINK läuft im Skript.
+5. **Konsolenlesen:** eigene Freigabe. Der Mitschnitt läuft vor dem Reset, 60 s.
+6. **Sichtprüfung des Displays** durch den Nutzer.
+7. **Rahmenzeiten:** 3 000 ms, Slots 0 / 250 / 500 / 750 / 1 000 ms wie in 2.18. Die Renderzeit ist eine Abschätzung: 1 024 Datenbytes bei 100 kHz ≈ 0,1 s **[PLAUSIBEL]**, ungemessen.
+
+**E. Abbruchkriterium für den 3-s-Testlauf (Sensoren, OLED, UART)**
+
+Der Lauf wird abgebrochen, sobald eines der folgenden Kriterien zutrifft. Danach wird das Board nicht weiter betrieben. Der Restore braucht eine eigene Freigabe.
+
+1. In der Startzeile steht `SETUP bits` ungleich 0 (eine Konfigurationsschreibung ist fehlgeschlagen).
+2. In den Rahmenzeilen steht `HTS rc=1`, `LSM rc=1` oder `LIS rc=1` in drei aufeinanderfolgenden Rahmen (9 s).
+3. Es kommt länger als 4 s keine neue `F`-Zeile (Rahmen ist 3 s lang, also Stillstand).
+4. Nach dem Reset kommt länger als 10 s keine UART-Ausgabe, oder die Startzeile wiederholt sich (Neustartschleife).
+5. Das Display zeigt nach 2 Rahmen (6 s) nicht die 4 Zeilen, oder die Anzeige ist leer oder fehlerhaft. **Hinweis:** Schreibfehler des OLED meldet der Kandidat nicht über die UART-Zeile, nur der interne Rückgabewert wird gespeichert. Deshalb ist die Sichtprüfung Pflicht.
+6. HTS221-Temperatur außerhalb 0,0 bis 50,0 °C oder Feuchte außerhalb 5 bis 95 %RH über drei Rahmen. Das Plausibilitätsband ist ein **Vorschlag**, nicht belegt.
+7. Alle drei Achsen von LSM6DSL **und** LIS2MDL zeigen über 10 Rahmen (30 s) denselben Wert. Das ist ein Hinweis auf einen festgefahrenen Datenkanal, weil dann keine Aktualisierung stattfindet.
+8. Nur für die 5-V-Demo: eigene Grenzen für Stromaufnahme und Erwärmung, festzulegen vor der Demo.
+
+Der Testlauf hat **keinen Watchdog**. Ein Hänger wird nicht automatisch zurückgesetzt. Das Abbruchkriterium Nr. 4 greift deshalb auch bei Stillstand.
+
+**F. Offene Punkte und Stand**
+
+- Entscheidung über die HTS221-Assert-Variante (B oder eigene `assert_failed`), siehe B. Ohne diese Entscheidung bleibt das Abbild bei 14 880 B.
+- Restrest in Sektor 0 bei Variante A: 1 504 B. Jede Erweiterung kann die Option A verletzen.
+- Nicht zugeordnete ca. 0,8 kB im Textsegment.
+- LSM6DSL-Toleranz nicht geprüft.
+- Die Bitpositionen der Konfiguration sind nicht einzeln am Board geprüft.
+- Rahmen- und Renderzeiten sind ungemessen.
+
+**G. Pi-Stand und Schutzregeln**
+
+Alle Scratch-Ordner auf dem Pi (`~/edgenode-oledbreak`, `~/edgenode-oledmap`, `~/edgenode-varA`, `~/edgenode-varB`, `~/edgenode-dd`), die Quellarchive und die Hilfsskripte sind entfernt. Der Kandidat `~/edgenode-oled-sensor-candidate/` (`oled-Os.bin`, `oled-Os.elf`) ist unverändert. `~/edgenode-whoami-candidate/` ist unverändert. `<dienst-A>.service` (PID <PID-A>) und `<dienst-B>` (PID <PID-B>) laufen unverändert. Release-Abbild (`736c657a…`) und Restore-Abbild (`495b6cf9…`) sind unverändert. `LPS22HB`, `NAU88C10` und `STSAFE-A100` sind unberührt. D7 bleibt gesperrt. E-065 bleibt bis Projektende zurückgestellt.
+
+### 2.20 Variante B des OLED-Sensor-Kandidaten (Assert aus, statisch geprüft, Stand 2026-12-15)
+
+Variante B ist die Variante aus 2.19 B mit deaktiviertem HTS221-Assert. Sie wurde in einer **Scratch-Kopie** gebaut. Der Repo-Pfad ist unverändert. **Kein Flash. Kein ST-LINK- oder SWD-Zugriff.**
+
+**A. Änderung**
+
+- Nur in der Scratch-Kopie: `firmware/third_party/st-mems/HTS221_driver.h`, Zeile 49. `#define USE_FULL_ASSERT_HTS221` ist auskommentiert.
+- Der Repo-Pfad hat den aktiven Schalter weiterhin. Das ist beabsichtigt, weil die Übernahme eine eigene Freigabe braucht.
+- Hashes: Original `dbf08e37…`, Scratch-Kopie `ec5cee97…`. `HTS221_driver.c` (`bfacef80…`) ist unverändert.
+- Der Hinweis steht im `firmware/third_party/st-mems/NOTICE.md`, Abschnitt „Anpassung Variante B“.
+
+**B. Ergebnisse der statischen Prüfung (Pi, `-Wall -Wextra`)**
+
+| Prüfpunkt | `-Os` | `-O2` |
+|---|---|---|
+| Compile-Warnungen | 0 | 0 |
+| Compile-Fehler | 0 | 0 |
+| Linker-Ausgabe | leer | leer |
+| HAL-Symbole | 0 | 0 |
+| `printf`/`malloc`/Assert-Symbole | 0 | 0 |
+| Binärgröße (`.bin`) | **8 440 B** | 10 524 B |
+| Sektor 0 (16 384 B), frei | **7 944 B** | 5 860 B |
+| Passt in Sektor 0 (Option A) | ja | ja |
+| SHA-256 | `1092494d…` | `992ca9b1…` |
+| `text` / `data` / `bss` | 8 440 / 0 / 1 080 | 10 524 / 0 / 1 080 |
+| Vektorkopf | SP `0x20020000`, Reset `0x08001179` | SP `0x20020000`, Reset `0x080014A5` |
+
+**Entscheidung für den Kandidaten:** `-Os`. Die Größe ist kleiner und die Sektor-0-Reserve größer. `-O2` passt ebenfalls in Sektor 0, bleibt aber die zweite Option.
+
+**C. Stack und RAM**
+
+- Tiefster Stack-Pfad (`-Os`): `main` 124 B über `ssd1306_WriteString` → `ssd1306_WriteChar` → `ssd1306_DrawPixel`. Die größte Treiberkette ist `HTS221_Get_Measurement` mit 112 B. Der Interrupt-Anteil bleibt Schätzung (ca. 104 B), weil keine Interrupts genutzt werden.
+- Statisches RAM: `data` 0 B + `bss` 1 080 B = **1 080 B**.
+- Mit 8 KB Stack-Reserve ergibt sich **9 272 B**. Das entspricht ca. **7,9 %** des Planungsbudgets 115,2 KB (1024-Basis: 117 965 B) und ca. **7,5 %** der 120-KB-Schwelle (ADR-01, Kriterium 2; 122 880 B). Beide Werte werden getrennt geführt, wie in 2.2 vereinbart.
+
+**D. Modul-Aufteilung (Symbolsumme, dedupliziert, nur `-Os`, Vergleich zu 2.19 B)**
+
+| Gruppe | Variante A (2.19 B) | Variante B |
+|---|---|---|
+| Eigene Module (ssd1306, Sensor-Treiber, Ports, main) | 6 533 B | ca. 6 500 B (Symbolsumme, nicht erneut dedupliziert) |
+| printf/stdio/malloc-Kette | 5 390 B | **0 B** |
+| Rest (Startup, libc-Rest, libgcc) | 2 016 B | ca. 3 190 B (gemessen als Gesamtdifferenz, nicht erneut aufgeschlüsselt) |
+
+Die Einsparung von 6 440 B (14 880 → 8 440) entspricht der printf-Gruppe plus dem Assert-Pfad. Die Feinaufteilung der Restgruppe ist nicht erneut gemessen.
+
+**E. Scratch-Kopie und Kandidat**
+
+- Kandidat: `~/edgenode-oled-b-candidate/oled-B-Os.bin` (8 440 B, SHA-256 `1092494d…`) und `oled-B-Os.elf`.
+- Die früheren Kandidaten bleiben unverändert: `~/edgenode-oled-sensor-candidate/` (`400e9213…`, Variante A) und `~/edgenode-whoami-candidate/` (`6d769c27…`).
+- Der Pi enthält keine temporären Scratch-Ordner, Archive oder Skripte mehr.
+
+**F. Voraussetzungen für einen späteren Flash (noch nicht freigegeben)**
+
+1. **Eigene Freigabe für Variante B.** Sie gilt für genau das Abbild `1092494d…`, nicht für die Variante A.
+2. **Sektor-0-Rücklesen vor dem Flash** per OpenOCD `dump_image`. Erwarteter Zustand: SHA-256 der ersten 16 384 B `ec647d4c…` (Restore-Stand aus 2.17). Weicht der Befund ab, wird nicht geflasht.
+3. **Prüfung der acht Abbruchkriterien aus 2.19 E** vor dem Lauf festlegen und dokumentieren: Setup-Bits, Sensor-rc in drei Rahmen, Stillstand über 4 s, UART-Ausgabe über 10 s, Sichtprüfung des OLED, Plausibilität HTS221, festgefahrene Datenkanäle, Stromaufnahme nur für die 5-V-Demo.
+4. **Restore-Bereitschaft** über `tools/restore-backup.sh` (Modus `sector0`, `EDGE_RESTORE_EXECUTE=1`), eigene Freigabe.
+5. **Konsolenlesen** über `/dev/ttyACM0` (115 200 Bd) mit eigener Freigabe, Mitschnitt vor dem Reset.
+6. **Sichtprüfung** des Displays durch den Nutzer.
+7. **Übernahme der Anpassung in den Repo-Pfad** nur mit eigener Freigabe, mit neuer Hash-Tabelle und neuer statischer Prüfung.
+
+**G. Schutzregeln**
+
+Kein Flash. Kein ST-LINK- oder SWD-Zugriff. Release-Abbild (`736c657a…`) und Restore-Abbild (`495b6cf9…`) unverändert. `<dienst-A>.service` (PID <PID-A>) und `<dienst-B>` (PID <PID-B>) nicht angefasst. `LPS22HB`, `NAU88C10` und `STSAFE-A100` unberührt. D7 gesperrt. E-065 bis Projektende zurückgestellt.
+
+### 2.21 Hardware-Test Variante B: Rücklese, Flash, Mitschnitt (Zwischenstand, Stand 2026-12-15)
+
+Der Lauf ist abgeschlossen: Rücklese, Flash, Mitschnitt, Sichtprüfung durch den Nutzer und Restore auf den Ausgangszustand. Das Ergebnis steht in G.
+
+**A. Sektor-0-Rücklese vor dem Flash**
+
+- OpenOCD `dump_image`, 16 384 B aus `0x08000000`. Vorab: keine Belegung von `ttyACM0` oder des ST-LINK.
+- SHA-256 der 16 384 B: **`ec647d4c…`**, identisch mit dem Erwartungswert (Restore-Stand aus 2.17). Freigabe zum Flash erteilt.
+
+**B. Flash über `tools/flash.sh`**
+
+- Abbild `~/edgenode-oled-b-candidate/oled-B-Os.bin`, 8 440 B, SHA-256 `1092494d…`, SP `0x20020000`, Reset `0x08001179`.
+- Probelauf ohne Schreibfreigabe: Prüfungen OK, Backup-Prüfsumme `495b6cf9…` OK, kein Prozess hält `ttyACM0` oder den ST-LINK.
+- Schreibvorgang mit `EDGE_FLASH_EXECUTE=1`: `Programming Finished`, **`Verified OK`**, Reset.
+- Gerät `0x30006441`, Flash 1 024 kB.
+
+**C. Mitschnitt und Reset (115 200 Bd, 8N1, 1 177 B in 75 s, Aufnahme vor dem Reset gestartet)**
+
+Die Ausgabe enthält zuerst Pufferreste vor dem Start: einen Vendor-Banner (`MXChip - Microsoft IoT Developer Kit`) und ein Bruchstück einer Zeile. Der Lauf von Variante B beginnt danach mit:
+
+```
+OLEDSENSOR-TEST start (lokal, I2C1 100 kHz, PB8/PB9, 3-s-Rahmen)
+INIT bus rc=0
+SETUP bits=0x00000000
+F 1 HTS rc=0 LSM rc=0 LIS rc=0
+F 2 … F 24 jeweils HTS rc=0 LSM rc=0 LIS rc=0
+```
+
+- 24 Rahmen in Folge, Zählerwerte lückenlos 1 bis 24 in rund 75 s. Das passt zum 3-s-Rahmen.
+- Keine Fehlerzeile, keine Neustartschleife, keine Ausgabeunterbrechung im Mitschnitt.
+
+**D. Bewertung der acht Abbruchkriterien aus 2.19 E**
+
+| Nr. | Kriterium | Befund | Bewertung |
+|---|---|---|---|
+| 1 | `SETUP bits` ungleich 0 | `0x00000000` | nicht ausgelöst |
+| 2 | `rc=1` bei HTS, LSM oder LIS in drei Rahmen in Folge | keine Fehlerzeile in 24 Rahmen | nicht ausgelöst |
+| 3 | Keine neue `F`-Zeile über 4 s | Zähler lückenlos, rund 3 s je Rahmen | nicht ausgelöst **[PLAUSIBEL]**, Zeitstempel fehlen im Protokoll |
+| 4 | Keine UART-Ausgabe über 10 s oder Neustartschleife | eine Startzeile, durchgehende Ausgabe | nicht ausgelöst |
+| 5 | Display zeigt nicht die 4 Zeilen | **nicht geprüft** | **offen, Sichtprüfung durch den Nutzer** |
+| 6 | HTS-Temperatur oder -Feuchte unplausibel | **nicht prüfbar**: Messwerte stehen nicht im UART-Protokoll | **offen, nur über das Display** |
+| 7 | Alle Achsen von LSM6DSL und LIS2MDL 10 Rahmen lang gleich | **nicht prüfbar** aus dem UART-Protokoll | **offen, nur über das Display** |
+| 8 | Stromaufnahme und Erwärmung (nur 5-V-Demo) | nicht Teil dieses Laufs | nicht zutreffend |
+
+**Lücke:** Der Kandidat gibt pro Rahmen nur die Rückgabecodes aus, keine Messwerte. Die Kriterien 6 und 7 können deshalb nur über das Display bewertet werden. Für künftige Kandidaten sollte die UART-Zeile die Messwerte enthalten. Das ändert aber das Abbild und braucht eine neue Freigabe.
+
+**E. Offene Punkte vor dem Restore**
+
+1. **Sichtprüfung des Displays** durch den Nutzer: vier Zeilen (`Font_6x8`), Temperatur und Feuchte, Beschleunigung, Magnetfeld, Statuszeile mit Rahmenzähler. Die Anzeige ist nicht lesbar oder fehlt, dann ist Kriterium 5 ausgelöst.
+2. **Restore** auf den Ausgangszustand über `tools/restore-backup.sh` (`EDGE_RESTORE_EXECUTE=1`, Quelle `495b6cf9…`). Er ist im Auftrag vorgesehen und wird nach der Sichtprüfung ausgeführt. Das Board läuft bis dahin mit Variante B weiter.
+3. **Aufräumen** der Mitschnitte auf dem Pi erst nach dem Restore.
+
+**F. Schutzregeln (bisher eingehalten)**
+
+`<dienst-A>.service` (PID <PID-A>) und `<dienst-B>` (PID <PID-B>) nicht angefasst. Release-Abbild (`736c657a…`) und Restore-Abbild (`495b6cf9…`) unverändert. `LPS22HB`, `NAU88C10` und `STSAFE-A100` unberührt. D7 gesperrt. E-065 bis Projektende zurückgestellt.
+
+**G. Abschluss (Stand 2026-12-15)**
+
+- **Sichtprüfung (Nutzer):** Das Display zeigt Temperatur und Luftfeuchtigkeit. Beim Anheben des Boards ändern sich die Werte. Damit sind Kriterium 5 (Anzeige) bestanden und der Verdacht auf festgefahrene Beschleunigungs- und Magnetdaten (Kriterium 7) entkräftet. **[BEWIESEN als Nutzerbeobachtung]**. Die ACC-Werte (Beschleunigung, mg) hat der Nutzer ebenfalls am Display gesehen. Konkrete Zahlen sind nicht protokolliert. Die Temperatur- und Feuchtewerte hat der Nutzer aus dem Gedächtnis angegeben: rund 22 °C und rund 41,7 %RH. **[Nutzerangabe aus dem Gedächtnis, nicht protokolliert]**. Beide Werte liegen im Plausibilitätsband von Kriterium 6 (0,0 bis 50,0 °C, 5 bis 95 %RH). Kriterium 6 gilt damit als erfüllt, allerdings nur nach dieser Angabe.
+- **Restore:** `tools/restore-backup.sh`, Modus `sector0`, 16 384 B aus `495b6cf9…`, `verified 16384 bytes`, `reset run`.
+- **Kontrolle nach dem Restore:** Rücklese von Sektor 0 per OpenOCD, SHA-256 `ec647d4c…`, identisch mit dem Ausgangswert.
+- **Pi:** Der Scratch-Ordner `~/edgenode-readback/` (Rücklesedatei, Mitschnitt `boot.raw`, Skripte, Logs) ist entfernt. Keine temporären Archive oder Skripte liegen mehr im Home-Verzeichnis. Die Kandidaten `~/edgenode-oled-b-candidate/` (`1092494d…`), `~/edgenode-oled-sensor-candidate/` (`400e9213…`) und `~/edgenode-whoami-candidate/` (`6d769c27…`) sind unverändert.
+- **Offen für künftige Läufe:** Die UART-Zeile enthält keine Messwerte. Für eine numerische Plausibilitätsprüfung (Kriterium 6) müsste der Kandidat die Werte ausgeben. Das wäre ein neues Abbild mit eigener Freigabe.
+- **Schutzregeln:** `<dienst-A>.service` (PID <PID-A>) und `<dienst-B>` (PID <PID-B>) laufen unverändert. Release-Abbild (`736c657a…`) und Restore-Abbild (`495b6cf9…`) unverändert. `LPS22HB`, `NAU88C10` und `STSAFE-A100` unberührt. D7 gesperrt. E-065 bis Projektende zurückgestellt.
+
+### 2.22 Schritt 1: Lokale 5-V-OLED-Demo (Arbeitsgrundlage, Stand 2026-12-15)
+
+Diese Beschreibung ist eine Arbeitsgrundlage. Sie ist **nicht freigegeben**. Eine Demo braucht eine eigene Freigabe mit Abbruchkriterien (Abschnitt E). Es wird nichts geflasht und nicht gemessen.
+
+**A. Ausgangsbasis (verifiziert)**
+
+- Abbild: Variante B, `~/edgenode-oled-b-candidate/oled-B-Os.bin`, 8 440 B, `-Os`, SHA-256 `1092494d…`.
+- Auf dem Board geflasht, verifiziert und nach dem Test per Restore auf `ec647d4c…` zurückgesetzt (Abschnitt 2.21). Das Board läuft also aktuell mit dem Ausgangszustand, nicht mit Variante B.
+- Bus: I²C1, 100 kHz, PB8 (SCL) und PB9 (SDA). Geräte: SSD1306 `0x3C`, HTS221 `0x5F`, LSM6DSL `0x6A`, LIS2MDL `0x1E`.
+- Anzeige: 4 Zeilen `Font_6x8` bei y = 0, 16, 32, 48.
+
+**B. Ablauf im 3-s-Rahmen**
+
+| Zeit | Aktion | Buszugriff |
+|---|---|---|
+| 0 ms | HTS221 lesen (Temperatur, Feuchte) | ja |
+| 250 ms | LSM6DSL lesen (Beschleunigung) | ja |
+| 500 ms | LIS2MDL lesen (Magnetfeld) | ja |
+| 750 ms | freier LPS22HB-Slot | **nein** |
+| 1 000 ms | OLED zeichnen, UART-Zeile | ja (nur Schreiben) |
+| bis 3 000 ms | Leerlauf | nein |
+
+- Beim Start einmalig: Konfiguration der drei Sensoren (siehe 2.19 C). Dabei werden Bits in CTRL-Registern gesetzt, andere Bits bleiben erhalten.
+- **Belegt:** Temperatur und Luftfeuchtigkeit ändern sich sichtbar. Beim Anheben des Boards ändern sich auch die Beschleunigungswerte. Das hat der Nutzer am Display beobachtet. Konkrete Zahlen liegen nicht vor.
+- Der Nutzer hat rund 22 °C und 41,7 %RH aus dem Gedächtnis angegeben. Das ist **keine protokollierte Messung**.
+
+**C. Pflicht zur Sichtprüfung**
+
+- Der Kandidat meldet OLED-Schreibfehler nicht. Die UART-Zeile zeigt nur den Rahmenzähler und die Rückgabecodes der Sensoren.
+- Deshalb gilt: Ohne Sichtprüfung des Displays ist kein Demo-Lauf bewertet. Die Sichtprüfung deckt die Kriterien 5 bis 7 aus 2.19 E ab.
+
+**D. Numerische Ausgabe: eigene Freigabe nötig**
+
+- Der aktuelle Kandidat gibt keine Messwerte über die UART aus. Sie stehen nur am Display.
+- Eine Ausgabe der Messwerte im UART-Mitschnitt ist eine Änderung am Abbild. Sie braucht ein neues Abbild mit eigener statischer Prüfung, Hash, Freigabe und Flash.
+
+**E. Randbedingungen für die 5-V-Demo**
+
+- Versorgung: 5 V, ohne WLAN, ohne Cloud, rein lokal.
+- Vor dem Start festzulegen und freizugeben: Stromaufnahme-Grenze, Temperatur-Grenze des Boards, Laufzeit, Aufbau und Protokoll.
+- Abbruchkriterien aus 2.19 E gelten. Zusätzlich für die Demo: Stromaufnahme oder Erwärmung über der freigegebenen Grenze stoppt den Lauf.
+- Vor jedem Flash braucht es die Sektor-0-Rücklese gegen `ec647d4c…`, die Restore-Bereitschaft und die Konsolenfreigabe (siehe 2.20 F).
+
+**F. Einschränkungen von Variante B**
+
+- Messwerte sind **Nennwerte**. Der LIS2MDL hat eine Empfindlichkeit von 1,5 mG/LSB mit ±7 % Toleranz (2.19 A). Bei 500 mG bedeutet das ±35 mG.
+- Die Temperatur- und Feuchtewerte sind kalibriert im Treiber, aber am Board nicht numerisch geprüft.
+- Die Beschleunigung ist für Lagekontrolle geeignet, nicht für Schwingungsmessung (Abtastung alle 3 s, ±2 g).
+
+**G. Offene Punkte für Schritt 1**
+
+- Freigabe des Demo-Aufbaus (Ort, Versorgung, Dauer).
+- Festlegung der Stromaufnahme- und Temperaturgrenzen.
+- Entscheidung, ob numerische Werte ausgegeben werden sollen (neues Abbild).
+
+### 2.23 Schritt 2: Einordnung der reinen C-Bausteine für Phase 2 (Arbeitsgrundlage, Stand 2026-12-15)
+
+**A. Bausteine und Status**
+
+| Baustein | Ort im Repo | Status |
+|---|---|---|
+| `i2c1_poll` (Polling, Registerebene) | `firmware/platform/stm32f412rg/` | nicht im CMake, nicht im Release-Pfad |
+| `ssd1306_port_i2c1` (Port des SSD1306 über I²C1) | `firmware/platform/stm32f412rg/` | nicht im CMake, nicht im Release-Pfad |
+| `sensor_port_i2c1` (Port für HTS221, LSM6DSL, LIS2MDL) | `firmware/platform/stm32f412rg/` | nicht im CMake, nicht im Release-Pfad |
+| `ssd1306` (Treiber, `Font_6x8`) | `firmware/third_party/ssd1306/` | nicht im CMake; Konfiguration nur `Font_6x8` |
+| HTS221, LSM6DSL, LIS2MDL (ST-Treiber) | `firmware/third_party/st-mems/` | nicht im CMake |
+| `oled_sensor` Variante B (Testabbild) | `tests/oled_sensor/` | Testcode, nicht im Release-Pfad |
+
+- Der Release-Pfad (`firmware/CMakeLists.txt`, `firmware/app/main.cpp`) ist unverändert. Das Release-Abbild `736c657a…` ist unberührt.
+- Der Testcode ist **kein** Phase-2-Anwendungscode. Er enthält nur den Zeitplan und die Anzeige für den Test. Die Phase-2-Logik (Zustandsmaschine, Auswertung, Datenweitergabe) fehlt noch.
+
+**B. Speicher- und Budgetrechnung (Variante B, `-Os`)**
+
+- Abbild: 8 440 B in Sektor 0 (16 384 B), 7 944 B frei.
+- Statisches RAM: `data` 0 B + `bss` 1 080 B = **1 080 B**.
+- Stack-Reserve: 8 192 B. Summe: **9 272 B**.
+- Planungsbudget 115,2 KB (1024-Basis: 117 965 B): **rund 7,9 %** belegt.
+- 120-KB-Schwelle (ADR-01 Kriterium 2, 122 880 B): **rund 7,5 %**. Die beiden Grenzen werden getrennt geführt (siehe 2.2).
+- Die 12,8 KB SRAM-Reserve sind im Planungsbudget schon enthalten. Der Testcode belegt davon nur einen kleinen Teil.
+
+**C. Offene Feinaufteilung der Variante B**
+
+- Die Zuordnung der Restgruppe (Startup, libc-Rest, libgcc) ist für Variante B **nicht dedupliziert** nachgemessen. Gemessen ist nur die Gesamtdifferenz zu Variante A (6 440 B).
+- Die Gruppe „Eigene Module“ ist für Variante B als Symbolsumme von etwa 6 500 B bekannt, nicht dedupliziert.
+- Diese Feinaufteilung ist **offen**. Sie beeinflusst die Speichersumme nicht, weil die RAM-Zahl aus dem Linker-Ergebnis stammt. Sie ist nur für die Flash-Aufteilung relevant.
+
+**D. Einordnung für Phase 2**
+
+- Die Bausteine sind Vorstufen. Eine Übernahme in den Phase-2-Pfad braucht: Einbindung in CMake (eigener Schritt), Anpassung der Startlogik, Ablöse des Testcodes durch Anwendungscode.
+- Die Anpassung in `HTS221_driver.h` (Assert aus, Variante B) ist nur im Kandidaten vorhanden. Die Übernahme in den Repo-Pfad braucht eine **eigene Freigabe**, neue Hash-Tabelle und neue statische Prüfung (siehe `firmware/third_party/st-mems/NOTICE.md`).
+- Die Ausgabe numerischer Messwerte, eine Zustandsmaschine und eine Datenweitergabe sind eigene Schritte mit eigenen Freigaben.
+
+**E. Netz, WLAN und Phasengrenzen**
+
+- **MQTT über das Netz** bleibt auf spätere Schritte verschoben. Eine Netzanbindung über MQTT ist in dieser Phase nicht enthalten. Nach früherer Festlegung kommt Mosquitto frühestens in Phase 4.
+- **WLAN (`D7`)** bleibt gesperrt. Die Herstellerfirmware zeigt einen WLAN-Verbindungsaufbau, aber das gehört nicht zum lokalen Pfad.
+- Die lokale Phase-2-Firmware kommt ohne Netz aus.
+
+**F. Schutzregeln für diesen Schritt**
+
+- Kein Flash, kein ST-LINK- oder SWD-Zugriff. Keine Änderung an CMake oder am Release-Pfad.
+- Release-Abbild (`736c657a…`) und Restore-Abbild (`495b6cf9…`, 1 048 576 B) unverändert.
+- `<dienst-A>.service` (PID <PID-A>) und `<dienst-B>` (PID <PID-B>) nicht angefasst.
+- `LPS22HB`, `NAU88C10` und `STSAFE-A100` unberührt. `D7` gesperrt. `E-065` bis Projektende zurückgestellt.
+
+### 2.24 5-V-OLED-Demo-Lauf Variante B (Stand 2026-12-15, abgeschlossen mit Einschränkung)
+
+Der Testlauf ist abgeschlossen. Die Sichtprüfung ist bestanden. **Nicht erfüllt:** der 5-V-Standalone-Aufbau mit Strom- und Temperaturgrenzen. Der Lauf fand am USB-Aufbau des Pi statt.
+
+**A. Sektor-0-Rücklese vor dem Flash**
+
+- OpenOCD `dump_image`, 16 384 B, SHA-256 `ec647d4c…`. Identisch mit dem Erwartungswert. Weitergemacht.
+
+**B. Flash über `tools/flash.sh`**
+
+- Abbild `~/edgenode-oled-b-candidate/oled-B-Os.bin`, 8 440 B, SHA-256 `1092494d…`, SP `0x20020000`, Reset `0x08001179`.
+- Probelauf: alle Prüfungen OK, kein Prozess hält `ttyACM0` oder den ST-LINK.
+- Schreiben mit `EDGE_FLASH_EXECUTE=1`: `Verified OK`, Reset.
+
+**C. Mitschnitt nach dem Reset (115 200 Bd, 8N1, 60 s)**
+
+- Startzeile `OLEDSENSOR-TEST start`, `INIT bus rc=0`, `SETUP bits=0x00000000`.
+- Frames 1 bis 24 in Folge, jeweils `HTS rc=0 LSM rc=0 LIS rc=0`. Keine Neustartschleife.
+- Die Zeilen davor sind Reste des vorherigen Laufs (Zähler 31 bis 35), die noch im USB-Puffer standen.
+
+**D. Abbruchkriterien aus 2.19 E (Stand)**
+
+| Nr. | Kriterium | Befund |
+|---|---|---|
+| 1 | Setup-Bits ungleich 0 | nicht ausgelöst (`0x00000000`) |
+| 2 | `rc=1` in drei Rahmen | nicht ausgelöst |
+| 3 | Stillstand über 4 s | nicht ausgelöst, Zähler lückenlos **[PLAUSIBEL]** |
+| 4 | UART-Ausgabe über 10 s, Neustartschleife | nicht ausgelöst |
+| 5 | Display zeigt nicht die 4 Zeilen | **nicht ausgelöst**: Nutzer bestätigt die Anzeige |
+| 6 | Temperatur oder Feuchte unplausibel | **nicht ausgelöst** nach Nutzerangabe (22 °C, 41,7 %RH aus dem Gedächtnis). Numerisch nicht protokolliert |
+| 7 | Achsen gleich über 10 Rahmen | **nicht ausgelöst**: Beschleunigung und Magnetfeld ändern sich am Display, Nutzer bestätigt |
+| 8 | Strom oder Erwärmung über Grenze | **nicht bewertbar**: keine Grenzen festgelegt, keine Messung |
+
+**E. Demo-Randbedingungen (Stand, nicht abgeschlossen)**
+
+- Die Versorgung ist **nicht** als 5-V-Standalone-Aufbau dokumentiert. Das Board hängt am ST-LINK-/USB-Anschluss des Pi. Ein Standalone-Aufbau mit 5 V ist damit noch nicht belegt.
+- Stromaufnahme und Temperatur wurden nicht gemessen. Grenzwerte sind nicht freigegeben.
+- Ohne Freigabe von Aufbau, Strom- und Temperaturgrenzen ist die Demo **nicht bewertbar**.
+- Ohne Sichtprüfung ist Kriterium 5 nicht erfüllt, und die Kriterien 6 und 7 bleiben offen.
+
+**F. Ergebnis und Restore**
+
+- **Sichtprüfung (Nutzer):** Temperatur, Luftfeuchtigkeit, Beschleunigung und Magnetfeld sind auf dem Display ablesbar. Die Anzeige funktioniert im Testlauf.
+- **Restore:** `tools/restore-backup.sh`, Modus `sector0`, 16 384 B aus `495b6cf9…`, `verified 16384 bytes`, `reset run`.
+- **Kontrolle:** Rücklese von Sektor 0 nach dem Restore, SHA-256 `ec647d4c…`, identisch mit dem Ausgangswert.
+- **Pi:** `~/edgenode-readback/` (Rücklesedatei, Mitschnitte, Skripte, Logs) entfernt. Die Kandidaten `1092494d…`, `400e9213…` und `6d769c27…` sind unverändert.
+
+**G. Offen für eine echte 5-V-Demo**
+
+1. Standalone-Aufbau beschreiben (Versorgung ohne USB des Pi, Dauer, Ort).
+2. Grenzen für Stromaufnahme und Temperatur des Boards festlegen und freigeben.
+3. Erst danach kann Kriterium 8 bewertet werden. Der Lauf in 2.24 zählt nur als USB-Testlauf.
+
+**H. Schutzregeln (eingehalten)**
+
+`<dienst-A>.service` (PID <PID-A>) und `<dienst-B>` (PID <PID-B>) nicht angefasst. Release-Abbild (`736c657a…`) und Restore-Abbild (`495b6cf9…`) unverändert. `LPS22HB`, `NAU88C10` und `STSAFE-A100` unberührt. `D7` gesperrt. `E-065` bis Projektende zurückgestellt.
+
+### 2.25 5-V-Standalone-Aufbau und Grenzen für Abbruchkriterium 8 (Spezifikation, Stand 2026-12-15)
+
+**Status: vorbereitete Spezifikation, nicht freigegeben, nicht geflasht.** Der Aufbau und die Grenzen gelten erst nach einer eigenen Freigabe. Einige Werte sind Vorgaben des Nutzers und **nicht gemessen**. Das ist unten gekennzeichnet.
+
+**A. Versorgung**
+
+- **Quelle:** geregelte 5-V-DC-Quelle, Spannungsfenster **4,75 bis 5,25 V**, Nennwert **5,0 V DC**. Vorgabe des Nutzers.
+- **Weg:** vollständig ohne USB-Verbindung zum Pi. Der Pi, der ST-LINK und das USB-Kabel sind beim Standalone-Lauf getrennt.
+- **Eingang belegt (Schaltplan Blatt 1, Details in 2.26):** Der einzige 5-V-Netzeingang auf Blatt 1 ist die Netzklemme **VBUS** der USB-Buchse. Eine eigene 5-V-Klemme ist dort nicht zu finden. Die Einspeisung darf keine Rückspeisung in den USB-Anschluss zum Pi erzeugen (siehe 2.26 A).
+- **Netz:** rein lokal. Kein WLAN (`D7` gesperrt), keine Cloud, kein Netzanschluss des Boards.
+- **Abbild:** Variante B, `~/edgenode-oled-b-candidate/oled-B-Os.bin`, 8 440 B, `-Os`, SHA-256 `1092494d…`. Der Ablauf ist der in 2.22 beschriebene 3-s-Rahmen mit freiem LPS22HB-Slot bei 750 ms ohne Buszugriff, Anzeige bei 1 000 ms, 4 Zeilen `Font_6x8` auf `SSD1306` `0x3C`.
+
+**B. Ort und Mechanik**
+
+- Trockene, gut belüftete, nicht leitende Arbeitsfläche. Keine Kontaktflächen aus Metall unter dem Board.
+- Abstand zu starken magnetischen Störquellen, Spulen, Motoren und Netzteilen mit Trafo. Ziel: Die Magnetwerte bleiben innerhalb des Nennwert-Rahmens (1,5 mG/LSB, ±7 %) nachvollziehbar.
+- Das Board liegt flach und ruhig. Für die Beschleunigungswerte ist keine Bewegung vorgesehen, außer der Sichtprüfung beim Anheben.
+
+**C. Dauer und Überwachung**
+
+- Zeitfenster **5 bis 15 Minuten** pro Durchlauf. Kürzer wäre bei einem Abbruch besser.
+- **Durchgängige Sichtprüfung** des 3-s-Rahmens, weil OLED-Schreibfehler nicht gemeldet werden. Die Anzeige muss in jedem Rahmen 4 Zeilen zeigen.
+- Kontrolliertes Abschalten am Ende: Versorgung aus, dann Notiz im Protokoll.
+
+**D. Grenzen für Abbruchkriterium 8 (Vorgabe des Nutzers, nicht gemessen)**
+
+| Größe | Grenze | Abbruchbedingung |
+|---|---|---|
+| Versorgungsstrom | **I_max = 500 mA** bei 5,0 V DC | Überschreiten des Stromlimits |
+| Spannung | 4,75 bis 5,25 V | Spannungseinbruch aus dem Fenster |
+| Stromverlauf | — | sprunghafter Stromanstieg, Display-Flackern |
+| Temperatur | **T_max = 50 °C** an MCU, Spannungsregler und OLED-Modul (Raumtemperatur) | Überschreiten von 50 °C, spürbare Überhitzung |
+| Sinnesprüfung | — | Geruch, Rauch, Verfärbung |
+
+- **Nicht gemessen:** Die Stromaufnahme des Boards mit OLED und drei Sensoren ist im Repo nicht belegt. Die 500-mA-Grenze ist eine Vorgabe. Ob sie den Normalbetrieb zulässt, muss im Lauf an einem Strommessgerät geprüft werden.
+- **Messung:** Ein Strommessgerät in der Versorgungsleitung und ein Temperaturfühler oder Infrarotthermometer an MCU, Regler und OLED sind nötig. Beides ist bisher nicht festgelegt.
+
+**D2. Stromangaben ohne Messbeleg (nicht verwendbar als Nachweis)**
+
+- Der Nutzer hat angegeben: Mittelwert im WLAN-Sendebetrieb 100 bis 150 mA, Spitze beim Verbindungsaufbau bis etwa 350 mA.
+- **Herkunft der 350-mA-Spitze:** Der Wert stammt aus einer Google-Suche. Eine KI-Antwort hat ihn bestätigt, **mit dem Vorbehalt, dass keine weiteren Sensoren angeschlossen sind**. Das ist eine allgemeine Auskunft, **keine Messung am Board**. Sie ist kein Beleg.
+- Die Mittelwerte 100 bis 150 mA sind ebenfalls ohne Messbeleg übernommen. Ihre Quelle ist nicht angegeben.
+- **Quellenprüfung (2026-12-15, abgeschlossen):** Das Datenblatt liegt als `docs/quellen/pdf/EMW3166-DS0047EN.pdf` vor (SHA-256 `84aea833…`, 1 775 762 B). Die Stromwerte stehen in **Tabelle 8** „Power Consumption in Typical Operation Mode“ (Abschnitt 2.3.2, S. 13). Ausgelesen (Spalte „3V3“, also Modulseite 3,3 V, nicht 5 V):
+  - UDP-Senden: Mittel **91,64 mA**, Spitze **243,59 mA**. **[BEWIESEN]** (91,64 mA bestätigt).
+  - Standby: Mittel **18,54 µA**, Spitze **54,36 µA**. **[BEWIESEN]** (18,54 µA bestätigt).
+  - Easylink: Mittel 77,07 mA, Spitze **342,20 mA**.
+  - WLAN-Verbindungsaufbau, nicht Low-Power: Mittel 77,52 mA, Spitze 95,52 mA. Low-Power: Mittel 11,52 mA, Spitze 34,28 mA. Low-Power (WLAN und MCU): Mittel 5,50 mA, Spitze 33,26 mA. WLAN initial: Mittel 13,42 mA, Spitze 13,49 mA.
+  - Im Tabellentext steht „EMW3165“, im Titel „EMW3166“. Dass die Tabelle für den verbauten Baustein gilt, ist **[PLAUSIBEL]**.
+  - **Abschnitt 4.4 existiert im Datenblatt nicht** (Inhaltsverzeichnis hat 4.1 bis 4.3). Die Angabe der KI-Antwort „Abschnitt 4.4“ ist also falsch. Die Tabellen 5 bis 7 (MCU-Teil, Run/Stop/Standby, S. 12 und 13) sind im Textauszug nicht eindeutig zuzuordnen und werden nicht verwendet.
+  - Die Spitze **342,20 mA** (Easylink, 3V3) passt grob zu „bis etwa 350 mA“. Sie gilt nur im Easylink-Modus und nur für das Modul. Sie ist kein Wert für den Normalbetrieb und nicht für Variante B.
+  - **Ohne Beleg:** „100 bis 150 mA Mittelwert“ steht in keiner Zeile. Der höchste Mittelwert der Tabelle ist 91,64 mA (UDP). Der Aufschlag von 20 bis 50 mA für das Gesamtboard steht im Datenblatt nicht. **[ohne Beleg]**.
+  - Umrechnung auf die 5-V-Seite und Einordnung zum Limit: siehe 2.26 C.
+- Auch der Aufschlag von 20 bis 50 mA ist eine Schätzung der KI-Antwort und kein Messwert.
+- Der Vorbehalt der KI-Antwort trifft zu. Im Aufbau sind OLED, HTS221, LSM6DSL und LIS2MDL angeschlossen. Die Spitze ist deshalb nicht übertragbar.
+- **Einordnung:** Diese Werte gelten für den **WLAN-Betrieb**. Variante B (`1092494d…`) hat **kein WLAN** und sendet nicht. Die Angabe lässt sich deshalb nicht direkt auf den Testlauf oder den 5-V-Demo-Aufbau übertragen. `D7` (WLAN) bleibt gesperrt.
+- **Fehlend:** Messgerät, Messort (Versorgungsleitung oder Anschluss), Abtastung, Firmware-Stand bei der Messung, Messdauer. Diese Angaben sind nötig, bevor die Werte als Beleg gelten.
+- **Status:** **[ohne Messbeleg]**. Für Variante B liegt keine Strommessung vor. Die 500-mA-Grenze bleibt als Vorgabe bestehen. Ob der Testbetrieb sie einhält, muss am Strommessgerät geprüft werden.
+- **Folgerung für 2.25 D:** Eine Strommessung an Variante B im 5-V-Standalone-Aufbau ist eine eigene Voraussetzung. Sie ersetzt die WLAN-Angabe nicht.
+
+**E. Voraussetzungen für eine spätere Durchführung**
+
+Jede Durchführung der 5-V-Standalone-Demo braucht getrennt:
+
+1. **Sektor-0-Rücklese** vor dem Flash, SHA-256 gegen `ec647d4c…`.
+2. **Eigene Flash-Freigabe** für `1092494d…`, über `tools/flash.sh` mit Probelauf und `Verified OK`.
+3. **Einhaltung der Grenzen in D** während des Laufs, mit Protokoll.
+4. **Restore** über `tools/restore-backup.sh` (`EDGE_RESTORE_EXECUTE=1`, Quelle `495b6cf9…`) und Rücklese gegen `ec647d4c…`.
+
+**F. Stand und Schutzregeln**
+
+- Kein Flash, kein ST-LINK- oder SWD-Zugriff in diesem Schritt. Keine Änderung am Board.
+- Die Kandidaten `1092494d…` (`~/edgenode-oled-b-candidate/`), `400e9213…` (`~/edgenode-oled-sensor-candidate/`) und `6d769c27…` (`~/edgenode-whoami-candidate/`) bleiben unverändert.
+- Keine temporären Scratch-Ordner, Archive oder Hilfsskripte auf dem Pi. Der Pi-Stand wurde mit einem Lesezugriff geprüft.
+- `<dienst-A>.service` (PID <PID-A>) und `<dienst-B>` (PID <PID-B>) nicht angefasst, gestartet, gestoppt oder neu gestartet.
+- Release-Abbild (`736c657a…`) und Restore-Abbild (`495b6cf9…`, 1 048 576 B) unverändert.
+- `LPS22HB`, `NAU88C10` und `STSAFE-A100` unberührt. `D7` gesperrt. `E-065` bis Projektende zurückgestellt.
+
+### 2.26 Schaltplan-Prüfung Blatt 1 (EVK3166MS V0.1) und Messplan für Abbruchkriterium 8 (Stand 2026-12-15)
+
+**Status: Prüfung und Plan, nicht freigegeben.** Kein Flash, kein ST-LINK- oder SWD-Zugriff, kein Eingriff in Dienste. Der Pi wurde in diesem Schritt nicht verwendet.
+
+**Methode und Grenze:** Blatt 1 (`docs/quellen/pdf/[DFR0512]EVK3166MS_SCH_1.pdf`) wurde über den Textauszug (`pdftotext`, Netzlabels) geprüft, nicht als Bild. Auf dem Arbeitsplatz steht kein PDF-Renderer zur Verfügung. Die Zuordnung der Netze folgt den Labels neben den Bauteilen. **Vor einer Freigabe muss der Nutzer das Originalblatt sichtprüfen.**
+
+**A. Belegte Netzlage auf Blatt 1 (Versorgung)**
+
+| Element (Blatt 1) | Befund | Status |
+|---|---|---|
+| USB-Buchse `mUSB` | Pin VBUS, D−, D+, ID, GND | [BEWIESEN] Textlabel |
+| VBUS → U2 `TLV62565DBVT` Pin 4 `VIN` | Eingang des Abwärtswandlers. Am Eingang C5 100 nF | [BEWIESEN] Netzlabel |
+| U2 Pin 3 `SW` → L1 2,2 µH → `VDD` | Ausgang auf die VDD-Schiene | [BEWIESEN] Netzlabel |
+| U2 Pin 5 `FB`: R17 680 K, R18 150 K | Teiler. Bei Vref = 0,6 V ergibt sich VDD ≈ 3,32 V | [PLAUSIBEL] Vref nicht im Repo belegt |
+| U2 Pin 1 `RUN`, Pin 2 `GND`, C12 22 pF | Enable und Masse | [PLAUSIBEL] |
+| C11, C13, C14 je 10 µF, C6 10 µF, C8 100 nF | Ausgangs- und Stützkondensatoren an VDD | [BEWIESEN] Netzlabel |
+| Header `P2` (SWD): VDD, SWDIO, SWCLK, RESET; R3/R4 0 Ω | Debug-Schnittstelle, führt VDD | [BEWIESEN] Netzlabel |
+| STM32F103CBT6 (Debugger „DAP Link“, vgl. `docs/hardware.md` Abschnitt 7) | Hängt mit VDD_1 bis VDD_3 und VDDA am VDD-Netz | [BEWIESEN] Netzlabel; Zuordnung Debugger laut `hardware.md` |
+| Sicherung, Schutzdiode, Schottky, Lastschalter auf VBUS | Im Textauszug nicht erkennbar. D2 nicht zuzuordnen | [UNBEKANNT] |
+
+**Ergebnis A:** Der **einzige 5-V-Netzeingang** auf Blatt 1 ist **VBUS** an der USB-Buchse. Es gibt keine eigene 5-V-Klemme, keine Sicherung und keinen Verpolschutz im Textauszug. Der Versorgungsweg ist damit identisch mit dem USB-Anschluss, der beim Testlauf am Pi hängt.
+
+**Einordnung zum Widerspruch:** Blatt 1 zeigt einen STM32F103CBT6. Laut `docs/hardware.md` Abschnitt 7 ist das der Debugger, nicht der Ziel-MCU. Der Ziel-MCU ist per Geräte-ID `0x30006441` (F412-Familie, siehe 2.17) belegt. Der Debugger hängt aber am selben VDD-Netz. Seine Stromaufnahme ist daher **Teil der gemessenen Schienenlast** (siehe C).
+
+**B. Einspeisung, Rückspeisung und unbeteiligte Bauteile**
+
+1. **Rückspeisung verhindern.** VBUS ist ohne sichtbare Schutzschaltung. Wenn die USB-Verbindung zum Pi bestehen bleibt, liegen zwei Quellen auf VBUS (Netzgerät und Pi-USB-Port). Daher: USB-Kabel zum Pi **vollständig abziehen**, bevor das Netzgerät einspeist.
+2. **Einspeisepunkt.** Einspeisung am VBUS-Pin der USB-Buchse und GND, mit einem Prüfkabel, das nur VBUS und GND führt. D+ und D− bleiben offen. Alternative: Abgriff am VBUS-Pad des Board-Layouts, falls im Original sichtbar.
+3. **Spannungsabfall.** Der Abfall über Kabel und Buchse zählt. Die Spannung wird **am Board** gemessen (an der Buchse), nicht nur am Netzgerät. Grenzen: 4,75 bis 5,25 V.
+4. **SWD-Header P2 getrennt halten.** Der ST-LINK darf beim Standalone-Lauf nicht an P2 hängen, sonst wäre VDD über den Debugger eingespeist.
+5. **`D7` (WLAN).** Das EMW3166 hängt an VDD. Ob das Modul im Testabbild Strom zieht, ist nicht belegt: Das Testabbild startet das WLAN nicht, aber der Zustand des Moduls ist **[UNBEKANNT]**. Die Messung erfasst das ohnehin im Gesamtstrom.
+6. **`LPS22HB`, `NAU88C10`, `STSAFE-A100`.** Liegen nicht auf Blatt 1. Ihre Versorgungsnetze sind in dieser Prüfung nicht belegt **[UNBEKANNT]**. Das Testabbild spricht sie nicht an (LPS22HB nur als Slot ohne Buszugriff). Ein Strombeitrag über VDD kann nicht ausgeschlossen werden und geht in die Messung ein.
+
+**C. Messplan Strom (Abbruchkriterium 8)**
+
+1. **Netzgerät:** 5,0 V DC, Strombegrenzung am Netzgerät **600 mA**. Die Begrenzung wirkt vor dem Abbruchwert 500 mA, damit eine Überlast nicht ungebremst am Board anliegt.
+2. **Messgerät in Reihe** im +5-V-Leiter zwischen Netzgerät und VBUS. Die Messung erfolgt entweder über ein DC-Strommessgerät mit Messbereich ≥ 1 A oder über einen Shunt (Vorschlag 0,1 Ω, Spannungsabfall bei 500 mA ≈ 50 mV). Der Spannungsabfall des Messgeräts muss in die 4,75-V-Grenze einbezogen werden.
+3. **Spannung parallel** an der Board-Buchse (VBUS gegen GND) und am Netzgerät, jeweils geloggt.
+4. **Abtastung:** Mittelwert ≥ 10 Hz. Für Spitzen eine Peak-Erfassung oder ein Logger mit ≥ 1 kHz, weil Stromspitzen bei WLAN-Vorgängen kurz sind. Für Variante B ohne WLAN ist die Spitze **[UNBEKANNT]**.
+5. **Dauer:** 10 Minuten Dauerlauf. Auswertung in drei Abschnitten: Start (erste 60 s), Dauerlauf, Ende. Dazu Mittelwert, Spitze und Standardabweichung je Abschnitt.
+6. **Protokoll je Lauf:** Messgerät mit Typ und Messbereich, Messort, Umgebungstemperatur, Firmware-SHA `1092494d…`, Startzeit, Netzgerätestellung.
+
+**Umrechnung der Modul-Datenblattwerte auf die 5-V-Seite (Rechnung, keine Messung):** Strom 5 V ≈ I(3V3) × 3,3 V / (5,0 V × η). Der Wirkungsgrad η des Reglers ist **nicht belegt**. Mit η = 1 (Obergrenze der Rechnung) und mit der Annahme η = 0,85:
+
+| Modulwert (Tabelle 8, 3V3) | 5-V-Seite, η = 1 | 5-V-Seite, η = 0,85 (Annahme) |
+|---|---|---|
+| UDP-Senden, Mittel 91,64 mA | ≈ 60 mA | ≈ 71 mA |
+| Easylink, Spitze 342,20 mA | ≈ 226 mA | ≈ 266 mA |
+
+Das ist nur der **Modulanteil** mit WLAN-Betrieb. Die Werte sind eine **Datenblatt-Referenz ohne lokale Gesamt-VDD-Messung**. Der Anteil von STM32F412RG (im Modul), DAP-Link STM32F103CBT6, SSD1306-OLED und Sensoren fehlt in dieser Summe. Für Variante B ohne WLAN liefert das Datenblatt **keinen** Wert. Die 500-mA-Grenze ist daher **nicht widerlegt**, aber auch **nicht belegt**.
+
+**D. Messplan Temperatur (T_max = 50 °C)**
+
+1. **Sensoren:** K-Typ-Thermoelemente, mit Wärmeleitpaste und Klebeband befestigt. Ein Infrarotthermometer nur mit bekanntem Emissionsgrad und nicht auf glänzenden Flächen.
+2. **Messstellen:**
+   - **MCU:** Der STM32F412 liegt im Modul und ist nicht zugänglich **[PLAUSIBEL]**. Die Messstelle ist die **Schirmhaube des EMW3166**, als Näherung für den MCU-Bereich. Das ist eine Näherung, kein Chip-Messwert.
+   - **Spannungsregler U2:** Gehäuse, Oberseite.
+   - **OLED-Modul:** Platine neben dem Treiber-IC, nicht die Glasfläche.
+   - **Umgebung:** eine Messstelle etwa 10 cm über dem Board, ungeschützt.
+3. **Abtastung:** 1 Messung je Sekunde über die ganze Laufzeit. Anfangswert vor dem Einschalten, Endwert nach Abschaltung.
+4. **Auswertung:** Endwert im Dauerlauf je Messstelle, Anstieg gegenüber Umgebung. Grenze 50 °C **an jeder Messstelle**, nicht nur am Mittelwert.
+
+**E. Bestätigung oder Anpassung der Richtwerte (vor jeder Standalone-Freigabe)**
+
+- **Bestätigt**, wenn im Dauerlauf die Spitze ≤ 500 mA **und** jede Messstelle ≤ 50 °C bleibt, mit dem Messprotokoll aus C und D.
+- **Vorsicht**, wenn die Spitze über 400 mA liegt (Vorschlag als Reserve von 20 %). Dann entscheidet der Nutzer, ob der Lauf weitergeht. Der Vorschlag ist nicht gesetzt.
+- **Anpassung** der Grenzen nur durch eine schriftliche Entscheidung des Nutzers. Die Grenzen werden nicht stillschweigend geändert.
+- **Freigabe** für den Standalone-Lauf erst nach: Messprotokoll, Entscheidung des Nutzers und eigener Flash-Freigabe (2.25 E).
+
+**F. Abbruch während der Messung** (Ergänzung zu 2.25 D)
+
+- Strom über 500 mA, Spannung am Board außerhalb 4,75 bis 5,25 V, Messstelle über 50 °C, Rauch, Geruch oder Verfärbung, Display zeigt nicht 4 Zeilen in 6 s.
+- Abschalten: Netzgerät aus, dann Notiz im Protokoll. Keine Eingriffe am Pi.
+
+**G. Was der Standalone-Lauf nicht zeigt**
+
+Ohne USB gibt es **keine UART-Konsole**. Die Abbruchkriterien 1 bis 4 und 7 (UART-basiert) sind dann nicht beobachtbar. Beobachtbar sind 5 (Anzeige), 8 (Strom und Temperatur) und 6 (Plausibilität der Werte im Display, nur sichtbar, nicht als Zahl protokolliert). Kriterium 7 kann nur optisch beim Anheben geprüft werden. Für eine vollständige Prüfung braucht es eine separate Freigabe für einen UART-Weg.
+
+**H. Stand**
+
+- Keine Änderung am Board, kein Flash, kein ST-LINK-/SWD-Zugriff, kein Pi-Zugriff in diesem Schritt.
+- `<dienst-A>.service` (PID <PID-A>) und `<dienst-B>` (PID <PID-B>) unberührt.
+- Kandidaten `1092494d…`, `400e9213…`, `6d769c27…` unverändert. Release `736c657a…` und Restore `495b6cf9…` unverändert.
+- `LPS22HB`, `NAU88C10`, `STSAFE-A100` unberührt. `D7` gesperrt. `E-065` bis Projektende zurückgestellt.
+- Lokale Hilfsdateien nur im Scratchpad (Textauszüge der Datenblätter und Schaltpläne), nicht im Repo.
+
+### 2.27 Akzeptanz Abbruchkriterium 8 und Phase-2-Integration in reinem C (Stand 2026-12-15)
+
+**Status: Entscheidung des Nutzers und Integrationsplan. Kein Flash, kein ST-LINK- oder SWD-Zugriff, kein Eingriff in Dienste, keine Änderung am Repo-Code.** Der Pi wurde nur lesend genutzt (ELF-Symbole des Kandidaten `oled-B-Os.elf`, Auswertung lokal).
+
+**A. Akzeptanz Abbruchkriterium 8 (Nutzerentscheidung 2026-12-15)**
+
+- **Akzeptiert:** Kriterium 8 (Strom und Temperatur für den 5-V-Standalone-Pfad) wird auf Basis der Datenblattwerte des EMW3166 akzeptiert, Tabelle 8, S. 13, Spalte 3V3. Dazu zählen UDP-Senden 91,64 mA mittel, 243,59 mA Spitze, und die Easylink-Spitze 342,20 mA.
+- **Kein Blocker:** Eine lokale Strom- oder Temperaturmessung vor Ort ist für die Akzeptanz nicht erforderlich. Sie bleibt eine Option für spätere Läufe.
+- **Einordnung:** Die Datenblattwerte sind eine Referenz ohne Gesamt-VDD-Messung des Boards (siehe 2.26 C). Die Akzeptanz stützt sich deshalb auf die Modulwerte und die Umrechnung auf 5 V (ca. 266 mA Easylink-Spitze bei η = 0,85, Annahme). Die übrigen Verbraucher auf VDD (STM32F412RG, Debugger-MCU, OLED, Sensoren) sind darin nicht enthalten. Die Akzeptanz gilt daher für den Standalone-Pfad mit der dokumentierten Konfiguration, nicht als Gesamtmessung.
+- **Grenzwerte bleiben Vorgaben:** I_max = 500 mA und T_max = 50 °C aus 2.25 D sind unverändert gültig und gelten als Abbruchgrenzen.
+
+**B. Standalone-Pfad über VBUS**
+
+- USB-Kabel zum Pi **vollständig getrennt**. Debugger-Header `P2` **getrennt**. Kein Netzanschluss des Boards außer VBUS (2.26 B).
+- `D7` (WLAN) bleibt **gesperrt**. Keine WLAN-Initialisierung im Testabbild.
+- **Ohne UART-Konsole** greifen im Standalone-Betrieb nur die Kriterien, die physisch beobachtbar sind:
+  - Kriterium 5 (Anzeige zeigt 4 Zeilen): ja, sichtbar.
+  - Kriterium 6 (Plausibilität Temperatur/Feuchte): nur am Display, nicht als Zahl protokolliert.
+  - Kriterium 7 (festgefahrene Achsen): nur optisch beim Anheben.
+  - Kriterium 8 (Strom und Temperatur): über Datenblatt akzeptiert (A).
+  - Kriterien 1 bis 4 (Setup-Bits, rc-Codes, Rahmenzähler, Neustartschleife): **nicht beobachtbar**.
+
+**C. RAM-Feinaufteilung (Restgruppe, Variante B `-Os`, `1092494d…`)**
+
+Quelle: Symboltabelle des vorhandenen Kandidaten-ELF auf dem Pi (`arm-none-eabi-nm -S -t d --size-sort`, nur lesend), Auswertung lokal. Dedupliziert nach Adresse und Größe.
+
+| Gruppe | bss (B) | Symbole |
+|---|---|---|
+| SSD1306-Framebuffer | 1 024 | `SSD1306_Buffer` |
+| SSD1306-Zustand | 6 | `SSD1306` |
+| I²C1-Port | 8 | `g_i2c1_poll_ready`, `g_ssd1306_i2c_last_rc` |
+| Zeitbasis | 4 | `g_millis` |
+| Log-Hilfen (C++ `core::log`) | 8 | `g_sink`, `g_dropped` |
+| newlib | 1 | `completed.1` |
+| Linker-Objekt | 24 | `object.0` |
+| **Summe der Symbole** | **1 075** | |
+| Linker-Angabe `bss` | 1 080 | |
+| Differenz | 5 | Ausrichtungsreste, nicht einzelnen Symbolen zugeordnet |
+
+- Stack-Reserve: 8 192 B (`_stack_reserve`). Summe mit bss: **9 272 B**.
+- Die Sensor-Treiber (HTS221, LSM6DSL, LIS2MDL) und der Sensor-Port belegen **kein** statisches RAM. Ihr Speicher liegt auf dem Stack.
+- **Rechnung gegen die Grenzen:**
+  - Planungsbudget 115,2 KB (117 965 B): 9 272 B entsprechen rund **7,9 %**.
+  - 120-KB-Schwelle (ADR-01, Kriterium 2; 122 880 B): rund **7,5 %**.
+- **Hinweis zur Zählweise:** Die 8 KB Stack-Reserve liegen laut 2.2 im 12,8-KB-SRAM-Reserve-Anteil. Die Summe 9 272 B ist deshalb eine konservative Obergrenze für die bekannten Blöcke. Die Zählweise bleibt wie in 2.20 und 2.23, damit die Zahlen vergleichbar sind.
+
+**D. Verifiziert, offen, freigabepflichtig**
+
+| Kategorie | Inhalt |
+|---|---|
+| **Verifiziert** | Variante B im Test (2.21, 2.24): Rücklese, Flash, 24 Rahmen ohne Fehlerzeile, Sichtprüfung, Restore. Statische Prüfung ohne Warnungen, ohne HAL-Symbole. RAM-Feinaufteilung (C). Datenblattwerte EMW3166 (2.25 D2). |
+| **Offen, ohne Freigabe prüfbar** | Flash-Restgruppe (ca. 1 050 B der Variante B, nicht zerlegt). `-O2` nicht neu gemessen. Stack-Watermark auf dem Board (S2). Interrupt-Rahmen (Richtwert 104 B, nicht gemessen). KWS und WICED (ungemessen). |
+| **Eigene Freigabe nötig** | HTS221-Anpassung im Repo-Pfad (`HTS221_driver.h`, Zeile 49). Eintrag in `NOTICE.md` und neue Hash-Tabelle gehören dazu. CMake-Einbindung der Bausteine. Jeder künftige Flash (je Aufruf, mit Sektor-0-Prüfung). Numerische UART-Ausgabe (neues Abbild). Anwendungscode mit Zustandsmaschine. Restore nach jedem Test. |
+| **Nachgelagert** | MQTT (frühestens Phase 4). WLAN `D7` (gesperrt, Lizenzklärung D7). |
+| **Gesperrt** | `E-065` bis Projektende. `LPS22HB`, `NAU88C10`, `STSAFE-A100` unberührt. `<dienst-A>` (<PID-A>) und `<dienst-B>` (<PID-B>) unberührt. Release `736c657a…` und Restore `495b6cf9…` unverändert. |
+
+**E. Struktur der Phase-2-Integration (reines C, Vorschlag, nicht umgesetzt)**
+
+Die Bausteine werden in drei Schichten eingebunden. Jede Schicht bekommt eine eigene Freigabe.
+
+1. **Plattform-Schicht** (`firmware/platform/stm32f412rg/`): `i2c1_poll.h/.c`, `ssd1306_port_i2c1.c`, `sensor_port_i2c1.h/.c`. Keine Anwendungslogik, nur Bus und Port.
+2. **Treiber-Schicht** (`firmware/third_party/`): `ssd1306/` mit `Font_6x8`, `st-mems/` mit HTS221, LSM6DSL und LIS2MDL. Die Anpassung in `HTS221_driver.h` (Variante B) bleibt bis zur Freigabe nur im Kandidaten.
+3. **Anwendungs-Schicht** (neu, `firmware/app/` oder Phase-2-Modul): Zeitraster aus 2.1, Slot-Verwaltung mit Timeout, Anzeige, Fehlerzähler, Status. Der Testcode `tests/oled_sensor/` wird dabei **nicht** übernommen, er bleibt Testcode.
+
+Reihenfolge der Schritte (jeweils mit eigener Freigabe):
+
+| Schritt | Inhalt | Freigabe nötig |
+|---|---|---|
+| I | Anwendungs-Schicht als reiner Host-Test ohne Board (Logik, Timeouts, Zeitraster) | nein, rein lokal |
+| II | Einbindung der Plattform- und Treiber-Schicht in `firmware/CMakeLists.txt` | ja, Repo-Änderung |
+| III | HTS221-Anpassung (Assert aus) im Repo-Pfad, mit NOTICE und Hash | ja, Repo-Änderung |
+| IV | statische Prüfung des CMake-Builds, RAM und Flash neu, Sektor-0-Prüfung | nein, nur Prüfung |
+| V | Flash des Phase-2-Abbilds | ja, je Aufruf, Sektor-0-Rücklese, Restore bereit |
+| VI | Standalone-Lauf über VBUS nach 2.26 und A | ja, Freigabe mit Protokoll |
+
+**F. Schutzregeln**
+
+- Kein Flash und kein ST-LINK- oder SWD-Zugriff in diesem Schritt. Keine Änderung am Repo-Code.
+- Die Kandidaten `1092494d…`, `400e9213…` und `6d769c27…` bleiben unverändert.
+- Keine Scratch-Ordner, Archive oder Hilfsskripte auf dem Pi. Die ELF-Abfrage war rein lesend, es wurde nichts auf den Pi geschrieben.
+- `<dienst-A>.service` (PID <PID-A>) und `<dienst-B>` (PID <PID-B>) nicht angefasst, gestartet, gestoppt oder neu gestartet.
+- Release-Abbild (`736c657a…`) und Restore-Abbild (`495b6cf9…`) unverändert.
+- `LPS22HB`, `NAU88C10`, `STSAFE-A100` unberührt. `D7` gesperrt. `E-065` bis Projektende zurückgestellt.
+
+### 2.28 Schritt I: Host-Test der Anwendungslogik ohne Board (Stand 2026-12-15)
+
+**Status: reiner Host-Logiktest. Kein Ziel-MCU (`STM32F412RG`), keine I²C1- oder SSD1306-Hardware, keine Übernahme von `tests/oled_sensor/`, nicht im Repo, nicht im CMake.** Kein Flash, kein ST-LINK- oder SWD-Zugriff.
+
+**A. Methode**
+
+- Quellen: `app_logic.h` und `app_logic.c` (Anwendungslogik) und `test_app_logic.c` (Testfälle). Lokal im Scratchpad, nicht im Repo.
+- Die Logik ist reines C ohne `printf`, `malloc` und HAL. Hardware-Aufrufe und Zeit sind über Callbacks abstrahiert. Der Test nutzt simulierte Zeit und Stub-Slots.
+- Build auf dem Pi-Host (natives `gcc` 11.4, `armv7l`). Das ist ein Host-Lauf auf dem Pi, kein Lauf auf dem Board.
+- Build-Optionen: `-std=c99 -pedantic -Wall -Wextra -Werror`, einmal mit `-O1 -fsanitize=address,undefined` (Abbruch bei jedem Fehler), einmal mit `-O2` ohne Sanitizer.
+
+**B. Ergebnis**
+
+| Lauf | Build | Ergebnis |
+|---|---|---|
+| ASan + UBSan, `-O1` | ohne Warnungen, rc 0 | **81 bestanden, 0 fehlgeschlagen** |
+| `-O2` | ohne Warnungen | **81 bestanden, 0 fehlgeschlagen** |
+
+- Erster Durchlauf: 80 bestanden, 1 fehlgeschlagen (T10, INT32_MIN). Ursache lag in der **Testerwartung**: `-214748364.8` hat 12 Zeichen, nicht 13. Die Formatierung war korrekt. Der Erwartungswert wurde korrigiert, danach lief der Test neu.
+
+**C. Testfälle** (17 Testfunktionen, 81 Prüfungen)
+
+| ID | Prüfung | Ergebnis |
+|---|---|---|
+| T01 | Zeitraster: Starts bei 0, 250, 500, 1000 ms, im zweiten Rahmen um 3 000 ms versetzt | pass |
+| T02 | Reservierter LPS22HB-Slot (750 ms): nie aufgerufen, jeder Rahmen als `skipped` gezählt, ohne Fehler | pass |
+| T03 | Normalbetrieb über 5 Rahmen: alle Slots `ok`, kein Fehler, kein Abbruch, keine Verspätung | pass |
+| T04 | Timeout: Lauf 250 ms über Budget 200 ms wird als Timeout und Fehler gezählt, nachfolgende Slots laufen | pass |
+| T05 | rc ≠ 0 wird gezählt, Erfolg setzt die Fehlerfolge zurück | pass |
+| T06 | Abbruchkriterium 2: Abbruch erst nach drei Rahmen in Folge | pass |
+| T06b | Fehlerfolge durch einen Erfolg unterbrochen: kein Abbruch | pass |
+| T07 | Überlauf (HTS blockiert 600 ms): LSM und LIS als verspätet gezählt, alle Slots laufen trotzdem | pass |
+| T08 | Lauf von 5 000 ms über drei Rahmen: Rahmenzähler läuft weiter, kein Stillstand | pass |
+| T09 | Ganzzahl-Formatierung: 0, −1, INT32_MAX, INT32_MIN, Platzmangel liefert 0 | pass |
+| T10 | Zehntel-Formatierung: 22.0, 41.7, 0.0, −0.5, −25.5, 0.5, 50.0, INT32_MIN; Platzmangel und genau passende Größe | pass |
+| T11 | Zeilenformat `T <c>C H <rh>%`: Erfolg, negative Temperatur, Platzmangel liefert 0 und leeren Puffer | pass |
+| T12 | Messumrechnung: ACC `(raw·61)/1000` (±2 g), MAG `(raw·3)/2`, Grenzwerte ±16384 und ±32768 | pass |
+| T13 | Plausibilität: Temperatur 0.0 bis 50.0 °C, Feuchte 5.0 bis 95.0 %RH, inklusive Grenzen | pass |
+| T14 | Setup-Bits: nur 0 gilt als in Ordnung | pass |
+| T15 | Stuck-Erkennung: 10 Wiederholungen lösen aus, 9 nicht, Änderung setzt zurück | pass |
+| T16 | Rahmen-Integration: ein Rahmen mit allen Slots, anschließend Zeilenformat aus den Messwerten | pass |
+
+**D. Abgedeckte Logikpfade**
+
+- Zeitraster und Slot-Reihenfolge, Verspätung und Weiterlauf bei Überlauf.
+- Reservierter Slot ohne Buszugriff.
+- Fehlerzähler: rc-Fehler, Timeout-Zählung, Rücksetzung durch Erfolg, Abbruch nach drei Rahmen in Folge.
+- Formatierung ohne `printf` mit Platzprüfung, Grenzwerten und Null-Terminierung.
+- Messumrechnung, Plausibilitätsgrenzen, Setup-Bits, Stuck-Erkennung.
+
+**E. Was der Test nicht zeigt (Abhängigkeiten zum Ziel)**
+
+1. **Timeout ist nur Buchführung.** Auf dem Ziel blockiert ein I²C-Aufruf den Superloop, bis er zurückkehrt. Der Test misst die Dauer erst nach dem Aufruf. Ein wirksamer Schutz braucht begrenzte Warteschleifen im Port (wie in 2.10 umgesetzt) und einen Zeitgeber. Das ist Arbeit auf dem Ziel, die nur mit Freigabe erfolgt.
+2. **Keine echten Busfehler.** NACK, Bus-Fehler und Verhalten des Ports sind nur über Stubs geprüft.
+3. **Zeitüberlauf nach 49 Tagen** ist nicht gezielt getestet. Die Vergleiche sind wrap-sicher ausgelegt, das ist aber nicht belegt.
+4. **Kriterien 1 bis 4 (UART-basiert, Neustartschleife) und Watchdog-Fütterung** sind nicht Teil dieses Tests.
+5. **Stack und RAM des Zielcodes** sind nicht gemessen. Der Host-Build sagt dazu nichts. Die Messung bleibt 2.27 C.
+6. **Ziel-Compiler:** Der Test läuft mit `gcc` 11 auf dem Host. Der Zielbau nutzt `arm-none-eabi-gcc` 10.3.1, der noch nicht mit diesem Code geprüft ist.
+7. **Stuck-Schwelle** (10 Wiederholungen) ist eine Festlegung dieses Tests. Die Doku (2.19 E) nennt 10 Rahmen. Die Zählweise „10 Wiederholungen nach dem ersten Wert“ ist hier festgelegt.
+
+**F. Was für Schritt II nötig ist (eigene Freigabe)**
+
+- Die Quellen liegen nur lokal. Für eine Übernahme ins Repo bräuchte es eine Freigabe, zum Beispiel unter `tests/host/`, ohne CMake-Einbindung.
+- Die Einbindung der Anwendungslogik in `firmware/CMakeLists.txt` und die Anpassung der Startlogik sind Repo-Änderungen mit eigener Freigabe.
+- Die Timeout-Umsetzung auf dem Ziel (Warteschleifen, Zeitgeber) ist ein eigener Schritt mit Hardwaretest.
+
+**G. Aufräumen und Schutzregeln**
+
+- Der Pi-Scratch-Ordner `~/edgenode-hosttest` (Quellen, Build, Binärdatei) wurde nach dem Lauf entfernt. Die Prüfung danach: Ordner nicht vorhanden.
+- Kein Flash. Kein ST-LINK- oder SWD-Zugriff. Keine Änderung am Repo-Code.
+- Die Kandidaten `1092494d…`, `400e9213…` und `6d769c27…` bleiben unverändert.
+- `<dienst-A>.service` (PID <PID-A>) und `<dienst-B>` (PID <PID-B>) nicht angefasst, gestartet, gestoppt oder neu gestartet.
+- Release-Abbild (`736c657a…`) und Restore-Abbild (`495b6cf9…`, 1 048 576 B) unverändert.
+- `LPS22HB`, `NAU88C10` und `STSAFE-A100` unberührt. `D7` (WLAN) gesperrt. `E-065` bis Projektende zurückgestellt.
+
+### 2.29 Ablage der Host-Tests unter `tests/host/` (Vorbereitung, Stand 2026-12-15)
+
+**Status: abgelegt im Arbeitsverzeichnis (Nutzerfreigabe 2026-12-15), nicht eingecheckt.** Die Dateien stehen unter `tests/host/` und `firmware/app/phase2/` (Stand unten, Abschnitt 2.30). Kein Git-Commit. Die CMake-Einbindung, der Zielbau und echte Timeouts auf dem Ziel brauchen je eine eigene Freigabe (Abschnitt D).
+
+**A. Einordnung**
+
+- `tests/README.md` nennt „Simulation (Host-Build)“ als zulässige Testart. Dieselbe Datei hält fest: **Ein Offline-Test gilt nicht als Nachweis für Hardwarefunktion.** Die Ablage unter `tests/host/` ist deshalb ein Logiknachweis und kein Hardwarenachweis.
+- Strikt getrennt von `tests/oled_sensor/`, `tests/whoami/` und `tests/measure/`. Dort liegt Hardware-Testcode, `tests/host/` bleibt ohne Board.
+
+**B. Struktur (Vorschlag)**
+
+```
+tests/host/
+  README.md          Zweck, Build-Befehl, Abgrenzung (kein Hardwarenachweis)
+  build.sh           gcc-Aufruf mit den Optionen aus 2.28 A, ohne CMake
+  test_app_logic.c   Testfälle T01 bis T16 (81 Prüfungen)
+```
+
+**Logik-Quelle (offene Platzierungsfrage):** `app_logic.h` und `app_logic.c` gehören zur Firmware, nicht zum Test. Vorschlag: Ablage unter `firmware/app/phase2/` mit eigener Freigabe, nicht unter `tests/host/`. `build.sh` verweist dann auf diesen Pfad. Bleibt die Logik unter `tests/host/`, würde Testcode und Firmware vermischt. Diese Entscheidung liegt beim Nutzer.
+
+**C. Abhängigkeiten (geprüft am lokalen Stand)**
+
+| Datei | Includes | Abhängigkeit |
+|---|---|---|
+| `app_logic.h` | `stddef.h`, `stdint.h` | nur C99-Standard |
+| `app_logic.c` | `app_logic.h` | nur die Header-Datei |
+| `test_app_logic.c` | `stdio.h`, `string.h`, `stdint.h`, `app_logic.h` | nur C99-Standard und Host-`printf` im Test |
+
+- **Keine** Abhängigkeit zu `firmware/platform/`, `firmware/third_party/`, HAL, CMake oder der Arm-Toolchain.
+- **Keine** Hardware, kein I²C, kein Display, kein ST-LINK, kein Netzwerk.
+- Build-Befehl (aus 2.28 A):
+  - `gcc -std=c99 -pedantic -Wall -Wextra -Werror -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all app_logic.c test_app_logic.c -o host_test`
+  - `gcc -std=c99 -pedantic -Wall -Wextra -Werror -O2 app_logic.c test_app_logic.c -o host_test_O2`
+- Erwartetes Ergebnis: `ERGEBNIS: 81 bestanden, 0 fehlgeschlagen`, Rückgabewert 0.
+
+**D. Freigaben (je eigene Freigabe)**
+
+| Schritt | Inhalt | Freigabe | Hinweis |
+|---|---|---|---|
+| 1 | Einchecken von `tests/host/` ins Repository | **ja**, eigene Freigabe | Ein Commit nur auf Anforderung. Attributionszeile wie vorgegeben |
+| 2 | Platzierung der Logik unter `firmware/app/phase2/` | **ja** | Repo-Änderung an Firmware-Pfad |
+| 3 | CMake-Einbindung (Haupt-Build) | **ja** | Die Host-Tests bleiben außerhalb des Haupt-Builds |
+| 4 | Zielbau der Logik mit `arm-none-eabi-gcc` 10.3.1 | **ja** | Build, kein Flash. Stack und RAM werden dabei neu gemessen |
+| 5 | Echte Timeouts und Timer auf dem Ziel | **ja** | Hardwaretest nötig. Vorher blockiert ein Bus-Aufruf den Superloop |
+| 6 | Flash eines Phase-2-Abbilds | **ja**, je Aufruf | Sektor-0-Prüfung, Rücklese und Restore wie in 2.25 E |
+
+**E. Was die Ablage nicht leistet**
+
+- Die Host-Tests beweisen die Logik, nicht die Funktion am Board. Zeitverhalten, Busfehler und Stack-Verhalten am Ziel bleiben offen (2.28 E).
+- Die Timeout-Prüfung ist eine Buchführung nach dem Aufruf. Ein wirksamer Schutz vor Hängen braucht Arbeit auf dem Ziel (Schritt 5).
+- Der Host-Build nutzt `gcc` 11, der Zielbau `arm-none-eabi-gcc` 10.3.1. Die Ergebnisse sind nicht ohne Zielbau übertragbar.
+
+**F. Aufräumen und Schutzregeln**
+
+- Auf dem Pi geprüft (rein lesend): Der Scratch-Ordner `~/edgenode-hosttest` ist nicht vorhanden. Im Home-Verzeichnis liegen nur `edgenode` (Repo-Kopie mit Backup-Ordner), die drei Kandidatenordner und die üblichen Dotfiles.
+- Kein Flash. Kein ST-LINK- oder SWD-Zugriff. Keine Änderung am Repo.
+- Kandidaten unverändert: `oled-B-Os.bin` (`1092494d…`), `oled-Os.bin` (`400e9213…`), `whoami-Os.bin` (`6d769c27…`).
+- `<dienst-A>.service` (`<dienst-A>`, PID <PID-A>) und `<dienst-B>` (PID <PID-B>) laufen unverändert, nicht angefasst, nicht gestartet, nicht gestoppt.
+- Release-Abbild (`736c657a…`) und Restore-Abbild (`495b6cf9…`, 1 048 576 B) unverändert.
+- `LPS22HB`, `NAU88C10` und `STSAFE-A100` unberührt. `D7` (WLAN) gesperrt. `E-065` bis Projektende zurückgestellt.
+
+### 2.30 Ablage im Arbeitsverzeichnis (Stand 2026-12-15, nicht eingecheckt)
+
+**Freigabe des Nutzers (2026-12-15):** Ablage der Dateien unter `tests/host/` und Platzierung der Logik unter `firmware/app/phase2/`. **Kein Git-Commit.** Ein Commit erfolgt nur auf ausdrückliche Anforderung.
+
+**A. Abgelegte Dateien (SHA-256, erste 16 Zeichen)**
+
+| Datei | SHA-256 (Anfang) | Zweck |
+|---|---|---|
+| `firmware/app/phase2/app_logic.h` | `73189dfd5060d62a` | Schnittstelle der Anwendungslogik |
+| `firmware/app/phase2/app_logic.c` | `50835c734d00cb56` | Anwendungslogik (Host-Stand) |
+| `tests/host/test_app_logic.c` | `1f6b3fa7efdfe13b` | Testfälle T01 bis T16 (81 Prüfungen) |
+| `tests/host/build.sh` | `016c8d2c6143f83f` | Build und Lauf, ASan/UBSan und `-O2` |
+| `tests/host/README.md` | `99714846166c866a` | Zweck, Abgrenzung, Aufruf |
+
+Die Hashes gelten für den abgelegten Stand. Lokale Scratch-Kopien sind identisch.
+
+**B. Geprüfter Lauf**
+
+- `sh tests/host/build.sh` wurde auf dem Pi aus einer temporären Kopie der abgelegten Dateien ausgeführt. Ergebnis: `ERGEBNIS: 81 bestanden, 0 fehlgeschlagen` in beiden Läufen, Rückgabe 0.
+- Die temporäre Kopie `~/edgenode-hostcheck` wurde danach gelöscht und ist nicht mehr vorhanden.
+
+**C. Einbindung und Abgrenzung**
+
+- `firmware/` hat kein `GLOB` in den CMake-Dateien. Die neuen Dateien unter `firmware/app/phase2/` werden vom Haupt-Build **nicht** erfasst. `firmware/app/` enthält weiterhin nur `main.cpp` für den Release-Pfad.
+- `tests/host/` ist nicht im CMake-Haupt-Build. Der Release-Pfad ist unverändert.
+- Die Dateien enthalten nur C99-Standardheader. Keine Abhängigkeit zu Plattform, HAL, Treibern oder der Arm-Toolchain.
+
+**D. Offen (je eigene Freigabe, siehe 2.29 D)**
+
+- CMake-Einbindung der Logik.
+- Zielbau mit `arm-none-eabi-gcc` 10.3.1.
+- Echte Timeouts und Timer auf dem Ziel, danach Hardwaretest.
+- Jeder Flash, je Aufruf, mit Sektor-0-Prüfung und Restore.
+
+**E. Schutzregeln**
+
+- Kein Flash. Kein ST-LINK- oder SWD-Zugriff.
+- Kandidaten `1092494d…`, `400e9213…`, `6d769c27…` unverändert.
+- Release-Abbild (`736c657a…`) und Restore-Abbild (`495b6cf9…`, 1 048 576 B) unverändert.
+- `<dienst-A>.service` (PID <PID-A>) und `<dienst-B>` (PID <PID-B>) nicht angefasst.
+- `LPS22HB`, `NAU88C10`, `STSAFE-A100` unberührt. `D7` (WLAN) gesperrt. `E-065` bis Projektende zurückgestellt.
+
+### 2.31 Ziel-Compile-Check von `app_logic.c` mit `arm-none-eabi-gcc` 10.3.1 (Stand 2026-12-15)
+
+**Status: reiner Offline-Compile-Check der Logik-Objektdatei. Kein Link, kein vollständiger Firmware-Build, kein CMake-Eingriff, kein Flash, kein ST-LINK- oder SWD-Zugriff, kein Git-Commit.**
+
+**A. Ausführung**
+
+- Compiler: `arm-none-eabi-gcc (15:10.3-2021.07-4) 10.3.1 20210621`, auf dem Pi (dort vorhanden).
+- Quelle: `firmware/app/phase2/app_logic.c` (SHA-256 `50835c734d00cb56…`), Kopie in einem temporären Ordner `~/edgenode-armcheck`.
+- Flags: `-mcpu=cortex-m4 -mthumb -mfpu=fpv4-sp-d16 -mfloat-abi=hard -Os` bzw. `-O2`, `-std=c99 -pedantic -Wall -Wextra -Werror -DNDEBUG -ffunction-sections -fdata-sections -fstack-usage`.
+- Abweichung vom Projekt: Das Projekt nutzt `-std=gnu11` für C. Der Check nutzt den strengeren Standard `c99 -pedantic`, damit er keine Erweiterungen zulässt, die der Host-Test nicht prüft.
+- Ergebnis: Compile rc 0 für beide Optimierungsstufen, **0 Warnungen, 0 Fehler**. Undefinierte Symbole: keine (`arm-none-eabi-nm -u` leer). Die Logik ruft keine Bibliotheksfunktionen auf.
+
+**B. Sektionsgrößen (Objektdatei, nicht gelinkt)**
+
+| Optimierung | `.text` | `.data` | `.bss` | Summe `text+data+bss` |
+|---|---|---|---|---|
+| `-Os` | **840 B** | 0 B | 0 B | 840 B |
+| `-O2` | **989 B** | 0 B | 0 B | 989 B |
+
+Die Logik hat keine globalen oder statischen Variablen. Sie belegt damit **kein** statisches RAM.
+
+**C. Stack (aus `-fstack-usage`, pro Funktion)**
+
+| Funktion | `-Os` | `-O2` |
+|---|---|---|
+| `app_run_frame` | 32 B | 32 B |
+| `app_fmt_hts_line` | 24 B | 24 B |
+| `app_fmt_tenths` | 40 B | 48 B |
+| `app_fmt_int` | 40 B | 40 B |
+| `app_stuck_update` | 16 B | 8 B |
+| übrige Funktionen | 0 bis 8 B | 0 bis 8 B |
+
+- Längste Kette innerhalb der Logik: `app_fmt_hts_line` → `app_fmt_tenths`: **72 B (-O2)**, **64 B (-Os)**. `app_run_frame` ruft Slot-Callbacks über Funktionszeiger auf. Deren Stack kommt extra hinzu und ist nicht Teil dieser Messung.
+
+**D. Einordnung gegen Planungsbudget und Schwelle**
+
+- **Statisches RAM:** unverändert. Die Logik hat `bss` 0 B und `data` 0 B. Der Wert bleibt bei 1 080 B (Variante B, 2.20 C).
+- **Stack:** Die Logik trägt höchstens 72 B bei (intern), zuzüglich der Callback-Frames. Das liegt im Stack-Reserveanteil von 8 KB. Die Summe aus 2.20 C (1 080 B bss + 8 192 B Stack-Reserve = **9 272 B**) bleibt damit gleich. Das entspricht rund **7,9 %** des Planungsbudgets 115,2 KB und rund **7,5 %** der 120-KB-Schwelle (ADR-01, Kriterium 2). Die Grenzen werden wie in 2.2 getrennt geführt.
+- **Flash:** Die Logik ergibt höchstens 989 B Code (-O2) oder 840 B (-Os). Zur Variante B (8 440 B, `-Os`) addiert, ergibt sich eine **obere Abschätzung von rund 9 280 B**. Das liegt unter der Sektor-0-Grenze von 16 384 B. Das ist **nicht gelinkt**. Ein Link ohne Gewähr (Kürzung durch `--gc-sections`, Gemeinsamkeiten) kann kleiner ausfallen.
+
+**E. Was dieser Check nicht zeigt**
+
+- Kein Link, kein Abbild, kein Hash des Gesamtabbilds. Die Größen gelten für die Objektdatei allein.
+- Kein CMake-Build. `firmware/CMakeLists.txt` ist unverändert, die Logik ist nicht eingebunden.
+- Keine Ausführung am Ziel. Die Zeitfunktionen laufen nur als Simulation (2.28 E).
+- Die Callback-Stacks der Sensor- und OLED-Funktionen sind nicht Teil der Messung.
+
+**F. Aufräumen und Schutzregeln**
+
+- Der temporäre Ordner `~/edgenode-armcheck` (Quellkopien, Objekte, `.su`-Dateien) ist gelöscht. Die Prüfung danach: Ordner nicht vorhanden.
+- Kein Flash. Kein ST-LINK- oder SWD-Zugriff. Kein Git-Commit. Keine Änderung am Repo in diesem Schritt.
+- Kandidaten `1092494d…`, `400e9213…` und `6d769c27…` unverändert.
+- `<dienst-A>.service` (`<dienst-A>`, PID <PID-A>) und `<dienst-B>` (PID <PID-B>) nicht angefasst, gestartet, gestoppt oder neu gestartet.
+- Release-Abbild (`736c657a…`) und Restore-Abbild (`495b6cf9…`, 1 048 576 B) unverändert.
+- `LPS22HB`, `NAU88C10`, `STSAFE-A100` unberührt. `D7` (WLAN) gesperrt. `E-065` bis Projektende zurückgestellt.
+
+### 2.32 Schnittstellen- und CMake-Integrationsplan für `firmware/app/phase2/` (Konzept, Stand 2026-12-15)
+
+**Status: Konzept. Keine CMake-Datei geändert, nichts geflasht, kein ST-LINK- oder SWD-Zugriff, kein Git-Commit, kein Pi-Zugriff in diesem Schritt.** Jede Umsetzung braucht eine eigene Freigabe (Abschnitt E).
+
+**A. Bestandsaufnahme (lokal gelesen)**
+
+| Punkt | Befund | Konsequenz für den Plan |
+|---|---|---|
+| `firmware/CMakeLists.txt` | Explizite Quellliste (`startup.c`, `system_clock.cpp`, `uart_backend.cpp`, `reset_watchdog.cpp`, `fault.cpp`, `core/log.cpp`, `app/main.cpp`). Kein `GLOB`. C-Standard 11, C++17 | Erweiterung nur durch explizite Zeilen. Keine Glob-Suche |
+| Release-Link | `-T` Linker-Skript und `-Wl,--gc-sections`. **Keine** `--specs=nano.specs`/`nosys.specs` | Vor einem Link mit Treibern prüfen, ob Libc-Stubs (`_write`, `_sbrk`) gebraucht werden. Offen |
+| `millis()` | C++-Funktion in `system_clock.cpp`, deklariert in `board.h` **ohne** `extern "C"` | Für C-Code fehlt ein C-Zugriff auf die Zeit. Siehe B.1 |
+| `i2c1_poll.h` | C-Schnittstelle mit `extern "C"`, Codes OK 0, ARG −1, TIMEOUT −2, NACK −3, BUS −4 | Direkt nutzbar aus C und C++ |
+| `sensor_port_i2c1.h` | `sensor_port_i2c1_init()`, `sensor_port_i2c1_whoami()`, `sensor_port_i2c1_lis2mdl_ctx()`. Adressen `0x5F`, `0x6A`, `0x1E` | Die Treiber-Callbacks (`HTS221_io_*`, `LSM6DSL_io_*`) sind global, LIS2MDL über `stmdev_ctx_t` |
+| `ssd1306_port_i2c1.c` | `ssd1306_port_reset`, `write_command`, `write_data`, `delay_ms`; Adresse `0x3C` | Die Port-Schicht ist bereits C |
+| `third_party/st-mems/` | `HTS221_driver.c/.h`, `LSM6DSL_acc_gyro_driver.c/.h`, `lis2mdl_reg.c/.h`, `NOTICE.md`, Lizenztext | Für die Quellliste nötig. D8 ist vor der ersten Übernahme zu prüfen |
+| `third_party/ssd1306/` | `ssd1306.c/.h`, `ssd1306_fonts.c/.h`, `ssd1306_conf.h`, `ssd1306_port.h` | `ssd1306_conf.h` nur `Font_6x8` |
+| `HTS221_driver.h`, Zeile 49 | `USE_FULL_ASSERT_HTS221` **aktiv** (Repo-Stand, Hash `dbf08e37…`) | Mit aktivem Assert zieht der Link `printf`/`malloc` (5,4 kB, 2.19 B). Die Variante B (Assert aus) liegt nur im Kandidaten vor |
+
+**B. Schnittstellen zwischen Logik und Bausteinen**
+
+**B.1 Zeit (`app_clock_t`)**
+
+- `now_ms`: liefert `millis()`. Dafür ist ein C-Zugriff nötig: eine Funktion `uint32_t edge_millis_c(void)` mit `extern "C"`, die `millis()` aufruft. Die Änderung betrifft `system_clock.cpp` und `board.h` (eigene Freigabe).
+- `wait_until_ms`: wartet im Superloop bis zum Slot-Beginn. Der Host-Test hat diese Funktion blockierend getestet. Auf dem Ziel bedeutet das aktives Warten. Die Alternative ist ein nicht blockierender Schritt `app_step()`, der aus der Hauptschleife aufgerufen wird. Diese Entscheidung ist offen. Sie ändert die API von `app_logic`, deshalb eigene Freigabe.
+- Die Port-Schicht heißt `firmware/platform/stm32f412rg/app_clock_port.c`. Sie implementiert `app_clock_t` über `edge_millis_c()`.
+
+**B.2 Slots (Adapter, je Slot eine Funktion `int (*)(void *)`)**
+
+| Slot | Offset | Budget | Adapter ruft | Rückgabe |
+|---|---|---|---|---|
+| `APP_IDX_HTS` | 0 ms | 200 ms | `HTS221_Get_Measurement(NULL, &h, &t)` | 0, wenn beides OK |
+| `APP_IDX_LSM` | 250 ms | 200 ms | `LSM6DSL_ACC_GYRO_GetRawAccData(ctx, buf)` | 0 bei OK |
+| `APP_IDX_LIS` | 500 ms | 200 ms | `lis2mdl_magnetic_raw_get(ctx, mag)` mit Kontext aus `sensor_port_i2c1_lis2mdl_ctx` | 0 bei OK |
+| `APP_IDX_LPS` | 750 ms | — | **reserviert**, kein Buszugriff, kein Treiber eingebunden | — |
+| `APP_IDX_RENDER` | 1000 ms | 200 ms | Formatierung mit `app_fmt_hts_line` / `app_fmt_tenths`, dann `ssd1306_*`-Aufrufe | 0 bei OK |
+
+- Die Adapter liegen in `firmware/app/phase2/phase2_slots.c` (C). Sie kennen die Treiber, die Logik kennt sie nicht.
+- Die Werte aus den Adaptern (Rohwerte, Messumrechnung) gehen über `app_accel_mg`, `app_mag_mG` und die Plausibilitätsfunktionen in die Logik. Die Abbruchkriterien 1, 2, 6 und 7 werden dort ausgewertet.
+
+**B.3 Anzeige**
+
+- Die Zeilen (`Font_6x8`, y = 0, 16, 32, 48) entstehen in `phase2_slots.c`. Der Text kommt aus `app_fmt_hts_line` und den Formatierern. Der Pufferinhalt geht per `ssd1306_*` an das Display.
+- Die `ssd1306_port_i2c1.c`-Funktionen bleiben unverändert.
+
+**B.4 Abbruch und Watchdog**
+
+- Bei `app.abort == 1`: Display zeigt `ABBRUCH`, die Sensorslots laufen nicht mehr. Kein automatischer Neustart, damit eine Neustartschleife sichtbar bleibt. Verhalten nur nach Freigabe.
+- Watchdog: Die Fütterung steht in der **Hauptschleife**, nie in einem Slot (2.3, 2.11). Wenn ein Slot hängt, bleibt die Fütterung aus und der Watchdog setzt zurück. Das ist die gewollte Schutzwirkung.
+
+**B.5 Abgrenzung zu echten Ziel-Timeouts und `tests/oled_sensor/`**
+
+- **Heute:** Der Timeout in `app_logic` misst nur die Dauer **nach** dem Aufruf. Ein Bus-Aufruf, der hängt, blockiert den Superloop.
+- **Der eigentliche Schutz** liegt in der Port-Schicht. `i2c1_poll.c` begrenzt jede Warteschleife auf eine feste Zahl Durchläufe (2.10). Die Umrechnung in Millisekunden ist **nicht gemessen** und braucht einen Hardwaretest. Eine echte Zeitbegrenzung über einen Timer oder SysTick-Interrupt ist eine eigene Umsetzung (Freigabe).
+- **`tests/oled_sensor/`** bleibt Testcode mit eigenem `main()`. Er wird **nicht** übernommen. Die Anwendung in `firmware/app/phase2/` hat ihren eigenen Einstieg.
+
+**C. CMake-Konzept (selektiv, explizit, ohne `GLOB`)**
+
+- Kein Eingriff in `edgenode.elf`. Der Release-Pfad bleibt unverändert, damit das Release-Abbild `736c657a…` gleich bleibt.
+- Neue Option `EDGE_PHASE2` (Standard `OFF`). Nur bei `ON` wird ein zweites Ziel `phase2.elf` angelegt. Die Datei dafür: `cmake/phase2.cmake`, eingebunden über `include(...)` mit der Bedingung `if(EDGE_PHASE2)`.
+- Quellliste des Ziels, nur explizit:
+  - Plattform: `startup.c`, `system_clock.cpp`, `uart_backend.cpp`, `reset_watchdog.cpp`, `fault.cpp`, `i2c1_poll.c`, `sensor_port_i2c1.c`, `ssd1306_port_i2c1.c`, `app_clock_port.c`
+  - Anwendung: `firmware/app/phase2/app_logic.c`, `phase2_slots.c`, `phase2_main.cpp` (oder C-Einstieg)
+  - Treiber: `third_party/st-mems/HTS221_driver.c`, `LSM6DSL_acc_gyro_driver.c`, `lis2mdl_reg.c`, `third_party/ssd1306/ssd1306.c`, `ssd1306_fonts.c`
+  - Core: `core/log.cpp`, falls benötigt
+- Include-Pfade nur für das Ziel `phase2.elf`, nicht global.
+- Linkoptionen wie beim Release (`-T`, `--gc-sections`). Zusätzlich zu prüfen: `--specs=nosys.specs`, falls Libc-Stubs fehlen. Das ist eine Entscheidung für den Build-Schritt.
+- Ausgabe: `phase2.elf`, `phase2.bin` mit eigener Größenprüfung. Kein Überschreiben von `edgenode.bin`.
+- Prüfung nach der Änderung: Standard-Build ohne `EDGE_PHASE2` muss `edgenode.bin` mit SHA-256 `736c657a…` ergeben. Das ist die Regressionsprüfung für den Release-Pfad.
+
+**D. Festgelegt und offen**
+
+| Punkt | Status |
+|---|---|
+| Logik unter `firmware/app/phase2/` (2.30) | festgelegt, Ablage freigegeben |
+| Getrennte Ziel-Option `EDGE_PHASE2` (Standard OFF) | Vorschlag, Freigabe nötig |
+| `edge_millis_c()` und `app_clock_port.c` | Vorschlag, Freigabe nötig (Änderung an `system_clock.cpp`) |
+| Blockierendes `wait_until` oder nicht blockierender `app_step()` | **offen**, Entscheidung vor der Umsetzung |
+| `HTS221`-Assert aus (Variante B) im Repo-Pfad | **Freigabe nötig**, neue Hash-Tabelle in `NOTICE.md` |
+| Libc-Stubs / `nosys.specs` | **offen**, Prüfung beim Build-Schritt |
+| Abbruchverhalten `ABBRUCH` ohne Neustart | Vorschlag, Freigabe nötig |
+| D8 (Lizenzprüfung ST-Treiber) vor Übernahme | **Pflicht** laut 2.1 Gate-Stand |
+| Echte Zeitbegrenzung der Busaufrufe | **Freigabe nötig**, danach Hardwaretest |
+
+**E. Freigaben (je eigene Freigabe, nichts davon ist mit diesem Plan erteilt)**
+
+1. Änderung einer CMake-Datei (`firmware/CMakeLists.txt`, neue `cmake/phase2.cmake`).
+2. HTS221-Anpassung im Repo-Pfad (`HTS221_driver.h`, Zeile 49) mit `NOTICE.md`-Eintrag und Hash.
+3. Änderung an `system_clock.cpp` und `board.h` für `edge_millis_c()`.
+4. Jeder Ziel-Build von `phase2.elf` (Arm-Toolchain 10.3.1), mit Größen- und SHA-Protokoll.
+5. Echte Zeitbegrenzung der Busaufrufe (Timer oder SysTick).
+6. Jeder Flash, je Aufruf, mit Sektor-0-Prüfung, Rücklese und Restore.
+7. Standalone-Lauf über VBUS nach 2.26 und 2.27 C.
+
+**F. Abgrenzung und Schutzregeln**
+
+- Dieser Plan ändert keine Datei im Repo. Er beschreibt nur den Weg.
+- Kein Flash. Kein ST-LINK- oder SWD-Zugriff. Kein Git-Commit. Kein Pi-Zugriff in diesem Schritt.
+- Kandidaten `1092494d…`, `400e9213…` und `6d769c27…` unverändert.
+- `<dienst-A>.service` (`<dienst-A>`, PID <PID-A>) und `<dienst-B>` (PID <PID-B>) nicht angefasst, gestartet, gestoppt oder neu gestartet.
+- Release-Abbild (`736c657a…`) und Restore-Abbild (`495b6cf9…`, 1 048 576 B) unverändert.
+- `LPS22HB`, `NAU88C10`, `STSAFE-A100` unberührt. `D7` (WLAN) gesperrt. `E-065` bis Projektende zurückgestellt.
+
+### 2.33 D8-Lizenzprüfung, Ablaufmodell und Abbruchverhalten (Stand 2026-12-15)
+
+**Status: Prüfung und Empfehlung. Keine Änderung an CMake, `system_clock.cpp`, `board.h`, `NOTICE.md`, `app_logic` oder `tests/host/`. Kein Ziel-Build, kein Flash, kein ST-LINK- oder SWD-Zugriff, kein Git-Commit.** Pi-Zugriff nur lesend (`nm`, `sha256sum`, `grep`). Es wurde nichts auf dem Pi angelegt.
+
+**1. D8-Lizenzprüfung der ST-Treiber**
+
+**A. Befund je Datei (lokal geprüft)**
+
+| Datei | Lizenzkopf im Quelltext | Klauseln gefunden | Haftungsausschluss | SHA-256 (Anfang) | Abgleich mit `NOTICE.md` |
+|---|---|---|---|---|---|
+| `HTS221_driver.c` | ST, 2016, BSD-3-Clause | 3 | ja | `bfacef80…` | stimmt |
+| `HTS221_driver.h` | ST, 2016, BSD-3-Clause | 3 | ja | `dbf08e37…` | stimmt |
+| `LSM6DSL_acc_gyro_driver.c` | ST, 2016, BSD-3-Clause | 3 | ja | `63aa4861…` | stimmt |
+| `LSM6DSL_acc_gyro_driver.h` | ST, 2016, BSD-3-Clause | 3 | ja | `e28bfc09…` | stimmt |
+| `lis2mdl_reg.c` | ST, 2021, verweist auf `LICENSE`-Datei | 0 im Quelltext | nur in der Lizenzdatei | `704e3da4…` | stimmt |
+| `LICENSE-ST-lis2mdl-pid.txt` | BSD-3-Clause, ST, 2019 | Lizenztext vollständig | ja | `b54f36a4…` | stimmt |
+
+- **Lizenztyp:** BSD-3-Clause (permissiv). Nach `ADR-08`, Regel 2, zulässig.
+- **Bedingungen:** Weitergabe von Quell- und Binärform nur mit Copyright-Hinweis, Lizenztext und Haftungsausschluss. Der Name von STMicroelectronics darf nicht zur Werbung oder Billigung verwendet werden.
+- **Pflicht bei Binärweitergabe:** Der Hinweis muss in der Dokumentation oder den Begleitdateien des Abbilds stehen. Für ein rein internes Abbild gilt das nur bei Weitergabe.
+- **Geprüft:** Die drei BSD-Klauseln und der Haftungsausschluss stehen in den vier Dateien mit Kopf. Der Wortlaut ist damit im Repo vollständig vorhanden.
+- **Nicht geprüft:** Die Lizenz des Quellrepositoriums `microsoft/devkit-sdk` (MIT laut `NOTICE.md`) bleibt getrennt. Sie betrifft nur die Herkunft, nicht die ST-Dateien.
+
+**B. Pflichttext für `NOTICE.md` (Entwurf, nicht eingetragen)**
+
+> Die Dateien `HTS221_driver.c/.h` und `LSM6DSL_acc_gyro_driver.c/.h` stammen von STMicroelectronics und stehen unter der BSD-3-Clause-Lizenz. Der Lizenzkopf bleibt in jeder Datei unverändert erhalten. Bei jeder Weitergabe in Quell- oder Binärform bleiben Copyright-Hinweis, Lizenzbedingungen und Haftungsausschluss erhalten. `lis2mdl_reg.c/.h` steht unter der BSD-3-Clause-Lizenz von STMicroelectronics (Lizenztext in `LICENSE-ST-lis2mdl-pid.txt`). Der Name STMicroelectronics wird nicht zur Werbung oder Billigung verwendet.
+
+**C. Auswirkung der Abschaltung von `USE_FULL_ASSERT_HTS221` (Repo-Pfad, Variante B)**
+
+Die Zahlen stammen aus 2.19 B und 2.20 B. Sie sind nicht neu gemessen.
+
+| Größe | Mit Assert (Variante A) | Ohne Assert (Variante B) | Differenz |
+|---|---|---|---|
+| Abbild `-Os` (Test-Abbild) | 14 880 B | 8 440 B | **6 440 B** |
+| davon `printf`/stdio/malloc-Kette | 5 390 B | 0 B | 5 390 B |
+| Sektor 0, frei | 1 504 B | 7 944 B | +6 440 B |
+| `bss` (statisches RAM) | 1 096 B | 1 080 B | 16 B |
+| Syscall-Symbole im Abbild (`_write`, `_sbrk`, `_read`, `_close`, `_fstat`, `_isatty`, `_lseek`) | **vorhanden** | **nicht vorhanden** | |
+
+- **Planungsbudget 115,2 KB:** Die statischen Zahlen ändern sich um 16 B. Die Summe 9 272 B (Variante B) bzw. 9 288 B (Variante A) bleibt praktisch gleich. Die Anteile liegen bei rund 7,9 % bzw. 7,5 % der 120-KB-Schwelle (ADR-01, Kriterium 2).
+- **Nicht im Budget erfasst:** Mit Assert wird `malloc` (über `_sbrk`) in den Abbild-Pfad gezogen. Der Heap liegt im SRAM oberhalb des `bss` und ist in der Budgetrechnung nicht enthalten. Das ist ein unbudgetierter Verbraucher. Variante B entfernt ihn.
+- **Stack:** Der Stack von `printf` und `vfprintf` ist nicht gemessen. Die Summe mit Assert ist deshalb **keine belastbare obere Grenze**. Variante B schließt diese Unsicherheit aus, weil der Pfad nicht mehr im Abbild liegt.
+- **Folgerung:** Die Abschaltung ändert das Budget kaum, sie beseitigt aber einen ungemessenen Heap- und Stack-Pfad. Das spricht für Variante B.
+
+**D. Text für `NOTICE.md` (Entwurf, Änderung nur mit gesonderter Freigabe)**
+
+> **Anpassung Variante B (Repo-Übernahme, Entwurf).** In `HTS221_driver.h`, Zeile 49, ist `#define USE_FULL_ASSERT_HTS221` auskommentiert. Ursache: Mit aktivem Schalter zieht die Assert-Funktion `HTS221_assert_failed` über `printf` die stdio- und malloc-Kette in das Abbild (ca. 5,4 kB) und enthält eine Endlosschleife. Die Änderung ist eine Kommentierung, sonst ist die Datei unverändert. Original-SHA-256 `dbf08e3728fa1ec6eccd55e69e5d8aea9732b45cb5a6e91b510ca2c85643cbbc`, geänderte Fassung `<neuer Hash nach Übernahme>`. Die BSD-3-Klauseln bleiben vollständig erhalten.
+
+- Der Platzhalter `<neuer Hash nach Übernahme>` wird erst beim Übernahmeschritt gefüllt, mit dem Hash der tatsächlich eingecheckten Datei.
+- Die Änderung ist eine Kommentierung (keine neue Funktion). Eine Modifikationsmarkierung im Kopf der Datei ist eine Änderung an der Datei selbst und braucht die gleiche Freigabe.
+
+**2. Ablaufmodell: blockierendes `wait_until` oder nicht blockierendes `app_step()`**
+
+**A. Vergleich**
+
+| Kriterium | Blockierend `wait_until` (Host-Stand) | Nicht blockierend `app_step()` |
+|---|---|---|
+| Determinismus der Starts (0, 250, 500, 1000 ms) | exakt, weil die Schleife bis zum Slot wartet | exakt, solange jeder Slot innerhalb seiner Lücke endet. Startzeiten bleiben gleich |
+| Hauptschleife während des Wartens | **blockiert** | läuft weiter, `app_step()` kehrt sofort zurück |
+| Watchdog-Fütterung in der Hauptschleife | nur einmal je Rahmen (alle 3 s), oder die Wartezeit muss füttern, was verboten ist | bei jedem Durchlauf der Hauptschleife, also in Millisekunden |
+| Wirkung des IWDG-Timeouts | Die Fütterung kommt nur alle 3 s. Der Watchdog (max. 4 095 ms, nominal 1 ms pro Tick) liegt dann knapp daneben und kann auslösen | Ausreichend Abstand zum Timeout |
+| LPS22HB-Slot bei 750 ms | Freie Zeit wird nur gewartet, nicht genutzt | Freie Zeit ist Leerlauf, Hauptschleife füttert |
+| Testbarkeit in `tests/host/` | Simulation über `sim_wait` | Simulation über Zeitvorschub, Schritt für Schritt. Gut testbar und ohne Wartefunktion |
+| Ziel-Risiko | Blockierend im Superloop, kein Eingriff möglich (z. B. bei Abbruch) | Abbruchzustand jederzeit abfragbar |
+
+**B. Empfehlung**
+
+**Nicht blockierendes `app_step()`.** Gründe:
+1. Die Watchdog-Regel aus 2.3 und 2.32 B.4 lässt sich nur einhalten, wenn die Hauptschleife in kurzen Abständen läuft. Blockierendes Warten verletzt das.
+2. Der Determinismus bleibt erhalten, weil Slots an festen Zeitpunkten starten. Die Zeitbasis ist der SysTick, nicht die Schleifenzahl.
+3. Im Abbruchfall lässt sich der Zustand sofort umschalten.
+
+**C. Erforderliche Anpassung (nur nach Freigabe, noch nicht umgesetzt)**
+
+- `firmware/app/phase2/app_logic.h`:
+  - `app_clock_t` verliert `wait_until_ms`. Es bleibt nur `now_ms`.
+  - `app_run_frame()` wird ersetzt durch `int app_step(app_t *a)`. Der Rückgabewert ist 1, wenn ein Slot gelaufen ist, sonst 0.
+  - Neues Feld `next_idx` (nächster Slot im Rahmen) und `next_due_ms` (Startzeit des nächsten Slots).
+- `firmware/app/phase2/app_logic.c`:
+  - `app_step()` prüft `now_ms() >= next_due_ms`. Erst dann läuft der Slot. Danach `next_idx` erhöhen. Nach dem letzten Slot Rahmenzähler erhöhen und `frame_start_ms` um 3 000 ms verschieben.
+  - Verspätung (`late`) wird wie bisher gezählt, wenn `now` über `next_due_ms` liegt.
+- `tests/host/test_app_logic.c`:
+  - Die Stub-Funktion `sim_wait` entfällt. Ein Helfer `drive(a, sim, ms)` ruft `app_step()` auf und setzt die simulierte Zeit auf den nächsten Fälligkeitszeitpunkt.
+  - Die bestehenden 16 Testfunktionen bleiben inhaltlich gleich, nur der Treiber ändert sich. Erwartung bleibt 81 Prüfungen, bis neue Fälle dazukommen.
+  - Neu: T17 (Fütterung): ein Zähler für die Watchdog-Fütterung läuft pro `app_step()`-Aufruf mit. Erwartung: mehr Fütterungen als Slot-Läufe.
+  - Neu: T18 (Abbruch): nach `abort` laufen keine Sensorslots mehr, der Abbruchtext wird genau einmal gerendert.
+
+**3. Abbruchverhalten `ABBRUCH` ohne Neustart**
+
+**A. Auslöser** (Kriterien aus 2.19 E, Zuordnung zur Abbruchgrund-Nummer)
+
+| Code | Grund | Quelle |
+|---|---|---|
+| `E1` | Setup-Bits ungleich 0 | Kriterium 1 |
+| `E2` | `rc ≠ 0` in drei Rahmen in Folge, Sensor angegeben | Kriterium 2 |
+| `E6` | Temperatur- oder Feuchtewert außerhalb des Plausibilitätsbands | Kriterium 6 |
+| `E7` | Achsen unverändert über 10 Wiederholungen | Kriterium 7 |
+
+Kriterium 3 (Stillstand über 4 s) und Kriterium 4 (keine UART-Ausgabe, Neustartschleife) sind mit dem `app_step()`-Modell nur durch Zeitvergleich erfassbar. Die Umsetzung ist ein eigener Schritt.
+
+**B. Zielzustand nach dem Abbruch**
+
+1. **Sensor-Buszugriffe beenden.** Alle drei Sensorslots werden `reserved` gesetzt. Zusätzlich wird die I²C1-Peripherie abgeschaltet (Bit PE = 0 in I2C1_CR1), damit die Leitungen nicht mehr getrieben werden. Dafür braucht es eine neue Funktion im Port (`i2c1_poll_disable()`), die nur nach Freigabe entsteht.
+2. **Display-Hinweis.** Der Renderslot zeigt genau zwei Zeilen: `ABBRUCH <Code>` und die betroffenen Sensoren mit ihrem letzten `rc`. Beispiel: `ABBRUCH E2` / `HTS LSM`. Die Anzeige wird nur einmal gezeichnet, nicht in jedem Rahmen neu. Das vermeidet Lastspitzen auf dem Bus.
+3. **Fütterung.** Die Hauptschleife füttert den Watchdog weiter (Schritt `app_step()` + Fütterung). Es kommt **keine** Reset-Schleife zustande. Der Zustand bleibt stehen, bis der Nutzer eingreift.
+4. **Ausgabe.** Eine UART-Zeile `ABBRUCH <Code> rc=<…>` im Abstand von 10 s, damit eine laufende Konsole den Zustand sieht. Ohne Konsole bleibt nur das Display.
+5. **Kein Neustart.** Ein Reset erfolgt nur durch den Nutzer (Netz aus/ein oder Reset-Taste). Ein automatischer Neustart würde die Ursache verdecken.
+6. **D7 (WLAN)** bleibt gesperrt. Im Abbruchzustand läuft kein WLAN-Pfad.
+
+**C. Grenzen dieses Zielzustands**
+
+- Schlägt der Display-Schreibzugriff selbst fehl, bleibt nur die UART-Zeile. Bei fehlender Konsole ist der Zustand dann nicht sichtbar. Das ist vorab zu akzeptieren oder durch eine zweite Anzeige (LED) zu ergänzen.
+- Ein Hang im Bus-Aufruf vor dem Abbruch ist mit dem Modell nicht abgefangen. Dafür gelten die Grenzen aus 2.32 B.5.
+- Der Zustand ist **nicht geprüft**. Die Umsetzung braucht eigene Tests (T18) und einen Hardwaretest mit Display.
+
+**4. Linker-Prüfung: `nosys.specs`**
+
+**A. Lesende Prüfung der vorhandenen Abbilder (Pi, `nm`, keine Änderung)**
+
+| Abbild | Undefinierte Symbole | Syscall-Symbole im Abbild |
+|---|---|---|
+| Release `edgenode.elf` (SHA-256 `736c657a…`, `edgenode.bin`) | keine | keine |
+| Variante B `oled-B-Os.elf` | keine | keine |
+| Variante A `oled-Os.elf` (Assert an) | keine (alles gebunden) | **ja**: `_write`, `_sbrk`, `_read`, `_close`, `_fstat`, `_isatty`, `_lseek`, dazu `printf`, `_printf_r`, `_vfprintf_r`, `_malloc_r` |
+
+- Die Release-Linkkonfiguration (`-T` und `--gc-sections`, ohne `--specs`) baut das Release-Abbild ohne Syscall-Symbole. Das Release-Abbild ist damit unabhängig von `nosys`. Das Release-SHA-256 `736c657a…` wurde am Pi bestätigt.
+
+**B. Ergebnis**
+
+- **Variante B (Assert aus) braucht `nosys.specs` nicht.** Im Abbild liegen keine Syscall-Symbole. Ein Link ohne `--specs` findet keine Referenz, die `nosys` auflösen müsste.
+- **Variante A (Assert an) braucht `nosys.specs` oder eigene Stubs**, weil `printf` und `malloc` die Syscalls benötigen. Die Schlussfolgerung „ohne nosys wäre der Link fehlgeschlagen“ ist aus dem Abbild abgeleitet, **nicht im Link getestet**.
+- **`memcpy` und `memset`** (SSD1306-Treiber) sind im Abbild als Textsymbole vorhanden. Sie brauchen keine Syscalls.
+
+**D. Empfehlung**
+
+- `phase2.elf` ohne `--specs=nosys.specs` bauen, nur mit Variante B.
+- Eine Absicherung im Build-Schritt, nach dem Link: Abbruch, wenn eines der Symbole `printf`, `malloc`, `_malloc_r`, `_write`, `_sbrk` im Abbild steht. Das erzwingt Variante B ohne Sonderregel.
+- Diese Prüfung ist ein eigener Schritt (Abschnitt E).
+
+**E. Freigaben (nichts davon ist mit diesem Abschnitt erteilt)**
+
+| Schritt | Freigabe nötig |
+|---|---|
+| Änderung von `NOTICE.md` (Abschnitt 1 D) | ja |
+| HTS221-Assert-Anpassung im Repo-Pfad, mit neuem Hash | ja |
+| Umstellung auf `app_step()` in `app_logic.h/.c` und `test_app_logic.c` | ja |
+| Neue Port-Funktion `i2c1_poll_disable()` | ja |
+| Symbol-Prüfung nach dem Link in CMake | ja (CMake-Änderung) |
+| Jeder Ziel-Build und Flash | ja, je Aufruf |
+
+**5. Aufräumen und Schutzregeln**
+
+- Keine Scratch-Ordner auf dem Pi angelegt. Die Pi-Zugriffe waren rein lesend (`nm`, `sha256sum`, `find`, `grep`).
+- Kein Flash. Kein ST-LINK- oder SWD-Zugriff. Kein Git-Commit. Keine Änderung an CMake, `system_clock.cpp`, `board.h`, `NOTICE.md`, dem ST-Treiberpfad, `app_logic` oder `tests/host/`.
+- Kandidaten `1092494d…`, `400e9213…` und `6d769c27…` unverändert.
+- `<dienst-A>.service` (`<dienst-A>`, PID <PID-A>) und `<dienst-B>` (PID <PID-B>) nicht angefasst, gestartet, gestoppt oder neu gestartet.
+- Release-Abbild (`736c657a…`) und Restore-Abbild (`495b6cf9…`, 1 048 576 B) unverändert.
+- `LPS22HB`, `NAU88C10`, `STSAFE-A100` unberührt. `D7` (WLAN) gesperrt. `E-065` bis Projektende zurückgestellt.
+
+### 2.34 Umsetzung der Bausteine aus 2.33 (Stand 2026-12-15, nicht eingecheckt, nicht geflasht)
+
+**Status: umgesetzt im Arbeitsverzeichnis, geprüft im Pi-Temp-Ordner.** Freigabe: Bündel für die Bausteine aus 2.33 (NOTICE, `app_step()`, ABBRUCH ohne Neustart, `EDGE_PHASE2`-Ziel). Kein Flash, kein ST-LINK- oder SWD-Zugriff, kein Git-Commit, kein Eingriff in laufende Dienste.
+
+**1. Geänderte und neue Dateien**
+
+| Datei | Art | Inhalt |
+|---|---|---|
+| `firmware/app/phase2/app_logic.h` | geändert | `app_step()`-API, Abbruchcodes E1/E2/E6/E7, Slot- und Zeittypen |
+| `firmware/app/phase2/app_logic.c` | geändert | nicht blockierender Ablauf, Abbruchzählung, Formatierung der Abbruchzeilen |
+| `firmware/app/phase2/phase2_slots.h` | neu | Zustand `phase2_t`, Konfiguration der Sensoren, Slot-Start |
+| `firmware/app/phase2/phase2_slots.c` | neu | Slot-Adapter HTS221, LSM6DSL, LIS2MDL, reservierter LPS-Slot ohne Buszugriff, Prüfung E6/E7, OLED-Zeilen |
+| `firmware/app/phase2/phase2_main.cpp` | neu | Hauptschleife: Watchdog-Fütterung, ein Slot je Durchlauf, Rahmenzeile, Abbruchzeile alle 10 s |
+| `firmware/platform/stm32f412rg/app_clock_port.c` | neu | `app_clock_t` über `edge_millis_c()` |
+| `firmware/platform/stm32f412rg/edge_clock.h` | neu | C-Zugriff auf `millis` |
+| `firmware/platform/stm32f412rg/system_clock.cpp` | geändert | `extern "C" edge_millis_c()` angehängt, `board.h` unverändert |
+| `firmware/platform/stm32f412rg/i2c1_poll.c/.h` | geändert | `i2c1_poll_disable()`: PE = 0, Bereitschaftsflag zurück. Danach liefern alle Funktionen ARG |
+| `firmware/third_party/st-mems/HTS221_driver.h` | geändert | Zeile 49: `USE_FULL_ASSERT_HTS221` auskommentiert. SHA-256 `ec5cee97349d31f072fbaf4dd4d5cc3726da889ebe9adc0d07089bd55450090e` (vorher `dbf08e37…`). `HTS221_driver.c` unverändert (`bfacef80…`) |
+| `firmware/third_party/st-mems/NOTICE.md` | geändert | Hash-Tabelle, Abschnitt „Anpassung Variante B (im Repo-Pfad übernommen)“, Hinweise zur BSD-3-Pflicht. Platzhalter aus 2.33 D gefüllt |
+| `firmware/CMakeLists.txt` | geändert | Option `EDGE_PHASE2` (Standard OFF), `include(cmake/phase2.cmake)` nur bei ON. Release-Ziel unverändert |
+| `firmware/cmake/phase2.cmake` | neu | Ziel `phase2.elf`, explizite Quelllisten ohne GLOB, `tests/oled_sensor/` nicht enthalten |
+| `firmware/cmake/check_phase2_symbols.sh` | neu | Post-Link-Prüfung: bricht ab bei `printf`, `malloc`, `_write`, `_sbrk` und weiteren Libc-Ein-/Ausgabe- und Heap-Symbolen |
+| `tests/host/test_app_logic.c` | geändert | 23 Testfunktionen (T01–T22, mit T06b), 111 Prüfungen |
+| `tests/host/README.md` | geändert | Zählung, T17–T22, Hinweis auf `EDGE_PHASE2` |
+
+Hashes der neuen und geänderten Dateien (Pi-Kopie, SHA-256, Anfang): `app_logic.c` `27857c50…`, `phase2_slots.c` `4a744a2c…`, `phase2.cmake` `0ddde087…`, `firmware/CMakeLists.txt` `056a09e4…`.
+
+**2. Umsetzung je Punkt aus 2.33**
+
+- **Ablauf (2.33 B):** `app_step()` kehrt sofort zurück und bearbeitet höchstens einen fälligen Slot. Startzeiten 0 / 250 / 500 / 750 (reserviert, `run = NULL`, kein Buszugriff) / 1 000 ms. Die Zeit kommt aus dem SysTick über `edge_millis_c()`.
+- **ABBRUCH ohne Neustart (2.33 3 B):** Nach drei Fehlern in Folge eines Sensors (E2) oder bei E1, E6, E7 werden die Sensorslots übersprungen. Die I²C1-Peripherie wird bei Abbruch nicht abgeschaltet. `i2c1_poll_disable()` ist vorhanden, aber nicht aufgerufen (siehe Abschnitt 5). Der Renderslot zeigt einmal `ABBRUCH E<code>` und die betroffenen Sensoren (`HTS`, `LSM`, `LIS` oder `-`), darunter „Sensoren gestoppt“ und „UART alle 10 s“. Die UART-Zeile kommt alle 10 s aus der Hauptschleife.
+- **Fütterung:** Nur in der Hauptschleife, bei jedem Durchlauf, nie in einem Slot.
+- **Tests (2.33 C-Liste):** T17 prüft Fütterung je Durchlauf (maximaler Abstand ≤ 1 ms), T18 Abbruchverhalten (keine Buszugriffe nach Abbruch, Anzeige nur einmal), T19 Abbruchzeile alle 10 s, T20 erster Code bleibt, T21 Abbruchzeilen, T22 Platzmangel.
+- **Symbolprüfung (2.33 4 D):** Umgesetzt in `firmware/cmake/check_phase2_symbols.sh`, aufgerufen als POST_BUILD vor `phase2.bin`.
+- **Setup-Bit 512:** Ein fehlgeschlagener Bus-Init (`sensor_port_i2c1_init() ≠ 0`) setzt das Bit 512. Das ist eine Ergänzung zu den Bits 1–256 aus der Sensorkonfiguration und wird als Abbruch E1 gemeldet.
+
+**3. Prüfergebnisse**
+
+| Prüfung | Ergebnis |
+|---|---|
+| Host-Test `sh tests/host/build.sh` (Pi-Temp-Kopie, ASan/UBSan `-O1` und `-O2`, `-Wall -Wextra -Werror`) | `ERGEBNIS: 111 bestanden, 0 fehlgeschlagen` in beiden Läufen, rc 0 |
+| Release, unveränderter Quellstand (Projekt-Flags: `CMAKE_BUILD_TYPE=Release`, `EDGE_IWDG_ENABLE=OFF`, `EDGE_IWDG_TEST_HANG_MS=0`) | `edgenode.bin` SHA-256 `736c657a19cb5911…`, 3 160 B |
+| Release, neuer Stand, `EDGE_PHASE2` aus (Standard) | `edgenode.bin` SHA-256 `736c657a19cb5911…`, 3 160 B, identisch zum Referenzabbild |
+| Phase 2, `EDGE_PHASE2=ON`, Release-Flags, Ziel `phase2.elf` | rc 0, keine Warnungen in der Build-Ausgabe (`grep warning`) |
+| Symbolprüfung nach dem Link | keine verbotenen Symbole in `phase2.elf` |
+| Größe `phase2.elf` (`arm-none-eabi-size`) | text 14 584 B, data 0 B, bss 1 436 B |
+| Statisches RAM mit Stack | bss 1 436 B + Stack-Reserve 8 192 B = 9 628 B. Das sind rund 8,2 % der 115,2 KB Planung (117 965 B) bzw. 7,8 % der 120-KB-Schwelle. Die Abweichung zum Budget aus 2.27 (1 080 B bss) ist um 356 B höher. Ursache noch nicht zerlegt |
+
+Hinweis zur Reproduzierbarkeit: Ein erster Versuch ohne `CMAKE_BUILD_TYPE` ergab einen anderen SHA-256 (`74616b00…`), und zwar auch für den unveränderten Quellstand. Die Ursache ist die Build-Konfiguration, nicht der Code. Mit den Projekt-Flags aus `tools/build.sh` stimmt der Referenz-SHA.
+
+**4. Korrekturen zu früheren Abschnitten**
+
+- **Zu 2.33, Abschnitt 4 A und B:** Die Aussage „Release-Linkkonfiguration (`-T` und `--gc-sections`, ohne `--specs`)“ ist falsch. `cmake/arm-none-eabi.cmake` setzt `CMAKE_EXE_LINKER_FLAGS_INIT` mit `--specs=nano.specs --specs=nosys.specs` für alle Ziele, auch für das Release-Ziel. Das Release-Abbild hat trotzdem keine Syscall-Symbole (Referenz-SHA bestätigt). Für `phase2.elf` gilt dasselbe, und die Symbolprüfung besteht. Die Empfehlung „Variante B ohne `nosys`“ ist damit gegenstandslos. Die Symbolprüfung erzwingt den Zustand unabhängig von der Linkoption.
+- **Zu 2.33, Abschnitt 2 C und 3 B:** Die dort beschriebenen Änderungen sind jetzt umgesetzt (siehe Abschnitt 1). Der Platzhalter `<neuer Hash nach Übernahme>` in 2.33 D ist mit `ec5cee97…` gefüllt. Der Abschnitt 2.33 selbst bleibt als Entscheidungsstand unverändert.
+- **Aufrufhinweis:** Der Pfad in `-DCMAKE_TOOLCHAIN_FILE` muss absolut sein. Ein relativer Pfad wird gegen das Quellverzeichnis `-S firmware` aufgelöst und scheitert. Der Kommentar in `firmware/CMakeLists.txt` nennt den relativen Pfad. Das ist in `tools/build.sh` bereits absolut gelöst.
+
+**5. Offene Punkte (nicht geprüft)**
+
+- **Kein Hardwaretest.** Display, Watchdog, I²C-Verhalten bei Fehlern und das Zeitverhalten am Ziel sind nicht geprüft. Die Zeitbudgets wirken nur nachträglich. Der Schutz vor Hängen liegt in den begrenzten I²C-Wartezeiten, die nicht in Millisekunden gemessen sind.
+- **`i2c1_poll_disable()` ist nicht eingebunden:** Die Funktion existiert, wird aber bei Abbruch nicht aufgerufen. Ob die Peripherie bei Abbruch abgeschaltet werden soll, ist eine offene Entscheidung. Aktuell bleibt der Bus aktiv, aber ohne Zugriff der Slots.
+- **Schwellen sind Entwurfswerte:** drei Rahmen für E2 und E6, zehn Wiederholungen für E7, Plausibilitätsband 0,0–50,0 °C und 5,0–95,0 %RH. Sie sind nicht gegen Datenblatt oder Messung abgeglichen.
+- **Kriterien 3 und 4 aus 2.19 E** (Stillstand über 4 s, fehlende UART-Ausgabe) sind nicht umgesetzt. Das Modell braucht dafür eine Zeitüberwachung, die noch fehlt.
+- **Watchdog:** `EDGE_IWDG_ENABLE` ist im Phase-2-Ziel wie im Release aus (Standard OFF). Ein gestarteter IWDG ist nicht abschaltbar. Vor einer Aktivierung ist ein Hardwaretest nötig.
+- **Warnungen:** Geprüft mit `arm-none-eabi-gcc` 10.3.1 ohne `-Werror`. Die Ausgabe enthielt keine Warnungen.
+- **Stack** der Phase-2-Logik ist nicht gemessen. Der Stack des Testabbilds ist mit 8 192 B reserviert.
+
+**6. Aufräumen und Schutzregeln (Stand dieses Abschnitts)**
+
+- Pi: zwei Temp-Ordner (`~/edgenode-p2check`, `~/edgenode-p2orig`) angelegt und gelöscht. Danach geprüft: beide nicht vorhanden. Keine `sudo`-Befehle.
+- Referenz `~/edgenode/build/release/edgenode.bin` nur gelesen: SHA-256 `736c657a…` unverändert.
+- Kandidaten `1092494d…` (8 440 B), `400e9213…` (14 880 B) und `6d769c27…` (3 696 B) unverändert vorhanden.
+- `<dienst-A>.service` (`<dienst-A>`, PID <PID-A>) und `<dienst-B>` (PID <PID-B>) laufen unverändert. Es gab keinen Eingriff.
+- Kein Flash. Kein ST-LINK- oder SWD-Zugriff. Kein Git-Commit.
+- `LPS22HB`, `NAU88C10`, `STSAFE-A100` unberührt. `D7` (WLAN) gesperrt. `E-065` bis Projektende zurückgestellt. MQTT nachgelagert.
+
+### 2.35 Offline-Ziel-Build, Symbolprüfung, Map-Analyse und Release-Regression (Stand 2026-12-15)
+
+**Status: Offline-Build auf dem Pi, Temp-Ordner, nicht geflasht.** Kein Flash, kein ST-LINK- oder SWD-Zugriff, kein Git-Commit, kein Eingriff in laufende Dienste. Die Aussage ist eine Build- und Linkprüfung, kein Hardwarenachweis.
+
+**1. Build-Umgebung**
+
+- Pi `<Entwicklungshost-IP>`, Benutzer `<host-user>`, ohne `sudo`. Toolchain `arm-none-eabi-gcc` 10.3.1, `cmake` 3.22.1, `ninja`.
+- Quellstand: `firmware/` und `cmake/` aus dem Arbeitsverzeichnis, 45 Dateien, in einen frischen Temp-Ordner kopiert. `phase2_slots.c` mit SHA-256-Anfang `4a744a2c…` wie in 2.34 geprüft.
+- Konfiguration mit den Flags aus `tools/build.sh`: `CMAKE_BUILD_TYPE=Release`, `EDGE_IWDG_ENABLE=OFF`, `EDGE_IWDG_TEST_HANG_MS=0`. `CMAKE_TOOLCHAIN_FILE` absolut.
+
+**2. Ziel-Build `EDGE_PHASE2=ON` (`phase2.elf` / `phase2.bin`)**
+
+| Prüfung | Ergebnis |
+|---|---|
+| Konfiguration und Build (`--target phase2.elf`) | rc 0 |
+| Warnungen in der Build-Ausgabe (`grep -ci warning`) | 0 |
+| Symbolprüfung `check_phase2_symbols.sh` (POST_BUILD) | „keine verbotenen Libc-Symbole“ |
+| Manuelle Gegenprüfung mit `arm-none-eabi-nm` | `printf` 0, `malloc` 0, `_malloc_r` 0, `_write` 0, `_sbrk` 0 Treffer |
+| `phase2.bin` | erzeugt, 14 584 B |
+| Linker-ASSERT (`_ebss + _stack_reserve <= _estack`) | besteht, sonst hätte der Link abgebrochen |
+
+**3. Sektionsgrößen und Map-Analyse**
+
+Quelle: `arm-none-eabi-size -A build/phase2/phase2.elf` und `build/phase2/firmware.map`.
+
+| Sektion | Größe | Adresse | Bemerkung |
+|---|---|---|---|
+| `.isr_vector` | 452 B | 0x08000000 | Flash |
+| `.text` | 12 080 B | 0x080001C4 | Flash |
+| `.rodata` | 2 044 B | 0x080030F4 | Flash |
+| `.init_array` / `.fini_array` | 4 B / 4 B | | Flash |
+| **Flash gesamt** (= `phase2.bin`) | **14 584 B** | | Sektor 0 hat 16 384 B. Abstand 1 800 B |
+| `.data` | 0 B | | |
+| `.bss` | 1 436 B (0x59C) | 0x20000000 | statisches RAM |
+| Stack-Reserve (`_stack_reserve`) | 8 192 B (0x2000) | | aus dem Linker-Skript |
+| **Statisches RAM + Stack-Reserve** | **9 628 B** | | |
+
+**Einordnung gegen das Budget**
+
+| Grenze | Wert | Belegung durch phase2 | Anteil |
+|---|---|---|---|
+| Planungsbudget 115,2 KB | 117 965 B | 9 628 B | 8,2 % (Rest 108 337 B) |
+| ADR-01, Kriterium 2 (120 KB) | 122 880 B | 9 628 B | 7,8 % |
+| SRAM-Reserve 12,8 KB | 13 107 B | nicht belegt | unverändert |
+| SRAM gesamt (128 KB laut Linker-Skript) | 131 072 B | 9 628 B | Rest 121 444 B |
+
+Die Planung trennt 115,2 KB Nutzung und 12,8 KB SRAM-Reserve. Zusammen ergeben sie 128 KB, also den SRAM laut Linker-Skript. Die 8 KB Stack-Reserve sind in der Vorgabe der Planung zugeordnet. Die Tabelle belegt beide Lesarten: Die Belegung von 9 628 B liegt in jeder Lesart innerhalb der Grenzen.
+
+**Zerlegung des `.bss` (Map, Eingabesektionen)**
+
+| Symbol / Modul | Größe | Herkunft |
+|---|---|---|
+| `SSD1306_Buffer` | 1 024 B | `ssd1306.c` (OLED-Framebuffer) |
+| `g_p` (`phase2_t`) | 356 B | `phase2_main.cpp` (Ablaufzustand, Slots, Messwerte, Stuck-Zustand, LIS-Kontext) |
+| `SSD1306` (Handle) + Ausrichtung | 8 B | `ssd1306.c` |
+| `g_millis`, `g_i2c1_poll_ready`, `g_ssd1306_i2c_last_rc`, `g_sink`, `g_dropped` | 5 × 4 B | Zeit, Bus, Port, Log |
+| übrige Module | 28 B | nicht einzeln zerlegt |
+
+**Korrektur zu 2.27:** Das dort angesetzte `bss` von 1 080 B galt für das Testabbild ohne die Zustandsstruktur `phase2_t`. Die Abweichung von 356 B ist damit erklärt: Sie ist die Struktur `g_p` und keine Fehlkalkulation des Stacks.
+
+**Hinweis Sektor 0:** Das Abbild `phase2.bin` (14 584 B) liegt unter der 16-KB-Grenze von Sektor 0. Bevor ein Abbild geflasht wird, bleibt die Sektor-0-Prüfung am finalen Abbild Pflicht (Schutzregel).
+
+**4. Release-Regression `EDGE_PHASE2=OFF`**
+
+| Prüfung | Ergebnis |
+|---|---|
+| Konfiguration und Build (`edgenode.elf` / `edgenode.bin`) | rc 0, 0 Warnungen oder Fehler |
+| `edgenode.bin` SHA-256 | `736c657a19cb59112a44a8b4fd94cfe7881136890afe891e3ff08e54cd297ea6` |
+| Größe | 3 160 B |
+| Abgleich | identisch mit dem Referenzabbild `736c657a…` (Release-Abbild unverändert) |
+
+Der Vergleich mit dem unveränderten Quellstand (`~/edgenode`, eigener Temp-Ordner mit denselben Flags) ergab ebenfalls `736c657a…`. Die Änderungen an `system_clock.cpp`, `CMakeLists.txt` und `i2c1_poll` wirken daher nicht auf das Release-Abbild.
+
+**5. Aufräumen und Schutzregeln (Stand dieses Abschnitts)**
+
+- Pi: Temp-Ordner `~/edgenode-p2final` angelegt. Die früheren Temp-Ordner `~/edgenode-p2check` und `~/edgenode-p2orig` wurden vorher entfernt. Danach geprüft: keiner der Temp-Ordner vorhanden. Keine Skripte, Archive oder Hilfsdateien auf dem Pi übrig.
+- Referenz `~/edgenode/build/release/edgenode.bin` nur gelesen, SHA-256 `736c657a…` unverändert.
+- Kandidaten unverändert: `oled-B-Os.bin` 8 440 B (`1092494d…`), `oled-Os.bin` 14 880 B (`400e9213…`), `whoami-Os.bin` 3 696 B (`6d769c27…`).
+- `<dienst-A>.service` (`<dienst-A>`, PID <PID-A>) und `<dienst-B>` (PID <PID-B>) laufen unverändert. Es gab keinen Eingriff.
+- Restore-Abbild (`495b6cf9…`, 1 048 576 B) nicht berührt.
+- Kein Flash. Kein ST-LINK- oder SWD-Zugriff. Kein Git-Commit.
+- `LPS22HB`, `NAU88C10`, `STSAFE-A100` unberührt. `D7` (WLAN) gesperrt. `E-065` bis Projektende zurückgestellt. MQTT nachgelagert.
+
+**6. Offene Punkte**
+
+- Kein Hardwaretest. Das Abbild ist nur gebaut und gelinkt.
+- Die Entscheidung, ob `i2c1_poll_disable()` beim ABBRUCH aufgerufen wird (siehe 2.34, Abschnitt 5), ist weiterhin offen.
+- Der Stack der Phase-2-Logik ist nicht gemessen. Die 8 192 B sind eine Reserve, kein Messwert.
+
+### 2.36 I²C1-Stillegung im ABBRUCH, Host-Test T23 und aktualisierter Prüfbau (Stand 2026-12-15)
+
+**Status: umgesetzt im Arbeitsverzeichnis, geprüft im Pi-Temp-Ordner, nicht geflasht.** Kein Flash, kein ST-LINK- oder SWD-Zugriff, kein Git-Commit, kein Eingriff in laufende Dienste.
+
+**1. Umsetzung**
+
+- **Bedingung in der Logik:** `app_abort_bus_stop_due()` in `app_logic.h/.c`. Sie ist 1, wenn ein Abbruch aktiv ist und die Abbruchanzeige gezeichnet wurde. Damit ist die Reihenfolge (Sensorslots gestoppt, Anzeige einmal, dann Bus) im Host-Test prüfbar.
+- **Aufruf im Ziel:** `phase2_main.cpp`, direkt nach `app_step()`. Sobald die Bedingung erfüllt ist, ruft die Hauptschleife `i2c1_poll_disable()` genau einmal auf (Flag `bus_stopped`). Danach folgt eine UART-Zeile „I2C1 stillgelegt (Abbruch)“.
+- **Unverändert im ABBRUCH-Zustand:** Watchdog-Fütterung in jedem Schleifendurchlauf, die UART-Abbruchzeile alle 10 s, kein Neustart. Die Anzeige wird nicht mehr neu gezeichnet, weil der Renderslot nach dem Abbruch übersprungen wird.
+- **Busaktivität:** Nach dem Stillegen liefern alle Portfunktionen ARG (`g_i2c1_poll_ready = 0`). Die Sensorslots laufen nicht mehr. Ein Zugriff auf den Bus ist damit nicht vorgesehen.
+
+**Korrekturen zu früheren Abschnitten**
+
+- **Zu 2.34, Abschnitt 2 und 5:** Der Satz „I²C1 wird bei Abbruch nicht abgeschaltet“ und die offene Entscheidung zu `i2c1_poll_disable()` sind mit dieser Umsetzung erledigt.
+- **Zu 2.34, Abschnitt 3 und 2.34 Zeile „Tests“:** Die Zählung „23 Funktionen, 111 Prüfungen“ gilt nicht mehr. Der aktuelle Stand ist 24 Funktionen, 116 Prüfungen (T23).
+
+**2. Host-Test (`sh tests/host/build.sh`, Pi-Temp-Kopie)**
+
+| Prüfung | Ergebnis |
+|---|---|
+| Lauf 1: ASan/UBSan, `-O1`, `-fno-sanitize-recover=all` | `ERGEBNIS: 116 bestanden, 0 fehlgeschlagen` |
+| Lauf 2: `-O2` | `ERGEBNIS: 116 bestanden, 0 fehlgeschlagen` |
+| Gesamt | rc 0, „beide Laeufe ohne Fehler“ |
+
+T23 prüft: kein Bus-Stopp ohne Abbruch; kein Stopp vor der Anzeige; genau eine Anzeige; keine Sensorzugriffe während des Abbruchs; Stopp nach der Anzeige fällig.
+
+**3. Prüfbau und Release-Regression (Pi-Temp-Ordner, Projekt-Flags: `CMAKE_BUILD_TYPE=Release`, `EDGE_IWDG_ENABLE=OFF`, `EDGE_IWDG_TEST_HANG_MS=0`)**
+
+| Prüfung | Ergebnis |
+|---|---|
+| `phase2.elf` (`EDGE_PHASE2=ON`), Build | rc 0, 0 Warnungen in der Build-Ausgabe |
+| Symbolprüfung POST_BUILD | „keine verbotenen Libc-Symbole“ |
+| Gegenprüfung `arm-none-eabi-nm` | `printf` 0, `malloc` 0, `_malloc_r` 0, `_write` 0, `_sbrk` 0 Treffer |
+| `phase2.bin` | 14 720 B (vorher 14 584 B, +136 B) |
+| Sektionen `phase2.elf` | `.isr_vector` 452 B, `.text` 12 188 B (vorher 12 080 B), `.rodata` 2 072 B (vorher 2 044 B), `.init_array`/`.fini_array` je 4 B, `.data` 0 B |
+| `.bss` (Map) | 1 436 B, unverändert. `g_p` 356 B, `SSD1306_Buffer` 1 024 B |
+| Statisches RAM mit Stack-Reserve | 1 436 + 8 192 = 9 628 B. Anteil am Planungsbudget (117 965 B) 8,2 %, an der 120-KB-Schwelle (122 880 B) 7,8 %. Unverändert zu 2.35 |
+| Flash gegen Sektor 0 (16 384 B) | 14 720 B, Abstand 1 664 B |
+| Release, `EDGE_PHASE2=OFF`, Build | rc 0, 0 Warnungen oder Fehler |
+| Release `edgenode.bin` SHA-256 | `736c657a19cb59112a44a8b4fd94cfe7881136890afe891e3ff08e54cd297ea6`, 3 160 B, **identisch zum Referenzabbild** |
+
+Die Zunahme im Flash (+136 B: `.text` +108 B, `.rodata` +28 B) ist gemessen. Die Zuordnung auf die neue Bedingung und den Aufruf in der Hauptschleife ist vermutet und nicht einzeln zerlegt.
+
+**4. Aufräumen und Schutzregeln**
+
+- Pi: Temp-Ordner `~/edgenode-busstop` angelegt, mit `rm -rf` gelöscht, danach geprüft: nicht vorhanden. Keine Skripte, Archive oder Hilfsdateien übrig. Keine `sudo`-Befehle.
+- Referenz `~/edgenode/build/release/edgenode.bin` nur gelesen, SHA-256 `736c657a…` unverändert.
+- Kandidaten unverändert: `oled-B-Os.bin` 8 440 B (`1092494d…`), `oled-Os.bin` 14 880 B (`400e9213…`), `whoami-Os.bin` 3 696 B (`6d769c27…`).
+- `<dienst-A>.service` (`<dienst-A>`, PID <PID-A>) und `<dienst-B>` (PID <PID-B>) laufen unverändert. Kein Eingriff.
+- Restore-Abbild (`495b6cf9…`, 1 048 576 B) nicht berührt.
+- Kein Flash. Kein ST-LINK- oder SWD-Zugriff. Kein Git-Commit.
+- `LPS22HB`, `NAU88C10`, `STSAFE-A100` unberührt. `D7` (WLAN) gesperrt. `E-065` bis Projektende zurückgestellt.
+
+**5. Offene Punkte**
+
+- Kein Hardwaretest. Ob die I²C1-Stillegung am Board die Leitungen wie erwartet freigibt, ist nicht geprüft. Die Stillegung ist ein reines Peripherie-Abschalten im Code (PE = 0).
+- Ein Neustart ist im ABBRUCH-Zustand nicht vorgesehen. Die Freigabe eines Reset durch den Nutzer bleibt offen (2.33 3 B, Punkt 5).
+
+### 2.37 Kontrollierter Hardware-Testlauf `phase2.bin` mit Restore (Stand 2026-12-15)
+
+**Status: Flash auf das Board, Test und Restore durchgeführt, Restore verifiziert.** Freigabe ausschließlich für diesen einen Testlauf mit anschließendem Restore. Danach kein weiterer Flash. Kein Git-Commit. Keine Änderung an `<dienst-A>` (PID <PID-A>) und `<dienst-B>` (PID <PID-B>).
+
+**1. Abbild und Ausgangszustand**
+
+| Größe | Wert |
+|---|---|
+| `phase2.bin` (`EDGE_PHASE2=ON`, Release-Flags, Temp-Ordner auf dem Pi) | 14 720 B, SHA-256 `da460a822d5742cb44c7b99ae4dc415cd62f9d5b6e707a6871d18f71e0c42483` |
+| Vektoren | SP `0x20020000`, Reset `0x08000481` (Thumb) |
+| Sektor 0 vor dem Flash (OpenOCD `dump_image`, 16 384 B) | SHA-256-Anfang `ec647d4c…`, entspricht dem Restore-Zustand |
+
+**2. Ablauf**
+
+- `tools/flash.sh` mit `EDGE_FLASH_EXECUTE=1` (Prüfungen: Größe, Prüfsumme, Vektoren, Backup-Prüfsumme `495b6cf9…`, keine Belegung von `ttyACM0` oder ST-LINK). OpenOCD: `Programming Finished`, `Verified OK`, `Resetting Target`, rc 0.
+- Konsolenmitschnitt `/dev/ttyACM0`, 115 200 Bd, direkt nach dem Reset gestartet. Der Mitschnitt endete nach höchstens 150 s, dann war die Gerätedatei wieder frei.
+- Rücklesen von Sektor 0 nach dem Test: die ersten 14 720 B haben SHA-256-Anfang `da460a82…`, der Rest ist `0xFF`.
+- `tools/restore-backup.sh` im Modus `sector0` mit `EDGE_RESTORE_EXECUTE=1`: `wrote 16384 bytes`, `verified 16384 bytes`, rc 0.
+- Rücklesen nach dem Restore: Sektor 0 SHA-256-Anfang `ec647d4c…`. Ausgangszustand wiederhergestellt.
+
+**3. Ergebnisse auf dem Ziel**
+
+| Prüfpunkt | Befund | Quelle |
+|---|---|---|
+| Start | `UP bits=0x00000000`. Die Zeile `SETUP` ist im Mitschnitt abgeschnitten, weil der Mitschnitt nach dem Reset begann | Konsole |
+| 3-s-Zyklus | 50 Rahmen (`F 1` bis `F 50`) im Mitschnitt von höchstens 150 s, also konsistent mit 3 s je Rahmen. Der Zyklus wurde nicht zeitlich gemessen (keine Zeitstempel im Protokoll) | Konsole |
+| Sensorik | `HTS221 rc=0`, `LSM6DSL rc=0`, `LIS2MDL rc=0` in allen 50 Rahmen | Konsole |
+| Anzeige | Vom Nutzer beobachtet: `24,3 °C`, `45 %`, `ACC 380 34 984`, `MAG -316 273 -507`, `H0 A0 M0 #59`. Nicht von mir gemessen | Nutzermeldung |
+| ABBRUCH | Nicht ausgelöst. 0 Zeilen `ABBRUCH`, 0 Zeilen `I2C1 stillgelegt` | Konsole |
+
+**4. Nicht geprüft**
+
+- **ABBRUCH-Pfad am Board:** Im unveränderten Abbild lässt sich kein Sensorfehler erzeugen. Slots, Stilllegung und 10-s-Zeile sind damit auf dem Ziel nicht belegt. Die Host-Tests (T18, T19, T23) decken nur die Logik ab.
+- **Busverhalten (Leitungen):** Ohne Logikanalysator oder Oszilloskop nicht messbar. Die Behauptung „keine Busaktivität nach Abbruch“ bleibt ungeprüft.
+- **LPS22HB-Slot bei 750 ms ohne Buszugriff:** Im Code umgesetzt (`run = NULL`), am Board nicht gemessen.
+- **Stack-Watermark:** Nicht ermittelt. Das Abbild enthält keine Stack-Markierung. Die 8 192 B sind eine Reserve (2.35).
+- **Watchdog:** Im Abbild aus (`EDGE_IWDG_ENABLE=OFF`). Kein Test.
+
+**5. Zwischenfall: Kennwort in der Ausgabe**
+
+Beim ersten Versuch des Flash-Laufs wurde das `sudo`-Kennwort als Zeile in das Remote-Skript geschrieben. Die Shell gab es in der Ausgabe aus. `sudo` las danach den Rest des Skripts als Kennwort und scheiterte (3 Fehlversuche). Es wurde nichts geflasht, das Board war unverändert. Der Fehler wurde beim zweiten Versuch behoben, indem das Kennwort als einzige stdin-Zeile an `sudo -S` ging. Das Kennwort gilt als offengelegt. Die Rotation erfolgt nach Abschluss des Projekts (Entscheidung des Nutzers).
+
+**6. Aufräumen und Schutzregeln**
+
+- Temp-Ordner `~/edgenode-p2hw` auf dem Pi gelöscht und geprüft (nicht vorhanden). Die Belege liegen neben dem Backup: `~/edgenode/backup/phase2-hw-run1-console.raw`, `phase2-hw-run1-flash.log`, `phase2-hw-run1-restore.log`.
+- Kein Holder auf `ttyACM0` nach dem Lauf.
+- Release-Abbild `736c657a…` (3 160 B) unverändert. Restore-Abbild `495b6cf9…` (1 048 576 B) unverändert.
+- Kandidaten unverändert: `oled-B-Os.bin` 8 440 B (`1092494d…`), `oled-Os.bin` 14 880 B (`400e9213…`), `whoami-Os.bin` 3 696 B (`6d769c27…`).
+- `<dienst-A>.service` (`<dienst-A>`, PID <PID-A>) und `<dienst-B>` (PID <PID-B>) laufen unverändert. Kein Eingriff.
+- `LPS22HB`, `NAU88C10`, `STSAFE-A100` unberührt. `D7` (WLAN) gesperrt. `E-065` bis Projektende zurückgestellt.
+- Kein weiterer Flash. Kein Git-Commit.
+
+**7. Stand am Board**
+
+Das Board läuft nach dem Restore wieder mit dem Ausgangsabbild (Sektor 0 `ec647d4c…`). Die Phase-2-Firmware ist nicht mehr auf dem Board.

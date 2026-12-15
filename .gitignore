@@ -1,0 +1,22 @@
+# Zugangsdaten niemals ins Repository
+login.txt
+
+# Build-Ausgaben
+build/
+*.elf
+*.bin
+*.hex
+*.map
+*.o
+*.d
+
+# Editor und OS
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
+
+# Lizenz- und Datenblatt-Dateien (.txt, .pdf) nicht im Repository (Ausnahme: CMake-Dateien)
+*.pdf
+*.txt
+!CMakeLists.txt

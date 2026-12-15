@@ -1,0 +1,62 @@
+# HomeSphere.EdgeNode, Firmware-Grundgerüst (Phase 1, AP 2)
+#
+# Aufruf über tools/build.sh, oder manuell:
+#   cmake -G Ninja -DCMAKE_TOOLCHAIN_FILE=<absoluter Pfad>/cmake/arm-none-eabi.cmake -S firmware -B build/release
+#   (relativer Pfad wird gegen -S aufgeloest und scheitert)
+#   cmake --build build/release -- -j2
+#
+# Optionen: EDGE_IWDG_ENABLE (ON/OFF), EDGE_IWDG_TEST_HANG_MS (nur Watchdog-Test, 0 = aus),
+#           EDGE_PHASE2 (ON/OFF, Standard OFF: zusaetzliches Ziel phase2.elf, siehe cmake/phase2.cmake).
+
+cmake_minimum_required(VERSION 3.22)
+
+project(edgenode LANGUAGES C CXX ASM)
+
+set(CMAKE_C_STANDARD 11)
+set(CMAKE_CXX_STANDARD 17)
+
+option(EDGE_IWDG_ENABLE "Independent Watchdog starten" OFF)
+option(EDGE_PHASE2 "Zusaetzliches Ziel phase2.elf (Phase-2-Sensorlogik) bauen" OFF)
+set(EDGE_IWDG_TEST_HANG_MS 0 CACHE STRING "Nur Test: ab dieser Zeit (ms) nicht mehr fuettern, 0 = aus")
+if(EDGE_IWDG_TEST_HANG_MS GREATER 0 AND NOT EDGE_IWDG_ENABLE)
+    message(FATAL_ERROR "EDGE_IWDG_TEST_HANG_MS braucht EDGE_IWDG_ENABLE=ON")
+endif()
+
+set(PLATFORM_DIR ${CMAKE_CURRENT_SOURCE_DIR}/platform/stm32f412rg)
+
+add_executable(edgenode.elf
+    ${PLATFORM_DIR}/startup.c
+    ${PLATFORM_DIR}/system_clock.cpp
+    ${PLATFORM_DIR}/uart_backend.cpp
+    ${PLATFORM_DIR}/reset_watchdog.cpp
+    ${PLATFORM_DIR}/fault.cpp
+    core/log.cpp
+    app/main.cpp
+)
+
+target_include_directories(edgenode.elf PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${PLATFORM_DIR}
+)
+
+target_compile_definitions(edgenode.elf PRIVATE
+    EDGE_IWDG_ENABLE=$<BOOL:${EDGE_IWDG_ENABLE}>
+    EDGE_IWDG_TEST_HANG_MS=${EDGE_IWDG_TEST_HANG_MS}
+)
+
+target_link_options(edgenode.elf PRIVATE
+    -T${PLATFORM_DIR}/linker/STM32F412RGHx_FLASH.ld
+    -Wl,--gc-sections
+)
+
+# Binärformate für Flash-Werkzeuge
+add_custom_command(TARGET edgenode.elf POST_BUILD
+    COMMAND ${CMAKE_OBJCOPY} -O binary $<TARGET_FILE:edgenode.elf> edgenode.bin
+    COMMAND ${CMAKE_OBJCOPY} -O ihex   $<TARGET_FILE:edgenode.elf> edgenode.hex
+    COMMENT "Erzeuge edgenode.bin und edgenode.hex"
+)
+
+# Phase-2-Ziel nur bei EDGE_PHASE2=ON (Standard OFF). Release-Ziel oben bleibt unverändert.
+if(EDGE_PHASE2)
+    include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/phase2.cmake)
+endif()

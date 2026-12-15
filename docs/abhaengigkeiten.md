@@ -1,0 +1,70 @@
+# Externe Abhängigkeiten
+
+Stand: 2026-12-14. Jede externe Komponente bekommt einen Eintrag. Ohne geprüfte Lizenz wird keine Komponente eingesetzt (ADR-08).
+
+Lizenzangaben aus GitHub-Metadaten sind `[BEWIESEN]` nur für die Repository-Lizenz. Inhaltliche Prüfung der Lizenzdateien ist separat zu dokumentieren.
+
+## 1. Referenz-Repositories (nur Lesezugriff, kein Code übernommen)
+
+| Komponente | Zweck | Version | Lizenz | Status |
+|---|---|---|---|---|
+| `zephyrproject-rtos/zephyr` (Board-Dateien AZ3166) | Referenz Pins, Takt | Stand 2026-12-14 | Apache-2.0 (GitHub-Metadaten) | [BEWIESEN] |
+| `eclipse-threadx/iot-devkit` | Referenz WLAN-Stack, Sensoren | Stand 2026-12-14 | MIT (GitHub-Metadaten) | [BEWIESEN] |
+| `microsoft/devkit-sdk` | Referenz Audio, NAU88C10 | Stand 2026-12-14 | MIT (GitHub-Metadaten) | [BEWIESEN] |
+| `microsoft/ELL` | Referenz Keyword Spotting | Stand 2026-12-14 | MIT (Lizenzdatei vollständig gelesen) | [BEWIESEN] |
+| `eclipse-threadx/threadx` | Referenz RTOS (ADR-01) | Stand 2026-12-14 | MIT (Lizenzdatei gelesen) | [BEWIESEN] |
+| `eclipse-threadx/netxduo` | Referenz TCP/IP und MQTT (ADR-01, ADR-03) | Stand 2026-12-14 | MIT (Lizenzdatei gelesen) | [BEWIESEN] |
+| `eclipse-threadx/samplex` | Referenz Anwendungsstruktur | Stand 2026-12-14 | MIT (Lizenzdatei gelesen) | [BEWIESEN] |
+
+## 2. Drittkomponenten im Referenz-Repository (`eclipse-threadx/iot-devkit`)
+
+| Komponente | Ort | Lizenz | Entscheidung | Status |
+|---|---|---|---|---|
+| NetX Duo (TCP/IP) | `lib/netxduo/` | MIT (Lizenzdatei `eclipse-threadx/netxduo` gelesen) | Kandidat für ADR-01/02/03 | [BEWIESEN] |
+| WICED SDK (WLAN-Treiber) | `lib/wiced_sdk/inc/`, `CMakeLists.txt` | **Keine LICENSE-Datei** im Verzeichnis | Nur mit Herstellerlizenz | [UNBEKANNT] |
+| WLAN-Firmware (Binär, 213 732 Byte) | `lib/wiced_sdk/binary_build/src/43362A2_bin.c` | **Kein Lizenzhinweis** im Blob | **Nicht übernehmen** ohne Einzelfreigabe (ADR-08, Regel 5) | [UNBEKANNT] |
+| Vorkompilierte WICED-Bibliothek (492 828 Byte) | `lib/wiced_sdk/lib/libwiced_sdk_bin.a` | Keine Lizenzdatei | **Nicht übernehmen** ohne Einzelfreigabe (ADR-08, Regel 5) | [UNBEKANNT] |
+| CMSIS Core (GCC) | `lib/stm32cubef4/Drivers/CMSIS/Include/cmsis_gcc.h` | Apache-2.0 (SPDX im Header) | Nutzbar mit Lizenzhinweis | [BEWIESEN] |
+| STM32 HAL und Board-Header | `lib/stm32cubef4/`, `devkit-sdk` | BSD-3-Clause-artig (Header „Neither the name of STMicroelectronics …“) | Nutzbar mit Lizenzhinweis. Für jede Datei vor Übernahme prüfen. | [PLAUSIBEL] (Header gesehen, nicht pro Datei) |
+| ST-Sensortreiber | `lib/mxchip_bsp/stm_sensor/` | vermutlich BSD-3-Clause (aus Kenntnis) | Nur Referenz | [UNBEKANNT] |
+| HTS221-Treiber (`HTS221_driver.c/.h`) | `firmware/third_party/st-mems/` (Quelle: `microsoft/devkit-sdk`, Commit `a026766…`, Pfad `AZ3166/src/libraries/Sensors/src/utility/`) | BSD-3-Clause, STMicroelectronics 2016, vollständiger Kopf | **Übernommen** (2026-12-15), nicht im Build. Details `NOTICE.md` | [BEWIESEN] (Kopf und Hashes) |
+| LSM6DSL-Treiber (`LSM6DSL_acc_gyro_driver.c/.h`) | `firmware/third_party/st-mems/` (gleiche Quelle) | BSD-3-Clause, STMicroelectronics 2016, vollständiger Kopf | **Übernommen** (2026-12-15), nicht im Build. Details `NOTICE.md` | [BEWIESEN] (Kopf und Hashes) |
+| LPS22HB-Treiber (`LPS22HB_driver.c/.h`) | Quelle `microsoft/devkit-sdk`, `AZ3166/src/libraries/Sensors/src/utility/` | Apache-2.0 (MXCHIP, Kopf mit Lizenzverweis) | **Geprüft, nicht übernommen** (Druckpfad vorerst nicht eingebunden). Bindet `mico.h` (MXCHIP-SDK) ein: `MicoI2cInitialize`, `MicoI2cFinalize`, `MicoI2cProbeDevice`, Typ `mico_i2c_device_t`, Konstante `MICO_I2C_NONE`, Logmakros `custom_log`/`custom_log_trace`, Include `mico_common.h`. Der Treiberkern nutzt nur `LPS22HB_io_write`/`LPS22HB_io_read`. Alternative: ST-Quelle `STMicroelectronics/lps22hb-pid` (GitHub-Metadaten BSD-3-Clause, `lps22hb_reg.c`/`.h` vorhanden, LICENSE-Volltext gelesen, Hashes in `st-mems/NOTICE.md`) | [BEWIESEN] (Lizenz, Symbole), Entscheidung offen |
+| LIS2MDL-Treiber | Repo `microsoft/devkit-sdk`: nur `utility/lis2mdl_driver.h`, `.c` fehlt. **Quelle gefunden:** `STMicroelectronics/lis2mdl-pid` (Repo-Wurzel `LICENSE`, `lis2mdl_reg.c` 1482 Zeilen, `lis2mdl_reg.h` 556 Zeilen, Kopf „Copyright (c) 2021 STMicroelectronics“) | BSD-3-Clause (ST), Lizenz-Volltext gelesen (Copyright 2019 STMicroelectronics) | **Übernommen** (2026-12-15) nach `firmware/third_party/st-mems/`, nicht im Build. Register-API ohne MXCHIP-Abhängigkeit. Anbindung an die Phase-2-Logik ist ein eigener Schritt. Hashes (`lis2mdl_reg.c` `704e3da4…`, `lis2mdl_reg.h` `30eed2bd…`, `LICENSE-ST-lis2mdl-pid.txt` `b54f36a4…`) in `NOTICE.md` | [BEWIESEN] (Lizenz, Hashes), Anbindung offen |
+| OLED-Treiber (VGM128064) | Repo `microsoft/devkit-sdk`: `oled.h`, `oledfont.h`, `.c` fehlt | Apache-2.0 (MXCHIP, Kopf) | **Nicht übernommen**, unvollständig. Der Code ruft `ssd1306_Init` auf, dafür keine Quelle | [UNBEKANNT] |
+| Microsoft-Repo-Lizenz (`LICENSE.txt`) | `microsoft/devkit-sdk` | MIT | Gilt für Microsoft-Dateien (`OledDisplay.cpp/.h`, nicht übernommen) | [BEWIESEN] |
+| SSD1306-Treiber | `afiskon/stm32-ssd1306` (Commit 5499db3a7d6b0101bf8dd096347e6bd541c2ae5d, Ursprung 4ilo 2016), übernommen nach `firmware/third_party/ssd1306/` | MIT. Ursprung 4ilo: Copyright (c) 2016 Olivier Van den Eede (`LICENSE-4ilo.md`, Hash `c2d241de…`). Fassung afiskon: Copyright (c) 2018 Aleksander Alekseev (`LICENSE`, Hash `11bc96d0…`). Kette in `NOTICE.md` geschlossen | **Übernommen (ohne HAL).** Patch: HAL-Aufrufe durch `ssd1306_port_reset`, `ssd1306_port_write_command`, `ssd1306_port_write_data`, `ssd1306_port_delay_ms` ersetzt. Schrift auf `Font_6x8` reduziert. Messung mit `--gc-sections`: 2506 B Flash, 1034 B RAM (`-Os`, Neumessung; erster Lauf 2508 B / 1032 B). Ohne gc: 8820 B. Port-Implementierung für das Board offen (Pins und Bus unbekannt, siehe `docs/hardware.md`). Details in `firmware/third_party/ssd1306/NOTICE.md` | [BEWIESEN] (Lizenz, Hashes), [BEWIESEN] (Link-Größe, Stub), Port offen |
+| SSD1306-Ursprung | `4ilo/ssd1306-stm32HAL` | MIT, Copyright (c) 2016 Olivier Van den Eede (`LICENSE.md` vollständig gelesen, Volltext in `firmware/third_party/ssd1306/LICENSE-4ilo.md`) | Ursprung der Fassung, keine eigene Abhängigkeit | [BEWIESEN] |
+| Arduino-C++-Wrapper (ST `*Sensor.cpp`, Microsoft `OledDisplay.cpp`) | `microsoft/devkit-sdk` | ST-BSD bzw. MS-MIT | **Verbindlich ausgeschlossen** für den Bare-Metal-Pfad: keine Übernahme, keine Abhängigkeit, kein Aufruf aus `firmware/`. Begründung: Der Pfad hat keine Arduino-Laufzeit, die Wrapper hängen an der Arduino-/SDK-Schicht. Festlegung 2026-12-15, die Dateien wurden nicht im Einzelnen gelesen | [BEWIESEN] (Festlegung) |
+
+## 3. Build-Werkzeuge (Ubuntu-Pakete, Freigabe ausstehend)
+
+| Komponente | Version (Candidate) | Lizenz | Entscheidung | Status |
+|---|---|---|---|---|
+| gcc-arm-none-eabi | 15:10.3-2021.07-4 | GPL-3.0 mit Laufzeit-Ausnahme (aus Kenntnis) | Werkzeug, nicht im Firmware-Binary. Lizenz nach Installation prüfen: `/usr/share/doc/gcc-arm-none-eabi/copyright` | [PLAUSIBEL] |
+| libnewlib-arm-none-eabi | 3.3.0-1.3 | überwiegend BSD-artig, Teile mit anderen Lizenzen (aus Kenntnis) | Nach Installation `/usr/share/doc/libnewlib-arm-none-eabi/copyright` prüfen | [UNBEKANNT] |
+| cmake | 3.22.1-1ubuntu1.22.04.2 | BSD-3-Clause (aus Kenntnis) | Werkzeug | [PLAUSIBEL] |
+| ninja-build | 1.10.1-1 | Apache-2.0 (aus Kenntnis) | Werkzeug | [PLAUSIBEL] |
+| openocd | 0.11.0-1 | GPL-2.0-or-later (aus Kenntnis) | Werkzeug, nicht im Firmware-Binary | [PLAUSIBEL] |
+| stlink-tools | 1.7.0+ds-1 | [UNBEKANNT] | Werkzeug | [UNBEKANNT] |
+| dfu-util | 0.9-1 | GPL-2.0-or-later (aus Kenntnis) | Werkzeug, Fallback | [PLAUSIBEL] |
+
+## 4. Test-Werkzeuge
+
+| Komponente | Lizenz | Entscheidung | Status |
+|---|---|---|---|
+| Mosquitto (nur Testbroker in Phase 4, nicht installiert) | EPL-2.0 / EDL-1.0 (aus Kenntnis) | nur nach separater Freigabe | [PLAUSIBEL] |
+
+## 5. Daten
+
+| Komponente | Lizenz | Entscheidung | Status |
+|---|---|---|---|
+| Common Voice (deutsch), optional für Negativdaten | CC0 laut Projektangabe, nicht geprüft | Vor Nutzung Lizenz am Datensatz selbst prüfen | [UNBEKANNT] |
+| Eigene Keyword-Aufnahmen | eigen | Einwilligung der Sprecher dokumentieren | [BEWIESEN] (Vorgabe) |
+
+## 6. Regeln
+
+- Lizenz vor Einsatz prüfen und hier eintragen.
+- Versionen fixieren, Paketversion oder Hash festhalten.
+- Keine Azure- oder Cloud-Abhängigkeit.
+- Binärdateien (Firmware, vorkompilierte Libs) nur nach ausdrücklicher Lizenzfreigabe.

@@ -1,0 +1,25 @@
+#!/bin/sh
+# tests/host/build.sh - Host-Test der Phase-2-Anwendungslogik (reines C, ohne Board).
+# Kein CMake, kein Arm-Toolchain, kein Flash, kein ST-LINK/SWD.
+# Aufruf: sh tests/host/build.sh   (CC=clang sh tests/host/build.sh zum Umschalten)
+set -eu
+
+HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+LOGIC_DIR="$HERE/../../firmware/app/phase2"
+CC_BIN="${CC:-gcc}"
+WORK=$(mktemp -d)
+trap 'rm -rf "$WORK"' EXIT
+
+COMMON="-std=c99 -pedantic -Wall -Wextra -Werror -I$LOGIC_DIR"
+
+# Lauf 1: mit AddressSanitizer und UBSan, Abbruch bei jedem Fehler
+"$CC_BIN" $COMMON -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all \
+    "$LOGIC_DIR/app_logic.c" "$HERE/test_app_logic.c" -o "$WORK/host_test_san"
+"$WORK/host_test_san"
+
+# Lauf 2: optimiert, ohne Sanitizer
+"$CC_BIN" $COMMON -O2 \
+    "$LOGIC_DIR/app_logic.c" "$HERE/test_app_logic.c" -o "$WORK/host_test_O2"
+"$WORK/host_test_O2"
+
+echo "tests/host: beide Laeufe ohne Fehler"

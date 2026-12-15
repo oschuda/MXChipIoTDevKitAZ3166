@@ -1,0 +1,124 @@
+# Gate-Entscheidungen vor Phase 2 (Vorlage)
+
+**Stand:** 2026-12-14 · **Status:** Entscheidungen D1 bis D8 vom Nutzer am 2026-12-14 eingetragen. Phase 2 bleibt gesperrt, bis die Gate-Bedingungen in Abschnitt 3 erfüllt sind.
+
+Diese Datei sammelt die offenen Punkte aus `ADR-01-laufzeitmodell.md` und `ADR-08-lizenzpruefung.md`, damit sie parallel geklärt werden können. Die ADRs selbst ändern sich erst, wenn eine Entscheidung hier festgehalten ist.
+
+**Regeln für diese Datei:**
+- Jede Entscheidung trägt der Nutzer ein. Die Felder „Empfehlung“ sind Vorschläge, keine Entscheidungen.
+- Eine Entscheidung wird erst gültig, wenn sie hier mit Datum steht. Danach wird der betroffene ADR angepasst.
+- Phase 2 bleibt gesperrt, bis D1 bis D6 entschieden sind sowie E-071 (Kaltstart) und E-065 (Passwortwechsel) erledigt sind (siehe Abschnitt 3).
+- Die Lizenz der WLAN-Binärdateien (D7) darf offen bleiben, solange der WLAN-Pfad gesperrt ist.
+
+---
+
+## 1. ADR-01: Laufzeitmodell
+
+### D1: Messstufen S1 bis S4 bestätigen
+
+| Stufe | Inhalt | Messung | Voraussetzung |
+|---|---|---|---|
+| S1 | Grundgerüst bare-metal | statisch 40 B (erledigt) | keine |
+| S2 | Phase-2-Treiber | statisch und Stack-Watermark | Phase-2-Freigabe |
+| S3 | ThreadX + NetX Duo ohne WICED | Teilwert zu Kriterium 1 und 3 | Freigabe, MIT-Quellen |
+| S4 | mit WICED | Kriterium 1 und 2 vollständig | ADR-08 Einzelfreigabe |
+
+- **Optionen:** (a) übernehmen wie vorgeschlagen, (b) Stufen ändern, (c) ablehnen.
+- **Empfehlung:** (a). S4 ist ohne ADR-08 nicht messbar, deshalb bleibt die Revision zunächst offen.
+- **Entscheidung:** [x] (a) [ ] (b) [ ] (c)
+- **Datum / Notiz:** 2026-12-14, Nutzer: (a) übernommen.
+
+### D2: Reserve-Größe festlegen
+
+Der ADR-01-Vorschlag nennt eine Summe aus Netzwerk, Audio, KWS und Anwendung gegen 256 KB, „mit Reserve“. Die Reserve ist noch nicht festgelegt. Der Linker nutzt heute 128 KB (REF-012), die Hardware hat 256 KB (E-062).
+
+- **Optionen:** Reserve absolut in KB oder in Prozent der Zielgröße (z. B. 10 %).
+- **Empfehlung:** Die Reserve muss mindestens die Stack-Reserve des Linkers (8 KB, `_stack_reserve`) abdecken. Die konkrete Zahl ist eine Nutzerentscheidung.
+- **Entscheidung:** 10 % SRAM-Reserve, Bezugsgröße 128 KB (Linker, REF-012) = **12,8 KB Reserve**. Deckt die 8 KB Stack-Reserve des Linkers ab.
+- **Datum / Notiz:** 2026-12-14, Nutzer.
+
+### D3: Revisionskriterien bestätigen
+
+Die drei Kriterien aus ADR-01 („50 % des 128-KB-SRAM ohne Audio und KWS“, „ASSERT-Abbruch“, „weniger als 1 KB Stack-Reserve“) gelten nach Nutzerentscheidung vom 2026-12-14. Sie werden hier nur festgehalten, nicht neu verhandelt.
+
+- **Entscheidung:** [x] bestätigt unverändert [ ] Änderung nötig
+- **Datum / Notiz:** 2026-12-14, Nutzer.
+
+### D4: Abweichung „Bare-Metal statt ThreadX in Phase 1“
+
+Phase 1 nutzt ein Bare-Metal-Grundgerüst. ADR-01 sah in den Konsequenzen ein ThreadX-Grundgerüst vor. Die Zeile verschiebt sich auf S3.
+
+**Entschieden 2026-12-14 durch den Nutzer: Option (a).** ADR-01, Zeile 59, lautet jetzt „Phase 1 bare-metal, ThreadX ab S3“.
+
+- **Optionen:** (a) Verschiebung auf S3 annehmen, (b) Phase 1 nachträglich auf ThreadX umstellen (Aufwand, Phase 1 offen).
+- **Empfehlung:** (a). Die Phase-1-Ziele sind mit Bare-Metal erreicht, ThreadX ist für Phase 2 oder 3 vorgesehen.
+- **Entscheidung:** [ ] (a) [ ] (b)
+- **Datum / Notiz:**
+
+---
+
+## 2. ADR-08: Lizenzpolitik
+
+### D5: Regeln 1 bis 4 und 6 annehmen
+
+Nur Regel 5 (Binärdateien) ist bestätigt. Die übrigen Regeln sind Vorschlag.
+
+| Regel | Inhalt (Kurzform) | Entscheidung |
+|---|---|---|
+| 1 | Eigener Code: Lizenz offen (siehe D6) | [x] annehmen |
+| 2 | Linken: MIT, BSD-3, Apache-2.0 erlaubt, GPL nicht | [x] annehmen |
+| 3 | Werkzeuge (gcc, openocd, dfu-util) erlaubt, Lizenz nach Installation prüfen | [x] annehmen |
+| 4 | Referenz-Code nur lesen, kein Kopieren | [x] annehmen |
+| 6 | Keine Cloud-Komponenten | [x] annehmen |
+
+- **Datum / Notiz:** 2026-12-14, Nutzer. Regel 5 bleibt wie bestätigt.
+
+### D6: Lizenz des eigenen Codes
+
+- **Optionen:** (a) proprietär, intern (Vorschlag aus ADR-08), (b) MIT, (c) anderes Modell.
+- **Empfehlung:** (a), wie im ADR vorgeschlagen. Die Entscheidung liegt beim Nutzer.
+- **Entscheidung:** [x] (a) proprietär, intern [ ] (b) [ ] (c)
+- **Datum / Notiz:** 2026-12-14, Nutzer.
+
+### D7: WLAN-Binärdateien (nur Notiz, darf offen bleiben)
+
+Herkunft und Lizenz von `43362A2_bin.c` und `libwiced_sdk_bin.a` sind unbekannt. Der WLAN-Pfad bleibt bis zur Klärung für Build und Phase 4 gesperrt. Quellen zur Klärung: Chiphersteller (Broadcom, Cypress bzw. Infineon) und MXCHIP.
+
+- **Status:** [x] offen lassen (WLAN bleibt bis zur Klärung gesperrt, kein Gate für Phase 2) [ ] Klärung beauftragt
+- **Sperrnachweis (2026-12-15):** Im Repo gibt es keine Datei `43362A2*` oder `*wiced*`, und CMake-/Build-Dateien (`CMakeLists.txt`, `cmake/`, `firmware/`) enthalten keinen WLAN-Verweis. Der lokale Edge-Node-Betrieb (Sensoren, OLED, USB/Local) braucht kein WLAN.
+- **Freigabebedingung:** Herkunfts- und Lizenznachweis von Chiphersteller oder MXCHIP, anschließend Entscheidung des Nutzers. Bis dahin keine Übernahme, kein Build, keine Phase-4-Arbeit mit WLAN.
+- **Notiz:** 2026-12-14, Nutzer. Sperrstatus bestätigt 2026-12-15.
+
+### D8: Lizenzdateien einzelner ST-Treiber prüfen
+
+Vor der Übernahme von ST-Treiberdateien ins Repository muss die jeweilige Lizenzdatei geprüft werden (offene Frage 3 in ADR-08).
+
+- **Status:** [ ] offen [x] teilweise erledigt (kein Gate für Phase 2) · 2026-12-15 geprüft.
+- **Befund 2026-12-15:**
+  - **Audio/Codec (NAU88C10, STM32-Discovery-Audio):** Lizenzkopf mit vollständiger BSD-3-Clause-Klausel (STMicroelectronics) in den Dateien `dk_*` und `dkaud_*` im Scratchpad gefunden. Die Klausel ist vorhanden, die Vorgabe „Lizenzhinweis erhalten“ gilt bei der Übernahme. Dateien ohne Klausel: keine gefunden. [BEWIESEN] für den Kopf.
+  - **Microsoft-Audioklasse (`dkaud_AudioClass.cpp`):** MIT laut Kopfzeile. [BEWIESEN].
+  - **Sensoren und OLED, Nachtrag 2026-12-15 (Abruf aus `microsoft/devkit-sdk`, Commit `a026766…`):**
+    - **HTS221, LSM6DSL** (ST, BSD-3-Clause, vollständiger Kopf): übernommen nach `firmware/third_party/st-mems/`, nicht in den Build eingebunden. Herkunft, Hashes und Messung in `NOTICE.md`. [BEWIESEN].
+    - **LPS22HB** (MXCHIP, Apache-2.0): Lizenz geklärt, Quelltext bindet `mico.h` ein (Symbole: `MicoI2cInitialize`, `MicoI2cFinalize`, `MicoI2cProbeDevice`, `mico_i2c_device_t`, `MICO_I2C_NONE`, Logmakros, `mico_common.h`). **Nicht übernommen, Druckpfad vorerst nicht eingebunden** (Festlegung 2026-12-15). Weg (b) geprüft: ST-Quelle `lps22hb-pid`, BSD-3-Clause, Lizenztext vollständig gelesen, Hashes in `st-mems/NOTICE.md`. Übernahme nach Freigabe. Ohne Druckwert ist der Phase-2-Umfang eingeschränkt.
+    - **LIS2MDL:** im Microsoft-Repo fehlt die `.c`. Quelle `STMicroelectronics/lis2mdl-pid`, BSD-3-Clause, Lizenz-Volltext gelesen. **Übernommen** nach `firmware/third_party/st-mems/` (2026-12-15), nicht im Build. Einbindung in die Phase-2-Logik ist ein eigener Schritt. [BEWIESEN] für Lizenz und Hashes.
+    - **OLED:** die Treiber-`.c` fehlt im Repo. Die im Repo vorhandenen Dateien `oled.h`/`oledfont.h` (VGM128064, MXCHIP, Apache-2.0) sind keine SSD1306-Quelle. Für den Code (`ssd1306_Init`) gibt es einen Kandidaten: `afiskon/stm32-ssd1306`, **MIT** (LICENSE gelesen). Er ist an STM32-HAL gebunden und braucht eine Portierung der drei I/O-Funktionen. **Übernommen** nach `firmware/third_party/ssd1306/` nach Lizenz- und Pfadprüfung (2026-12-15, Nutzerentscheidung): HAL durch Port-Schnittstelle (`ssd1306_port.h`) ersetzt, Schrift auf `Font_6x8` reduziert. Speicher mit `--gc-sections`: 2506 B Flash, 1034 B RAM (`-Os`, Neumessung nach Entfernen des I²C-Blocks; erster Lauf 2508 B / 1032 B). Port-Implementierung für das Board bleibt offen, bis Bus und Pins aus dem Schaltplan feststehen.
+    - **Arduino-C++-Wrapper** (ST-BSD `*Sensor.cpp`, MS-MIT `OledDisplay.cpp`): **verbindlich ausgeschlossen** für den Bare-Metal-Pfad (Festlegung 2026-12-15). Keine Übernahme, keine Abhängigkeit, kein Aufruf aus `firmware/`.
+
+---
+
+## 3. Gate-Bedingungen für Phase 2
+
+Phase 2 darf erst starten, wenn alle folgenden Punkte erfüllt sind:
+
+| # | Bedingung | Status |
+|---|---|---|
+| G-1 | D1 entschieden (Messstufen) | [x] (a) |
+| G-2 | D2 entschieden (Reserve) | [x] 10 % von 128 KB = 12,8 KB |
+| G-3 | D3 entschieden (Revisionskriterien) | [x] unverändert |
+| G-4 | D4 entschieden (Phase-1-Abweichung) | [x] (a) |
+| G-5 | D5 entschieden (ADR-08-Regeln) | [x] Regeln 1–4 und 6 angenommen |
+| G-6 | D6 entschieden (Lizenz eigener Code) | [x] (a) proprietär, intern |
+| G-7 | Phase-1-Abnahme: Kaltstart (E-071) nachgewiesen | [x] nach geändertem Kriterium (Option b, Nutzer 2026-12-15). Ursprüngliches Kriterium (POR + Startzeile) nicht erfüllt. Zeitbezug des Neustarts offen (E-071) |
+| G-8 | Passwort `<host-user>` gewechselt (E-065) | [x] **zurückgestellt bis Projektabschluss** (Nutzerentscheidung 2026-12-14, Freigabe-Wirkung bestätigt 2026-12-15). Kennwort wird bis dahin nicht geändert. Das Risiko bleibt im Register (E-065) dokumentiert. |
+
+D7 und D8 sind keine Gate-Bedingungen für Phase 2, solange der WLAN-Pfad nicht freigegeben ist.
