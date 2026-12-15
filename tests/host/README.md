@@ -19,11 +19,15 @@ Host-Tests für die Phase-2-Anwendungslogik (`firmware/app/phase2/app_logic.h/.c
 | `test_net_step.c` | 11 Testfunktionen (T01–T11), 52 Prüfungen. Verbindungsschicht (`firmware/app/phase2/net_step.c`) mit beiden Automaten gegen zwei Fake-Ports: 100-ms-Raster, abwechselnd WLAN und MQTT, höchstens ein Port-Aufruf je Tick, MQTT wartet auf WLAN, Abschalten, Zufallsfolge. Kein WLAN-Treiber, kein Broker |
 | `port_contract/test_port_contract.c` | 11 Vertragstests (T1–T11), 82 Prüfungen. Port-Adapter (`port_contract/port_adapter.c`) gegen einen Test-Shim (`port_contract/wlan_shim.h`): Join-Fehler, Join-Timeout mit `leave()`, Link-Abbruch, publish-Fehler mit FIFO-Leerung und `mqtt_lost`, unvollständiger Port, Zugangsdaten-Grenzen, `net_tick`-Takt (100 ms, abwechselnd WLAN und MQTT), Neuaufbau mit erneut eingereihter Discovery (`net_announce_pending`), Grenzfälle der Einreihung, MQTT bei WLAN-Abbruch, Aufräumen vor dem nächsten Join. Kein mico-os-Code, kein Treiber. Entwurf und Entscheidungspunkte: `port_contract/README.md` |
 | `test_discovery.c` | 5 Testfunktionen (D1–D5), 105 Prüfungen. Discovery-Configs (`firmware/app/phase2/discovery.c`): Länge (232 und 227 Byte), Pflichtfelder, Reihenfolge, erneutes Senden nach WLAN-Abbruch und nach publish-Fehler, ohne Port keine Wirkung. Kein Broker, kein Home Assistant |
+| `test_bcm_frame.c` | 10 Testfunktionen (F01–F10), 58 Prüfungen. Rahmenformat SDPCM/CDC/BDC des WLAN-Chips (`firmware/drivers/bcm43362/bcm_frame.c`) mit festen Bytefolgen, Grenzwerten und 100 000 Zufallsrahmen. Kein Chip, kein SDIO |
+| `nuttx_ref/` | Differenztest desselben Codecs gegen unveränderten NuttX-Code. Braucht `NUTTX_DIR`, läuft **nicht** in `build.sh`. Siehe `nuttx_ref/README.md` |
 | `build.sh` | baut und startet alle Tests zweimal: mit ASan/UBSan (`-O1`) und ohne Sanitizer (`-O2`) |
 
 Die getestete Logik liegt in `firmware/app/phase2/`:
 - `app_logic.h`
 - `app_logic.c`
+
+Der Rahmen-Codec des eigenen WLAN-Treibers liegt in `firmware/drivers/bcm43362/` und ist in keinem Firmware-Build. Einordnung: `port_contract/README.md`, Abschnitt 10.
 
 ## Abhängigkeiten
 
@@ -37,7 +41,7 @@ Die getestete Logik liegt in `firmware/app/phase2/`:
 sh tests/host/build.sh
 ```
 
-Erwartete Ausgabe jedes Laufs: `ERGEBNIS: 116 bestanden, 0 fehlgeschlagen` (app_logic) und `ERGEBNIS: 91 bestanden, 0 fehlgeschlagen` (WLAN-Automat), `ERGEBNIS: 128 bestanden, 0 fehlgeschlagen` (MQTT-Automat), `ERGEBNIS: 52 bestanden, 0 fehlgeschlagen` (Verbindungsschicht) und `port_contract: 82 bestanden, 0 fehlgeschlagen` (Port-Adapter) und `discovery: 105 bestanden, 0 fehlgeschlagen` (Discovery). Das Skript endet mit Rückgabe 0 nur, wenn alle Läufe fehlerfrei sind.
+Erwartete Ausgabe jedes Laufs: `ERGEBNIS: 116 bestanden, 0 fehlgeschlagen` (app_logic) und `ERGEBNIS: 91 bestanden, 0 fehlgeschlagen` (WLAN-Automat), `ERGEBNIS: 128 bestanden, 0 fehlgeschlagen` (MQTT-Automat), `ERGEBNIS: 52 bestanden, 0 fehlgeschlagen` (Verbindungsschicht) und `port_contract: 82 bestanden, 0 fehlgeschlagen` (Port-Adapter) und `discovery: 105 bestanden, 0 fehlgeschlagen` (Discovery) und `bcm_frame: 58 bestanden, 0 fehlgeschlagen` (Rahmen-Codec). Das Skript endet mit Rückgabe 0 nur, wenn alle Läufe fehlerfrei sind.
 
 Das Skript legt nur ein temporäres Verzeichnis an und löscht es beim Beenden.
 

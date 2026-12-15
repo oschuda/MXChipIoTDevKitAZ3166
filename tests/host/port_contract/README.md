@@ -4,6 +4,8 @@ Stand: 2026-12-15. Liegt unter `tests/host/port_contract/`.
 
 Kein Board-Code: Der Adapter ist nicht an einen Treiber gebunden und wird nicht in `phase2.elf` gebaut.
 
+Diese Datei ist auch die Einstiegsseite für den eigenen WLAN-Treiber. Er gehört zur C99-Dokumentation des Port- und Shim-Unterbaus, siehe Abschnitt 10.
+
 ## 1. Trennung: eigener Code und mico-os
 
 | Teil | Herkunft | Status |
@@ -113,7 +115,7 @@ Die Testdaten sind synthetisch („TESTNETZ“, „testpass123“). Es gibt kein
    Umsetzung: `net_announce_pending(net, &seen, msgs, count)` in `firmware/app/phase2/net_step.c`. Die Anwendung ruft es in jedem Durchlauf auf. Es reiht die Nachrichten nur nach einem neuen Verbindungsaufbau ein (Zähler `net_mqtt_connects()` ≠ `seen`). Ist die FIFO zu klein, wird nichts eingereiht und der nächste Aufruf versucht es erneut.
    Anbindung: `discovery.c` liefert die Configs, `phase2_main.cpp` reiht sie nach `net_tick()` ein (nur `EDGE_NET_ENABLE=ON`). Ohne Funk-Port hat das keine Wirkung. Offen: Das Senden der Messwerte auf das State-Topic ist noch nicht verdrahtet.
 2. **Erledigt: Aufräumen bei `is_up` = 0.** Der Automat ruft dann kein `leave()` auf. Der Adapter merkt sich den Abbruch und ruft vor dem nächsten `join_start` genau einmal `leave()` auf (T11).
-3. **Keine Bindung an einen Treiber.** Bis zur Lizenzklärung und einer Einzelfreigabe bleibt der Shim ohne Implementierung auf dem Board.
+3. **Keine Bindung an einen Treiber.** Bis zur Lizenzklärung und einer Einzelfreigabe bleibt der Shim ohne Implementierung auf dem Board. Grenzen im Einzelnen: Abschnitt 10.
 
 ## 9. Ausführen
 
@@ -124,3 +126,50 @@ sh tests/host/build.sh
 ```
 
 Erwartete Zeile für diese Tests: `port_contract: 82 bestanden, 0 fehlgeschlagen`.
+
+## 10. Einordnung: der eigene WLAN-Treiber
+
+Der eigene WLAN-Treiber (`firmware/drivers/bcm43362/`) ist die geplante Implementierung unterhalb des Shims. Er ist deshalb kein eigenes Dokumentationsthema, sondern Teil dieser C99-Port- und Treiberdokumentation. Es gelten dieselben Regeln: C99, keine Warteschleifen, kein Heap, erst auf dem Host prüfbar, dann auf dem Board.
+
+### Zusammenhang der Schichten
+
+```
+Zustandsautomaten   wifi_step, mqtt_step, net_step      WANN etwas geschieht (Zeiten, Backoff, Reihenfolge)
+       │  wifi_port_t / mqtt_port_t
+Port-Adapter        port_adapter.c                      übersetzt Automaten-Aufrufe, räumt vor dem Join auf
+       │  wlan_shim_t
+Shim                wlan_shim.h                         WAS ein Treiber können muss (10 Funktionen)
+       │
+Treiber (geplant)   firmware/drivers/bcm43362/          WIE der Chip angesprochen wird
+       ├─ bcm_frame.c   Rahmenformat SDPCM/CDC/BDC       vorhanden, nur Host-Test
+       ├─ Ablauf        Chipstart, Anfragen, Join        offen (Stufe 2)
+       └─ SDIO-Zugriff  Pins, Takt, DMA, Interrupt       offen (Stufe 3)
+```
+
+- Jede Schicht kennt nur die nächste darunter. Die Automaten wissen nichts vom Chip, der Treiber nichts von Backoff oder Discovery.
+- Wiederholungen und Wartezeiten beim Verbinden gehören in die Automaten. Der Treiber meldet nur „läuft“, „verbunden“ oder „Fehler“.
+- Die `mq_*`-Funktionen des Shims deckt der WLAN-Treiber **nicht** ab. Dafür braucht es zusätzlich einen TCP/IP-Stack und einen MQTT-Client.
+- Der Shim bleibt gleich, egal ob darunter der eigene Treiber oder die WICED-Bibliothek liegt. Die Vertragstests T1–T11 gelten für beide.
+
+### Stand und Stufen
+
+| Stufe | Inhalt | Stand |
+|---|---|---|
+| 1 | Rahmenformat auf dem Host, Vergleich gegen NuttX | umgesetzt: `tests/host/nuttx_ref/README.md` |
+| 2 | Simulierter Chip: Start, Firmware-Upload, Join, Timeouts | offen |
+| 3 | Gleiche Fälle auf dem Board | offen, nur mit ausdrücklicher Flash-Freigabe |
+
+### Grenzen bei Firmware und Lizenz
+
+- **Chip-Firmware bleibt nötig.** Auch ein eigener Treiber muss dem BCM43362 beim Start eine Firmware des Herstellers laden (213 732 Byte). Ein eigener Treiber ersetzt nur die Bibliothek `libwiced_sdk_bin.a`, nicht die Firmware.
+- **Lizenztext fehlt.** Für Firmware und Bibliothek liegt kein Lizenztext des Herstellers vor (Gate G-B). Die Einzelfreigabe aus 2.61 gilt nur für die Nutzung außerhalb des Repos über `EDGE_WLAN_PORT_DIR`.
+- **ADR-08 Regel 4:** NuttX ist nur gelesen. Im Repo steht kein NuttX-Quelltext, nur Formatfakten mit Quellenangabe. Der Vergleichstest bekommt die Quellen von außen über `NUTTX_DIR`.
+- **ADR-08 Regel 5:** Keine Herstellerdatei im Repo oder im Build-Baum.
+- **Lizenzen der Referenz:** Die verglichenen `.c`-Dateien stehen unter Apache-2.0. `bcmf_sdio_core.h` und `bcmf_sdio_regs.h` stehen unter ISC; ISC ist in ADR-08 nicht genannt. `bcmf_ioctl.h` erlaubt die Nutzung nur mit Broadcom-Produkten. Für eine Übernahme von Code wäre das vorher zu klären.
+
+### Grenzen bei der Hardware
+
+- `[UNBEKANNT]` Die SDIO-Pins zwischen STM32F412 und WLAN-Modul sind nicht durch einen Schaltplan belegt.
+- Takt, Interrupts, DMA, Stromversorgung, Antenne und Funk sind auf dem Host nicht prüfbar.
+- Ein bestandener Vergleich zeigt nur: gleiches Verhalten wie NuttX. Er zeigt nicht, dass der Chip auf diesem Board antwortet.
+- Platzbedarf als Anhaltspunkt `[BEWIESEN]`: Das öffentliche Beispiel `eclipse-threadx/iot-devkit` (Commit `4d8a667`, ThreadX, NetX Duo und WICED) braucht im Release-Bau 308 640 Byte Flash, davon 213 732 Byte Chip-Firmware, und 74 688 Byte RAM. Gemessen am 2026-12-15 mit `arm-none-eabi-gcc` 10.3.1, nur gebaut, nicht geflasht. Der Bedarf des eigenen Treibers ist noch nicht gemessen; `bcm_frame.c` allein belegt 952 Byte (`-Os`, Cortex-M4).

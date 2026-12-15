@@ -73,4 +73,14 @@ DISC_SRC="$WIFI_DIR/discovery.c $WIFI_DIR/net_step.c $WIFI_DIR/wifi_step.c $WIFI
     -I"$WIFI_DIR" $DISC_SRC -o "$WORK/discovery_O2"
 "$WORK/discovery_O2"
 
+# Rahmen-Codec fuer den WLAN-Chip (bcm_frame.c), feste Vektoren. Vergleich gegen NuttX: nuttx_ref/build_diff.sh
+DRV_DIR="$HERE/../../firmware/drivers/bcm43362"
+"$CC_BIN" -std=c99 -pedantic -Wall -Wextra -Werror -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all \
+    -I"$DRV_DIR" "$DRV_DIR/bcm_frame.c" "$HERE/test_bcm_frame.c" -o "$WORK/bcm_frame_san"
+"$WORK/bcm_frame_san"
+
+"$CC_BIN" -std=c99 -pedantic -Wall -Wextra -Werror -O2 \
+    -I"$DRV_DIR" "$DRV_DIR/bcm_frame.c" "$HERE/test_bcm_frame.c" -o "$WORK/bcm_frame_O2"
+"$WORK/bcm_frame_O2"
+
 echo "tests/host: beide Laeufe ohne Fehler"
