@@ -199,7 +199,8 @@ Das Chip-RAM nutzt sich durch Uploads nicht ab. Es geht um Laufzeit und Stromspi
 | – | Widerspruch bei den NVRAM-Werten klären | nein | **erledigt**, siehe `NVRAM.md`: MXCHIP-Datei gilt, Bibliothek gehört zu anderem Board |
 | – | Treiber: Land als Pflicht und vor `UP` setzen, mit Host-Tests | nein | offen, vor dem ersten Funkbetrieb nötig |
 | – | Schwellen für Kanalbelegung und Begrenzung der Sendeleistung klären | nein | offen, vor dem ersten Funkbetrieb nötig |
-| später | Grundeinstellungen, Funk, Join | ja | eigener Plan, eigene Freigabe |
+| – | Antennenvariante per Sichtprüfung, Strommessung (Gate G-G), Lizenz des NVRAM bei MXCHIP anfragen | nein (Messung: ja) | offen, siehe `NVRAM.md`, „Offene Punkte“ |
+| später | Grundeinstellungen, Funk, Join | ja | **gesperrt**. Je Schritt eigener Plan, neue Lizenz- und SWD-Freigabe |
 
 A, B, C und D liefen getrennt. D belegt den Treiber bis zu drei Leseabfragen. Das ist **keine** Freigabe für Grundeinstellungen, Funk oder Join. Jeder dieser Schritte braucht einen eigenen Plan und eine neue Lizenz- und SWD-Freigabe.
 
