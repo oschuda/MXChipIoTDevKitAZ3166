@@ -4,7 +4,9 @@
  */
 #include "sys_hw.h"
 
+#ifndef SYS_HW_MOCK                           /* Host-Test (tests/host/test_hw.c) lenkt die Registerzugriffe um */
 #define R(a) (*(volatile uint32_t *)(a))
+#endif
 #define USART6_SR  R(0x40011400u)
 #define USART6_DR  R(0x40011404u)
 #define USART6_CR1 R(0x4001140Cu)

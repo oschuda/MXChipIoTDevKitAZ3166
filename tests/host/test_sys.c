@@ -446,11 +446,12 @@ static void t_sdio_unit(void)
     CHECK(b.write(b.ctx, 1u, 0x10u, x, 3u) == -1);                          /* 3 Byte */
     CHECK(b.write(b.ctx, 1u, 0x10u, x, 6u) == -1);                          /* nicht Zweierpotenz im Bytemodus */
     CHECK(b.write(b.ctx, 1u, 0x10u, x, 100u) == -1);                        /* kein Vielfaches von 64 */
+    CHECK(b.write(b.ctx, 1u, 0x10u, buf, 12u) == -1);                        /* durch 4 teilbar, keine Zweierpotenz */
     CHECK(b.read(b.ctx, 1u, 0x10u, buf, 0u) == -1);
     CHECK(b.read(b.ctx, 8u, 0x10u, buf, 4u) == -1);                         /* Funktion 8 gibt es nicht */
     CHECK(b.read(b.ctx, 1u, 0x20000u, buf, 4u) == -1);
     CHECK(b.read(b.ctx, 1u, 0x10u, buf, 2112u) == -1);                      /* groesser als der Zwischenpuffer */
-    CHECK(s.bad_len == 8u && g_cmd53 == 0u);                                /* keiner dieser Zugriffe erreichte die Hardware */
+    CHECK(s.bad_len == 9u && g_cmd53 == 0u);                                /* keiner dieser Zugriffe erreichte die Hardware */
     {
         uint32_t i, n52 = g_cmd52, n53 = g_cmd53;
         static const uint32_t L[] = {1u, 4u, 8u, 64u, 128u, 2048u};

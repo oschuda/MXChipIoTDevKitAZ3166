@@ -30,7 +30,11 @@ Host-Tests für die Phase-2-Anwendungslogik (`firmware/app/phase2/app_logic.h/.c
 | `test_edge_config.c` | Konfiguration (`firmware/app/config/`): Pflichtfelder ohne Vorgabe, Datensatz mit Prüfsumme, zwei Kopien mit Stromausfall an jeder Stelle und fehlerhaftem Flash, Konsole ohne Echo. 612 Prüfungen |
 | `test_config_record.sh` | Werkzeug `firmware/tools/config_record.py` gegen den C-Leser: zwei gültige Datensätze, 27 Ablehnungen, keine Werte in der Ausgabe |
 | `test_edge_net.c`, `net_sim/` | **Netzbetrieb** vom Chipstart bis zur MQTT-Nachricht, mit Treiber und lwIP. Siehe `net_sim/README.md`. 2 609 Prüfungen mit `-O2`, 2 059 mit Sanitizern |
-| `test_sys.c` | Bausteine aus `firmware/sys/`: Ringpuffer, SHA-256, Zufallsquelle, Flash mit Watchdog-Budget, Sperranzeige, Prüfung der Chipfirmware, SDIO-Bus gegen den simulierten Chip und der Ablauf Konsole → Flash → Netz → Sperre → Neustart. 241 969 Prüfungen. Prüft keine Register, kein DMA, keine Zeiten. Kein Board |
+| `test_sys.c` | Bausteine aus `firmware/sys/`: Ringpuffer, SHA-256, Zufallsquelle, Flash mit Watchdog-Budget, Sperranzeige, Prüfung der Chipfirmware, SDIO-Bus gegen den simulierten Chip und der Ablauf Konsole → Flash → Netz → Sperre → Neustart. 241 970 Prüfungen. Prüft keine Register, kein DMA, keine Zeiten. Kein Board |
+| `test_hw.c`, `hw_mock/` | Die Hardwareschichten (`platform/stm32f412rg/sys_*.c`) gegen ein Registermodell mit Störungen: Flash, SDIO mit DMA und Karteninterrupt, Konsolenempfang, Zufallsgenerator, LED. Belegt Reihenfolge, Masken und Fehlerwege, **nicht** das Verhalten des STM32 |
+| `test_phase2_main.cpp`, `phase2_stub/` | Die unveränderte Hauptschleife aus `phase2_main.cpp`: Konsole, Netzschritt, Messwerte, Verhalten bei `ABBRUCH E…` |
+| `test_layout.py` | Flash-Aufteilung und Watchdog-Budget aus den Quellen |
+| `gegenprobe_sys.py` | baut 64 Fehler ein und erwartet je einen roten Test. Läuft **nicht** in `build.sh`, rund 16 Minuten auf dem Pi |
 | `nuttx_ref/` | Differenztest desselben Codecs gegen unveränderten NuttX-Code. Braucht `NUTTX_DIR`, läuft **nicht** in `build.sh`. Siehe `nuttx_ref/README.md` |
 | `build.sh` | baut und startet alle Tests zweimal: mit ASan/UBSan (`-O1`) und ohne Sanitizer (`-O2`) |
 

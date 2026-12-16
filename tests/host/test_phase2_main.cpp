@@ -1,0 +1,117 @@
+/*
+ * test_phase2_main.cpp - die unveraenderte Hauptschleife aus app/phase2/phase2_main.cpp (EDGE_NET_PORT) auf dem Host.
+ *
+ * phase2_main.cpp wird mit -Dmain=phase2_entry uebersetzt, alles darunter ist hier nachgestellt. Geprueft wird die
+ * Verdrahtung: Konsole, Netzschritt, Messwerte und das Verhalten bei "ABBRUCH E...". Kein Board.
+ */
+#include <csetjmp>
+#include <cstdio>
+#include <cstring>
+
+#include "board.h"
+
+extern "C" {
+#include "app_logic.h"
+#include "i2c1_poll.h"
+#include "phase2_slots.h"
+#include "discovery.h"
+#include "sensor_port_i2c1.h"
+#include "ssd1306.h"
+#include "sys_hw.h"
+#include "sys_netapp.h"
+}
+
+int phase2_entry();
+
+static int g_fail, g_pass;
+#define CHECK(c) do { if (c) g_pass++; else { g_fail++; printf("FAIL %s (Zeile %d)\n", #c, __LINE__); } } while (0)
+
+static std::jmp_buf g_end;
+static phase2_t    *g_p;
+static sys_ring_t  *g_ring;
+static uint32_t     g_loop, g_ms, g_kicks;
+static uint32_t     g_chars, g_steps, g_measures, g_init;
+static int32_t      g_temp;
+static uint32_t     g_mark_steps, g_mark_chars, g_mark_measures;
+static char         g_text[64];
+
+static void type(const char *s) { while (*s) (void)sys_ring_put(g_ring, static_cast<uint8_t>(*s++)); }
+
+/* Das Drehbuch laeuft in app_abort_bus_stop_due(): genau einmal je Schleifendurchlauf, nach Konsole und Netzschritt. */
+static void scenario()
+{
+    ++g_loop;
+    g_ms += 10u;
+    if (g_loop == 2u) type("status\r");
+    if (g_loop == 5u) { g_p->hts_ok = 1; g_p->temp_tenth_c = 215; g_p->hum_tenth_pct = 450u; g_p->app.frames++; }
+    if (g_loop == 8u) { g_p->hts_ok = 0; g_p->app.frames++; }                   /* Rahmen ohne gueltige Messung */
+    if (g_loop == 10u) {
+        CHECK(g_steps == 10u && g_chars == 7u && g_measures == 1u && g_temp == 215);
+        g_p->app.abort_code = APP_ABORT_PLAUS;                                  /* ab hier ABBRUCH E6 */
+        g_p->hts_ok = 1;
+        g_mark_steps = g_steps; g_mark_chars = g_chars; g_mark_measures = g_measures;
+    }
+    if (g_loop == 12u) type("entsperren\r");
+    if (g_loop == 15u) g_p->app.frames++;
+    if (g_loop == 20u) {
+        CHECK(g_steps == g_mark_steps);                                         /* Netz wird nicht mehr bearbeitet */
+        CHECK(g_chars == g_mark_chars + 11u);                                   /* die Konsole weiter */
+        CHECK(g_measures == g_mark_measures);                                   /* keine Messwerte mehr */
+        std::longjmp(g_end, 1);
+    }
+}
+
+namespace board {
+void     clock_init() {}
+void     uart_init() {}
+bool     uart_putc(char) { return true; }
+uint32_t millis() { return g_ms; }
+uint32_t reset_flags_read_and_clear() { return 0u; }
+WatchdogStatus watchdog_start(uint32_t ms) { CHECK(ms == SYS_WDG_TIMEOUT_MS); return WatchdogStatus::Ok; }
+void     watchdog_kick() { g_kicks++; }
+}  // namespace board
+
+extern "C" {
+int      sensor_port_i2c1_init(void) { return 0; }
+void     sensor_port_i2c1_lis2mdl_ctx(stmdev_ctx_t *) {}
+void     ssd1306_Init(void) {}
+uint32_t phase2_configure_sensors(stmdev_ctx_t *) { return 0u; }
+void     app_clock_port_init(app_clock_t *c) { c->clk = nullptr; c->now_ms = [](void *) -> uint32_t { return g_ms; }; }
+void     phase2_start(phase2_t *p, const app_clock_t *) { g_p = p; }
+int      app_setup_ok(uint32_t bits) { return bits == 0u; }
+void     app_raise_abort(app_t *a, uint32_t code, uint32_t) { a->abort_code = code; }
+int      app_step(app_t *) { return 0; }
+int      app_abort_bus_stop_due(const app_t *) { scenario(); return 0; }
+int      app_abort_log_due(app_t *) { return 0; }
+size_t   app_fmt_abort_lines(const app_t *, char *l0, size_t, char *l1, size_t) { l0[0] = l1[0] = '\0'; return 0; }
+void     i2c1_poll_disable(void) {}
+
+void sys_hw_cycles_init(void) {}
+void sys_led_init(void) {}
+void sys_led_set(int) {}
+void sys_uart_rx_init(sys_ring_t *r) { g_ring = r; }
+const sys_flash_hw_t *sys_flash_stm32(void) { static const sys_flash_hw_t h = {}; return &h; }
+int  sys_rng_stm32_init(void) { return 0; }
+const sys_rng_hw_t *sys_rng_stm32(void) { static const sys_rng_hw_t h = {}; return &h; }
+int  sys_rng_init(sys_rng_t *, const sys_rng_hw_t *) { return 0; }
+const sys_sdio_hw_t *sys_sdio_stm32(sys_sdio_t *, uint32_t (*)(void)) { static const sys_sdio_hw_t h = {}; return &h; }
+void sys_blob_set_kick(void (*)(void)) {}
+sys_blob_err_t sys_blob_check(const uint8_t *, uint32_t, const uint8_t **, uint32_t *, const uint8_t **, uint32_t *) { return SYS_BLOB_EMPTY; }
+void sys_netapp_init(sys_netapp_t *, const sys_netapp_ports_t *) { g_init++; }
+void sys_netapp_char(sys_netapp_t *, char c) { if (g_chars < sizeof g_text - 1u) g_text[g_chars] = c; g_chars++; }
+void sys_netapp_step(sys_netapp_t *, uint32_t) { g_steps++; }
+int  sys_netapp_measure(sys_netapp_t *, int32_t t, uint32_t) { g_measures++; g_temp = t; return 0; }
+}
+
+int main()
+{
+    if (setjmp(g_end) == 0) {
+        (void)phase2_entry();
+        CHECK(!"Hauptschleife beendet");
+    }
+    CHECK(g_init == 1u && g_loop == 20u);
+    CHECK(g_kicks >= 20u + g_chars);                                            /* je Durchlauf und je Zeichen getreten */
+    CHECK(strncmp(g_text, "status\rentsperren\r", 18u) == 0);
+    printf("test_phase2_main: %d Pruefungen, %d Fehler\n", g_pass + g_fail, g_fail);
+    return g_fail != 0;
+}

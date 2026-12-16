@@ -13,7 +13,9 @@
  */
 #include "sys_hw.h"
 
+#ifndef SYS_HW_MOCK                           /* Host-Test (tests/host/test_hw.c) lenkt die Registerzugriffe um */
 #define R(a) (*(volatile uint32_t *)(a))
+#endif
 #define RCC 0x40023800u
 #define GPIO(p) (0x40020000u + 0x400u * (p))
 #define PA 0u

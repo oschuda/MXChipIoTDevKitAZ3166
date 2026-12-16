@@ -8,7 +8,13 @@
  */
 #include "sys_hw.h"
 
+#ifndef SYS_HW_MOCK                           /* Host-Test (tests/host/test_hw.c) lenkt die Zugriffe um */
 #define R(a) (*(volatile uint32_t *)(a))
+#define MEM8(a) ((const volatile uint8_t *)(a))
+#define IRQ_SAVE(v)    __asm volatile("mrs %0, primask\n cpsid i" : "=r"(v) :: "memory")
+#define IRQ_RESTORE(v) __asm volatile("msr primask, %0" :: "r"(v) : "memory")
+#define RAMFUNC __attribute__((section(".ramfunc"), noinline, long_call))
+#endif
 #define FLASH_BASE 0x40023C00u
 #define FL_ACR  R(FLASH_BASE + 0x00u)
 #define FL_KEYR R(FLASH_BASE + 0x04u)
@@ -20,8 +26,6 @@
 #define CYCCNT  R(0xE0001004u)
 #define DWT_CTRL R(0xE0001000u)
 #define DEMCR   R(0xE000EDFCu)
-
-#define RAMFUNC __attribute__((section(".ramfunc"), noinline, long_call))
 
 static const uint32_t k_base[2] = { 0x080C0000u, 0x080E0000u };                  /* Sektor 10, 11 */
 
@@ -63,7 +67,7 @@ RAMFUNC static uint32_t ram_erase(uint32_t sector, uint32_t *total, uint32_t *ma
 {
     uint32_t primask, acr, t0, last, abort;
 
-    __asm volatile("mrs %0, primask\n cpsid i" : "=r"(primask) :: "memory");
+    IRQ_SAVE(primask);
     acr = FL_ACR;
     FL_ACR = acr & ~((1u << 9) | (1u << 10));                                    /* Befehls- und Datencache aus */
     IWDG_KR = 0xAAAAu;
@@ -76,7 +80,7 @@ RAMFUNC static uint32_t ram_erase(uint32_t sector, uint32_t *total, uint32_t *ma
     if (!abort) { FL_CR &= ~((1u << 1) | (0xFu << 3)); }
     cache_reset(acr);
     abort = abort | ((FL_SR & FL_ERR) != 0u ? 2u : 0u);
-    __asm volatile("msr primask, %0" :: "r"(primask) : "memory");
+    IRQ_RESTORE(primask);
     return abort;
 }
 
@@ -84,7 +88,7 @@ RAMFUNC static uint32_t ram_program(uint32_t addr, const uint32_t *w, uint32_t n
 {
     uint32_t primask, acr, t0, last, i, abort = 0u;
 
-    __asm volatile("mrs %0, primask\n cpsid i" : "=r"(primask) :: "memory");
+    IRQ_SAVE(primask);
     acr = FL_ACR;
     FL_ACR = acr & ~((1u << 9) | (1u << 10));
     IWDG_KR = 0xAAAAu;
@@ -92,14 +96,14 @@ RAMFUNC static uint32_t ram_program(uint32_t addr, const uint32_t *w, uint32_t n
     FL_SR = FL_ERR | 1u;
     FL_CR = (FL_CR & ~(3u << 8)) | (2u << 8) | 1u;                               /* PG, PSIZE x32 */
     for (i = 0; i < n && abort == 0u; i++) {
-        *(volatile uint32_t *)(addr + 4u * i) = w[i];
+        R(addr + 4u * i) = w[i];
         abort = wait_idle(t0, &last, max_gap, limit_cycles);
         if ((FL_SR & FL_ERR) != 0u) abort |= 2u;
     }
     *total = CYCCNT - t0;
     if (!(abort & 1u)) FL_CR &= ~1u;
     cache_reset(acr);
-    __asm volatile("msr primask, %0" :: "r"(primask) : "memory");
+    IRQ_RESTORE(primask);
     return abort;
 }
 
@@ -116,7 +120,7 @@ static int h_read(void *ctx, uint32_t sector, uint32_t off, uint8_t *buf, uint32
 
     (void)ctx;
     if (sector < 10u || sector > 11u || off > 0x20000u || len > 0x20000u - off) return -1;
-    p = (const volatile uint8_t *)(k_base[sector - 10u] + off);
+    p = MEM8(k_base[sector - 10u] + off);
     for (i = 0; i < len; i++) buf[i] = p[i];
     return 0;
 }

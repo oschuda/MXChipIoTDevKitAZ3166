@@ -151,4 +151,32 @@ for o in "-O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all" "-O2"; 
     "$WORK/sys"
 done
 
+# Hardwareschichten gegen ein Registermodell, die Hauptschleife von phase2_main.cpp und das Flash-Layout
+HW_DIR="$ROOT/firmware/platform/stm32f412rg"
+P2_DIR="$ROOT/firmware/app/phase2"
+CXX_BIN="${CXX:-g++}"
+for o in "-O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all" "-O2"; do
+    rm -rf "$WORK/hw" && mkdir "$WORK/hw"
+    HW_INC="-I$HW_DIR -I$SYS_DIR -I$CFG_DIR -I$DRV_DIR"
+    for f in sys_flash_stm32 sys_sdio_stm32 sys_uart_rx sys_rng_stm32 sys_led; do
+        "$CC_BIN" -std=gnu99 -Wall -Wextra -Werror $o -DSYS_HW_MOCK -include "$HERE/hw_mock/mock_hw.h" $HW_INC -c "$HW_DIR/$f.c" -o "$WORK/hw/$f.o"
+    done
+    "$CC_BIN" -std=c99 -Wall -Wextra -Werror $o $HW_INC "$HERE/test_hw.c" "$SYS_DIR/sys_flash.c" "$SYS_DIR/sys_sdio.c" "$SYS_DIR/sys_ring.c" \
+        "$CFG_DIR/edge_config.c" "$CFG_DIR/config_store.c" "$WORK"/hw/*.o -o "$WORK/test_hw"
+    "$WORK/test_hw"
+
+    rm -rf "$WORK/p2" && mkdir "$WORK/p2"
+    P2_INC="-I$HERE/phase2_stub -I$ROOT/firmware -I$HW_DIR -I$P2_DIR -I$SYS_DIR -I$CFG_DIR -I$DRV_DIR -I$ROOT/firmware/net -I$ROOT/firmware/third_party/lwip/src/include -I$ROOT/firmware/third_party/st-mems"
+    P2_DEF="-DEDGE_NET_ENABLE=1 -DEDGE_NET_PORT=1 -DEDGE_IWDG_ENABLE=1"
+    for f in "$SYS_DIR/sys_ring.c" "$SYS_DIR/sys_flash.c" "$SYS_DIR/sys_sdio.c"; do
+        "$CC_BIN" -std=c99 -Wall -Wextra -Werror $o $P2_DEF $P2_INC -c "$f" -o "$WORK/p2/$(basename "$f" .c).o"
+    done
+    "$CXX_BIN" -std=gnu++17 -Wall $o $P2_DEF $P2_INC -Dmain=phase2_entry -c "$P2_DIR/phase2_main.cpp" -o "$WORK/p2/phase2_main.o"
+    "$CXX_BIN" -std=gnu++17 -Wall $o $P2_DEF $P2_INC -c "$HERE/test_phase2_main.cpp" -o "$WORK/p2/test_phase2_main.o"
+    "$CXX_BIN" -std=gnu++17 $o $P2_DEF $P2_INC -c "$ROOT/firmware/core/log.cpp" -o "$WORK/p2/log.o"
+    "$CXX_BIN" $o "$WORK"/p2/*.o -o "$WORK/test_phase2_main"
+    "$WORK/test_phase2_main"
+done
+python3 "$HERE/test_layout.py" "$ROOT"
+
 echo "tests/host: beide Laeufe ohne Fehler"

@@ -1,6 +1,6 @@
 # Schritt E: Funk zum ersten Mal einschalten und passiv suchen
 
-Stand: 2026-12-16, **Auf dem Host abgeschlossen: Programm gebaut und geprüft. Auf dem Board nicht ausgeführt.** Der Board-Lauf ist zurückgestellt und kein Meilenstein der Planung (`PLAN.md`, Abschnitt 8). Er braucht eine eigene Lizenz- und SWD-Freigabe für genau einen Lauf. Diese ist nicht erteilt. Die Freigaben für A bis D sind verbraucht und galten nie für Funk.
+Stand: 2026-12-16, **Auf dem Host abgeschlossen: Programm gebaut und geprüft. Auf dem Board nicht ausgeführt.** Der Board-Lauf ist zurückgestellt und kein Meilenstein der Planung (`PLAN.md`, Abschnitt 8). Er braucht eine eigene Lizenz- und SWD-Freigabe für genau einen Lauf. Ein Versuch am 2026-12-16 endete vor jedem Gerätezugriff (Abschnitt „Versuch am 2026-12-16“). Die Freigaben für A bis D sind verbraucht und galten nie für Funk.
 
 **Ziel:** Drei Fragen am echten Chip beantworten:
 
@@ -219,6 +219,28 @@ Dieselben wie in C und D, **strikt außerhalb des Git-Repositories**. Nach dem L
 |---|---|---|
 | Firmware | 213 732 Byte | `bdda2ad334081d5394bb7a3c8b731eb7cfad73a0f5c89cd4f463ffd95022b51f` |
 | NVRAM, nur die Datei von MXCHIP | 1 066 Byte | `e2fca9d54900c35042010364d987991fbb37794ce68dc69348f2946f27d84fe4` |
+
+## Versuch am 2026-12-16: nicht ausgeführt
+
+Der Nutzer hat den RAM-Lauf in einem Arbeitsauftrag als freigegeben bezeichnet, mit Programm, Prüfsumme, `DE` und 3 dBm. **Der Lauf fand nicht statt.** Es gab keinen Zugriff über ST-LINK/SWD, kein Funk war an, und es gibt keine Messwerte.
+
+| Vorbedingung | Befund |
+|---|---|
+| `schritt_e.bin`, neu gebaut aus `d2a0c67` | 19 608 Byte, SHA-256 `93d1f4b3160b47fc52fba6e57dcc6a889c7772aa6a84e3e9747daeded1de3d11`: stimmt |
+| Firmware und NVRAM außerhalb des Repos | **nicht vorhanden**, weder auf dem Pi noch auf dem PC. Nach Schritt D gelöscht und nicht neu beschafft. Ihre Prüfsummen konnten nicht geprüft werden |
+| Versorgung des Pi | **Unterspannung**, `get_throttled` = `0x50005`, über eine Minute ununterbrochen und auch unmittelbar vor und nach dem Aufruf |
+| Hintergrunddienste | beide liefen, danach unverändert |
+| ST-LINK, serielle Schnittstelle | vorhanden, nicht benutzt |
+
+**Reaktion von `run.sh`**, mit gesetztem `FREIGABE_E`, ohne Herstellerdateien und ohne root: `ABBRUCH: BLOB fehlt`, Rückgabe 1. Das Skript prüft die Dateien vor der Versorgung. Mit den Dateien hätte es an der Unterspannung abgebrochen (Zeile „der Pi meldet Unterspannung“, so im Skript, nicht so ausgeführt).
+
+**Nicht beantwortet:** die Reaktion der Firmware 5.90.230.38 auf `country` und `qtxpower` vor `UP`, die Suchergebnisse je Kanal. Beides bleibt `[UNBEKANNT]`.
+
+**Vor einem neuen Versuch:**
+
+1. Stromversorgung des Pi so ändern, dass `get_throttled` keine Unterspannung meldet. Braucht jemanden vor Ort.
+2. Firmware und NVRAM außerhalb des Repos neu bereitstellen (`blob_vorbereiten.py`, Prüfsummen unten).
+3. Die Freigabe im vollen Wortlaut des Vorschlags bestätigen. Der Auftrag nannte den Betrieb der Firmware mit Funk und das Restrisiko nicht ausdrücklich.
 
 ## Textvorschlag für die Freigabe
 

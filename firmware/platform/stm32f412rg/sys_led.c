@@ -1,7 +1,9 @@
 /* sys_led.c - Benutzer-LED PC13 (docs/hardware.md). Polaritaet auf dem Board UNGEMESSEN: hier "high = an". */
 #include "sys_hw.h"
 
+#ifndef SYS_HW_MOCK                           /* Host-Test (tests/host/test_hw.c) lenkt die Registerzugriffe um */
 #define R(a) (*(volatile uint32_t *)(a))
+#endif
 #define GPIOC 0x40020800u
 
 void sys_led_init(void)

@@ -6,7 +6,9 @@
  */
 #include "sys_hw.h"
 
+#ifndef SYS_HW_MOCK                           /* Host-Test (tests/host/test_hw.c) lenkt die Registerzugriffe um */
 #define R(a) (*(volatile uint32_t *)(a))
+#endif
 #define RCC_CR      R(0x40023800u)
 #define RCC_PLLCFGR R(0x40023804u)
 #define RCC_AHB2ENR R(0x40023834u)

@@ -2,7 +2,7 @@
 
 Die Bausteine, mit denen der Netzbetrieb in `phase2.elf` läuft. Stand: 2026-12-16.
 
-**Nichts davon ist auf dem Board gelaufen.** Die Logik ist auf dem Host geprüft, die Hardwareschichten sind nur übersetzt. Jede Aussage über das Verhalten auf dem Board ist offen (`[UNBEKANNT]`).
+**Nichts davon ist auf dem Board gelaufen.** Die Logik ist auf dem Host geprüft, die Hardwareschichten nur gegen ein Registermodell. Jede Aussage über das Verhalten auf dem Board ist offen (`[UNBEKANNT]`).
 
 ## Bauen
 
@@ -23,7 +23,7 @@ cmake --build build/port
 
 ## Teile
 
-| Portabel, auf dem Host geprüft | Hardwareschicht (`platform/stm32f412rg/`), nur übersetzt | Aufgabe |
+| Portabel, auf dem Host geprüft | Hardwareschicht (`platform/stm32f412rg/`), nur gegen ein Modell | Aufgabe |
 |---|---|---|
 | `sys_sdio` | `sys_sdio_stm32.c` | `bcm_bus_t` für den WLAN-Treiber: CMD52, CMD53 mit DMA2 Stream 3 Kanal 4, Zwischenpuffer 2048 Byte, Kartensuche in Schritten mit Frist |
 | `sys_flash` | `sys_flash_stm32.c` | `cfg_flash_t` für Sektor 10 und 11. Löschen und Programmieren aus dem RAM, Watchdog-Budget (G-F) |
@@ -40,7 +40,7 @@ cmake --build build/port
 - **Speichern:** Vor dem Schreiben wird das Netz beendet, danach neu gestartet, auch wenn das Schreiben scheitert.
 - **Sperre:** Die Benutzer-LED (PC13) blitzt je 2 s zweimal (Start mehrfach gescheitert) oder dreimal (zu viele Ausfälle). Die Konsole meldet den Wechsel einmal, das OLED zeigt `WLAN GESPERRT`. Freigabe nur mit `entsperren`.
 - **Messwerte:** Nach jedem Messrahmen geht `{"t":…,"h":…}` an das Zustandsthema.
-- **Abbruch der Sensorik** (`ABBRUCH E…`): Das Netz wird wie bisher nicht mehr bearbeitet, die Konsole weiterhin.
+- **Abbruch der Sensorik** (`ABBRUCH E…`): Das Netz wird wie bisher nicht mehr bearbeitet, die Konsole weiterhin. War das Netz an, bleibt der Chip eingeschaltet. Ob er dann abgeschaltet werden soll, ist offen.
 
 ## Flash-Aufteilung
 
@@ -66,4 +66,4 @@ WPA2-Zufallswerte erzeugt nicht dieser Generator, sondern die Firmware des Chips
 
 ## Prüfung
 
-`tests/host/test_sys.c`, aufgerufen von `tests/host/build.sh` mit ASan/UBSan und mit `-O2`. Geprüft werden die portablen Teile einzeln und der Ablauf Konsole → Flash → Netz → Sperre → Neustart gegen simulierten Chip, simuliertes Netz und simulierten Flash. Register, DMA, Interrupts und Zeiten prüft der Test nicht.
+`tests/host/test_sys.c`, aufgerufen von `tests/host/build.sh` mit ASan/UBSan und mit `-O2`. Geprüft werden die portablen Teile einzeln und der Ablauf Konsole → Flash → Netz → Sperre → Neustart gegen simulierten Chip, simuliertes Netz und simulierten Flash. `test_hw.c` prüft die Hardwareschichten gegen ein Registermodell, `gegenprobe_sys.py` die Tests selbst. Wie der STM32 wirklich reagiert, prüft keiner davon.

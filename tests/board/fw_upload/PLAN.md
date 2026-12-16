@@ -229,6 +229,28 @@ Stand 2026-12-16. Kein Meilenstein brauchte das Board, Herstellerdateien im Repo
 
 **Bleibt offen, weil es das Board braucht:** siehe `HOST_ABSCHLUSS.md`, „Was fehlt“. Die Geräteseite für `phase2.elf` ist seit 2026-12-16 geschrieben, aber nie gelaufen (`../../../firmware/sys/README.md`).
 
+### Prüfung am 2026-12-16: Layout, Gegenprobe, Versuch Schritt E
+
+**Flash-Aufteilung mit `EDGE_NET_PORT`** (`tests/host/test_layout.py`, aus den Quellen berechnet; keine Überschneidung):
+
+| Bereich | Sektoren | Belegt |
+|---|---|---|
+| `0x08000000` bis `0x0803FFFF`, Abbild | 0 bis 5 | 108 360 Byte bis `0x0801A748` (Sektoren 0 bis 4). Frei bis `0x08040000`: 153 784 Byte |
+| `0x08040000` bis `0x0807FFFF`, Chipfirmware und NVRAM | 6, 7 | 214 816 Byte mit Kopf, bis `0x08074720`. Nicht beschrieben |
+| `0x08080000` bis `0x080BFFFF` | 8, 9 | ungenutzt (Lücke) |
+| `0x080C0000`, `0x080E0000`, Konfiguration | 10, 11 | je eine Kopie zu 300 Byte |
+
+- **Watchdog (G-F):** erlaubte Lücke 1 000 ms. Kürzeste Frist des IWDG bei 2 000 Zählschritten und 47 kHz LSI: 1 362 ms (LSI-Grenze nach Datenblatt, `[PLAUSIBEL]`). Die Löschzeit bleibt ungemessen, **G-F bleibt offen**.
+- **Auf dem Board** stehen in den Sektoren 1 bis 11 noch Reste der Herstellerfirmware, soweit nicht überschrieben. Ein Schreiben ab `0x08040000` bräuchte das Löschen der Sektoren 6 und 7 und damit eine Freigabe.
+
+**Gegenprobe** (`tests/host/gegenprobe_sys.py`): 64 absichtlich eingebaute Fehler in `firmware/sys/`, den Hardwareschichten, `phase2_main.cpp`, der Konsole, dem Treiber und dem Layout. Im ersten Lauf 62 erkannt. Die zwei Lücken (SDIO-Länge 12 Byte, Dauer bis zum Abbruch bei einem Datenfehler) sind mit Tests geschlossen und werden nun erkannt (beide einzeln nachgeprüft). Einen Fehler in der Firmware selbst hat die Prüfung nicht gefunden.
+
+**Befund zu `ABBRUCH E…`:** Die Hauptschleife bearbeitet dann nur noch die Konsole. War das Netz an, bleibt der Chip eingeschaltet und angemeldet, ohne bedient zu werden, und die LED-Anzeige einer Sperre steht. Das ist das bisherige Verhalten (2.57), kein Fehler der Verdrahtung. Ob der Funk in diesem Fall abgeschaltet werden soll, ist nicht entschieden.
+
+**Abbilder:** `a1a7b66a…` (Netz-Port), `5b1c0705…` (Stand auf dem Board) und die übrigen Varianten sind unverändert. Die Restore-Sicherung `495b6cf9…` auf dem Pi stimmt (nur gelesen). Der Flash des Boards wurde nicht gelesen und nicht berührt.
+
+**Schritt E:** nicht ausgeführt, Befund in `SCHRITT_E.md`.
+
 ### Zurückgestellt (nicht Teil der Meilensteine)
 
 | Schritt | Inhalt | Freigabe |
