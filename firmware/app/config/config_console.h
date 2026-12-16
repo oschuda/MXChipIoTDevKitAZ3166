@@ -7,7 +7,7 @@
  *   land DE               leistung 10           ssid <Netzname>       kennwort <Kennwort>
  *   broker <Name> <Port>  benutzer [Name]       brokerkennwort [Kennwort]
  *   ip dhcp               ip <Adresse> <Maske> <Gateway> <DNS>        (Gateway oder DNS ohne Wert: 0.0.0.0)
- *   zeigen   speichern    verwerfen             loeschen ja           entsperren
+ *   zeigen   speichern    verwerfen             loeschen ja           entsperren   status
  */
 #ifndef CONFIG_CONSOLE_H
 #define CONFIG_CONSOLE_H
@@ -21,6 +21,8 @@ typedef struct {
     void (*puts)(void *ctx, const char *s);
     void (*saved)(void *ctx);              /* nach speichern oder loeschen: Netz neu starten. NULL erlaubt */
     void (*unlock)(void *ctx);             /* hebt die Sperre des WLAN-Treibers auf. NULL erlaubt */
+    void (*before)(void *ctx);             /* vor jedem Schreiben oder Loeschen im Flash: Netz beenden. NULL erlaubt */
+    void (*status)(void *ctx);             /* Befehl "status": Zustand ohne Geheimnisse ausgeben. NULL erlaubt */
     void          *ctx;
     edge_config_t  edit;                   /* Entwurf, gilt erst nach "speichern" */
     char           line[CON_LINE_MAX + 1u];

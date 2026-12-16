@@ -30,6 +30,10 @@ typedef struct {
 #if EDGE_NET_ENABLE
     net_t        net;             /* Verbindungsschicht (2.57), nur bei EDGE_NET_ENABLE=ON */
     uint32_t     disc_seen;       /* Verbindungszaehler der letzten Discovery-Einreihung */
+#if EDGE_NET_PORT
+    net_t       *view;            /* angezeigte Verbindungsschicht, NULL = net */
+    const char  *overlay[3];      /* ersetzen die Zeilen 0 bis 2, solange overlay[0] Text enthaelt (WLAN-Sperre) */
+#endif
 #endif
 
     /* Messwerte des laufenden Rahmens */

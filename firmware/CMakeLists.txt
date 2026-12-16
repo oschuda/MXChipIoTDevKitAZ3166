@@ -29,6 +29,12 @@ option(EDGE_NET_ENABLE "Verbindungsschicht (net_step) in phase2.elf einbinden, o
 if(EDGE_NET_ENABLE AND NOT EDGE_PHASE2)
     message(FATAL_ERROR "EDGE_NET_ENABLE=ON braucht EDGE_PHASE2=ON")
 endif()
+# Netzbetrieb mit Funk-Port in phase2.elf (firmware/sys). Standard OFF: die bisherigen Abbilder bleiben gleich.
+# Auf dem Board ungemessen. Die Chipfirmware ist nie Teil des Abbilds (Gate G-B).
+option(EDGE_NET_PORT "SDIO, lwIP, Konsole, Flash und Zufall in phase2.elf einbinden. Standard OFF" OFF)
+if(EDGE_NET_PORT AND NOT EDGE_NET_ENABLE)
+    message(FATAL_ERROR "EDGE_NET_PORT=ON braucht EDGE_NET_ENABLE=ON")
+endif()
 set(EDGE_IWDG_TEST_HANG_MS 0 CACHE STRING "Nur Test: ab dieser Zeit (ms) nicht mehr fuettern, 0 = aus")
 if(EDGE_IWDG_TEST_HANG_MS GREATER 0 AND NOT EDGE_IWDG_ENABLE)
     message(FATAL_ERROR "EDGE_IWDG_TEST_HANG_MS braucht EDGE_IWDG_ENABLE=ON")

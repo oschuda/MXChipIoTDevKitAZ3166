@@ -37,6 +37,8 @@ Ein fehlerhafter Schreibvorgang darf die Konfiguration nicht unbrauchbar machen 
 
 **Schreibzyklen:** Geschrieben wird nur auf Befehl. Bei 10 000 Zyklen je Sektor (üblicher Datenblattwert der STM32F4, `[PLAUSIBEL]`) ist kein Ausgleich nötig.
 
-**Offen, braucht das Board:** Flashzugriff für das Ziel, Empfang der Konsole und die Frage, ob das Löschen eines 128-KB-Sektors in die Watchdog-Frist von 2 s passt (Gate G-F).
+**Offen, braucht das Board:** Ob Flashzugriff und Empfang der Konsole funktionieren, und wie lange das Löschen eines 128-KB-Sektors dauert (Gate G-F).
+
+**Stand Flashzugriff (2026-12-16, nur Host):** `firmware/sys/sys_flash.c` und `platform/stm32f412rg/sys_flash_stm32.c`. Löschen und Programmieren laufen aus dem RAM mit gesperrten Interrupts und treten den Watchdog (2 000 ms) in der Warteschleife. Geprüft wird: höchstens 1 000 ms zwischen zwei Tritten, höchstens 10 s je Vorgang. Gegen simulierten Flash bestanden, auf dem Board ungemessen. **G-F bleibt offen.**
 
 **Bleibende Schwäche:** Die Werte stehen **unverschlüsselt** im Flash. Wer das Board hat und SWD benutzen kann, liest sie aus. Abhilfe wären der Leseschutz des STM32 oder der Sicherheitschip (`STSAFE-A100`, bisher nicht angefasst). Beides ist nicht entschieden.

@@ -98,6 +98,7 @@ SECTIONS
         _sdata = .;
         *(.data)
         *(.data*)
+        *(.ramfunc*)          /* Flash loeschen und programmieren laeuft aus dem RAM */
         . = ALIGN(4);
         _edata = .;
     } > RAM AT> FLASH
@@ -124,6 +125,9 @@ SECTIONS
 
     /* Build bricht ab, wenn statische Daten plus Stack-Reserve nicht ins RAM passen */
     ASSERT(_ebss + _stack_reserve <= _estack, "RAM overflow: static data plus stack reserve do not fit into 128 KB")
+
+    /* Ab 0x08040000 liegen Chipfirmware (Sektoren 6 und 7) und ab 0x080C0000 die Konfiguration (10 und 11) */
+    ASSERT(LOADADDR(.data) + SIZEOF(.data) <= 0x08040000, "image reaches the WLAN blob area at 0x08040000")
 
     /DISCARD/ :
     {

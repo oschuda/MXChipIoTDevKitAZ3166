@@ -2,9 +2,9 @@
 
 Stand: 2026-12-16 · Projekt HomeSphere.EdgeNode, Board MXChip AZ3166
 
-**Dies ist nicht der Projektabschluss.** Ein `ABSCHLUSS.md` entsteht erst, wenn die Integration in `phase2.elf` und die Läufe auf dem Board gemessen sind. Bis dahin gilt dieses Dokument.
+**Dies ist nicht der Projektabschluss.** Ein `ABSCHLUSS.md` entsteht erst, wenn die Läufe auf dem Board, auch die von `phase2.elf`, gemessen sind. Bis dahin gilt dieses Dokument.
 
-**Ergebnis:** Der Weg von den Zugangsdaten über die WLAN-Anmeldung bis zur MQTT-Nachricht ist geschrieben und auf dem Host geprüft. **Auf dem Board ist davon nur der Start des WLAN-Chips belegt** (Schritte A bis D). Das Gerät funkt noch nicht: Board-Läufe bleiben zurückgestellt, und der Netzbetrieb ist nicht im Standardabbild.
+**Ergebnis:** Der Weg von den Zugangsdaten über die WLAN-Anmeldung bis zur MQTT-Nachricht ist geschrieben und auf dem Host geprüft. **Auf dem Board ist davon nur der Start des WLAN-Chips belegt** (Schritte A bis D). Das Gerät funkt noch nicht: Board-Läufe bleiben zurückgestellt. Der Netzbetrieb ist in `phase2.elf` eingebaut, aber nur mit dem Schalter `EDGE_NET_PORT` (Standard OFF) und nie auf dem Board gelaufen.
 
 | Meilenstein | Ergebnis auf dem Host | Beschreibung |
 |---|---|---|
@@ -12,12 +12,14 @@ Stand: 2026-12-16 · Projekt HomeSphere.EdgeNode, Board MXChip AZ3166
 | M2, Schritt F: WLAN-Anmeldung | fertig | `tests/board/fw_upload/SCHRITT_F.md` |
 | M3, lwIP und MQTT | fertig | `tests/host/net_sim/README.md` |
 | M4, Zugangsdaten und Konfiguration | fertig | `docs/adr/ADR-07-konfigurationsspeicher.md`, Nachtrag |
+| Einbau in `phase2.elf` | gebaut, **nicht gelaufen** | `firmware/sys/README.md` |
 
 ## Was jetzt geht
 
 - **Konfiguration ohne Vorgaben:** Land, Sendeleistung, Netz, Broker und IP-Art sind Pflicht. Fehlt etwas oder ist es ungültig, bleibt der Chip stromlos. Die Sendeleistung kürzt der Treiber auf höchstens 13,5 dBm in der EU und 10 dBm in anderen Ländern.
 - **WLAN:** Anmeldung mit WPA2, Erkennen von Abmeldung, hängendem Chip und ausgefallenem Funk, Neustart mit wachsenden Wartezeiten. Nach drei gescheiterten Starts oder fünf Ausfällen sperrt der Treiber, bis ein Mensch ihn freigibt.
 - **Netz:** DHCP oder feste Adresse, Namensauflösung, MQTT mit Anmeldung, letztem Willen und Home-Assistant-Discovery. Nach jeder geprüften Störung verbindet sich das Gerät von selbst wieder.
+- **Geräteseite (nur Host-Stand):** SDIO mit DMA, Flashzugriff mit Watchdog-Budget, Konsolenempfang, Zufallsgenerator, Anzeige der Sperre und Prüfung der Chipfirmware (`firmware/sys/`). Die Logik ist getestet, die Register- und DMA-Zugriffe sind nur übersetzt.
 - **Vorbereitete Board-Läufe:** Die Programme für E und F liegen bereit. `run.sh` verweigert beide ohne ausdrückliche Freigabe.
 
 ## Prüfung
@@ -31,6 +33,7 @@ Alles am 2026-12-16 auf dem Raspberry Pi übersetzt und ausgeführt, ohne Zugrif
 | Testprogramm Schritt F | 13 795 / 0 |
 | Konfiguration, Speicher, Konsole | 612 / 0, dazu 27 Ablehnungen des Werkzeugs wie erwartet |
 | Netzbetrieb mit lwIP und MQTT | 2 609 / 0 |
+| Bausteine für `phase2.elf` und Gesamtablauf (`test_sys.c`) | 241 969 / 0 |
 | Gesamtlauf mit allen älteren Tests | Rückgabe 0, beide Durchgänge |
 | Vergleich mit dem NuttX-Treiber am selben Simulator | 72 / 0, 0 Regelverstöße |
 | Trockenlauf `run.sh` mit Attrappen | E 15 von 15, F 21 von 21 |
@@ -50,7 +53,10 @@ Alles am 2026-12-16 auf dem Raspberry Pi übersetzt und ausgeführt, ohne Zugrif
 |---|---|---|---|
 | `schritt_e.bin` | 19 608 Byte | `93d1f4b3160b47fc52fba6e57dcc6a889c7772aa6a84e3e9747daeded1de3d11` | unverändert, nie auf dem Board gelaufen |
 | `schritt_f.bin` | 23 284 Byte | `3975b07e302db1b7b123376291e65dd7b4796d377cc55b6a5ed24bf3517e8a93` | neu, nie auf dem Board gelaufen |
+| `phase2.bin` mit `EDGE_NET_PORT` | 108 360 Byte | `a1a7b66a5b221171e30a6c1eade07c8fcfa77d5b07a4a682a735536d940fd798` | neu, nie auf dem Board gelaufen |
 | Flash auf dem Board | 1 MiB | `5b1c0705…` | unberührt |
+
+Mit ausgeschaltetem Netz-Port baut `phase2.elf` bytegleich wie vorher (geprüft in vier Varianten gegen `61ee41e`).
 
 Die Abbilder liegen nicht im Repository. Sie lassen sich mit der Toolchain 10.3.1 bytegleich bauen. **Jede Änderung am Treiber ändert die Prüfsumme und macht eine Freigabe ungültig.**
 
@@ -78,9 +84,13 @@ Das Gate bleibt **offen**. Der Hersteller hat keinen Lizenztext geliefert.
 - **`[UNBEKANNT]` Wie die echte Firmware reagiert.** Belegt sind Start und drei Leseabfragen. Alles danach beruht auf NuttX und Annahmen: Antworten auf Land und Leistung vor dem Einschalten, Funk, Ereignisse beim Verbinden und Trennen, Vergabe des Sendeguthabens. Reihenfolge: erst E auswerten, dann F.
 - **Strom beim Senden.** Nicht gemessen. Der Pi meldete zuletzt Unterspannung, `run.sh` startet dann nicht.
 - **Antenne.** Nicht nachgewiesen.
+- **Die neue Geräteseite:** SDIO mit DMA, Karteninterrupt, Flash aus dem RAM, 48-MHz-Takt für den Zufallsgenerator, Konsolenempfang, LED, Dauer der Prüfsumme über die Chipfirmware, Zeitverhalten der Hauptschleife.
 - **Löschzeit der Flash-Sektoren** gegen die Watchdog-Frist von 2 s (Gate G-F).
 
-**Für den Netzbetrieb auf dem Gerät noch zu schreiben** (Liste in `firmware/README.md`): SDIO-Anbindung im laufenden Betrieb, möglichst mit DMA; Flashzugriff; Empfang der Konsole; Zufallszahlen; Einbau in `phase2.elf`; Anzeige einer Sperre.
+**Auch nach einem Board-Lauf noch offen:**
+
+- **Chipfirmware im Flash:** `phase2.elf` erwartet sie ab `0x08040000`. Kein Werkzeug schreibt sie dorthin, und das bräuchte eine Lizenz- und eine Flash-Freigabe. Ohne sie bleibt das Netz aus.
+- **Out-of-Band-Meldung:** nicht angeschlossen, weil der Pin nicht belegt ist. Der Treiber fragt den Karteninterrupt ab und sieht alle 100 ms nach.
 
 **Noch nicht geprüft:** ein echter MQTT-Broker. Der Test benutzt einen eigenen, einfachen Broker.
 

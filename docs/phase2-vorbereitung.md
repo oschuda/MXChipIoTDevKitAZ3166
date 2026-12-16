@@ -3494,3 +3494,11 @@ Die Zahlen aus 2.57 E und 2.58 A.6 waren falsch eingeordnet:
 | 2.53, 2.56 Ports für WLAN und MQTT | umgesetzt: `firmware/net/edge_net.c` verbindet Treiber, lwIP und die Automaten |
 | 2.62 C.2 Port gegen die WICED-Bibliothek | entfällt. Der eigene Treiber ersetzt die Bibliothek. Firmware und NVRAM des Chips bleiben nötig (Gate G-B) |
 | G-F, G-G, Strommessung, Board-Läufe | unverändert offen |
+
+### 2.64 Geräteseite des Netzbetriebs in `phase2.elf`, nur Host (Stand 2026-12-16)
+
+SDIO mit DMA, Flashzugriff, Konsolenempfang, Zufallsgenerator und Anzeige der Sperre sind geschrieben und hinter `EDGE_NET_PORT` (Standard OFF) in `phase2.elf` eingebaut. Beschreibung, Flash-Aufteilung und offene Punkte: `firmware/sys/README.md`.
+
+- **Belegt auf dem Host:** Logik der portablen Teile gegen Simulatoren, reproduzierbarer Bau, unveränderte Abbilder bei ausgeschaltetem Netz-Port.
+- **Nicht belegt:** jedes Verhalten auf dem Board. Nicht geflasht.
+- **Gates:** G-B unverändert offen, keine Herstellerdatei im Repository oder Abbild. G-F unverändert offen bis zur Messung.

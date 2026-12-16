@@ -199,9 +199,15 @@ static int run_render(void *ctx)
         {
             char wc[2];
             char mc[2];
-            wc[0] = net_wifi_code(net_wifi_state(&p->net));
+#if EDGE_NET_PORT
+            net_t *seen = p->view != 0 ? p->view : &p->net;
+#else
+            net_t *seen = &p->net;
+#endif
+
+            wc[0] = net_wifi_code(net_wifi_state(seen));
             wc[1] = '\0';
-            mc[0] = net_mqtt_code(net_mqtt_state(&p->net));
+            mc[0] = net_mqtt_code(net_mqtt_state(seen));
             mc[1] = '\0';
             pos = put_str(l3, sizeof l3, 0u, p->hts_ok ? "H0" : "HE");
             pos = put_str(l3, sizeof l3, pos, p->lsm_ok ? "A0" : "AE");
@@ -222,6 +228,13 @@ static int run_render(void *ctx)
 #endif
     }
 
+#if EDGE_NET_PORT
+    if (p->app.abort_code == APP_ABORT_NONE && p->overlay[0] != 0 && p->overlay[0][0] != '\0') {
+        (void)put_str(l0, sizeof l0, 0u, p->overlay[0]);
+        (void)put_str(l1, sizeof l1, 0u, p->overlay[1]);
+        (void)put_str(l2, sizeof l2, 0u, p->overlay[2]);
+    }
+#endif
     draw_lines(l0, l1, l2, l3);
     return 0;
 }

@@ -114,12 +114,22 @@ static void show(cfg_console_t *k)
 
 static void save(cfg_console_t *k)
 {
-    cfg_err_t e = cfg_save(k->flash, &k->edit);
+    cfg_err_t e = cfg_check(&k->edit);
+    int       stopped = 0;
+
+    if (e == CFG_OK && k->before != NULL) {
+        stopped = 1;
+        k->before(k->ctx);                      /* Loeschen im Flash haelt den Prozessor an: vorher Netz beenden */
+    }
+    e = cfg_save(k->flash, &k->edit);
 
     if (e != CFG_OK) {
         say(k, "nicht gespeichert: ");
         say(k, cfg_err_name(e));
         say(k, "\r\n");
+        if (stopped && k->saved != NULL) {
+            k->saved(k->ctx);                   /* Netz mit dem weiter gueltigen Stand wieder starten */
+        }
         return;
     }
     say(k, "gespeichert\r\n");
@@ -186,10 +196,17 @@ static int command(cfg_console_t *k, char *s)
     }
     if (strcmp(s, "loeschen") == 0 && strcmp(a, "ja") == 0) {
         cfg_wipe(c, (uint32_t)sizeof *c);
+        if (k->before != NULL) {
+            k->before(k->ctx);
+        }
         say(k, cfg_erase(k->flash) == 0 ? "geloescht\r\n" : "NICHT vollstaendig geloescht\r\n");
         if (k->saved != NULL) {
             k->saved(k->ctx);
         }
+        return 2;
+    }
+    if (strcmp(s, "status") == 0 && k->status != NULL) {
+        k->status(k->ctx);
         return 2;
     }
     if (strcmp(s, "entsperren") == 0 && k->unlock != NULL) {

@@ -30,6 +30,7 @@ Host-Tests für die Phase-2-Anwendungslogik (`firmware/app/phase2/app_logic.h/.c
 | `test_edge_config.c` | Konfiguration (`firmware/app/config/`): Pflichtfelder ohne Vorgabe, Datensatz mit Prüfsumme, zwei Kopien mit Stromausfall an jeder Stelle und fehlerhaftem Flash, Konsole ohne Echo. 612 Prüfungen |
 | `test_config_record.sh` | Werkzeug `firmware/tools/config_record.py` gegen den C-Leser: zwei gültige Datensätze, 27 Ablehnungen, keine Werte in der Ausgabe |
 | `test_edge_net.c`, `net_sim/` | **Netzbetrieb** vom Chipstart bis zur MQTT-Nachricht, mit Treiber und lwIP. Siehe `net_sim/README.md`. 2 609 Prüfungen mit `-O2`, 2 059 mit Sanitizern |
+| `test_sys.c` | Bausteine aus `firmware/sys/`: Ringpuffer, SHA-256, Zufallsquelle, Flash mit Watchdog-Budget, Sperranzeige, Prüfung der Chipfirmware, SDIO-Bus gegen den simulierten Chip und der Ablauf Konsole → Flash → Netz → Sperre → Neustart. 241 969 Prüfungen. Prüft keine Register, kein DMA, keine Zeiten. Kein Board |
 | `nuttx_ref/` | Differenztest desselben Codecs gegen unveränderten NuttX-Code. Braucht `NUTTX_DIR`, läuft **nicht** in `build.sh`. Siehe `nuttx_ref/README.md` |
 | `build.sh` | baut und startet alle Tests zweimal: mit ASan/UBSan (`-O1`) und ohne Sanitizer (`-O2`) |
 

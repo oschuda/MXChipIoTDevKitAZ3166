@@ -123,3 +123,17 @@ Ersetzt die Schätzung „Netzwerkpfad ≈ 47 KB“ (NetX Duo und WICED) oben. G
 - **Nicht enthalten:** Chip-Firmware (213 732 Byte, liegt im Flash oder kommt von außen, Gate G-B), NVRAM (1 066 Byte), SDIO-Ansteuerung, Stack, übrige Anwendung.
 - **Stack:** nicht gemessen.
 - **Einordnung `[BEWIESEN]` als Messung:** Der Netzwerkpfad bleibt unter der Grenze von 64 KB aus ADR-01.
+
+### M-4: `phase2.elf` mit Netzbetrieb (2026-12-16)
+
+Vollständiges Abbild mit `EDGE_PHASE2`, `EDGE_NET_ENABLE`, `EDGE_NET_PORT` und `EDGE_IWDG_ENABLE`, `arm-none-eabi-gcc` 10.3.1, `Release`. Nur gebaut, nie auf dem Board gelaufen.
+
+| Größe | Wert |
+|---|---|
+| `phase2.bin` | 108 360 Byte (Grenze im Linkerskript: 262 144 Byte, `0x08040000`) |
+| `.data` (mit den Flash-Routinen im RAM) | 572 Byte |
+| `.bss` | 28 080 Byte |
+| **Statisches RAM** | **28 652 Byte**, 22 % von 128 KB, dazu 8 KiB Stapelreserve |
+
+- **Außerhalb des Abbilds:** Chipfirmware und NVRAM, 214 798 Byte, ab `0x08040000` vorgesehen (Gate G-B).
+- **Stack:** weiterhin nicht gemessen.

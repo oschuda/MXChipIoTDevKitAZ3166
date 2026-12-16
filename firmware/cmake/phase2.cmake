@@ -55,6 +55,51 @@ if(EDGE_NET_ENABLE)
     )
 endif()
 
+# Netzbetrieb mit Funk-Port: eigener Treiber, lwIP, Konsole, Flash, Zufall. Chipfirmware bleibt ausserhalb (Gate G-B).
+if(EDGE_NET_PORT)
+    set(SYS_DIR ${CMAKE_CURRENT_SOURCE_DIR}/sys)
+    set(LWIP_DIR ${THIRD_PARTY_DIR}/lwip/src)
+    set(LWIP_FILES netif/ethernet.c apps/mqtt/mqtt.c)
+    foreach(f def dns inet_chksum init ip mem memp netif pbuf stats tcp tcp_in tcp_out timeouts udp
+              ipv4/dhcp ipv4/etharp ipv4/icmp ipv4/ip4 ipv4/ip4_addr)
+        list(APPEND LWIP_FILES core/${f}.c)
+    endforeach()
+    list(TRANSFORM LWIP_FILES PREPEND ${LWIP_DIR}/)
+    set_source_files_properties(${LWIP_FILES} PROPERTIES COMPILE_OPTIONS "-Wno-unused-parameter")
+
+    target_sources(phase2.elf PRIVATE
+        ${PLATFORM_DIR}/sys_flash_stm32.c
+        ${PLATFORM_DIR}/sys_led.c
+        ${PLATFORM_DIR}/sys_rng_stm32.c
+        ${PLATFORM_DIR}/sys_sdio_stm32.c
+        ${PLATFORM_DIR}/sys_uart_rx.c
+        ${SYS_DIR}/sys_blob.c
+        ${SYS_DIR}/sys_flash.c
+        ${SYS_DIR}/sys_lock_view.c
+        ${SYS_DIR}/sys_netapp.c
+        ${SYS_DIR}/sys_ring.c
+        ${SYS_DIR}/sys_rng.c
+        ${SYS_DIR}/sys_sdio.c
+        ${SYS_DIR}/sys_sha256.c
+        ${CMAKE_CURRENT_SOURCE_DIR}/app/config/edge_config.c
+        ${CMAKE_CURRENT_SOURCE_DIR}/app/config/config_store.c
+        ${CMAKE_CURRENT_SOURCE_DIR}/app/config/config_console.c
+        ${CMAKE_CURRENT_SOURCE_DIR}/drivers/bcm43362/bcm_drv.c
+        ${CMAKE_CURRENT_SOURCE_DIR}/drivers/bcm43362/bcm_frame.c
+        ${CMAKE_CURRENT_SOURCE_DIR}/net/edge_net.c
+        ${CMAKE_CURRENT_SOURCE_DIR}/net/ip_port.c
+        ${LWIP_FILES}
+    )
+    target_include_directories(phase2.elf PRIVATE
+        ${SYS_DIR}
+        ${CMAKE_CURRENT_SOURCE_DIR}/net
+        ${CMAKE_CURRENT_SOURCE_DIR}/app/config
+        ${CMAKE_CURRENT_SOURCE_DIR}/drivers/bcm43362
+        ${LWIP_DIR}/include
+    )
+    target_compile_definitions(phase2.elf PRIVATE EDGE_NET_PORT=1)
+endif()
+
 target_link_options(phase2.elf PRIVATE
     -T${PLATFORM_DIR}/linker/STM32F412RGHx_FLASH.ld
     -Wl,--gc-sections

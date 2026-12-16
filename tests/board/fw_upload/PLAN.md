@@ -227,7 +227,7 @@ Stand 2026-12-16. Kein Meilenstein brauchte das Board, Herstellerdateien im Repo
 
 **Reihenfolge der Umsetzung:** zuerst der Weg der Zugangsdaten (M4), dann F (M2), dann das Netz (M3). Alle drei benutzen denselben Datensatz.
 
-**Bleibt offen, weil es das Board braucht:** siehe `HOST_ABSCHLUSS.md`, „Was fehlt“.
+**Bleibt offen, weil es das Board braucht:** siehe `HOST_ABSCHLUSS.md`, „Was fehlt“. Die Geräteseite für `phase2.elf` ist seit 2026-12-16 geschrieben, aber nie gelaufen (`../../../firmware/sys/README.md`).
 
 ### Zurückgestellt (nicht Teil der Meilensteine)
 

@@ -137,4 +137,18 @@ for o in "-O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all" "-O2"; 
     "$WORK/edge_net"
 done
 
+# Bausteine fuer phase2.elf (firmware/sys): Ring, SHA-256, Zufall, Flash, Anzeige, Blob, SDIO-Bus und der Gesamtablauf
+SYS_DIR="$ROOT/firmware/sys"
+SYS_SRC="$SYS_DIR/sys_ring.c $SYS_DIR/sys_rng.c $SYS_DIR/sys_sha256.c $SYS_DIR/sys_flash.c $SYS_DIR/sys_lock_view.c \
+    $SYS_DIR/sys_blob.c $SYS_DIR/sys_sdio.c $SYS_DIR/sys_netapp.c $CFG_DIR/config_store.c $CFG_DIR/config_console.c"
+for o in "-O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all" "-O2"; do
+    rm -rf "$WORK/lwip" && mkdir "$WORK/lwip"
+    for f in $LWIP_SRC; do
+        "$CC_BIN" -std=c99 -Wall $o -DEDGE_LWIP_STATS $NET_INC -c "$f" -o "$WORK/lwip/$(basename "$f" .c).o"
+    done
+    "$CC_BIN" -std=c99 -pedantic -Wall -Wextra -Werror $o -DEDGE_LWIP_STATS $NET_INC -I"$SYS_DIR" -I"$SIM_DIR" -I"$HERE/net_sim" \
+        $NET_SRC $APP_SRC $SYS_SRC "$SIM_DIR/chip_sim.c" "$HERE/net_sim/net_sim.c" "$HERE/test_sys.c" "$WORK"/lwip/*.o -o "$WORK/sys"
+    "$WORK/sys"
+done
+
 echo "tests/host: beide Laeufe ohne Fehler"

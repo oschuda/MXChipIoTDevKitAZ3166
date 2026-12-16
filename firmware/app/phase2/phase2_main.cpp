@@ -22,6 +22,10 @@ extern "C" {
 #endif
 #include "sensor_port_i2c1.h"
 #include "ssd1306.h"
+#if EDGE_NET_PORT
+#include "sys_hw.h"
+#include "sys_netapp.h"
+#endif
 }
 
 namespace {
@@ -55,7 +59,104 @@ void log_abort(const app_t &a)
     core::log::line(" (Sensoren gestoppt, kein Neustart)");
 }
 
+#if EDGE_NET_PORT
+/* Netzbetrieb ueber den eigenen WLAN-Treiber. Alles auf dem Board ungemessen. */
+sys_netapp_t g_app;
+sys_sdio_t   g_sdio;
+sys_flash_t  g_flash;
+sys_rng_t    g_rng;
+sys_ring_t   g_rx;
+bcm_bus_t    g_bus;
+char         g_lock_lines[3][SYS_LV_LINE];
+
+void port_puts(void *, const char *s)
+{
+    while (*s != '\0') {
+        (void)board::uart_putc(*s++);
+    }
+}
+int port_blob(void *, const uint8_t **fw, uint32_t *fw_len, const uint8_t **nv, uint32_t *nv_len)
+{
+    return static_cast<int>(sys_blob_check(reinterpret_cast<const uint8_t *>(SYS_BLOB_BASE), SYS_BLOB_SIZE, fw, fw_len, nv, nv_len));
+}
+void port_led(void *, int on) { sys_led_set(on); }
+void port_oled(void *, const char lines[3][SYS_LV_LINE])
+{
+    for (uint32_t i = 0u; i < 3u; ++i) {
+        for (uint32_t k = 0u; k < SYS_LV_LINE; ++k) {
+            g_lock_lines[i][k] = lines[i][k];
+        }
+    }
+}
+void port_u32(void (*puts)(void *, const char *), void *ctx, const char *name, uint32_t v)
+{
+    char b[11];
+    int i = 10;
+
+    b[i] = '\0';
+    do {
+        b[--i] = static_cast<char>('0' + v % 10u);
+        v /= 10u;
+    } while (v != 0u);
+    puts(ctx, name);
+    puts(ctx, &b[i]);
+}
+void port_status(void *, void (*puts)(void *, const char *), void *ctx)
+{
+    port_u32(puts, ctx, "Flash: Loeschen zuletzt us ", g_flash.last_erase_us);
+    port_u32(puts, ctx, " laengstes us ", g_flash.max_erase_us);
+    port_u32(puts, ctx, " groesste Tritt-Luecke us ", g_flash.max_gap_us);
+    puts(ctx, g_flash.budget_ok ? " Budget ok\r\n" : " Budget VERLETZT\r\n");
+    port_u32(puts, ctx, "Konsole: verlorene Zeichen ", g_rx.overrun);
+    port_u32(puts, ctx, "  SDIO: Fehler ", g_sdio.errors);
+    puts(ctx, "\r\n");
+}
+
+void net_port_start()
+{
+    sys_hw_cycles_init();
+    sys_led_init();
+    sys_ring_init(&g_rx);
+    sys_uart_rx_init(&g_rx);
+    sys_flash_init(&g_flash, sys_flash_stm32());
+    const sys_rng_hw_t *rng_hw = sys_rng_stm32();
+    if (sys_rng_stm32_init() != 0) {
+        core::log::line("RNG: 48-MHz-Takt fehlt");
+    }
+    (void)sys_rng_init(&g_rng, rng_hw);   /* gescheitert: gesperrt, das Netz bleibt aus */
+    sys_sdio_init(&g_sdio, sys_sdio_stm32(&g_sdio, board::millis));
+    sys_sdio_bus(&g_sdio, &g_bus);
+    sys_blob_set_kick(board::watchdog_kick);
+
+    sys_netapp_ports_t ports = {};
+    ports.flash = sys_flash_cfg(&g_flash);
+    ports.rng = &g_rng;
+    ports.bus = &g_bus;
+    ports.puts = port_puts;
+    ports.blob = port_blob;
+    ports.led = port_led;
+    ports.oled = port_oled;
+    ports.extra_status = port_status;
+    g_p.view = &g_app.net.net;
+    for (uint32_t i = 0u; i < 3u; ++i) {
+        g_p.overlay[i] = g_lock_lines[i];
+    }
+    sys_netapp_init(&g_app, &ports);
+}
+#endif
+
 }  // namespace
+
+#if EDGE_NET_PORT
+/* lwIP: darf nicht zurueckkehren. Ohne Tritte setzt der Watchdog zurueck. */
+extern "C" void edge_net_assert(const char *msg)
+{
+    core::log::write("ASSERT lwIP: ");
+    core::log::line(msg);
+    for (;;) {
+    }
+}
+#endif
 
 int main()
 {
@@ -99,6 +200,10 @@ int main()
     core::log::write_hex32(setup_bits);
     core::log::line("");
 
+#if EDGE_NET_PORT
+    net_port_start();
+#endif
+
     uint32_t last_frames = g_p.app.frames;
     bool bus_stopped = false;
     for (;;) {
@@ -106,7 +211,16 @@ int main()
 
         (void)app_step(&g_p.app);    /* hoechstens ein Slot, kehrt sofort zurueck */
 
-#if EDGE_NET_ENABLE
+#if EDGE_NET_PORT
+        /* Konsole immer, Netz im ABBRUCH pausiert (2.57 A, D). Discovery reiht edge_net selbst ein. */
+        for (int c = sys_ring_get(&g_rx); c >= 0; c = sys_ring_get(&g_rx)) {
+            board::watchdog_kick();
+            sys_netapp_char(&g_app, static_cast<char>(c));
+        }
+        if (g_p.app.abort_code == APP_ABORT_NONE) {
+            sys_netapp_step(&g_app, board::millis());
+        }
+#elif EDGE_NET_ENABLE
         /* Verbindungsschicht: im ABBRUCH pausiert (2.57 A, D). Ohne freigegebenen Funk-Port bleiben die Ports NULL. */
         if (g_p.app.abort_code == APP_ABORT_NONE) {
             net_tick(&g_p.net, clk.now_ms(clk.clk), nullptr, nullptr);
@@ -127,6 +241,11 @@ int main()
             last_frames = g_p.app.frames;
             if (g_p.app.abort_code == APP_ABORT_NONE) {
                 log_frame(g_p);
+#if EDGE_NET_PORT
+                if (g_p.hts_ok) {
+                    (void)sys_netapp_measure(&g_app, g_p.temp_tenth_c, g_p.hum_tenth_pct);
+                }
+#endif
             }
         }
 
