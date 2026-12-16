@@ -58,24 +58,36 @@ static void show(const char *n, const chip_sim_t *s)
 
 static void compare_trace(void)
 {
-    uint32_t i;
+    uint32_t i, k;
 
-    CHECK(g_ref.trace_n == g_own.trace_n && g_ref.trace_n == 16u);
-    for (i = 0; i < g_ref.trace_n && i < g_own.trace_n; i++) {
+    /* Gewollter Unterschied: Der eigene Treiber setzt und liest Land und Sendeleistung, bevor er den Funk
+     * einschaltet, und liest die Leistung danach noch einmal. NuttX schaltet den Funk ohne beides ein, setzt das
+     * Land erst danach, falls eines eingestellt ist, und die Leistung nie. */
+    CHECK(g_ref.trace_n == 16u && g_own.trace_n == 21u);
+    CHECK(g_ref.trace[8].cmd == 2u && g_own.trace[12].cmd == 2u);
+    CHECK(strcmp(g_own.trace[8].name, "country") == 0 && g_own.trace[8].set == 1u && g_own.trace[8].len == 4u);
+    CHECK(strcmp(g_own.trace[9].name, "country") == 0 && g_own.trace[9].set == 0u && g_own.trace[9].len == 4u);
+    for (i = 10u; i <= 13u; i++) {
+        CHECK(i == 12u || (strcmp(g_own.trace[i].name, "qtxpower") == 0 && g_own.trace[i].set == (i == 10u) && g_own.trace[i].len == 4u));
+    }
+    CHECK(g_ref.radio_no_country == 1u && g_own.radio_no_country == 0u);
+    CHECK(g_ref.radio_no_limit == 1u && g_own.radio_no_limit == 0u);
+    for (i = 0; i < g_ref.trace_n && i + 5u < g_own.trace_n; i++) {
+        k = i < 8u ? i : i == 8u ? 12u : i + 5u;                /* passende Anfrage des eigenen Treibers */
         uint32_t n = g_ref.trace[i].len < 80u ? g_ref.trace[i].len : 80u;
-        int      same = g_ref.trace[i].cmd == g_own.trace[i].cmd && g_ref.trace[i].set == g_own.trace[i].set &&
-                        g_ref.trace[i].len == g_own.trace[i].len && strcmp(g_ref.trace[i].name, g_own.trace[i].name) == 0;
+        int      same = g_ref.trace[i].cmd == g_own.trace[k].cmd && g_ref.trace[i].set == g_own.trace[k].set &&
+                        g_ref.trace[i].len == g_own.trace[k].len && strcmp(g_ref.trace[i].name, g_own.trace[k].name) == 0;
 
         if (strcmp(g_ref.trace[i].name, "event_msgs") == 0) {
             n = 0u;                             /* NuttX abonniert mehr Ereignisse (Scan, Auth, Assoc, ...) */
         } else if (g_ref.trace[i].cmd == 26u) {
             n = 4u + (uint32_t)strlen(SSID);    /* dahinter steht bei NuttX nicht gesetzter Speicher */
         }
-        same = same && memcmp(g_ref.trace[i].data, g_own.trace[i].data, n) == 0;
+        same = same && memcmp(g_ref.trace[i].data, g_own.trace[k].data, n) == 0;
         if (!same) {
             printf("  Anfrage %lu ungleich: NuttX %lu %s (%lu), eigen %lu %s (%lu)\n", (unsigned long)i,
                    (unsigned long)g_ref.trace[i].cmd, g_ref.trace[i].name, (unsigned long)g_ref.trace[i].len,
-                   (unsigned long)g_own.trace[i].cmd, g_own.trace[i].name, (unsigned long)g_own.trace[i].len);
+                   (unsigned long)g_own.trace[k].cmd, g_own.trace[k].name, (unsigned long)g_own.trace[k].len);
         }
         CHECK(same);
     }
@@ -115,6 +127,8 @@ int main(void)
     c.nvram = g_nv;
     c.nvram_len = NV_LEN;
     c.oob_irq = 1u;
+    memcpy(c.country, "DE", 3u);
+    c.tx_dbm = 10;
     CHECK(bcm_drv_init(&g_d, &b, &c) == 0 && bcm_drv_join(&g_d, SSID, PSK) == 0);
     own_until(BCM_ST_UP);
     CHECK(bcm_drv_is_up(&g_d));

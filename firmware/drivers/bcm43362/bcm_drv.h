@@ -28,6 +28,15 @@
 #define BCM_POLL_MS           100u    /* Nachsehen auch ohne Interrupt */
 #define BCM_BUS_ERR_MAX       3u      /* Busfehler in Folge im Betrieb */
 #define BCM_RX_ERR_MAX        8u      /* unlesbare Rahmen in Folge */
+#define BCM_COUNTRY_TRIES     3u      /* Ruecklesen des Landes; der Chip darf kurz nach dem Setzen ablehnen */
+#define BCM_INIT_COUNTRY      (-2)    /* bcm_drv_init(): Laendercode fehlt oder ist ungueltig */
+#define BCM_INIT_TXPOWER      (-3)    /* bcm_drv_init(): Sendeleistung fehlt oder ist ungueltig */
+
+/* Obergrenzen der Sendeleistung am Antennenanschluss, in Viertel-dBm. Es gilt immer die kleinste. */
+#define BCM_TX_MODULE_QDBM    54u     /* 13,5 dBm: kleinste Angabe im Datenblatt des EMW3166 (802.11n) */
+#define BCM_TX_EU_EIRP_QDBM   80u     /* 20 dBm Strahlungsleistung: Beschluss (EU) 2019/1345, Zeile 57c */
+#define BCM_TX_ANT_QDB        24u     /* 6 dB Abzug fuer den Antennengewinn, eigene Wahl */
+#define BCM_TX_OTHER_QDBM     40u     /* 10 dBm fuer Laender ohne geprueften Grenzwert, eigene Wahl */
 
 /* Sperre gegen endlose Neustarts mit Firmware-Upload */
 #define BCM_LOCK_STARTS       3u      /* gescheiterte Starts in Folge */
@@ -54,7 +63,12 @@ typedef struct {
     uint8_t        probe;                     /* 1 = Abfragemodus: nach dem Start nur Version, MAC-Adresse und
                                                * Funkzustand lesen. Sendet keine Einstellung, schaltet den Funk
                                                * nicht ein und lehnt jeden Join ab. 0 = normaler Betrieb */
-    char           country[3];                /* z. B. "DE" oder leer */
+    char           country[3];                /* Pflicht im normalen Betrieb, ohne Vorgabe: zwei Grossbuchstaben
+                                               * und '\0', z. B. "DE" oder "SI". Geht vor dem Einschalten des
+                                               * Funks an den Chip. Im Abfragemodus ohne Bedeutung */
+    int8_t         tx_dbm;                    /* Pflicht im normalen Betrieb, ohne Vorgabe: Obergrenze der Sendeleistung
+                                               * in ganzen dBm, ab 1. 0 = nicht eingestellt. Zu hohe Werte werden auf
+                                               * die Grenze fuer Land und Modul gekuerzt, siehe tx_qdbm */
     void         (*on_eth)(void *ctx, const uint8_t *eth, uint16_t len);   /* NULL erlaubt */
     void          *eth_ctx;
 } bcm_config_t;
@@ -90,7 +104,9 @@ typedef enum {
     BCM_ERR_HT,                               /* schneller Takt fehlt */
     BCM_ERR_CTRL_TIMEOUT,
     BCM_ERR_CTRL_STATUS,
-    BCM_ERR_RX
+    BCM_ERR_RX,
+    BCM_ERR_COUNTRY,                          /* Chip hat das Land nicht bestaetigt, Funk bleibt aus */
+    BCM_ERR_TXPOWER                           /* Chip hat die Begrenzung der Sendeleistung nicht bestaetigt */
 } bcm_err_t;
 
 typedef struct {
@@ -111,6 +127,7 @@ typedef struct {
     uint8_t      cmd;                         /* laufende Anfrage, 0 = keine */
     uint8_t      sent;                        /* 0, 1 oder 2 Sendungen */
     uint8_t      cmd_fresh;
+    uint8_t      country_tries;               /* abgelehnte Versuche, das Land zurueckzulesen */
     uint32_t     t_cmd;
     uint8_t      rx_more;
     uint8_t      bus_errs;
@@ -127,6 +144,7 @@ typedef struct {
     char         ssid[33];
     char         psk[64];
 
+    uint8_t      tx_qdbm;                     /* geltende Obergrenze der Sendeleistung in Viertel-dBm, nach dem Kuerzen */
     char         version[64];                 /* Versionstext der Chip-Firmware */
     uint8_t      mac[6];                      /* nur im Abfragemodus gefuellt */
     uint8_t      radio_up;                    /* nur im Abfragemodus: 1 = Funk ist an */
@@ -147,8 +165,19 @@ typedef struct {
 
 /* Einmal je Neustart des Mikrocontrollers. Uebernimmt Bus und Einstellungen, der Chipstart beginnt mit dem
  * naechsten Schritt. d muss vorher genullt sein (statischer Speicher).
- * 0 = ok, 1 = war schon initialisiert: nichts geaendert, auch keine Sperre aufgehoben, -1 = falscher Aufruf. */
+ * 0 = ok, 1 = war schon initialisiert: nichts geaendert, auch keine Sperre aufgehoben, -1 = falscher Aufruf,
+ * BCM_INIT_COUNTRY = Laendercode, BCM_INIT_TXPOWER = Sendeleistung fehlt oder ist ungueltig. Bei negativen
+ * Werten ist nichts uebernommen: Der Chip wird nicht eingeschaltet, und jeder Join wird abgelehnt, bis ein
+ * Aufruf mit gueltigen Angaben gelingt. */
 int  bcm_drv_init(bcm_drv_t *d, const bcm_bus_t *bus, const bcm_config_t *cfg);
+
+/* 1 = zwei Grossbuchstaben und Endezeichen. Prueft nur die Form, nicht ob es das Land gibt.
+ * "XX" (weltweit) ist kein Land und wird abgelehnt. */
+int  bcm_country_valid(const char country[3]);
+
+/* Obergrenze, die der Chip fuer Land und Wunsch in dBm bekommt, in Viertel-dBm. Nie mehr als BCM_TX_MODULE_QDBM.
+ * 0 = Land ungueltig oder Wunsch kleiner als 1 dBm. */
+uint8_t bcm_tx_qdbm(const char country[3], int8_t dbm);
 
 /* Arbeit in kleinen Schritten. In jedem Durchlauf der Hauptschleife aufrufen. */
 void bcm_drv_step(bcm_drv_t *d, uint32_t now_ms);

@@ -197,8 +197,9 @@ Das Chip-RAM nutzt sich durch Uploads nicht ab. Es geht um Laufzeit und Stromspi
 | – | Abfragemodus im Treiber, Testprogramm und Linkerskript für D | nein | **erledigt**, siehe `SCHRITT_D.md` |
 | D | Treiber `bcm_drv.c` auf dem Board, drei Leseabfragen, Funk aus | **ja** | **erledigt**, 10 von 10. Freigabe verbraucht |
 | – | Widerspruch bei den NVRAM-Werten klären | nein | **erledigt**, siehe `NVRAM.md`: MXCHIP-Datei gilt, Bibliothek gehört zu anderem Board |
-| – | Treiber: Land als Pflicht und vor `UP` setzen, mit Host-Tests | nein | offen, vor dem ersten Funkbetrieb nötig |
-| – | Schwellen für Kanalbelegung und Begrenzung der Sendeleistung klären | nein | offen, vor dem ersten Funkbetrieb nötig |
+| – | Treiber: Land als Pflicht und vor `UP` setzen, mit Host-Tests | nein | **erledigt**, siehe `../../host/chip_sim/README.md`, „Ländercode“. Am echten Chip nicht geprüft |
+| – | Treiber: Sendeleistung als Pflicht, begrenzt und vor `UP` setzen, mit Host-Tests | nein | **erledigt**, siehe `../../host/chip_sim/README.md`, „Sendeleistung“. Am echten Chip nicht geprüft |
+| – | Schwellen für Kanalbelegung klären | nein | offen. Unter 10 dBm Strahlungsleistung laut EN 300 328 nicht verlangt, siehe `NVRAM.md`, Punkt 2 |
 | – | Antennenvariante per Sichtprüfung, Strommessung (Gate G-G), Lizenz des NVRAM bei MXCHIP anfragen | nein (Messung: ja) | offen, siehe `NVRAM.md`, „Offene Punkte“ |
 | später | Grundeinstellungen, Funk, Join | ja | **gesperrt**. Je Schritt eigener Plan, neue Lizenz- und SWD-Freigabe |
 

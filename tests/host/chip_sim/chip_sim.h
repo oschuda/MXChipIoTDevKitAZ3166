@@ -51,6 +51,11 @@ typedef struct {
     uint32_t bad_cmd;               /* dieses Kommando bekommt bad_status */
     const char *bad_name;           /* oder diese Variable */
     uint32_t bad_status;
+    uint32_t country_busy;          /* so viele Leseanfragen nach dem Land scheitern mit Fehlerstatus */
+    const char *country_other;      /* Chip uebernimmt stillschweigend dieses Land statt des gesetzten */
+    uint32_t tx_other;              /* ungleich 0: Chip uebernimmt stillschweigend diesen Leistungswert */
+    int      tx_zero;               /* Chip meldet als Leistung immer 0 */
+    int      tx_reset_at_up;        /* UP setzt die Leistung auf die Vorgabe der Firmware zurueck */
     int      disassoc_error;        /* Trennen ohne Verbindung meldet einen Fehler */
     int      ap_silent;             /* Join bleibt ohne Ereignis */
     int      psk_first;             /* Ereignisse in anderer Reihenfolge */
@@ -61,6 +66,7 @@ typedef struct {
     int      radio_at_boot;         /* Funk ist nach dem Start schon an (soll nicht vorkommen) */
     uint8_t  mac[6];                /* Antwort auf cur_etheraddr, erfundene Vorgabe in chip_sim_init() */
     uint32_t short_answers;         /* ungleich 0: Antworten enthalten hoechstens so viele Datenbyte */
+    int      pad_zero;              /* hinter dem Rahmen stehen Nullen statt 0xA5 */
     uint32_t run_ms;                /* Zeit vom Start des ARM-Kerns bis bereit, 0 = Vorgabe 240 */
     uint32_t shared;                /* ungleich 0: Firmware schreibt beim Start diese Adresse ans RAM-Ende */
     uint32_t shared_flags;          /* ... und diesen Wert dorthin */
@@ -74,6 +80,8 @@ typedef struct {
     uint32_t requests;
     uint32_t data_frames;
     uint32_t mail_acks;
+    uint32_t radio_no_limit;        /* Funk eingeschaltet, ohne dass eine Sendeleistung gesetzt war (NuttX tut das) */
+    uint32_t radio_no_country;      /* Funk eingeschaltet, ohne dass ein Land gesetzt war (NuttX tut das) */
     uint32_t trace_n;
     struct { uint32_t cmd; uint8_t set; char name[32]; uint32_t len; uint8_t data[80]; } trace[SIM_TRACE];
 
@@ -109,6 +117,8 @@ typedef struct {
     struct { uint32_t due; uint32_t len; uint8_t seen; uint8_t f[SIM_FRAME]; } q[SIM_Q];
     uint8_t  evmask[17];
     int      radio;
+    uint32_t qtxpower;              /* Viertel-dBm, nach jedem Start 127 = nur Grenzen der Firmware (angenommen) */
+    char     country[3];            /* leer nach jedem Start */
     uint32_t infra, wpa_auth, wsec, sup_wpa;
     char     pmk[65];
     int      assoc;

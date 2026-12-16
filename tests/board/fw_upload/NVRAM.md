@@ -6,7 +6,7 @@ Stand: 2026-12-16. Reine Auswertung auf dem Host, ohne Board-Zugriff und ohne Fu
 
 - **Der Widerspruch ist aufgelöst `[BEWIESEN]`:** Die beiden Dateien gehören zu verschiedener Hardware. Die Fassung in der Herstellerbibliothek ist die Datei des Evaluationsboards **BCM943362WCD4**. Die Fassung von MXCHIP ist die des Moduls **EMW3166**, das auf dem AZ3166 sitzt.
 - **Entscheidung:** Für das AZ3166 gilt nur die MXCHIP-Datei (SHA-256 `e2fca9d5…`). Die Werte der Bibliothek dürfen auf diesem Board **nicht** für Funkbetrieb verwendet werden.
-- **Funk bleibt gesperrt.** Offen sind noch Ländereinstellung, Schwellen für die Kanalbelegung und die Lizenz, siehe unten. Jeder Funk- oder Join-Schritt braucht einen **eigenen Plan und eine neue Lizenz- und SWD-Freigabe**.
+- **Funk bleibt gesperrt.** Im Treiber gelöst sind Ländereinstellung und Begrenzung der Sendeleistung (beide Pflicht und vor `UP`, nur auf dem Host geprüft). Offen sind noch Schwellen für die Kanalbelegung und die Lizenz, siehe unten. Jeder Funk- oder Join-Schritt braucht einen **eigenen Plan und eine neue Lizenz- und SWD-Freigabe**.
 
 ## Verglichene Dateien
 
@@ -72,7 +72,7 @@ Die Sollwerte lassen sich aus Höchstleistung und Abstand je Rate berechnen (For
 | 802.11g | rund 1 dB weniger |
 | 802.11n | nahezu gleich |
 
-Bei 802.11b käme man mit dem eingetragenen Antennengewinn rechnerisch leicht **über 20 dBm** Strahlungsleistung, die Grenze für 2,4 GHz in der EU. Mit M bleibt der Sollwert darunter. Beides ist gerechnet, nicht gemessen.
+Bei 802.11b käme man mit dem eingetragenen Antennengewinn rechnerisch leicht **über 20 dBm** Strahlungsleistung, die Grenze für 2,4 GHz in der EU (Beschluss (EU) 2019/1345, Zeile 57c). Mit M bleibt der Sollwert darunter. Beides ist gerechnet, nicht gemessen.
 
 ## Antennenpfad
 
@@ -103,8 +103,8 @@ M und B enthalten je eine Platzhalter-Adresse. In Schritt D meldete der Chip ein
 
 | Nr. | Punkt | Warum | Vorschlag |
 |---|---|---|---|
-| 1 | **Ländereinstellung** | In M steht kein Land. Ohne Angabe ist `[UNBEKANNT]`, welche Kanäle und Leistungen die Firmware zulässt. Der eigene Treiber setzt das Land nur, wenn es konfiguriert ist, und **erst nach `UP`**, also nach dem Einschalten des Funks (`bcm_drv.c`, `C_RADIO_UP` vor `C_COUNTRY`) `[BEWIESEN]` | Land zur Pflicht machen und vor `UP` setzen, mit Host-Tests. Antwort der Firmware prüfen |
-| 2 | **Schwellen für Kanalbelegung** | Sie fehlen in M. Die EU-Norm EN 300 328 verlangt bei mehr als 10 dBm Strahlungsleistung, dass ein Gerät auf belegte Kanäle reagiert `[PLAUSIBEL]`, Norm nicht gelesen. Ob die Firmware ohne die Schlüssel passende Vorgaben hat, ist `[UNBEKANNT]` | Norm prüfen. Für erste Versuche die Leistung auf höchstens 10 dBm begrenzen, sofern der Befehl dafür belegt ist |
+| 1 | **Ländereinstellung** | In M steht kein Land. Ohne Angabe ist `[UNBEKANNT]`, welche Kanäle und Leistungen die Firmware zulässt. Der Treiber setzte das Land früher erst nach `UP` und nur, wenn es konfiguriert war | **Im Treiber erledigt `[BEWIESEN]`, nur auf dem Host:** Land ist Pflicht, wird vor `UP` gesetzt und zurückgelesen, sonst bleibt der Funk aus (`../../host/chip_sim/README.md`, „Ländercode“). Offen: Antwort der echten Firmware |
+| 2 | **Schwellen für Kanalbelegung** | Sie fehlen in M. EN 300 328 V2.2.2 (4.3.2.6.1) verlangt, dass ein Gerät auf belegte Kanäle reagiert, **außer unter 10 dBm** Strahlungsleistung `[BEWIESEN]`. Ob die Firmware ohne die Schlüssel passende Vorgaben hat, ist `[UNBEKANNT]` | Für erste Versuche unter 10 dBm Strahlungsleistung bleiben. Der Treiber kann die Leistung dafür begrenzen (`../../host/chip_sim/README.md`, „Sendeleistung“), am echten Chip noch nicht geprüft |
 | 3 | **Neuere Firmware** | M ist von 2017, die Firmware von 2020. Sie kennt alle abweichenden Funkschlüssel aus M. Dass sie sie gleich auswertet, ist nicht belegt | nur durch einen begrenzten Funkversuch oder eine Messung zu klären |
 | 4 | **Antennenvariante** | Bestückung auf diesem Board nicht geprüft | Sichtprüfung. Nie ohne Antenne senden |
 | 5 | **Strom** | Gate G-G ist offen, Senden braucht deutlich mehr Strom als Schritt C und D | vor längerem Sendebetrieb messen |

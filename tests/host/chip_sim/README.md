@@ -14,7 +14,7 @@ wifi_step ─► port_adapter ─► wlan_shim_t ─► bcm_drv.c ─► bcm_bus
 | Datei | Zweck |
 |---|---|
 | `chip_sim.c/.h` | simulierter BCM43362: Register, RAM, Kernsteuerung, Rahmen, Ereignisse, Access Point. Störungen einzeln einschaltbar |
-| `test_bcm_drv.c` | 25 Testgruppen (S01–S25) |
+| `test_bcm_drv.c` | 27 Testgruppen (S01–S27) |
 | `../nuttx_ref/build_sim.sh` | lässt den unveränderten NuttX-Treiber gegen denselben Simulator laufen |
 
 - Der Simulator nutzt `bcm_frame.c` absichtlich nicht. Sonst könnten sich Fehler gegenseitig aufheben.
@@ -27,12 +27,56 @@ wifi_step ─► port_adapter ─► wlan_shim_t ─► bcm_drv.c ─► bcm_bus
 1. Strom aus und an, Karte suchen, Blockgrößen, Funktion 1, Grundtakt, Chipnummer.
 2. Prozessorkern anhalten, Firmware ab Adresse 0 schreiben, NVRAM ans RAM-Ende, Längenwort dahinter.
 3. Kern starten, Funktion 2 abwarten, schneller Takt, Interrupts.
-4. Neun Anfragen mit Grundeinstellungen (zehn mit Ländercode), danach „bereit“.
+4. Vierzehn Anfragen mit Grundeinstellungen, danach „bereit“. Die letzten sechs in fester Reihenfolge: Land setzen, Land zurücklesen, Sendeleistung setzen, zurücklesen, Funk einschalten (`UP`), Sendeleistung noch einmal lesen.
 5. Join: sieben Anfragen (WPA2-PSK, AES), dann zwei Ereignisse abwarten: Netz bestätigt und Schlüssel ausgehandelt.
 
 **Abfragemodus (`cfg.probe`):** Statt Schritt 4 liest der Treiber nur Version, MAC-Adresse und Funkzustand, dann „bereit“. Er sendet keine Einstellung, schaltet den Funk nicht ein und lehnt jeden Join ab. Mit diesem Modus lief der Treiber im Board-Test Schritt D (`../../board/fw_upload/SCHRITT_D.md`).
 
-`bcm_drv_step()` kehrt immer sofort zurück. Gemessen: höchstens 8 Buszugriffe je Schritt (Grenze 14), ein Firmware-Stück ist höchstens 2048 Byte groß.
+### Ländercode
+
+`cfg.country` ist im normalen Betrieb **Pflicht**. Es gibt keine Vorgabe im Code.
+
+| Fall | Verhalten |
+|---|---|
+| zwei Großbuchstaben, zum Beispiel `DE` oder `SI` | geht unverändert an den Chip, bei jedem Chipstart neu |
+| leer, ein Buchstabe, Kleinbuchstaben, Ziffern, ohne Endezeichen, `XX` (weltweit) | `bcm_drv_init()` gibt `BCM_INIT_COUNTRY` zurück. Der Chip wird nicht eingeschaltet, jeder Join wird abgelehnt. Ein späterer Aufruf mit gültigem Code gelingt |
+| Chip lehnt das Land ab oder antwortet nicht | Start scheitert, Chip aus, `UP` wird nicht gesendet |
+| Chip meldet ein anderes Land zurück | ebenso, Fehler `BCM_ERR_COUNTRY` |
+| Abfragemodus | kein Land nötig, es wird keines gesendet |
+
+- Geprüft wird nur die Form. Ob es das Land gibt und ob es zum Standort passt, entscheidet, wer es einstellt.
+- Das Rücklesen darf zweimal mit Fehlerstatus scheitern (höchstens drei Versuche). Der Infineon-Treiber `wifi-host-driver` (Apache 2.0, Commit `bd99da7b`, nur gelesen) weist darauf hin, dass die Firmware nach dem Setzen kurz beschäftigt sein kann. Er setzt das Land ebenfalls vor `UP`.
+- `[UNBEKANNT]` am echten Chip: ob die Firmware 5.90.230.38 das Land vor `UP` in dieser Form annimmt und zurückliefert. Befehl und 4-Byte-Form stammen aus NuttX, das sie erst nach `UP` nutzt. Lehnt der Chip ab, bleibt der Funk aus.
+
+### Sendeleistung
+
+`cfg.tx_dbm` ist im normalen Betrieb ebenfalls **Pflicht**: die gewünschte Obergrenze in ganzen dBm, ab 1. Der Treiber kürzt den Wert auf die kleinste der folgenden Grenzen. Den geltenden Wert zeigt `tx_qdbm` (Viertel-dBm).
+
+| Grenze | Wert am Antennenanschluss | Herkunft |
+|---|---|---|
+| Modul EMW3166 | **13,5 dBm** | kleinste Angabe auf Seite 1 des Datenblatts (802.11n). Gilt für alle Standards, auch wenn 802.11b dort mehr erlaubt |
+| EU-Länder (27 Codes) | 14 dBm | 20 dBm (100 mW) Strahlungsleistung nach Beschluss (EU) 2019/1345, Zeile 57c, und EN 300 328 V2.2.2, 4.3.2.2.3, abzüglich 6 dB für die Antenne. Der Abzug ist eigene Wahl |
+| alle anderen Länder | 10 dBm | eigene, vorsichtige Wahl. Das ist **kein** Grenzwert des jeweiligen Landes |
+
+In der EU gelten damit höchstens 13,5 dBm, sonst höchstens 10 dBm.
+
+| Fall | Verhalten |
+|---|---|
+| Wert innerhalb der Grenze | geht unverändert an den Chip |
+| Wert zu hoch, bis 127 | wird gekürzt, kein Fehler |
+| 0 (nicht eingestellt) oder negativ | `bcm_drv_init()` gibt `BCM_INIT_TXPOWER` zurück, Chip bleibt aus, jeder Join wird abgelehnt |
+| Chip lehnt ab, antwortet nicht oder meldet 0, mehr als verlangt oder Bit 31 | Start scheitert, Chip aus, `UP` wird nicht gesendet |
+| Chip meldet weniger als verlangt | erlaubt |
+| Grenze gilt nach `UP` nicht mehr | Start scheitert, Chip aus, kein Join. Der Funk war dann kurz eingeschaltet |
+| Abfragemodus | kein Wert nötig, es wird keiner gesendet |
+
+- **Befehl:** Variable `qtxpower`, 4 Byte, Viertel-dBm (NuttX, Linux `brcmfmac`, Infineon; nur gelesen).
+- **Reihenfolge:** nach dem Land, damit ein Landwechsel den Wert nicht überschreiben kann, und vor `UP`, damit der Funk nie ohne Grenze läuft. Im Linux-Treiber `brcmsmac` eines verwandten Chips wird der Wert vor dem Einschalten gespeichert und mit den Grenzen von Platine und Land verglichen; der kleinste gilt. Dass die Firmware des BCM43362 das auch so macht, ist `[PLAUSIBEL]`.
+- **Bit 31 wird nie gesetzt.** Linux `brcmfmac` setzt es (`WL_TXPWR_OVERRIDE`). Es hebt vermutlich die Grenzen der Firmware auf `[PLAUSIBEL]`. Der Simulator wertet es als Regelverstoß.
+- `[UNBEKANNT]` am echten Chip: ob die Firmware 5.90.230.38 den Befehl **vor** `UP` annimmt (`brcmfmac` sendet ihn erst danach), ob sie ihn genau einhält und wie tief sie regeln kann. Lehnt sie ab, bleibt der Funk aus. Die abgestrahlte Leistung belegt nur eine Messung.
+- **Unter 10 dBm Strahlungsleistung** verlangt EN 300 328 keine Reaktion auf belegte Kanäle (4.3.2.6.1). Da dieser Punkt offen ist (`../../board/fw_upload/NVRAM.md`, Punkt 2), sollte der erste Funkversuch `tx_dbm` so wählen, dass Wert plus Antennengewinn darunter bleibt, zum Beispiel 3 dBm bei bis zu 6 dB Gewinn. Der Treiber erzwingt das nicht.
+
+`bcm_drv_step()` kehrt immer sofort zurück. Gemessen: höchstens 9 Buszugriffe je Schritt (Grenze 14), ein Firmware-Stück ist höchstens 2048 Byte groß.
 
 ## Tests
 
@@ -57,6 +101,8 @@ wifi_step ─► port_adapter ─► wlan_shim_t ─► bcm_drv.c ─► bcm_bus
 | S23 | Start der Firmware nach den Messwerten aus Schritt C: bereit nach 240 ms, erster Rahmen auf Kanal 1 mit Guthaben bis 6. Der Treiber sendet erst danach. Reiner Kopf auf Kanal 1 im Betrieb ändert nur das Guthaben. Startzeiten von 1 bis 2 900 ms, Fehler nach Ablauf der Frist von 3 s |
 | S24 | Abfragemodus: genau drei Lesebefehle, Funk bleibt aus, Join abgelehnt. Funk schon an, verlorene Antwort, Fehlerstatus, zu kurze Antwort |
 | S25 | Abfragen nach den Messwerten aus Schritt D: ohne Interrupt in höchstens 6 ms beantwortet, Interrupt-Status dabei `0x000200C0`, Startmeldung danach genau einmal quittiert. Spätere Antworten bis 99 ms, mit und ohne Interrupt |
+| S26 | Ländercode: acht gültige und 16 ungültige Angaben, Reihenfolge vor `UP`, erneutes Setzen nach jedem Start, Chip lehnt ab, meldet ein anderes Land, antwortet nicht oder zu kurz, ist kurz beschäftigt; Abfragemodus ohne Land |
+| S27 | Sendeleistung: alle Ländercodes mit allen 256 Werten gegen die Obergrenze, Werte innerhalb und über der Grenze, vier ungültige, Reihenfolge Land, Leistung, `UP`, erneutes Setzen nach jedem Start, Chip lehnt ab, meldet mehr, 0, Bit 31 oder zu wenig Byte, antwortet nicht, verliert die Grenze beim Einschalten; Abfragemodus ohne Wert |
 
 S01, S02 und S05 laufen zweimal: mit Kernen im Reset (wie am echten Chip) und mit laufenden Kernen (`cores_running`). So bleibt auch der Weg „laufenden Kern anhalten“ geprüft.
 
@@ -95,10 +141,10 @@ Die meisten Gruppen mit laufender Firmware laufen ein zweites Mal mit 3 ms Antwo
 
 ## Ergebnis
 
-- `bcm_drv: 3541 bestanden, 0 fehlgeschlagen`, mit ASan/UBSan (`-O1`) und mit `-O2`.
-- NuttX am selben Simulator: startet und verbindet mit **0 Regelverstößen** (`sim_nuttx: 63 bestanden, 0 fehlgeschlagen`). Gleich bei beiden Treibern: alle 16 Anfragen, das gesamte Chip-RAM nach dem Upload und die verglichenen Register.
-- Gegenprobe mit 25 absichtlich eingebauten Fehlern in Kopien von `bcm_drv.c`: Im ersten Durchgang blieben zwei unentdeckt (verbunden ohne Netz-Bestätigung, Zeitüberlauf in einer Wartezeit). Dafür sind Tests ergänzt (S06, S17), seitdem werden alle 25 erkannt. Nach dem Abgleich mit dem echten Chip kamen zehn weitere dazu (sieben im Simulator, drei im Treiber), alle erkannt, dann 15 für die Sperre, ebenfalls alle erkannt. Nach Schritt C kamen sieben dazu (drei im Treiber, vier im Simulator), alle von mindestens einem Test erkannt. Für den Abfragemodus kamen sechs im Treiber dazu, alle durch S24 erkannt, nach Schritt D sieben weitere (vier in Simulator und Host-Anbindung, drei im Treiber): alle von mindestens einem Test erkannt. Die Gegenprobe liegt nicht als Skript im Repo.
-- Größe (Cortex-M4, `-Os`): `bcm_drv.c` 4 482 Byte, `bcm_frame.c` 952 Byte, RAM 1 912 Byte je Treiberinstanz. Firmware des Chips nicht mitgezählt.
+- `bcm_drv: 4184 bestanden, 0 fehlgeschlagen`, mit ASan/UBSan (`-O1`) und mit `-O2`.
+- NuttX am selben Simulator: startet und verbindet mit **0 Regelverstößen** (`sim_nuttx: 72 bestanden, 0 fehlgeschlagen`). Gleich bei beiden Treibern: alle 16 Anfragen von NuttX (der eigene Treiber sendet zusätzlich zwei für das Land und drei für die Sendeleistung), das gesamte Chip-RAM nach dem Upload und die verglichenen Register.
+- Gegenprobe mit 25 absichtlich eingebauten Fehlern in Kopien von `bcm_drv.c`: Im ersten Durchgang blieben zwei unentdeckt (verbunden ohne Netz-Bestätigung, Zeitüberlauf in einer Wartezeit). Dafür sind Tests ergänzt (S06, S17), seitdem werden alle 25 erkannt. Nach dem Abgleich mit dem echten Chip kamen zehn weitere dazu (sieben im Simulator, drei im Treiber), alle erkannt, dann 15 für die Sperre, ebenfalls alle erkannt. Nach Schritt C kamen sieben dazu (drei im Treiber, vier im Simulator), alle von mindestens einem Test erkannt. Für den Abfragemodus kamen sechs im Treiber dazu, alle durch S24 erkannt, nach Schritt D sieben weitere (vier in Simulator und Host-Anbindung, drei im Treiber): alle von mindestens einem Test erkannt. Für den Ländercode kamen 14 im Treiber dazu. Einer blieb zunächst unentdeckt (Fehlerstatus beim Setzen ignoriert), S26 ist dafür ergänzt. Für die Sendeleistung kamen 15 dazu. Auch hier blieb einer zunächst unentdeckt (zu kurze Antwort gilt als bestätigt), S27 ist dafür ergänzt. Seitdem werden alle erkannt. Die Gegenprobe liegt nicht als Skript im Repo.
+- Größe (Cortex-M4, `-Os`): `bcm_drv.c` 4 895 Byte, `bcm_frame.c` 952 Byte, RAM 1 912 Byte je Treiberinstanz. Firmware des Chips nicht mitgezählt.
 
 Befund für die Anbindung: `wifi_step` ruft `init()` nach **jeder** Wartezeit auf. Nur der erste Aufruf von `bcm_drv_init()` startet den Chip, weitere ändern nichts. Sonst würde jeder Verbindungsabbruch einen neuen Firmware-Upload kosten. Die Shim-Funktion muss deshalb auch die Rückgabe 1 als Erfolg werten. Den Neustart nach einem Ausfall macht der Treiber selbst, bis die Sperre greift (`../../board/fw_upload/PLAN.md`, Abschnitt 7).
 
@@ -107,6 +153,8 @@ Befund für die Anbindung: `wifi_step` ruft `init()` nach **jeder** Wartezeit au
 | Punkt | NuttX | Eigener Treiber |
 |---|---|---|
 | Frist je Anfrage | 10 s | 3 s (Wiederholung bei beiden nach 1 s) |
+| Ländercode | nach `UP` und nur, falls eingestellt | Pflicht, gesetzt und zurückgelesen **vor** `UP` |
+| Sendeleistung | wird nie gesetzt | Pflicht, gekürzt, vor `UP` gesetzt und vor und nach `UP` geprüft |
 | Join gilt als erfolgreich | nach dem Schlüssel-Ereignis | erst mit Netz- **und** Schlüssel-Ereignis |
 | Verlorene Verbindung | Ereignis „Link“ nur mit Grund | auch ohne Grund, wenn das Link-Bit fehlt |
 | Busfehler im Upload | Fehler an den Kernregistern werden nicht ausgewertet | jeder Busfehler beendet den Start |

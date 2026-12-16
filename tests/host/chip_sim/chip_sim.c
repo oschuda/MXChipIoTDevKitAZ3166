@@ -261,10 +261,32 @@ static void control(chip_sim_t *s, const uint8_t *c, uint32_t n)
             memcpy(s->evmask, p, 17u);
         } else if (strcmp(name, "bsscfg:sup_wpa") == 0 && plen == 8u) {
             s->sup_wpa = g32(p + 4);
+        } else if (strcmp(name, "country") == 0 && cmd == 263u) {
+            if (plen != 4u || p[2] != 0u || p[3] != 0u) {
+                bad(s, "Land mit falschem Aufbau", plen);
+            } else {
+                memcpy(s->country, s->country_other != NULL ? s->country_other : (const char *)p, 2u);
+            }
+        } else if (strcmp(name, "qtxpower") == 0 && cmd == 263u) {
+            if (plen != 4u || g32(p) > 127u) {
+                bad(s, "Sendeleistung: Aufbau falsch oder Grenzen der Firmware aufgehoben", plen == 4u ? g32(p) : plen);
+            } else {
+                s->qtxpower = s->tx_other != 0u ? s->tx_other : g32(p);
+            }
+        } else if (strcmp(name, "country") == 0 && s->country_busy != 0u) {
+            s->country_busy--;
+            status = 0xFFFFFFF0u;
         }
     } else {
         switch (cmd) {
-        case 2u:   s->radio = 1; break;
+        case 2u:
+            s->radio = 1;
+            s->radio_no_country += (uint32_t)(s->country[0] == '\0');
+            s->radio_no_limit += (uint32_t)(s->qtxpower == 127u);
+            if (s->tx_reset_at_up) {
+                s->qtxpower = 127u;
+            }
+            break;
         case 20u:  s->infra = g32(p); break;
         case 134u: s->wsec = g32(p); break;
         case 165u: s->wpa_auth = g32(p); break;
@@ -307,6 +329,13 @@ static void control(chip_sim_t *s, const uint8_t *c, uint32_t n)
             memcpy(f + 28, ver, len < sizeof ver ? len : sizeof ver);
         } else if (cmd == 262u && strcmp(name, "cur_etheraddr") == 0) {
             memcpy(f + 28, s->mac, len < 6u ? len : 6u);
+        } else if (cmd == 262u && strcmp(name, "country") == 0) {
+            memset(f + 28, 0, len);
+            memcpy(f + 28, s->country, len < 2u ? len : 2u);
+        } else if (cmd == 262u && strcmp(name, "qtxpower") == 0) {
+            uint8_t v[4];
+            p32(v, s->tx_zero ? 0u : s->qtxpower);
+            memcpy(f + 28, v, len < 4u ? len : 4u);
         } else if (cmd == 162u && len >= 4u) {
             p32(f + 28, (uint32_t)s->radio);
         }
@@ -391,6 +420,8 @@ int chip_sim_power(void *ctx, int on)
         s->rx_seq = s->credit = s->out_seq = 0u;
         s->q_n = s->q_pos = 0u;
         s->radio = s->assoc = 0;
+        memset(s->country, 0, sizeof s->country);
+        s->qtxpower = 127u;
         s->infra = s->wpa_auth = s->wsec = s->sup_wpa = 0u;
         memset(s->pmk, 0, sizeof s->pmk);
     }
@@ -708,7 +739,7 @@ int chip_sim_read(void *ctx, uint8_t fn, uint32_t addr, uint8_t *buf, uint32_t l
             bad(s, "Rahmen ohne Laengenabfrage gelesen", len);
         }
         left = s->q[0].len - s->q_pos;
-        memset(buf, 0xA5, len);                 /* hinter dem Rahmen steht Unbekanntes */
+        memset(buf, s->pad_zero ? 0 : 0xA5, len);                 /* hinter dem Rahmen steht Unbekanntes */
         memcpy(buf, s->q[0].f + s->q_pos, len < left ? len : left);
         if (s->q_pos == 0u && s->q[0].len >= 12u) {
             s->q_pos = 4u;

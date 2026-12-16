@@ -259,6 +259,8 @@ int main(int argc, char **argv)
         begin();
         memset(&c, 0, sizeof c);
         c.fw = g_sim.fw; c.fw_len = FW_LEN; c.nvram = g_sim.nvram; c.nvram_len = NV_LEN;
+        memcpy(c.country, "DE", 3u);
+        c.tx_dbm = 10;
         memset(&g_d, 0, sizeof g_d);
         g_ups = g_bus_errs = g_queries = g_blocked = 0u;
         CHECK("ohne probe", bcm_drv_init(&g_d, &bus, &c) == 0);

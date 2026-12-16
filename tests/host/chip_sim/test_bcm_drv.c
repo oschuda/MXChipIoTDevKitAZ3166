@@ -78,6 +78,8 @@ static bcm_config_t make_cfg(void)
     c.nvram = g_nv;
     c.nvram_len = NV_LEN;
     c.on_eth = on_eth;
+    memcpy(c.country, "DE", 3u);
+    c.tx_dbm = 10;
     return c;
 }
 
@@ -152,6 +154,10 @@ static void clear_faults(void)
     g_s.bus_fail_n = g_s.drop_n = g_s.slow_at = g_s.bad_cmd = 0;
     g_s.bad_name = NULL;
     g_s.ap_silent = g_s.dup_answers = 0;
+    g_s.country_busy = 0u;
+    g_s.country_other = NULL;
+    g_s.tx_other = 0u;
+    g_s.tx_zero = g_s.tx_reset_at_up = 0;
     g_s.ap_ssid = SSID;
     g_s.ap_psk = PSK;
 }
@@ -180,14 +186,14 @@ static void violations(const char *name)
     if (g_s.violations != 0u) {
         printf("  %s: %lu Verstoesse, erster: %s\n", name, (unsigned long)g_s.violations, g_s.what);
     }
-    CHECK(name, g_s.violations == 0u);
+    CHECK(name, g_s.violations == 0u && g_s.radio_no_country == 0u && g_s.radio_no_limit == 0u);
 }
 
 /* --- Start --- */
 
 static void s01_boot(void)
 {
-    static const uint32_t cmds[] = { 263, 86, 110, 20, 263, 263, 262, 263, 2 };
+    static const uint32_t cmds[] = { 263, 86, 110, 20, 263, 263, 262, 263, 263, 262, 263, 262, 2, 262 };
     uint32_t t, i;
 
     fresh();
@@ -198,8 +204,8 @@ static void s01_boot(void)
     CHECK("S01", g_s.boots == 1u && g_s.mail_acks <= 1u);
     CHECK("S01", memcmp(g_s.ram, g_fw, FW_LEN) == 0);
     CHECK("S01", strcmp(g_d.version, "wl0: Aug 12 2020 08:18:58 version 5.90.230.38 FWID 01-0\n") == 0);
-    CHECK("S01", g_s.trace_n == 9u);
-    for (i = 0; i < 9u; i++) {
+    CHECK("S01", g_s.trace_n == 14u);
+    for (i = 0; i < 14u; i++) {
         CHECK("S01", g_s.trace[i].cmd == cmds[i]);
     }
     CHECK("S01", g_s.hostmask == 0xF0u && g_s.funcmask == 2u);
@@ -217,12 +223,11 @@ static void s02_options(void)
     fresh();
     c.verify = 1u;
     c.oob_irq = 1u;
-    c.country[0] = 'D';
-    c.country[1] = 'E';
+    memcpy(c.country, "SI", 3u);
     CHECK("S02", new_driver(&b, &c) == 0);
     (void)run_until(BCM_ST_READY, 5000);
     CHECK("S02", g_d.state == BCM_ST_READY && g_s.f0[0xF2] == 7u);
-    CHECK("S02", g_s.trace_n == 10u && strcmp(g_s.trace[9].name, "country") == 0 && g_s.trace[9].data[0] == 'D');
+    CHECK("S02", g_s.trace_n == 14u && strcmp(g_s.trace[8].name, "country") == 0 && memcmp(g_s.trace[8].data, "SI\0", 4u) == 0);
     violations("S02");
 }
 
@@ -432,7 +437,7 @@ static void s10_lost_answers(void)
 {
     uint32_t k;
 
-    for (k = 1; k <= 16u; k++) {                        /* jede der 9 + 7 Anfragen */
+    for (k = 1; k <= 21u; k++) {                        /* jede der 14 + 7 Anfragen */
         fresh();
         g_s.drop_at = k;
         g_s.drop_n = 1u;
@@ -458,14 +463,14 @@ static void s10_lost_answers(void)
 
 static void s11_bad_status(void)
 {
-    static const char *const names[] = { "bus:txglom", "roam_off", "bsscfg:sup_wpa2_eapver", "ver", "event_msgs" };
+    static const char *const names[] = { "bus:txglom", "roam_off", "bsscfg:sup_wpa2_eapver", "ver", "event_msgs", "country", "qtxpower" };
     static const uint32_t    cfg[] = { 86, 110, 20, 2 };
     static const uint32_t    joi[] = { 165, 134, 22, 268, 26 };
     uint32_t i;
 
-    for (i = 0; i < 9u; i++) {
+    for (i = 0; i < 11u; i++) {
         fresh();
-        if (i < 5u) g_s.bad_name = names[i]; else g_s.bad_cmd = cfg[i - 5u];
+        if (i < 7u) g_s.bad_name = names[i]; else g_s.bad_cmd = cfg[i - 7u];
         g_s.bad_status = 0xFFFFFFE9u;
         (void)run_until(BCM_ST_FAILED, 5000);
         CHECK("S11", g_d.err == BCM_ERR_CTRL_STATUS);
@@ -1276,7 +1281,7 @@ static void s24_probe(void)
     }
 
     fresh();                                            /* ohne den Schalter unveraendert */
-    CHECK("S24", run_until(BCM_ST_READY, 6000) < 6000u && g_s.requests == 9u && g_s.radio);
+    CHECK("S24", run_until(BCM_ST_READY, 6000) < 6000u && g_s.requests == 14u && g_s.radio);
 }
 
 /* Abfragen wie im Board-Lauf von Schritt D: ohne Interrupt, die Antwort liegt beim ersten Nachsehen bereit */
@@ -1310,6 +1315,282 @@ static void s25_probe_measured(void)
         t = run_until(BCM_ST_READY, 5000);
         CHECK("S25", t >= 3u * ms[i] && t <= 3u * (BCM_POLL_MS + 2u) + 3u && g_d.resends == 0u);
         violations("S25");
+    }
+}
+
+static const char k_none[3] = { 0, 0, 0 };      /* kein Land eingestellt */
+
+/* Frischer Chip, Treiber mit diesem Laendercode (3 Byte). Rueckgabe von bcm_drv_init() */
+static int country_begin(const char *cc, uint8_t probe)
+{
+    bcm_bus_t    b = make_bus();
+    bcm_config_t c = make_cfg();
+
+    fresh();
+    memcpy(c.country, cc, 3u);
+    c.probe = probe;
+    return new_driver(&b, &c);
+}
+
+/* Anfragen seit "from": genau ein Start, Land gesetzt und gelesen vor dem einzigen UP */
+static int country_before_up(uint32_t from, const char *cc)
+{
+    uint32_t i, set = 0u, get = 0u, up = 0u;
+
+    for (i = from; i < g_s.trace_n; i++) {
+        if (strcmp(g_s.trace[i].name, "country") == 0) {
+            if (up != 0u) {
+                return 0;
+            }
+            if (g_s.trace[i].set) {
+                set += (uint32_t)(g_s.trace[i].len == 4u && memcmp(g_s.trace[i].data, cc, 3u) == 0 && g_s.trace[i].data[3] == 0u);
+            } else {
+                get += (uint32_t)(set == 1u);
+            }
+        } else if (g_s.trace[i].cmd == 2u) {
+            up += (uint32_t)(set == 1u && get >= 1u);
+        }
+    }
+    return set == 1u && get >= 1u && up == 1u;
+}
+
+static int sent_up(void)
+{
+    uint32_t i;
+
+    for (i = 0; i < g_s.trace_n; i++) {
+        if (g_s.trace[i].cmd == 2u) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* Der Start ist gescheitert, ohne dass der Funk je an war */
+static void radio_stayed_off(bcm_err_t e)
+{
+    (void)run_until(BCM_ST_FAILED, 10000);
+    CHECK("S26", g_d.state == BCM_ST_FAILED && g_d.err == e && !g_s.powered && !g_s.radio && !sent_up());
+    CHECK("S26", bcm_drv_join_status(&g_d) == -1 && !has_secret(&g_d, sizeof g_d));
+    violations("S26");
+}
+
+/* Laendercode: Pflicht, ohne Vorgabe, vor dem Einschalten des Funks */
+static void s26_country(void)
+{
+    static const char good[][3] = { "DE", "SI", "AT", "US", "AA", "ZZ", "XK", "AX" };
+    static const char wrong[][3] = { "", "D", { 'D', 'E', 'U' }, "de", "De", "dE", "D1", "1D", "D ", " D", "XX",
+                                     "@A", "A[", { '\0', 'D', '\0' }, { '\0', 'D', 'E' }, "\xC4" "A" };
+    bcm_bus_t    b = make_bus();
+    bcm_config_t c;
+    uint32_t     i, n;
+
+    for (i = 0; i < sizeof good / sizeof good[0]; i++) {
+        CHECK("S26", country_begin(good[i], 0u) == 0 && connect_now(8000));
+        CHECK("S26", country_before_up(0u, good[i]) && memcmp(g_s.country, good[i], 3u) == 0);
+        n = g_s.trace_n;                                /* jeder neue Chipstart setzt das Land erneut */
+        bcm_drv_off(&g_d);
+        CHECK("S26", connect_now(8000) && country_before_up(n, good[i]));
+        violations("S26");
+    }
+    for (i = 0; i < sizeof wrong / sizeof wrong[0]; i++) {
+        CHECK("S26", !bcm_country_valid(wrong[i]) && country_begin(wrong[i], 0u) == BCM_INIT_COUNTRY);
+        CHECK("S26", bcm_drv_join(&g_d, SSID, PSK) == -1 && !has_secret(&g_d, sizeof g_d));
+        bcm_drv_lock_reset(&g_d);
+        bcm_drv_leave(&g_d);
+        bcm_drv_off(&g_d);
+        CHECK("S26", bcm_drv_join(&g_d, SSID, PSK) == -1);
+        run(2000);
+        CHECK("S26", g_d.state == BCM_ST_OFF && g_s.ops == 0u && g_s.power_ups == 0u && g_s.requests == 0u && !g_s.radio);
+        c = make_cfg();                                 /* danach mit gueltigem Code, ohne den Speicher zu loeschen */
+        CHECK("S26", bcm_drv_init(&g_d, &b, &c) == 0 && connect_now(8000) && country_before_up(0u, "DE"));
+        memcpy(c.country, wrong[i], 3u);                /* laufender Treiber: ein weiterer Aufruf aendert nichts */
+        CHECK("S26", bcm_drv_init(&g_d, &b, &c) == 1 && bcm_drv_is_up(&g_d) && strcmp(g_d.cfg.country, "DE") == 0);
+        violations("S26");
+    }
+    CHECK("S26", !bcm_country_valid(NULL));
+
+    (void)country_begin("DE", 0u);                      /* Chip lehnt das Land ab */
+    (void)bcm_drv_join(&g_d, SSID, PSK);
+    g_s.bad_name = "country";
+    g_s.bad_status = 0xFFFFFFFEu;
+    radio_stayed_off(BCM_ERR_CTRL_STATUS);
+    CHECK("S26", g_s.requests == 9u);                   /* schon das Setzen gilt als gescheitert */
+    clear_faults();
+    CHECK("S26", connect_now(8000));
+
+    (void)country_begin("DE", 0u);                      /* Chip uebernimmt ein anderes Land */
+    (void)bcm_drv_join(&g_d, SSID, PSK);
+    g_s.country_other = "US";
+    radio_stayed_off(BCM_ERR_COUNTRY);
+    (void)country_begin("DE", 0u);                      /* nur der zweite Buchstabe weicht ab */
+    g_s.country_other = "DK";
+    radio_stayed_off(BCM_ERR_COUNTRY);
+    (void)country_begin("DE", 0u);                      /* nichts uebernommen */
+    g_s.country_other = "\0";
+    radio_stayed_off(BCM_ERR_COUNTRY);
+    (void)country_begin("DE", 0u);                      /* Antwort zu kurz */
+    g_s.short_answers = 1u;
+    radio_stayed_off(BCM_ERR_COUNTRY);
+
+    for (i = 9; i <= 10u; i++) {                        /* Setzen oder Ruecklesen bleibt unbeantwortet */
+        (void)country_begin("DE", 0u);
+        g_s.drop_at = i;
+        g_s.drop_n = 1000u;
+        radio_stayed_off(BCM_ERR_CTRL_TIMEOUT);
+    }
+    for (i = 1; i <= BCM_COUNTRY_TRIES; i++) {          /* kurz beschaeftigt: hoechstens drei Versuche */
+        (void)country_begin("DE", 0u);
+        g_s.country_busy = i;
+        if (i < BCM_COUNTRY_TRIES) {
+            CHECK("S26", connect_now(8000) && country_before_up(0u, "DE") && g_s.requests == 21u + i);
+            bcm_drv_off(&g_d);                          /* der Zaehler beginnt je Start neu */
+            g_s.country_busy = i;
+            CHECK("S26", connect_now(8000));
+        } else {
+            radio_stayed_off(BCM_ERR_CTRL_STATUS);
+            CHECK("S26", g_s.requests == 9u + BCM_COUNTRY_TRIES);
+        }
+        violations("S26");
+    }
+
+    for (i = 0; i < 2u; i++) {                          /* Abfragemodus: kein Land noetig, keines gesendet */
+        CHECK("S26", country_begin(i == 0u ? k_none : "DE", 1u) == 0 && run_until(BCM_ST_READY, 6000) < 6000u);
+        CHECK("S26", g_s.requests == 3u && g_s.country[0] == '\0' && !g_s.radio && !sent_up());
+        CHECK("S26", bcm_drv_join(&g_d, SSID, PSK) == -1);
+        violations("S26");
+    }
+}
+
+/* Frischer Chip, Treiber mit diesem Land und dieser Sendeleistung. Rueckgabe von bcm_drv_init() */
+static int tx_begin(const char *cc, int dbm, uint8_t probe)
+{
+    bcm_bus_t    b = make_bus();
+    bcm_config_t c = make_cfg();
+
+    fresh();
+    memcpy(c.country, cc, 3u);
+    c.tx_dbm = (int8_t)dbm;
+    c.probe = probe;
+    return new_driver(&b, &c);
+}
+
+/* Anfragen seit "from": Land, dann genau einmal dieser Wert, gelesen, UP, noch einmal gelesen */
+static int tx_before_up(uint32_t from, uint32_t qdbm)
+{
+    static const struct { uint32_t cmd; uint8_t set; const char *name; } want[] = {
+        { 263u, 1u, "country" }, { 262u, 0u, "country" }, { 263u, 1u, "qtxpower" }, { 262u, 0u, "qtxpower" },
+        { 2u, 1u, "" }, { 262u, 0u, "qtxpower" }
+    };
+    uint32_t i, n = 0u, value = 0u;
+
+    for (i = from; i < g_s.trace_n; i++) {
+        if (g_s.trace[i].cmd != 2u && strcmp(g_s.trace[i].name, "country") != 0 && strcmp(g_s.trace[i].name, "qtxpower") != 0) {
+            continue;
+        }
+        if (n >= 6u || g_s.trace[i].cmd != want[n].cmd || g_s.trace[i].set != want[n].set || strcmp(g_s.trace[i].name, want[n].name) != 0) {
+            return 0;
+        }
+        if (n == 2u && g_s.trace[i].len == 4u) {        /* alle vier Byte: Bit 31 darf nie gesetzt sein */
+            value = (uint32_t)g_s.trace[i].data[0] | (uint32_t)g_s.trace[i].data[1] << 8 |
+                    (uint32_t)g_s.trace[i].data[2] << 16 | (uint32_t)g_s.trace[i].data[3] << 24;
+        }
+        n++;
+    }
+    return n == 6u && value == qdbm;
+}
+
+/* Sendeleistung: Pflicht, nach oben begrenzt, vor dem Einschalten des Funks */
+static void s27_tx_power(void)
+{
+    static const struct { const char *cc; int dbm; uint32_t qdbm; } t[] = {
+        { "DE", 1, 4u }, { "DE", 10, 40u }, { "SI", 13, 52u },                          /* unveraendert */
+        { "DE", 14, 54u }, { "SI", 20, 54u }, { "AT", 127, 54u },                       /* Grenze des Moduls */
+        { "US", 9, 36u }, { "US", 10, 40u }, { "US", 11, 40u }, { "CH", 127, 40u }      /* Land ohne geprueften Wert */
+    };
+    static const int wrong[] = { 0, -1, -10, -128 };
+    bcm_bus_t    b = make_bus();
+    bcm_config_t c;
+    char         cc[3] = { 0, 0, 0 };
+    uint32_t     i, n, want, eu = 0u, other = 0u, bad = 0u;
+    int          dbm;
+
+    for (cc[0] = 'A'; cc[0] <= 'Z'; cc[0]++) {          /* alle Laender, alle Werte: nie ueber der Grenze */
+        for (cc[1] = 'A'; cc[1] <= 'Z'; cc[1]++) {
+            n = bcm_tx_qdbm(cc, 127);
+            eu += (uint32_t)(n == 54u);
+            other += (uint32_t)(n == 40u);
+            for (dbm = -128; dbm <= 127; dbm++) {
+                want = dbm < 1 ? 0u : (uint32_t)dbm * 4u < n ? (uint32_t)dbm * 4u : n;
+                bad += (uint32_t)(bcm_tx_qdbm(cc, (int8_t)dbm) != want);
+            }
+        }
+    }
+    CHECK("S27", eu == 27u && other == 26u * 26u - 27u - 1u && bad == 0u);      /* 1 = XX */
+    CHECK("S27", bcm_tx_qdbm("XX", 10) == 0u && bcm_tx_qdbm(k_none, 10) == 0u && bcm_tx_qdbm(NULL, 10) == 0u);
+
+    for (i = 0; i < sizeof t / sizeof t[0]; i++) {
+        CHECK("S27", tx_begin(t[i].cc, t[i].dbm, 0u) == 0 && connect_now(8000));
+        CHECK("S27", tx_before_up(0u, t[i].qdbm) && g_s.qtxpower == t[i].qdbm && g_d.tx_qdbm == t[i].qdbm);
+        n = g_s.trace_n;                                /* jeder neue Chipstart setzt die Leistung erneut */
+        bcm_drv_off(&g_d);
+        CHECK("S27", connect_now(8000) && tx_before_up(n, t[i].qdbm));
+        violations("S27");
+    }
+    for (i = 0; i < sizeof wrong / sizeof wrong[0]; i++) {
+        CHECK("S27", tx_begin("DE", wrong[i], 0u) == BCM_INIT_TXPOWER && bcm_drv_join(&g_d, SSID, PSK) == -1);
+        run(2000);
+        CHECK("S27", g_d.state == BCM_ST_OFF && g_s.ops == 0u && g_s.power_ups == 0u && !g_s.radio);
+        c = make_cfg();                                 /* danach mit gueltigem Wert */
+        CHECK("S27", bcm_drv_init(&g_d, &b, &c) == 0 && connect_now(8000) && tx_before_up(0u, 40u));
+        violations("S27");
+    }
+    CHECK("S27", tx_begin(k_none, 0, 0u) == BCM_INIT_COUNTRY);
+
+    (void)tx_begin("DE", 10, 0u);                       /* Chip lehnt den Befehl ab */
+    (void)bcm_drv_join(&g_d, SSID, PSK);
+    g_s.bad_name = "qtxpower";
+    g_s.bad_status = 0xFFFFFFE9u;
+    radio_stayed_off(BCM_ERR_CTRL_STATUS);
+    CHECK("S27", g_s.requests == 11u);
+    for (i = 0; i < 6u; i++) {                          /* Chip bestaetigt die Grenze nicht */
+        (void)tx_begin("DE", 10, 0u);
+        (void)bcm_drv_join(&g_d, SSID, PSK);
+        if (i == 0u) g_s.tx_other = 41u;
+        if (i == 1u) g_s.tx_other = 127u;
+        if (i == 2u) g_s.tx_other = 0x80000000u | 40u;
+        if (i == 3u) g_s.tx_zero = 1;
+        if (i >= 4u) g_s.short_answers = 3u;
+        g_s.pad_zero = i == 5u;                         /* der fehlende Rest saehe sonst gueltig aus */
+        radio_stayed_off(BCM_ERR_TXPOWER);
+    }
+    (void)tx_begin("DE", 10, 0u);                       /* weniger als verlangt ist erlaubt */
+    g_s.tx_other = 30u;
+    CHECK("S27", connect_now(8000) && g_s.qtxpower == 30u);
+    for (i = 11; i <= 12u; i++) {                       /* Setzen oder Ruecklesen bleibt unbeantwortet */
+        (void)tx_begin("DE", 10, 0u);
+        g_s.drop_at = i;
+        g_s.drop_n = 1000u;
+        radio_stayed_off(BCM_ERR_CTRL_TIMEOUT);
+    }
+    for (i = 0; i < 2u; i++) {                          /* UP hebt die Grenze auf, oder die Nachfrage bleibt ohne Antwort */
+        (void)tx_begin("DE", 10, 0u);
+        (void)bcm_drv_join(&g_d, SSID, PSK);
+        if (i == 0u) {
+            g_s.tx_reset_at_up = 1;
+        } else {
+            g_s.drop_at = 14u;
+            g_s.drop_n = 1000u;
+        }
+        (void)run_until(BCM_ST_FAILED, 10000);
+        CHECK("S27", g_d.state == BCM_ST_FAILED && g_d.err == (i == 0u ? BCM_ERR_TXPOWER : BCM_ERR_CTRL_TIMEOUT));
+        CHECK("S27", !g_s.powered && sent_up() && g_s.trace_n == 14u + i && bcm_drv_join_status(&g_d) == -1);   /* kein Join */
+        violations("S27");
+    }
+    for (i = 0; i < 2u; i++) {                          /* Abfragemodus: kein Wert noetig, keiner gesendet */
+        CHECK("S27", tx_begin("DE", i == 0u ? 0 : 10, 1u) == 0 && run_until(BCM_ST_READY, 6000) < 6000u);
+        CHECK("S27", g_s.requests == 3u && g_s.qtxpower == 127u && g_d.tx_qdbm == 0u && !sent_up());
+        violations("S27");
     }
 }
 
@@ -1351,6 +1632,8 @@ int main(void)
     s23_first_frame();
     s24_probe();
     s25_probe_measured();
+    s26_country();
+    s27_tx_power();
     g_answer_ms = 3u;                                   /* Gegenfall: der Treiber muss auf jede Antwort warten */
     s01_boot();
     s02_options();
@@ -1365,6 +1648,8 @@ int main(void)
     s16_run_bus_sweep();
     s18_chain();
     s24_probe();
+    s26_country();
+    s27_tx_power();
     printf("  Buszugriffe je Schritt: hoechstens %lu (Grenze %u)\n", (unsigned long)g_max_ops, BCM_STEP_BUS_MAX);
     CHECK("Schrittgrenze", g_max_ops <= BCM_STEP_BUS_MAX);
     printf("bcm_drv: %d bestanden, %d fehlgeschlagen\n", g_pass, g_fail);

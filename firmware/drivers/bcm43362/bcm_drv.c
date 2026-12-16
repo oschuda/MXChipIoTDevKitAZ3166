@@ -102,7 +102,9 @@ static const op_t k_boot[] = {
 
 enum {
     C_NONE = 0,
-    C_TXGLOM, C_PM, C_GMODE, C_INFRA, C_ROAM, C_EAPVER, C_VERSION, C_EVENTS, C_RADIO_UP, C_COUNTRY,
+    C_TXGLOM, C_PM, C_GMODE, C_INFRA, C_ROAM, C_EAPVER, C_VERSION, C_EVENTS,
+    C_COUNTRY, C_COUNTRY_READ, C_TXPOWER, C_TXPOWER_READ,
+    C_RADIO_UP, C_TXPOWER_CHECK,                /* Funk erst nach bestaetigtem Land und bestaetigter Leistung */
     C_CONFIG_END,
     J_SUP_WPA, J_WPA_AUTH, J_WSEC, J_AUTH, J_DISASSOC, J_PMK, J_SSID,
     J_END,
@@ -508,8 +510,13 @@ static void make_request(const bcm_drv_t *d, bcm_request_t *r, uint8_t *p)
             (void)bcm_event_mask_set(p, k_events[i]);
         }
         break;
-    case C_RADIO_UP: r->cmd = 2u; r->data_len = 0u; break;
     case C_COUNTRY:  r->name = "country"; p[0] = (uint8_t)d->cfg.country[0]; p[1] = (uint8_t)d->cfg.country[1]; break;
+    case C_COUNTRY_READ: r->name = "country"; r->set = 0u; break;
+    /* Viertel-dBm. Bit 31 ("override") bleibt immer 0: Es hebt vermutlich Grenzen der Firmware auf. */
+    case C_TXPOWER:  r->name = "qtxpower"; wr32(p, d->tx_qdbm); break;
+    case C_TXPOWER_READ:
+    case C_TXPOWER_CHECK: r->name = "qtxpower"; r->set = 0u; break;
+    case C_RADIO_UP: r->cmd = 2u; r->data_len = 0u; break;
     case J_SUP_WPA:  r->name = "bsscfg:sup_wpa"; r->data_len = 8u; p[4] = 1u; break;
     case J_WPA_AUTH: r->cmd = 165u; p[0] = 0x80u; break;        /* WPA2-PSK */
     case J_WSEC:     r->cmd = 134u; p[0] = 4u; break;           /* AES */
@@ -658,6 +665,12 @@ static void on_probe(bcm_drv_t *d, uint8_t c, const bcm_rx_t *rx)
     }
 }
 
+/* Weniger als verlangt ist erlaubt. 0, mehr oder ein gesetztes Bit 31 heisst: Die Begrenzung gilt nicht. */
+static int tx_confirmed(const bcm_drv_t *d, const bcm_rx_t *rx)
+{
+    return rx->data_len >= 4u && rd32(rx->data) != 0u && rd32(rx->data) <= d->tx_qdbm;
+}
+
 static void on_answer(bcm_drv_t *d, const bcm_rx_t *rx)
 {
     uint8_t c = d->cmd;
@@ -671,6 +684,10 @@ static void on_answer(bcm_drv_t *d, const bcm_rx_t *rx)
         return;
     }
     if (c < C_CONFIG_END) {
+        if (rx->status != 0u && c == C_COUNTRY_READ && ++d->country_tries < BCM_COUNTRY_TRIES) {
+            start_cmd(d, c);
+            return;
+        }
         if (rx->status != 0u) {
             fail(d, BCM_ERR_CTRL_STATUS);
             return;
@@ -678,10 +695,18 @@ static void on_answer(bcm_drv_t *d, const bcm_rx_t *rx)
         if (c == C_VERSION) {
             keep_version(d, rx);
         }
-        c++;
-        if (c == C_COUNTRY && d->cfg.country[0] == '\0') {
-            c++;
+        if (c == C_COUNTRY) {
+            d->country_tries = 0u;
         }
+        if (c == C_COUNTRY_READ && (rx->data_len < 2u || memcmp(rx->data, d->cfg.country, 2u) != 0)) {
+            fail(d, BCM_ERR_COUNTRY);
+            return;
+        }
+        if ((c == C_TXPOWER_READ || c == C_TXPOWER_CHECK) && !tx_confirmed(d, rx)) {
+            fail(d, BCM_ERR_TXPOWER);
+            return;
+        }
+        c++;
         if (c == C_CONFIG_END) {
             d->state = BCM_ST_READY;
             d->start_fails = 0u;
@@ -860,6 +885,32 @@ static void irq_step(bcm_drv_t *d, uint32_t now)
 
 /* --- Schnittstelle --- */
 
+int bcm_country_valid(const char country[3])
+{
+    return country != NULL && country[0] >= 'A' && country[0] <= 'Z' && country[1] >= 'A' && country[1] <= 'Z' &&
+           country[2] == '\0' && !(country[0] == 'X' && country[1] == 'X');
+}
+
+uint8_t bcm_tx_qdbm(const char country[3], int8_t dbm)
+{
+    static const char k_eu[] = "ATBEBGCYCZDEDKEEESFIFRGRHRHUIEITLTLULVMTNLPLPTROSESISK";
+    uint32_t max = BCM_TX_OTHER_QDBM;
+    uint32_t i;
+
+    if (!bcm_country_valid(country) || dbm < 1) {
+        return 0u;
+    }
+    for (i = 0u; i + 1u < sizeof k_eu; i += 2u) {
+        if (k_eu[i] == country[0] && k_eu[i + 1u] == country[1]) {
+            max = BCM_TX_EU_EIRP_QDBM - BCM_TX_ANT_QDB;
+        }
+    }
+    if (max > BCM_TX_MODULE_QDBM) {
+        max = BCM_TX_MODULE_QDBM;
+    }
+    return (uint8_t)((uint32_t)dbm * 4u < max ? (uint32_t)dbm * 4u : max);
+}
+
 int bcm_drv_init(bcm_drv_t *d, const bcm_bus_t *bus, const bcm_config_t *cfg)
 {
     if (d == NULL || bus == NULL || cfg == NULL || bus->power == NULL || bus->enumerate == NULL ||
@@ -869,10 +920,17 @@ int bcm_drv_init(bcm_drv_t *d, const bcm_bus_t *bus, const bcm_config_t *cfg)
     if (d->magic == DRV_MAGIC) {
         return 1;
     }
+    if (!cfg->probe && !bcm_country_valid(cfg->country)) {
+        return BCM_INIT_COUNTRY;
+    }
+    if (!cfg->probe && cfg->tx_dbm < 1) {
+        return BCM_INIT_TXPOWER;
+    }
     memset(d, 0, sizeof *d);
     d->magic = DRV_MAGIC;
     d->bus = *bus;
     d->cfg = *cfg;
+    d->tx_qdbm = cfg->probe ? 0u : bcm_tx_qdbm(cfg->country, cfg->tx_dbm);
     d->join_rc = -1;
     boot_begin(d);
     return 0;

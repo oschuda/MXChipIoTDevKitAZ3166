@@ -45,7 +45,7 @@ Stand: 2026-12-16. **Auf dem Board ausgeführt und bestanden: 10 von 10 Prüfung
 
 - **Weiterer Lauf von D:** neue Lizenz- und SWD-Freigabe. `run.sh` bricht ohne `FREIGABE_D=<SHA-256 des Programms>` **vor** dem ersten OpenOCD-Aufruf ab. Die Variable schützt vor Versehen und ersetzt keine Freigabe.
 - **Gate G-B** bleibt für Repository und Auslieferung bestehen.
-- **Funkbetrieb:** Der Widerspruch bei den NVRAM-Werten ist nach dem Lauf geklärt worden (`NVRAM.md`). Die dort genannten offenen Punkte, vor allem die Ländereinstellung, sind vorher zu lösen.
+- **Funkbetrieb:** Der Widerspruch bei den NVRAM-Werten ist nach dem Lauf geklärt worden (`NVRAM.md`). Ländereinstellung und Begrenzung der Sendeleistung sind im Treiber seitdem gelöst, aber nur auf dem Host geprüft. Die übrigen dort genannten offenen Punkte sind vorher zu lösen.
 - **Grundeinstellungen, Funk, Suche nach Netzen, Join:** eigener Plan und neue Freigabe.
 
 ## Warum der Treiber einen Abfragemodus braucht
@@ -119,6 +119,8 @@ Dieselben wie in Schritt C, **strikt außerhalb des Git-Repositories**. Im Repo 
 | Abbildsumme | `0x4F514065`, das Programm meldet sie beim Start |
 | **SHA-256 `schritt_d.bin`** | `127e3ecbd847f3c630e618a9a60395a5d5407a6af4ae9351c32d0fff31a1535b` |
 | Compiler | arm-none-eabi-gcc 10.3.1 |
+
+**Nur für den Treiberstand des Laufs:** Die Prüfsumme gilt für die Commits `593ae12` bis `64ef0b7`. Seitdem ist der Treiber `bcm_drv.c` geändert (Ländercode und Sendeleistung vor `UP`). Ein neuer Bau ergibt deshalb eine andere Prüfsumme. Der Ablauf im Abfragemodus ist auf dem Host unverändert. Ein weiterer Lauf bräuchte ohnehin eine neue Freigabe mit neuer Prüfsumme.
 
 Speicher im STM32F412 wie in C: Programm, Variablen und Stack `0x20000000`–`0x20009FFF` (rund 18 KB für den Stack frei), Firmware ab `0x2000A000`, NVRAM ab `0x2003F000`.
 
