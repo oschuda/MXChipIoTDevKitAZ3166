@@ -183,6 +183,20 @@ static void closed(void)
     CHECK("zu", b_write(NULL, 1u, 0x1000Eu, b, 1u) == -1 && b_read(NULL, 1u, 0x1000Eu, b, 1u) == -1);
     CHECK("zu", b_power(NULL, 1) == -1 && g_sim.ops == ops && !g_sim.powered && g_sim.power_ups == 1u);
 }
+/* Der Busfehler selbst schaltet ab, nicht erst der weitere Ablauf */
+static void off_at_once(void)
+{
+    uint8_t b[4];
+
+    begin();
+    memset(&g_k, 0, sizeof g_k);
+    memset(&g_bus, 0, sizeof g_bus);
+    g_ups = g_on = 0u;
+    CHECK("sofort", b_power(NULL, 1) == 0 && g_sim.powered);
+    g_sim.bus_fail_at = g_sim.ops + 1u;
+    g_sim.bus_fail_n = 1u;
+    CHECK("sofort", b_read(NULL, 1u, 0x1000Eu, b, 1u) == -1 && !g_sim.powered && g_bus.n == 1u);
+}
 /* Eine Antwort zaehlt nur mit der Kennung der letzten Anfrage */
 static void answer_id(void)
 {
@@ -205,7 +219,7 @@ static void answer_id(void)
 
 int main(int argc, char **argv)
 {
-    uint32_t i, n, up_ops, early = 0;
+    uint32_t i, n, up_ops, up_at, early = 0;
 
     (void)argv;
     g_seed = 0x43362u;
@@ -221,6 +235,7 @@ int main(int argc, char **argv)
     CHECK("gut", says("Kanal 1: Meldungen 1, staerkstes Signal dBm -40") && says("Kanal 3: ") && says("Land lesen: Status 0x00000000 Wert 0x00004544"));
     CHECK("gut", g_samples > 1800u && says("niedrigste 3300"));
     n = g_sim.ops;
+    up_at = g_sim.up_ops;
     closed();
 
     begin(); g_sim.scan_nets = 0u; go();
@@ -318,14 +333,13 @@ int main(int argc, char **argv)
     /* Ein Busfehler an jeder Stelle */
     begin(); g_sim.bad_at = 14u; g_sim.bad_status = 1u; go();
     up_ops = g_sim.ops;                                 /* ungefaehr die Stelle von UP */
-    for (i = 1; i <= n; i += i + 60u < up_ops ? STEP : 1u) {
+    for (i = 1; i <= n; i += i + 400u < up_ops ? STEP : 1u) {        /* ab den Einstellungen jede Stelle */
         begin(); g_sim.bus_fail_at = i; g_sim.bus_fail_n = 1u; go();
         CHECK("Busfehler", g_fail >= 1u && g_bus.n >= 1u);
-        if (g_sim.up_ops == 0u || i >= g_sim.up_ops) {
-            CHECK("Busfehler", g_k.t_up == 0u || g_sim.ops <= i + 2u);  /* Funk an: danach kein Zugriff mehr */
-        } else {                                        /* vor UP: der Treiber wiederholt, der Lauf gilt als nicht bestanden */
+        CHECK("Busfehler", g_bus.n == 1u && g_sim.ops <= i + 2u && says("FEHLT ein Start, ein Upload"));    /* danach kein Zugriff mehr */
+        if (i < up_at) {                                /* vor UP: der Funk geht nicht mehr an */
             early++;
-            CHECK("Busfehler", says("FEHLT ein Start, ein Upload"));
+            CHECK("Busfehler", g_sim.ups == 0u && g_k.t_up == 0u && !says("FUNK AN") && g_sim.radio_ms == 0u);
         }
     }
     for (i = 1; i <= n; i += 7u * STEP) {
@@ -339,11 +353,13 @@ int main(int argc, char **argv)
 
     gate();
     answer_id();
+    off_at_once();
     CHECK("fremd", foreign("DE", 3, 0u, 0u) == 7u);     /* normaler Betrieb: schon die Ereignismaske passt nicht */
     CHECK("fremd", foreign("SI", 3, 1u, 0u) == 8u);     /* anderes Land */
     CHECK("fremd", foreign("DE", 4, 1u, 0u) == 10u);    /* mehr Leistung */
     CHECK("fremd", foreign("DE", 3, 0u, 1u) == 0u);     /* Abfragemodus */
-    printf("Busfehler vor UP, Funk danach trotzdem ein: %u Stellen\n", (unsigned)early);
+    CHECK("Busfehler", early > 400u / STEP);
+    printf("Busfehler vor UP: %u Stellen, Funk blieb aus\n", (unsigned)early);
     printf("schritt_e: %d bestanden, %d fehlgeschlagen\n", t_pass, t_fail);
     return t_fail != 0;
 }

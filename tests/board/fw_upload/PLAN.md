@@ -133,7 +133,7 @@ Der Widerspruch bei den NVRAM-Werten ist danach geklärt worden (`NVRAM.md`). Ab
 
 ### Schritt E: erster Funktest mit passiver Suche (auf dem Host abgeschlossen, Board-Lauf zurückgestellt)
 
-Land und Sendeleistung (3 dBm) vor `UP` setzen und zurücklesen, Funk höchstens 8 s einschalten, einmal passiv suchen, abschalten. Ohne Join und ohne Zugangsdaten. Treiber, Testprogramm (`schritt_e.bin`, 19 620 Byte, SHA-256 `2ffa23c2…`) und Ablaufskript sind gebaut und auf dem Host geprüft. Ergebnisse, bekannte Randbedingungen, Ablauf, Abbruchregeln und Textvorschlag für die Freigabe: `SCHRITT_E.md`.
+Land und Sendeleistung (3 dBm) vor `UP` setzen und zurücklesen, Funk höchstens 8 s einschalten, einmal passiv suchen, abschalten. Ohne Join und ohne Zugangsdaten. Treiber, Testprogramm (`schritt_e.bin`, 19 608 Byte, SHA-256 `93d1f4b3…`) und Ablaufskript sind gebaut und auf dem Host geprüft. Ergebnisse, bekannte Randbedingungen, Ablauf, Abbruchregeln und Textvorschlag für die Freigabe: `SCHRITT_E.md`.
 
 ### Gemeinsames Ende
 
@@ -215,7 +215,7 @@ Kein Meilenstein braucht das Board, Herstellerdateien im Repo oder Arbeiten vor 
 
 | Nr. | Meilenstein | Inhalt | Fertig, wenn |
 |---|---|---|---|
-| M1 | **Schritt E abschließen** | Suchmodus, Testprogramm, Ablaufskript, Dokumentation | **erledigt**, siehe `SCHRITT_E.md`. Offen bleibt dort eine bekannte Abweichung bei Busfehlern vor `UP` |
+| M1 | **Schritt E abschließen** | Suchmodus, Testprogramm, Ablaufskript, Dokumentation | **erledigt**, siehe `SCHRITT_E.md`. Programm SHA-256 `93d1f4b3…`. Jeder Busfehler bricht jetzt auch vor `UP` sofort ab |
 | M2 | **Schritt F: WLAN-Join in Treiber und Simulator** | Der Join-Ablauf steht im Treiber und ist gegen den Simulator geprüft (S06 bis S12). Offen: Plan `SCHRITT_F.md`, Testprogramm mit eigener Rahmenprüfung wie in E, Übergabe der Zugangsdaten ohne Spur in Abbild und Protokoll, weitere Störungen im Simulator (Schlüsselwechsel, Abmeldung durch den Access Point, hängender Chip im Leerlauf) | alle Abbruchwege enden mit ausgeschaltetem Chip, Gegenprobe ohne unentdeckten Fehler |
 | M3 | **lwIP und MQTT** | Auswahl und Lizenzprüfung nach `docs/abhaengigkeiten.md`, Netzanbindung über die Datenrahmen des Treibers, DHCP, Verbindung zu `net_step` und `mqtt_step`, Speicherbedarf gegen `docs/speicherbudget.md` | Weg vom Treiber bis zur MQTT-Nachricht läuft im Host-Test, auch bei Abbruch und Wiederverbinden |
 | M4 | **Konfiguration und Sicherheit** | Eingabeweg und Speicherort der Zugangsdaten (`docs/phase2-vorbereitung.md`, 2.52 B und C, 2.62), Löschen, TLS-Entscheidung und Prüfung des Brokers, keine Geheimnisse in Protokoll, Abbild oder Repo | Architektur entschieden und beschrieben, Format und Prüfung der Konfiguration host-getestet |
@@ -247,7 +247,7 @@ A, B, C und D liefen getrennt. D belegt den Treiber bis zu drei Leseabfragen. Da
 **Schritt D** (erteilt und mit einem Lauf verbraucht)**:**
 > Freigabe für einen Lauf von Schritt D aus `tests/board/fw_upload/SCHRITT_D.md` auf dem AZ3166 über ST-LINK/SWD, nur im RAM, mit dem Programm SHA-256 `127e3ecb…`. Lizenzfreigabe für diesen Lauf: Die WLAN-Firmware (213 732 Byte, SHA-256 `bdda2ad3…`) und das NVRAM (1 066 Byte, SHA-256 `e2fca9d5…`) dürfen außerhalb des Repos bereitgestellt, in den BCM43362 geladen und **dort ausgeführt** werden. An die laufende Firmware gehen nur **drei Leseabfragen**: Version, MAC-Adresse und Funkzustand. Kein Funk, kein Join, keine Zugangsdaten. Keine Weitergabe; G-B bleibt für Repository und Auslieferung bestehen. Flash nur lesen. Kein Löschen, Schreiben oder Restore.
 
-**Schritt E** (nicht erteilt)**:** Entwurf in `SCHRITT_E.md`. Programm `schritt_e.bin`, 19 620 Byte, SHA-256 `2ffa23c21c9ebcba658cbf14cfd96e77519904cdc9600b2f88ddf3f341d245d1`.
+**Schritt E** (nicht erteilt)**:** Entwurf in `SCHRITT_E.md`. Programm `schritt_e.bin`, 19 608 Byte, SHA-256 `93d1f4b3160b47fc52fba6e57dcc6a889c7772aa6a84e3e9747daeded1de3d11`.
 
 ## 10. Schutzregeln
 

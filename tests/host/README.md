@@ -25,7 +25,7 @@ Host-Tests für die Phase-2-Anwendungslogik (`firmware/app/phase2/app_logic.h/.c
 | `test_schritt_b.c` | Ablauf von `../board/fw_upload/schritt_b.c` gegen den simulierten Chip, mit Zufallsbytes statt der Chip-Firmware. 2460 Prüfungen mit `-O2`, 242 mit Sanitizern (nur jede 11. Fehlerstelle). Kein Board |
 | `test_schritt_c.c` | Ablauf von `../board/fw_upload/schritt_c.c` (Start der Chip-Firmware ohne Join) gegen den simulierten Chip, mit Zufallsbytes statt Firmware und NVRAM. 7999 Prüfungen mit `-O2`, 775 mit Sanitizern. Kein Board |
 | `test_schritt_d.c` | Ablauf von `../board/fw_upload/schritt_d.c` (Treiber `bcm_drv.c` mit drei Leseabfragen, ohne Funk) gegen den simulierten Chip, mit Zufallsbytes statt Firmware und NVRAM. Bildet auch den Board-Lauf nach (Ausgabe zeilengleich, 950 ms, 6 ms). 3058 Prüfungen mit `-O2` (jede 3. Fehlerstelle), 799 mit Sanitizern (jede 23.). Kein Board |
-| `test_schritt_e.c` | Ablauf von `../board/fw_upload/schritt_e.c` (Funk kurz ein, passive Suche, aus) gegen den simulierten Chip, mit Zufallsbytes statt Firmware und NVRAM. Zeitgeber und Spannungsmessung sind nachgestellt. 15161 Prüfungen mit `-O2`, 9500 mit Sanitizern. Kein Board |
+| `test_schritt_e.c` | Ablauf von `../board/fw_upload/schritt_e.c` (Funk kurz ein, passive Suche, aus) gegen den simulierten Chip, mit Zufallsbytes statt Firmware und NVRAM. Zeitgeber und Spannungsmessung sind nachgestellt. 17180 Prüfungen mit `-O2`, 11647 mit Sanitizern. Kein Board |
 | `nuttx_ref/` | Differenztest desselben Codecs gegen unveränderten NuttX-Code. Braucht `NUTTX_DIR`, läuft **nicht** in `build.sh`. Siehe `nuttx_ref/README.md` |
 | `build.sh` | baut und startet alle Tests zweimal: mit ASan/UBSan (`-O1`) und ohne Sanitizer (`-O2`) |
 

@@ -320,7 +320,7 @@ static void hang_here(void)
 static int bus_rc(uint32_t rc, int wr, uint32_t fn, uint32_t addr, uint32_t len)
 {
     if (rc == 0u) return 0;
-    if (g_on) chip_off();                       /* Funk an: der erste Busfehler beendet den Lauf */
+    chip_off();                                 /* der erste Busfehler beendet den Lauf, vor und nach UP */
     if (g_bus.n++ == 0u) { g_bus.rc = rc; g_bus.wr = (uint32_t)wr; g_bus.fn = fn; g_bus.addr = addr; g_bus.len = len; }
     return -1;
 }
@@ -347,7 +347,7 @@ static int b_enumerate(void *ctx)               /* wartet, anders als im spaeter
     return bus_rc(rc, 0, 0u, 7u, 1u);
 }
 /* Abgeschaltet heisst: nichts geht mehr an den Chip */
-static int cut(void) { return g_k.t_up != 0u && !g_on; }
+static int cut(void) { return g_bus.n != 0u || (g_k.t_up != 0u && !g_on); }
 
 static int b_write(void *ctx, uint8_t fn, uint32_t addr, const uint8_t *buf, uint32_t len)
 {

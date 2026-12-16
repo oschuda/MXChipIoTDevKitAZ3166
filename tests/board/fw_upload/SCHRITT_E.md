@@ -72,23 +72,23 @@ Der nächste bekannte Accesspoint steht zwei Wände entfernt. **Hört der Chip g
 | Punkt | Wert |
 |---|---|
 | Quelle, Linkerskript | `schritt_e.c`, `schritt_e.ld`, Treiber `firmware/drivers/bcm43362/` |
-| Größe, Einsprung | 19 620 Byte, `0x200005EC` |
-| Abbildsumme | `0x9C6AB951` |
-| **SHA-256 `schritt_e.bin`** | `2ffa23c21c9ebcba658cbf14cfd96e77519904cdc9600b2f88ddf3f341d245d1` |
+| Größe, Einsprung | 19 608 Byte, `0x200005EC` |
+| Abbildsumme | `0x00F01DB5` |
+| **SHA-256 `schritt_e.bin`** | `93d1f4b3160b47fc52fba6e57dcc6a889c7772aa6a84e3e9747daeded1de3d11` |
 
 Bau: `sh tests/board/common/build.sh tests/board/fw_upload/schritt_e.c <Ordner> tests/board/fw_upload/schritt_e.ld`. Jede Änderung am Treiber ändert die Prüfsumme und macht eine Freigabe ungültig.
 
 ### Prüfung auf dem Host
 
-Alle Läufe am 2026-12-16 mit dem Endstand, ohne Board.
+Alle Läufe am 2026-12-16, ohne Board. Nach der Korrektur (siehe „Abbruchregeln“) wurden Programm, `test_schritt_e.c`, Gegenprobe des Programms und Trockenlauf wiederholt. Treiber und Simulator sind seit den übrigen Läufen unverändert.
 
 | Prüfung | Ergebnis |
 |---|---|
-| Ablauf mit dem echten Treiber gegen den simulierten Chip (`tests/host/test_schritt_e.c`), Zufallsbytes statt Firmware und NVRAM | `-O2`, vor `UP` jede 3. Fehlerstelle: **15 161 bestanden, 0 fehlgeschlagen**. Mit ASan/UBSan, jede 23.: 9 500 / 0. Ab `UP` wird jede Stelle geprüft |
+| Ablauf mit dem echten Treiber gegen den simulierten Chip (`tests/host/test_schritt_e.c`), Zufallsbytes statt Firmware und NVRAM | `-O2`, vor `UP` jede 3. Fehlerstelle: **17 180 bestanden, 0 fehlgeschlagen**. Mit ASan/UBSan, jede 23.: 11 647 / 0. Ab den Einstellungen kurz vor `UP` wird jede Stelle geprüft. Enthalten: 1 087 Stellen mit einem einzelnen Busfehler vor `UP` (mit Sanitizern 487). Immer bleibt der Funk aus, und danach geht kein Zugriff mehr an den Chip |
 | Treibertest mit Suchmodus (S28) | `bcm_drv`: 5 074 / 0, mit ASan/UBSan und mit `-O2` |
 | Vollregression `tests/host/build.sh` | beendet ohne Fehler, beide Läufe |
 | NuttX-Abgleich (`nuttx_ref/build_sim.sh`) | 72 / 0, 0 Regelverstöße. Den Suchmodus deckt er **nicht** ab, er vergleicht Start, Einstellungen und Join |
-| Gegenprobe mit eingebauten Fehlern | 45: 23 im Treiber, 22 im Testprogramm. Zunächst blieben sieben unentdeckt, dafür sind Tests ergänzt. Jetzt werden **44 erkannt**. Der letzte (Suchereignis im normalen Betrieb) ist wirkungslos, weil eine zweite Prüfung im Treiber denselben Fall abfängt |
+| Gegenprobe mit eingebauten Fehlern | 46: 23 im Treiber, 23 im Testprogramm (nach der Korrektur wiederholt). Acht blieben zunächst unentdeckt, dafür sind Tests ergänzt. Jetzt werden **45 erkannt**. Der letzte (Suchereignis im normalen Betrieb) ist wirkungslos, weil eine zweite Prüfung im Treiber denselben Fall abfängt |
 | Trockenlauf `run.sh` mit Attrappen statt OpenOCD, Firmware und NVRAM | 15 von 15 Fällen wie erwartet. Falsche oder fehlende Freigabe, falsche Dateien, fehlender Dienst, Unterspannung und unbekanntes Programm enden vor dem ersten Gerätezugriff |
 | Frühere Programme | Abbilder von Basistest, A, B und C unverändert |
 
@@ -153,12 +153,12 @@ Wie Firmware 5.90.230.38 hier antwortet, ist `[UNBEKANNT]`. NuttX setzt das Land
 
 1. Der erste Fehler beendet den Lauf. Ausnahmen sind nur die Wiederholungen oben.
 2. **Abschalten heißt PA9 low, sofort und vor jeder Ausgabe.** Danach geht nichts mehr an den Chip, auch keine Zustandsabfrage.
-3. PA9 geht auf low bei: Fehler des Treibers, Busfehler (vor `UP` mit einer Abweichung, siehe „Bekannte Abweichung“), gesperrtem Rahmen, unerwartetem Rücklesen, fehlender Antwort, zwei Messungen in Folge unter 3,0 V, Ablauf der 8 s, Absturz des Testprogramms, normalem Ende.
+3. PA9 geht auf low bei: Fehler des Treibers, jedem Busfehler (vor und nach `UP`), gesperrtem Rahmen, unerwartetem Rücklesen, fehlender Antwort, zwei Messungen in Folge unter 3,0 V, Ablauf der 8 s, Absturz des Testprogramms, normalem Ende.
 4. Kein zweites Einschalten in einem Lauf. Auch das Programm lehnt es ab.
 5. Falsche Prüfsumme von Firmware, NVRAM, Programm oder Flash-Basisstand: Der Chip wird nicht angefasst.
 6. `run.sh` startet nicht, wenn einer der beiden Hintergrunddienste nicht läuft oder der Pi Unterspannung meldet.
 
-**Bekannte Abweichung `[BEWIESEN]` im Host-Test:** Tritt **vor** `UP` ein einzelner Busfehler auf, wiederholt der Treiber den Zugriff, und der Funk wird danach trotzdem eingeschaltet. Das widerspricht den Regeln 1 und 3. Der Lauf endet dann mit „nicht bestanden“, alle anderen Sperren gelten weiter. Ab `UP` schaltet jeder Busfehler sofort ab. Die Korrektur ist eine Host-Arbeit, ändert aber das Programm und damit die Prüfsumme `2ffa23c2…`. Sie ist noch nicht gemacht und sollte vor einer Freigabe erfolgen.
+**Behoben am 2026-12-16:** In der ersten Fassung (SHA-256 `2ffa23c2…`, 19 620 Byte, nie auf dem Board gelaufen) wiederholte der Treiber einen einzelnen Busfehler vor `UP`, und der Funk ging danach trotzdem an. Jetzt setzt der erste Busfehler PA9 sofort auf low und sperrt jeden weiteren Zugriff. Eine Freigabe für die alte Prüfsumme gibt es nicht und darf es nicht geben.
 
 **Restrisiko `[UNBEKANNT]`:** Startet der STM32 bei eingeschaltetem Funk unerwartet neu, wird PA9 zum offenen Eingang. Ob der Chip dann weiterläuft, ist nicht geklärt. Aus der Ferne bleibt dann nur der Reset über SWD, dessen Startprogramm PA9 wieder auf low setzen müsste. Das ist nicht geprüft. Aus demselben Grund setzt der Plan keinen Watchdog als Abschaltweg ein.
 
@@ -221,9 +221,9 @@ Dieselben wie in C und D, **strikt außerhalb des Git-Repositories**. Nach dem L
 
 ## Textvorschlag für die Freigabe
 
-**Entwurf, nicht erteilt.** Programm `schritt_e.bin`, 19 620 Byte.
+**Entwurf, nicht erteilt.** Programm `schritt_e.bin`, 19 608 Byte.
 
-> Freigabe für **einen** Lauf von Schritt E aus `tests/board/fw_upload/SCHRITT_E.md` auf dem AZ3166 über ST-LINK/SWD, nur im RAM, mit dem Programm `schritt_e.bin` (19 620 Byte), SHA-256 `2ffa23c21c9ebcba658cbf14cfd96e77519904cdc9600b2f88ddf3f341d245d1`.
+> Freigabe für **einen** Lauf von Schritt E aus `tests/board/fw_upload/SCHRITT_E.md` auf dem AZ3166 über ST-LINK/SWD, nur im RAM, mit dem Programm `schritt_e.bin` (19 608 Byte), SHA-256 `93d1f4b3160b47fc52fba6e57dcc6a889c7772aa6a84e3e9747daeded1de3d11`.
 >
 > **Lizenz für diesen Lauf:** Die WLAN-Firmware (213 732 Byte, SHA-256 `bdda2ad3…`) und das NVRAM von MXCHIP (1 066 Byte, SHA-256 `e2fca9d5…`) dürfen außerhalb des Repos bereitgestellt, in den BCM43362 geladen und dort **mit eingeschaltetem Funk** ausgeführt werden. Keine Weitergabe; G-B bleibt für Repository und Auslieferung bestehen.
 >
