@@ -1,8 +1,10 @@
 /*
  * test_schritt_d.c - Ablauf des Board-Testprogramms tests/board/fw_upload/schritt_d.c (mit dem echten Treiber
  * bcm_drv.c) gegen den simulierten Chip. Statt Firmware und NVRAM dienen Zufallsbytes gleicher Laenge.
- * Antworten der Firmware sind im Simulator eine Annahme. SDIO-Host, FIFO und Takt sind nicht nachgebildet.
+ * Ablauf, Antworten und Zeiten folgen dem Board-Lauf von Schritt D (SCHRITT_D.md). Die Rechenzeiten unten sind
+ * so gewaehlt, dass die gemessenen Summen herauskommen. SDIO-Host, FIFO und Takt sind nicht nachgebildet.
  */
+#include <stdlib.h>
 #define SCHRITT_D_HOST
 #include "../board/fw_upload/schritt_d.c"
 
@@ -14,6 +16,9 @@
 #define STEP 3u
 #endif
 #endif
+
+#define NS_BYTE  745u            /* ergibt rund 950 ms bis bereit */
+#define US_FRAME 1700u           /* ergibt rund 6 ms fuer drei Abfragen */
 
 static int t_fail, t_pass;
 #define CHECK(n, c) do { if (c) t_pass++; else { t_fail++; printf("FAIL %s: %s (Zeile %d)\n", n, #c, __LINE__); } } while (0)
@@ -76,13 +81,90 @@ static int offer(uint32_t cmd_no, const char *name, int set)
     return n > 0 ? query_ok(b, 64u) : -1;
 }
 
+/* Zahl hinter dem n-ten Vorkommen von key (ab 1), sonst ~0 */
+static uint32_t number(const char *key, int n)
+{
+    const char *p = g_out;
+
+    while (p != NULL && n-- > 0) {
+        p = strstr(p, key);
+        if (p != NULL) p += strlen(key);
+    }
+    return p != NULL ? (uint32_t)strtoul(p, NULL, 10) : ~0u;
+}
+/* Ausgabe des Board-Laufs ab [2] bis auf die Zeiten. Von der MAC-Adresse ist nur der Herstellerteil bekannt. */
+static void board_run(void)
+{
+    static const char *const line[] = {
+        "[2] Treiber startet den Chip",
+        "  Kartensuche rc=0x00000000 ms=4",
+        "  Treiber: Zustand 2 Fehler 0 Startschritt 47 nach ms ",
+        "  OK    Firmware geladen, geprueft und bereit",
+        "[3] Kontrollabfragen",
+        "  Treiber: Zustand 3 Fehler 0 Startschritt 47 nach ms ",
+        "  OK    drei Abfragen beantwortet",
+        "  Version: wl0: Aug 12 2020 08:18:58 version 5.90.230.38 FWID 01-0",
+        "  OK    Version lesbar",
+        "  MAC-Adresse: C8:93:46:**:**:**, anders als im NVRAM",
+        "  OK    MAC-Adresse gueltig",
+        "  Funk an: 0",
+        "  OK    Funk ist aus",
+        "  Kerne am Ende: rc=0x00000000 ARM IOCTL=0x00000001 RESET=0x00000000 RAM RESET=0x00000000",
+        "  OK    ARM- und RAM-Kern laufen",
+        "[4] Abschluss",
+        "  Zustand: rc=0x00000000 RAM-Ende=0x000214EC INTSTATUS=0x000200C0",
+        "  HINWEIS Firmware-Status: rc=0x00000000 Wert=0x00000001 kein Absturz gemeldet",
+        "  Starts 1, Uploads 1, Abfragen 3, davon wiederholt 0, gesperrt 0, Busfehler 0, unlesbare Rahmen 0",
+        "  OK    ein Start, ein Upload, keine Sperre",
+        "  OK    nur erlaubte Abfragen, kein Busfehler"
+    };
+    const char *p, *e;
+    uint32_t    i, k, ms;
+
+    begin();
+    memset(g_sim.mac, 0, 6u);                           /* hinterer Teil erfunden: Nullen */
+    g_sim.mac[0] = 0xC8u; g_sim.mac[1] = 0x93u; g_sim.mac[2] = 0x46u;
+    g_sim.shared = 0x214ECu;
+    g_sim.shared_flags = 1u;
+    go();
+    p = strstr(g_out, "[2]");
+    for (i = 0; p != NULL && i < sizeof line / sizeof line[0]; i++) {
+        size_t n = strlen(line[i]);
+
+        e = strstr(p, "\r\n");
+        if (e == NULL || strncmp(p, line[i], n) != 0 || ((i != 2u && i != 5u) && (size_t)(e - p) != n)) {
+            printf("  Board:     %s\n  Simulator: %.*s\n", line[i], e != NULL ? (int)(e - p) : 0, p);
+            break;
+        }
+        p = e + 2;
+    }
+    CHECK("Board-Lauf", p != NULL && i == sizeof line / sizeof line[0] && *p == '\0' && g_pass == 10u && g_fail == 0u);
+    ms = number("nach ms ", 1);
+    CHECK("Board-Lauf", ms >= 930u && ms <= 970u);      /* gemessen 950 */
+    ms = number("nach ms ", 2);
+    CHECK("Board-Lauf", ms >= 5u && ms <= 7u);          /* gemessen 6 */
+    CHECK("Board-Lauf", g_sim.violations == 0u);
+
+    /* Spaetere Antworten: Der Treiber sieht einmal vergeblich nach und dann alle 100 ms. Bis 900 ms ohne Wiederholung */
+    for (k = 0; k < 4u; k++) {
+        static const uint32_t late[4] = { 5u, 50u, 150u, 900u };
+
+        begin(); g_sim.answer_ms = late[k]; go();
+        ms = number("nach ms ", 2);
+        CHECK("spaete Antwort", g_fail == 0u && says("davon wiederholt 0") && g_sim.requests == 3u);
+        CHECK("spaete Antwort", ms >= 3u * late[k] && ms <= 3u * (late[k] + 110u) + 10u);
+    }
+}
+
 int main(int argc, char **argv)
 {
-    static const char mac_nv[] = "macaddr=02:00:00:43:36:2a";
+    static const char mac_nv[] = "macaddr=02:00:00:00:00:01";
     uint32_t i, n;
 
     (void)argv;
     g_seed = 0x43362u;
+    g_ns_byte = NS_BYTE;
+    g_us_frame = US_FRAME;
     for (i = 0; i < FW_LEN / 4u; i++) g_blob[i] = rnd();
     for (i = 0; i < sizeof g_nv / 4u; i++) g_nv[i] = rnd();
     ((uint8_t *)g_nv)[99] = 0u;
@@ -93,14 +175,15 @@ int main(int argc, char **argv)
     begin(); go();                                      /* gesunder Chip */
     if (argc > 1) printf("%s", g_out);
     CHECK("gut", g_fail == 0u && g_pass == 10u && g_sim.boots == 1u && g_sim.violations == 0u);
-    CHECK("gut", g_sim.requests == 3u && g_queries == 3u && says("Version: simulierte Firmware 1.0\r\n"));
-    CHECK("gut", says("MAC-Adresse: 02:00:00:**:**:**, gleich dem NVRAM-Eintrag") && !says("43:36") && says("Funk an: 0"));
+    CHECK("gut", g_sim.requests == 3u && g_queries == 3u && says("Version: wl0: ") && says(" FWID 01-0\r\n"));
+    CHECK("gut", says("MAC-Adresse: 02:00:00:**:**:**, anders als im NVRAM") && !says("43:36") && says("Funk an: 0"));
     n = g_sim.ops;
 
     begin(); g_sim.shared = 0x214ECu; g_sim.shared_flags = 1u; go();
     CHECK("Zustand", g_fail == 0u && says("kein Absturz gemeldet"));
-    begin(); g_sim.mac[5] ^= 1u; go();
-    CHECK("andere MAC", g_fail == 0u && says("anders als im NVRAM"));
+    begin(); g_sim.mac[3] = g_sim.mac[4] = 0u; g_sim.mac[5] = 1u; go();
+    CHECK("MAC wie NVRAM", g_fail == 0u && says("gleich dem NVRAM-Eintrag"));
+    board_run();
     begin(); memset(g_sim.mac, 0, 6u); go();
     CHECK("MAC null", g_fail == 1u && says("FEHLT MAC-Adresse"));
     begin(); g_sim.mac[0] = 0x01u; go();

@@ -160,7 +160,7 @@ Treiber (geplant)   firmware/drivers/bcm43362/          WIE der Chip angesproche
 |---|---|---|
 | 1 | Rahmenformat auf dem Host, Vergleich gegen NuttX | umgesetzt: `tests/host/nuttx_ref/README.md` |
 | 2 | Simulierter Chip: Start, Firmware-Upload, Join, Timeouts | umgesetzt: `tests/host/chip_sim/README.md` |
-| 3 | Auf dem Board | SDIO-Basistest, Schritt A (Takt, 2048-Byte-Blöcke, ganzes Chip-RAM), Schritt B (Firmware-Upload, zweimal zurückgelesen) und Schritt C (NVRAM, Start der Firmware bis zum ersten Rahmen) bestanden: `tests/board/`. Schritt D (Treiber mit drei Leseabfragen, ohne Funk) ist vorbereitet und gesperrt. Funk und Join sind offen. Jeder Board-Zugriff braucht eine eigene Freigabe |
+| 3 | Auf dem Board | SDIO-Basistest, Schritt A (Takt, 2048-Byte-Blöcke, ganzes Chip-RAM), Schritt B (Firmware-Upload, zweimal zurückgelesen), Schritt C (NVRAM, Start der Firmware bis zum ersten Rahmen) und Schritt D (Treiber `bcm_drv.c` mit drei Leseabfragen, Funk aus) bestanden: `tests/board/`. Grundeinstellungen, Funk und Join sind offen. Jeder Board-Zugriff braucht eine eigene Freigabe |
 
 ### Grenzen bei Firmware und Lizenz
 

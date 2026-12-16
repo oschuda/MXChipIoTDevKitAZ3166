@@ -1,6 +1,6 @@
 # Plan: Firmware-Upload in den BCM43362 (Stufe 3, Schritt 2)
 
-Stand: 2026-12-16. **Schritt A (`SCHRITT_A.md`), Schritt B (`SCHRITT_B.md`) und Schritt C (`SCHRITT_C.md`, Start der Firmware) sind auf dem Board bestanden, je in einem Lauf. Alle Freigaben dafür sind verbraucht. Schritt D (`SCHRITT_D.md`, Treiber mit drei Kontrollabfragen ohne Funk) ist vorbereitet und bis zu einer eigenen Lizenz- und SWD-Freigabe gesperrt. Funk und Join brauchen einen eigenen Plan.**
+Stand: 2026-12-16. **Schritt A (`SCHRITT_A.md`), Schritt B (`SCHRITT_B.md`), Schritt C (`SCHRITT_C.md`, Start der Firmware) und Schritt D (`SCHRITT_D.md`, Treiber mit drei Leseabfragen ohne Funk) sind auf dem Board bestanden, je in einem Lauf. Alle Freigaben dafür sind verbraucht. Funk und Join brauchen einen eigenen Plan und eine neue Freigabe.**
 
 **Ziel:** Die Chip-Firmware (213 732 Byte) einmal in das RAM des BCM43362 laden und vollständig zurücklesen. Der ARM-Kern des Chips bleibt dabei im Reset. Schritt C startet danach die Firmware, bis sie sich bereit meldet. Schritt D lässt den Treiber selbst laufen und stellt drei Leseabfragen.
 
@@ -12,8 +12,8 @@ Grundlage: Basistest `../sdio_basis/README.md`, Treiber `firmware/drivers/bcm433
 
 | Punkt | Stand | Was fehlt |
 |---|---|---|
-| **Board-Zugriff (SWD)** | derzeit keine Freigabe | Eigene Freigabe **vor jedem** Zugriff, mit Umfang und Ziel. Die Freigaben für den Basistest, Schritt A, Schritt B und Schritt C sind verbraucht. Für Schritt D gibt es noch keine |
-| **Gate G-B, Lizenz** | **offen** für Repository und Auslieferung. Für je einen Lauf von B und C erteilt und verbraucht, für D nicht erteilt | Für `wiced_sdk` gibt es keinen Lizenztext des Herstellers; das Quell-Repo selbst steht unter MIT. Herkunft, Version und SHA-256 sind belegt. Reichweite siehe unten |
+| **Board-Zugriff (SWD)** | derzeit keine Freigabe | Eigene Freigabe **vor jedem** Zugriff, mit Umfang und Ziel. Die Freigaben für den Basistest, Schritt A, B, C und D sind verbraucht |
+| **Gate G-B, Lizenz** | **offen** für Repository und Auslieferung. Für je einen Lauf von B, C und D erteilt und verbraucht | Für `wiced_sdk` gibt es keinen Lizenztext des Herstellers; das Quell-Repo selbst steht unter MIT. Herkunft, Version und SHA-256 sind belegt. Reichweite siehe unten |
 | **Einzelfreigabe nach ADR-08 Regel 5** | erteilt, für Schritt B ergänzt | `docs/phase2-vorbereitung.md` 2.61 A deckt die Verwendung außerhalb des Repos, aber keinen Betrieb, keine Weitergabe, kein SWD und kein Flash. Den lokalen Test in Schritt B hat der Nutzer am 2026-12-15 zusätzlich abgedeckt |
 | **D7 / `EDGE_WLAN_ENABLE`** | gesperrt | Bleibt gesperrt. Das Testprogramm ist eigenständig und ändert daran nichts |
 
@@ -25,12 +25,12 @@ Schritt A (Abschnitt 4) kommt ohne Herstellerdatei aus.
 |---|---|
 | **Schritt B:** Firmware flüchtig ins RAM laden, zweimal zurücklesen, ARM-Kern nicht starten. Lokal, ohne Veröffentlichung und ohne Weitergabe | für einen Lauf **freigegeben und ausgeführt**. Ein weiterer Lauf braucht Lizenz- **und** SWD-Freigabe neu |
 | **Schritt C:** Firmware und NVRAM laden und die Firmware auf dem Chip **ausführen**, ohne Join | für einen Lauf **freigegeben und ausgeführt**. Ein weiterer Lauf braucht Lizenz- **und** SWD-Freigabe neu |
-| **Schritt D:** wie C, dazu drei Leseabfragen an die laufende Firmware, ohne Funk und ohne Join | **nicht freigegeben**. Braucht Lizenz- **und** SWD-Freigabe für genau diesen Lauf |
+| **Schritt D:** wie C, dazu drei Leseabfragen an die laufende Firmware, ohne Funk und ohne Join | für einen Lauf **freigegeben und ausgeführt**. Ein weiterer Lauf braucht Lizenz- **und** SWD-Freigabe neu |
 | Firmware oder Teile davon ins Repository aufnehmen, auch als Array, Archiv oder Testdatei | **blockiert durch G-B** |
 | Firmware ausliefern: Abbild, Release, Update oder Gerät mit enthaltener Chip-Firmware | **blockiert durch G-B** |
 
 - Die Firmware-Datei bleibt **strikt außerhalb des Git-Repositories**.
-- G-B bleibt für Aufnahme und Auslieferung ein zwingender Blocker, bis der Lizenztext des Herstellers vorliegt. Die bestandenen Schritte B und C ändern daran nichts.
+- G-B bleibt für Aufnahme und Auslieferung ein zwingender Blocker, bis der Lizenztext des Herstellers vorliegt. Die bestandenen Schritte B, C und D ändern daran nichts.
 - Die Entscheidung ersetzt **nicht** die SWD-Freigabe für den Lauf.
 
 ## 2. Herstellerdatei
@@ -113,7 +113,9 @@ Gemessene Buszeit: Upload 71,2 ms, jedes Zurücklesen 70,2 ms, ohne Vergleich un
 
 Laden wie in B, dazu NVRAM und Längenwort ans RAM-Ende. Alles zurücklesen, dann den ARM-Kern starten. Auf Funktion 2 und den schnellen Takt warten, höchstens einen Rahmen lesen, Chip abschalten. Keine Anfrage an die Firmware, kein Join, keine Zugangsdaten. Ablauf, Abbruchregeln und Auswertung: `SCHRITT_C.md`.
 
-### Schritt D: Treiber mit drei Kontrollabfragen (vorbereitet, gesperrt)
+### Schritt D: Treiber mit drei Kontrollabfragen (bestanden am 2026-12-16)
+
+**Ergebnis `[BEWIESEN]`:** 10 von 10 Prüfungen. Der Treiber war nach 950 ms bereit, die drei Abfragen waren nach zusammen 6 ms beantwortet. Version 5.90.230.38, gültige MAC-Adresse (Herstellerteil `C8:93:46`, anders als im NVRAM), **Funk aus**. Ein Start, ein Upload, keine Wiederholung, kein Busfehler, kein unlesbarer Rahmen. Einzelheiten: `SCHRITT_D.md`.
 
 Der eigene Treiber `bcm_drv.c` startet den Chip selbst, mit Upload, Zurücklesen und Start der Firmware. Danach liest er Version, MAC-Adresse und Funkzustand. Dann geht der Chip aus.
 
@@ -157,7 +159,7 @@ PA9 low, Flash erneut lesen und 1 MiB vergleichen, `reset run`, Ausgabe der norm
 |---|---|
 | Nur der erste `init()`-Aufruf startet den Chip | im Treiber umgesetzt: Weitere Aufrufe ändern nichts und geben 1 zurück |
 | Neuer Upload nur aus „aus“ oder „Fehler“, nie aus „bereit“ oder „verbunden“ | im Treiber umgesetzt |
-| Zähler für Chipstarts und Uploads | im Treiber umgesetzt (`starts`, `uploads`). Die Ausgabe auf dem Board fehlt noch |
+| Zähler für Chipstarts und Uploads | im Treiber umgesetzt (`starts`, `uploads`). Das Testprogramm D gibt sie aus, die normale Firmware noch nicht |
 | Feste Obergrenze bei defektem oder instabilem Chip | im Treiber umgesetzt, siehe unten |
 
 ### Sperre (`BCM_ST_LOCKED`)
@@ -193,11 +195,11 @@ Das Chip-RAM nutzt sich durch Uploads nicht ab. Es geht um Laufzeit und Stromspi
 | – | Plan, Testprogramm und Linkerskript für C | nein | **erledigt**, siehe `SCHRITT_C.md` |
 | C | NVRAM, Start des ARM-Kerns, Funktion 2 bis zur Bereitschaft | **ja** | **erledigt**, 13 von 13. Freigabe verbraucht |
 | – | Abfragemodus im Treiber, Testprogramm und Linkerskript für D | nein | **erledigt**, siehe `SCHRITT_D.md` |
-| D | Treiber `bcm_drv.c` auf dem Board, drei Leseabfragen, Funk aus | **ja** | **gesperrt**, Lizenz- und SWD-Freigabe fehlen |
+| D | Treiber `bcm_drv.c` auf dem Board, drei Leseabfragen, Funk aus | **ja** | **erledigt**, 10 von 10. Freigabe verbraucht |
 | – | Widerspruch bei den NVRAM-Werten klären | nein | offen, vor dem ersten Funkbetrieb nötig |
 | später | Grundeinstellungen, Funk, Join | ja | eigener Plan, eigene Freigabe |
 
-A, B und C liefen getrennt. C belegt den Start bis zum ersten Rahmen. Das ist **keine** Freigabe für Schritt D, Funk oder Join.
+A, B, C und D liefen getrennt. D belegt den Treiber bis zu drei Leseabfragen. Das ist **keine** Freigabe für Grundeinstellungen, Funk oder Join.
 
 ## 9. Textvorschläge für die Freigaben
 
@@ -210,13 +212,13 @@ A, B und C liefen getrennt. C belegt den Start bis zum ersten Rahmen. Das ist **
 **Schritt C** (erteilt und mit einem Lauf verbraucht)**:**
 > Freigabe für einen Lauf von Schritt C aus `tests/board/fw_upload/SCHRITT_C.md` auf dem AZ3166 über ST-LINK/SWD, nur im RAM, mit dem Programm SHA-256 `4a84b5d3…`. Lizenzfreigabe für diesen Lauf: Die WLAN-Firmware (213 732 Byte, SHA-256 `bdda2ad3…`) und das NVRAM (1 066 Byte, SHA-256 `e2fca9d5…`) dürfen außerhalb des Repos bereitgestellt, in den BCM43362 geladen und **dort ausgeführt** werden, bis sich die Firmware bereit meldet. Kein Join, keine Zugangsdaten. Keine Weitergabe; G-B bleibt für Repository und Auslieferung bestehen. Flash nur lesen. Kein Löschen, Schreiben oder Restore.
 
-**Schritt D** (Vorschlag, **nicht erteilt**)**:**
+**Schritt D** (erteilt und mit einem Lauf verbraucht)**:**
 > Freigabe für einen Lauf von Schritt D aus `tests/board/fw_upload/SCHRITT_D.md` auf dem AZ3166 über ST-LINK/SWD, nur im RAM, mit dem Programm SHA-256 `127e3ecb…`. Lizenzfreigabe für diesen Lauf: Die WLAN-Firmware (213 732 Byte, SHA-256 `bdda2ad3…`) und das NVRAM (1 066 Byte, SHA-256 `e2fca9d5…`) dürfen außerhalb des Repos bereitgestellt, in den BCM43362 geladen und **dort ausgeführt** werden. An die laufende Firmware gehen nur **drei Leseabfragen**: Version, MAC-Adresse und Funkzustand. Kein Funk, kein Join, keine Zugangsdaten. Keine Weitergabe; G-B bleibt für Repository und Auslieferung bestehen. Flash nur lesen. Kein Löschen, Schreiben oder Restore.
 
 ## 10. Schutzregeln
 
 - Board bleibt auf `5b1c0705…`. Kein Flash-Löschen, kein Flash-Schreiben, kein Restore.
 - `<dienst-A>` und `<dienst-B>` laufen ungestört weiter. Prüfung vorher und nachher.
-- Laufprotokolle wie `schritt_a_lauf1.txt`, `schritt_b_lauf1.txt` und `schritt_c_lauf1.txt` (später auch von D) bleiben außerhalb des Repos.
+- Laufprotokolle wie `schritt_a_lauf1.txt`, `schritt_b_lauf1.txt`, `schritt_c_lauf1.txt` und `schritt_d_lauf1.txt` bleiben außerhalb des Repos.
 - Keine Herstellerdatei im Repo, auch nicht in Protokollen oder Testdaten.
 - Keine Zugangsdaten, internen Adressen, Gerätekennungen oder Dienstnamen im Repo. Das Ablaufskript bekommt Dienstnamen als Parameter.

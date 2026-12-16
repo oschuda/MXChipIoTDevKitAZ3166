@@ -21,6 +21,8 @@ static int        g_stuck_window;   /* Stoerung: Fensterregister 0x1000B bleibt 
 static int        g_short_big;      /* Stoerung: 2048-Byte-Transfers scheitern */
 static uint32_t   g_reads;          /* CMD53 lesend, mindestens 64 Byte */
 static uint32_t   g_flip_read;      /* Stoerung: in diesem Lesezugriff (ab 1) kippt ein Bit */
+static uint32_t   g_ns_byte;        /* Rechenzeit je Byte und Durchlauf (schreiben: 1, lesen und vergleichen: 2), 0 = keine */
+static uint32_t   g_us_frame;       /* Rechenzeit je gesendetem Rahmen auf Funktion 2, 0 = keine */
 #define CYCCNT g_cyc
 
 static void tick(uint32_t us) { g_cyc += us * 16u; chip_sim_time(&g_sim, 1000u + (uint32_t)(g_cyc / 16000u)); }
@@ -65,7 +67,7 @@ static uint32_t cmd53(int wr, uint32_t fn, uint32_t addr, uint32_t *buf, uint32_
 
     (void)slow;
     if (len > sizeof b || (blk && (len % 64u) != 0u)) return E_SOFT;
-    tick(len / 3u);
+    tick(len / 3u + len * (wr ? 1u : 2u) * g_ns_byte / 1000u + (wr && fn == 2u ? g_us_frame : 0u));
     if (len == 2048u) { g_big++; if (g_short_big) return E_BUS; }
     memcpy(b, buf, len);
     rc = wr ? chip_sim_write(&g_sim, (uint8_t)fn, addr, b, len) : chip_sim_read(&g_sim, (uint8_t)fn, addr, b, len);
@@ -80,7 +82,7 @@ static uint32_t enumerate(uint32_t limit_ms, uint32_t *ms, uint32_t *tries)
 
     for (*tries = 1u; ; ++*tries) {
         tick(1000);
-        if (us_since(t) < 10000u) continue;
+        if (g_sim.now - g_sim.t_power < 10u) continue;      /* ab dem Einschalten, der Treiber wartet selbst schon */
         rc = chip_sim_enumerate(&g_sim);
         *ms = us_since(t) / 1000u;
         if (rc == 0) return 0u;

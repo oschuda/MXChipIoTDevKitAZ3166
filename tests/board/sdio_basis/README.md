@@ -110,7 +110,7 @@ Keine Abweichung spricht gegen den Treiberablauf.
 
 ## Offen
 
-- Anfragen an die Firmware (Schritt D, vorbereitet und gesperrt), Funk und Join. Firmware-Upload und Start des ARM-Kerns sind in Schritt B und C bestanden (`../fw_upload/SCHRITT_B.md`, `../fw_upload/SCHRITT_C.md`)
+- Einstellungen an der Firmware, Funk und Join. Firmware-Upload, Start des ARM-Kerns und der Treiber mit drei Leseabfragen sind in Schritt B, C und D bestanden (`../fw_upload/SCHRITT_B.md`, `SCHRITT_C.md`, `SCHRITT_D.md`)
 - Funktion 2 im Betrieb, Interrupts (SDIO-DAT1 oder PC0)
 - DMA
 - Funk, WPA2-Join

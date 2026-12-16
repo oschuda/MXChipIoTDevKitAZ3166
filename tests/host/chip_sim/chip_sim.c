@@ -10,7 +10,8 @@
 #define RUN_MS   240u                   /* Board-Test Schritt C: Funktion 2 nach 240 ms bereit */
 #define CREDIT   6u                     /* Board-Test Schritt C: erster Rahmen erlaubt die Nummern 0 bis 5 */
 #define INT_READY 0x00800080u           /* Board-Test Schritt C: Meldung 0x80, dazu 0x00800000 (Bedeutung nicht bekannt) */
-#define ANSWER_MS 1u
+#define INT_START 0x00800000u           /* Board-Test Schritt D: nach den ersten Anfragen nicht mehr gesetzt, obwohl nichts geloescht wurde */
+#define VERSION  "wl0: Aug 12 2020 08:18:58 version 5.90.230.38 FWID 01-0\n"     /* Board-Test Schritt D */
 
 static void bad(chip_sim_t *s, const char *what, uint32_t v)
 {
@@ -210,10 +211,10 @@ static void join(chip_sim_t *s, const uint8_t *p, uint32_t len)
 
 static void control(chip_sim_t *s, const uint8_t *c, uint32_t n)
 {
-    static const char ver[] = "simulierte Firmware 1.0\n";
+    static const char ver[] = VERSION;
     const char    *name = NULL;
     const uint8_t *p = c + 16;
-    uint32_t       cmd, len, flags, plen, status = 0u, delay = ANSWER_MS, i, copies;
+    uint32_t       cmd, len, flags, plen, status = 0u, delay = s->answer_ms, i, copies;
 
     if (n < 16u || g32(c + 4) != n - 16u) {
         bad(s, "Steuerrahmen: Laenge passt nicht", n);
@@ -336,6 +337,7 @@ static int frame_in(chip_sim_t *s, const uint8_t *f, uint32_t len)
         bad(s, "gesendet ohne Guthaben", f[4]);
     }
     s->rx_seq = (uint8_t)(f[4] + 1u);
+    s->intstatus &= ~INT_START;                 /* genauer Zeitpunkt nicht bekannt */
     if (!s->no_credit) {
         s->credit = (uint8_t)(s->rx_seq + (s->credit_window != 0u ? s->credit_window : CREDIT));
     }

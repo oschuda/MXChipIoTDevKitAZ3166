@@ -34,7 +34,7 @@ Stand: 2026-12-16. **Auf dem Board ausgeführt und bestanden: 13 von 13 Prüfung
 
 **Folgerung:** Reihenfolge, Registerwerte und Fristen des Startablaufs, die das Programm aus `bcm_drv.c` nachbildet, funktionieren am echten Chip. Das NVRAM von MXCHIP reicht für den Start.
 
-**Nicht geprüft:** Der Treiber `bcm_drv.c` selbst lief nicht auf dem Board. Offen sind auch Anfragen an die Firmware, Schreiben auf Funktion 2, Funk, Join, Interrupts, DMA, mehr als 8 MHz, Dauerbetrieb und der Stromverbrauch. `[UNBEKANNT]`: die Bedeutung von `0x00800000` im Interrupt-Status und ob die NVRAM-Werte für den Funk zu diesem Board passen.
+**Hier nicht geprüft:** der Treiber `bcm_drv.c` selbst, Anfragen an die Firmware und Schreiben auf Funktion 2 (danach mit Schritt D belegt). Offen sind Funk, Join, Interrupts, DMA, mehr als 8 MHz, Dauerbetrieb und der Stromverbrauch. `[UNBEKANNT]`: die Bedeutung von `0x00800000` im Interrupt-Status und ob die NVRAM-Werte für den Funk zu diesem Board passen.
 
 **Dateien:** `schritt_c_lauf1.txt` bleibt außerhalb des Repositories, weil es Dienstnamen und PIDs enthält. Firmware, NVRAM und Flash-Abzüge sind auf Pi und PC gelöscht.
 
@@ -43,7 +43,7 @@ Stand: 2026-12-16. **Auf dem Board ausgeführt und bestanden: 13 von 13 Prüfung
 - **Weiterer Lauf von C:** neue Lizenz- und SWD-Freigabe. `run.sh` bricht ohne `FREIGABE_C=<SHA-256 des Programms>` **vor** dem ersten OpenOCD-Aufruf ab. Die Variable schützt vor Versehen und ersetzt keine Freigabe.
 - **Gate G-B** bleibt für Repository und Auslieferung bestehen.
 - **Funkbetrieb:** Vorher muss der Widerspruch bei den NVRAM-Werten geklärt sein (siehe unten).
-- **Treiber auf dem Board und erste Abfragen:** Schritt D, vorbereitet und gesperrt (`SCHRITT_D.md`). **Funk und Join:** eigener Plan und neue Freigabe.
+- **Treiber auf dem Board und erste Abfragen:** inzwischen mit Schritt D bestanden (`SCHRITT_D.md`), ein weiterer Lauf ist gesperrt. **Funk und Join:** eigener Plan und neue Freigabe.
 
 ## Grenzen
 
@@ -88,7 +88,7 @@ Das NVRAM ist eine Liste von Einstellungen für Funkteil, Antennenschalter und K
 - **NVRAM:** Der Dateikopf nennt Apache 2.0. Ob MXCHIP alle Werte selbst unter diese Lizenz stellen durfte, ist nicht belegt `[UNBEKANNT]`. Deshalb gilt dieselbe Regel wie für die Firmware: nicht ins Repo, nicht ausliefern, Gate G-B bleibt.
 - **Firmware:** Weiterhin kein Lizenztext des Herstellers. Daran ändert der Fund nichts.
 
-**MAC-Adresse:** Das NVRAM enthält eine allgemeine Platzhalter-Adresse, keine Kennung dieses Geräts. Für Schritt C reicht das. Vor einem Join braucht das Board eine eigene.
+**MAC-Adresse:** Das NVRAM enthält eine allgemeine Platzhalter-Adresse, keine Kennung dieses Geräts. Für Schritt C reicht das. Nachtrag aus Schritt D: Die laufende Firmware meldet eine andere, gültige Adresse, nicht diesen Platzhalter.
 
 ## Programm
 
@@ -193,4 +193,4 @@ Stand vor dem Lauf, soweit nicht anders vermerkt. Danach sind die Messwerte in S
 | `blob_vorbereiten.py` mit der echten NVRAM-Datei, außerhalb des Repos | Länge und SHA-256 richtig, fremde Quelle und Ziel im Repo abgelehnt. Dateien danach gelöscht |
 | Basistest, Schritt A und B | Abbilder unverändert (`9baa6f8c…`, `06f76fb9…`, `dd51233f…`) |
 
-**Grenze:** Vor dem Lauf beruhte der Simulator ab dem Start des ARM-Kerns auf NuttX und Annahmen. Bis zum ersten Rahmen ist er jetzt an die Messung angeglichen, alles danach bleibt Annahme.
+**Grenze:** Vor dem Lauf beruhte der Simulator ab dem Start des ARM-Kerns auf NuttX und Annahmen. Bis zum ersten Rahmen ist er an diese Messung angeglichen, bis zu den ersten drei Antworten an Schritt D. Alles danach bleibt Annahme.

@@ -5,8 +5,8 @@
  * Nutzt absichtlich NICHT bcm_frame.c, damit sich Fehler dort nicht gegenseitig aufheben.
  * Regelverstoesse des Treibers werden in "violations" gezaehlt. Kein Nachweis am echten Chip.
  * Zustand nach dem Reset, Grundtakt und Registerverhalten folgen den Board-Tests tests/board/sdio_basis
- * und tests/board/fw_upload (Schritt A bis C): bis zum ersten Rahmen der Firmware.
- * Alles danach (Antworten, Ereignisse, Join) ist weiter eine Annahme.
+ * und tests/board/fw_upload (Schritt A bis D): bis zu den Antworten auf Version,
+ * MAC-Adresse und Funkzustand. Alles andere (Einstellungen, Ereignisse, Join) ist weiter eine Annahme.
  */
 #ifndef CHIP_SIM_H
 #define CHIP_SIM_H
@@ -46,6 +46,7 @@ typedef struct {
     uint32_t drop_n;                /* ... bleiben so viele unbeantwortet */
     uint32_t slow_at;               /* diese Anfrage wird erst nach slow_ms beantwortet */
     uint32_t slow_ms;
+    uint32_t answer_ms;             /* Antwortzeit. 0 = sofort, wie am Chip: beim ersten Nachsehen da (Schritt D) */
     int      dup_answers;
     uint32_t bad_cmd;               /* dieses Kommando bekommt bad_status */
     const char *bad_name;           /* oder diese Variable */
@@ -58,7 +59,7 @@ typedef struct {
     int      hang;                  /* Chip antwortet auf nichts mehr */
 
     int      radio_at_boot;         /* Funk ist nach dem Start schon an (soll nicht vorkommen) */
-    uint8_t  mac[6];                /* Antwort auf cur_etheraddr, Vorgabe in chip_sim_init() */
+    uint8_t  mac[6];                /* Antwort auf cur_etheraddr, erfundene Vorgabe in chip_sim_init() */
     uint32_t short_answers;         /* ungleich 0: Antworten enthalten hoechstens so viele Datenbyte */
     uint32_t run_ms;                /* Zeit vom Start des ARM-Kerns bis bereit, 0 = Vorgabe 240 */
     uint32_t shared;                /* ungleich 0: Firmware schreibt beim Start diese Adresse ans RAM-Ende */

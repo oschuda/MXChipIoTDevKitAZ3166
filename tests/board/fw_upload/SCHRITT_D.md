@@ -1,14 +1,49 @@
 # Schritt D: Treiber auf dem Board, drei Kontrollabfragen ohne Funk
 
-Stand: 2026-12-16. **Nur vorbereitet, auf dem Board nicht ausgeführt. Der Lauf ist gesperrt**, bis der Nutzer Lizenz- und SWD-Freigabe für genau diesen Lauf erteilt. Die Freigaben für A, B und C sind verbraucht und gelten hier nicht.
+Stand: 2026-12-16. **Auf dem Board ausgeführt und bestanden: 10 von 10 Prüfungen im ersten und einzigen Lauf.** Lizenz- und SWD-Freigabe galten für diesen einen Lauf und sind verbraucht. Ein weiterer Lauf braucht beide neu.
 
 **Ziel:** Der eigene Treiber `bcm_drv.c` startet den Chip zum ersten Mal selbst und tauscht die ersten drei Anfragen und Antworten mit der Chip-Firmware aus. Danach wird der Chip abgeschaltet.
 
 **Neu gegenüber C:** Der Treiber selbst läuft, nicht ein nachgebildeter Ablauf. Zum ersten Mal wird auf Funktion 2 geschrieben.
 
+## Ergebnis `[BEWIESEN]`
+
+8 MHz, 4 Bit, HSI 16 MHz, Polling, nur im RAM. Programm `127e3ecb…`, gebaut aus Commit `593ae12`, Abbildsumme `0x4F514065` auf dem Board bestätigt. Firmware SHA-256 `bdda2ad3…`, NVRAM SHA-256 `e2fca9d5…`.
+
+| Prüfung | Ergebnis |
+|---|---|
+| Firmware und NVRAM im RAM des STM32 | beide SHA-256 richtig, vor dem ersten Zugriff auf den Chip |
+| **Start durch `bcm_drv.c`** | nach **950 ms** bereit, mit Upload und Zurücklesen der Firmware. Treiberfehler 0 |
+| Kartensuche | nach 4 ms, gezählt ab dem Aufruf (der Treiber wartet vorher schon gut 10 ms) |
+| **Drei Abfragen** | alle beantwortet, zusammen **6 ms** |
+| Version | `wl0: Aug 12 2020 08:18:58 version 5.90.230.38 FWID 01-0` |
+| MAC-Adresse | gültig, Herstellerteil `C8:93:46`, **anders als im NVRAM** |
+| **Funkzustand** | **0 = aus** |
+| Kerne am Ende (IOCTL / RESET) | ARM **1 / 0**, läuft. RAM-Kern nicht im Reset |
+| Zähler | 1 Start, 1 Upload, keine Sperre, 3 Abfragen |
+| Fehler | 0 Wiederholungen, 0 gesperrte Rahmen, 0 Busfehler, 0 unlesbare Rahmen |
+| Status der Firmware | RAM-Ende `0x000214EC`, Statuswort `0x00000001`, kein Absturz gemeldet. Interrupt-Status `0x000200C0` |
+| Flash | vorher und nachher `5b1c0705…`, 1 MiB byteweise gleich (`64e0ce95…`) |
+| Normale Firmware danach | läuft, alle drei Sensoren `rc=0` |
+| Beide Hintergrunddienste auf dem Pi | aktiv, gleiche PIDs, keine Neustarts |
+
+**Was daraus folgt:**
+- **Treiber:** Startablauf, Upload, Schreiben auf Funktion 2 und Lesen der Antworten funktionieren am echten Chip.
+- **MAC-Adresse:** Der Chip verwendet nicht die Platzhalter-Adresse aus dem NVRAM. `[PLAUSIBEL]`, dass eine eigene im Chip hinterlegt ist.
+- **Funk:** Nach Auskunft der Firmware bleibt er ohne `UP` aus. Die Abstrahlung ist nicht gemessen.
+- **Zusammengefasste Rahmen (`txglom`):** traten bei diesen drei Antworten nicht auf.
+
+**Zu den Zeiten:**
+- Die 950 ms gelten für dieses Testprogramm: Kopieren und Vergleichen Byte für Byte bei 16 MHz, dazu 100 µs Pause je Schritt. Wie sie sich verteilen, ist nicht gemessen. Aus Schritt C sind 240 ms bis zur Bereitschaft von Funktion 2 und rund 142 ms reine Buszeit bekannt.
+- Die 6 ms sind die Summe für alle drei Abfragen einschließlich Rechenzeit, **nicht** die Antwortzeit des Chips. Die ist kürzer: Jede Antwort lag schon beim ersten Nachsehen bereit, sonst hätte der Treiber 100 ms bis zum nächsten Versuch gewartet.
+
+**Nicht geprüft:** Einstellungen an der Firmware, Ereignisse, Funk, Join, Interrupts, DMA, mehr als 8 MHz, Dauerbetrieb, Stromverbrauch. Auch die Startmeldung der Firmware hat der Treiber in diesem Lauf nicht quittiert, weil er vorher fertig war; das Quittieren ist nur durch Schritt C belegt.
+
+**Datei:** `schritt_d_lauf1.txt` bleibt außerhalb des Repositories, weil es Dienstnamen und PIDs enthält. Firmware, NVRAM und Flash-Abzüge sind auf Pi und PC gelöscht.
+
 ## Was weiter gesperrt ist
 
-- **Der Lauf von D:** Lizenz- und SWD-Freigabe fehlen. `run.sh` bricht ohne `FREIGABE_D=<SHA-256 des Programms>` **vor** dem ersten OpenOCD-Aufruf ab. Die Variable schützt vor Versehen und ersetzt keine Freigabe.
+- **Weiterer Lauf von D:** neue Lizenz- und SWD-Freigabe. `run.sh` bricht ohne `FREIGABE_D=<SHA-256 des Programms>` **vor** dem ersten OpenOCD-Aufruf ab. Die Variable schützt vor Versehen und ersetzt keine Freigabe.
 - **Gate G-B** bleibt für Repository und Auslieferung bestehen.
 - **Funkbetrieb:** Vorher muss der `[WIDERSPRUCH]` bei den NVRAM-Werten geklärt sein (`SCHRITT_C.md`, „Herkunft und Lizenz des NVRAM“). Sendeleistung und Antenne hängen davon ab.
 - **Grundeinstellungen, Funk, Suche nach Netzen, Join:** eigener Plan und neue Freigabe.
@@ -38,7 +73,7 @@ Ohne den Schalter arbeitet der Treiber wie bisher.
 
 - Alle drei lesen nur. Befehlsnummern und Namen sind mit NuttX abgeglichen (nur gelesen, ADR-08 Regel 4).
 - **MAC-Adresse:** Im Protokoll stehen nur die ersten drei Byte (Herstellerteil) und ob sie dem NVRAM-Eintrag gleicht. Die volle Adresse wäre eine Gerätekennung.
-- Abfrage 3 prüft erstmals am Chip, was bisher `[PLAUSIBEL]` ist: dass die Firmware ohne `UP` den Funk nicht einschaltet. Sie gibt die Auskunft der Firmware wieder, keine Messung der Abstrahlung.
+- Abfrage 3 prüft, ob die Firmware ohne `UP` den Funk wirklich nicht einschaltet. Sie gibt die Auskunft der Firmware wieder, keine Messung der Abstrahlung.
 
 ## Grenzen
 
@@ -47,15 +82,15 @@ Ohne den Schalter arbeitet der Treiber wie bisher.
 - Der Treiber liest die Firmware nach dem Upload zurück, das **NVRAM nicht**. Seine Übertragung war in Schritt C fehlerfrei.
 - `b_enumerate()` (Kartensuche) wartet im Testprogramm. Ob der Treiber im Betrieb nie blockiert, zeigt der Lauf deshalb nicht.
 
-### Offene Risiken
+### Risiken vor dem Lauf und ihr Stand
 
 | Punkt | Stand |
 |---|---|
-| **Antworten der echten Firmware** | `[UNBEKANNT]`. Im Simulator sind sie eine Annahme nach NuttX |
-| **Zusammengefasste Rahmen (`txglom`)** | Der Treiber schaltet sie im normalen Betrieb ab. Das ist eine Einstellung und unterbleibt hier. Fasst die Firmware von sich aus Rahmen zusammen, kann der Treiber sie nicht lesen. Das zeigt sich als „unlesbare Rahmen“, und der Schritt gilt als nicht bestanden. `[PLAUSIBEL]`, dass es bei einzelnen kurzen Antworten nicht vorkommt |
-| **Stromaufnahme** | nicht gemessen, Gate G-G ist offen. In Schritt C lief das Board am USB-Anschluss des Pi ohne Auffälligkeit |
+| Antworten der echten Firmware | für die drei Abfragen geklärt. Für alle anderen Befehle `[UNBEKANNT]` |
+| Zusammengefasste Rahmen (`txglom`) | Der Treiber schaltet sie im normalen Betrieb ab, im Abfragemodus nicht. Im Lauf kamen keine vor |
+| Stromaufnahme | weiter nicht gemessen, Gate G-G ist offen. Das Board lief am USB-Anschluss des Pi ohne Auffälligkeit |
 
-## Voraussetzungen für den Lauf
+## Voraussetzungen für einen weiteren Lauf
 
 | Freigabe | Muss nennen |
 |---|---|
@@ -87,7 +122,7 @@ Dieselben wie in Schritt C, **strikt außerhalb des Git-Repositories**. Im Repo 
 
 Speicher im STM32F412 wie in C: Programm, Variablen und Stack `0x20000000`–`0x20009FFF` (rund 18 KB für den Stack frei), Firmware ab `0x2000A000`, NVRAM ab `0x2003F000`.
 
-**Jede Änderung am Treiber ändert dieses Abbild.** Für den Lauf deshalb aus dem freigegebenen Commit bauen und die Prüfsumme vergleichen.
+**Jede Änderung am Treiber ändert dieses Abbild.** Für einen Lauf deshalb aus dem freigegebenen Commit bauen und die Prüfsumme vergleichen.
 
 ## Ablauf
 
@@ -132,12 +167,12 @@ Bauen (kein Board-Zugriff, keine Herstellerdatei nötig). Auf einem anderen Rech
 
     sh tests/board/common/build.sh tests/board/fw_upload/schritt_d.c <Ordner> tests/board/fw_upload/schritt_d.ld
 
-Herstellerdateien bereitstellen, **nur nach Lizenzfreigabe**, außerhalb des Repos. Nach dem Lauf löschen:
+Herstellerdateien bereitstellen, **nur nach neuer Lizenzfreigabe**, außerhalb des Repos. Nach dem Lauf löschen:
 
     python3 tests/board/fw_upload/blob_vorbereiten.py <extern>/43362A2_bin.c <extern>/fw.blob
     python3 tests/board/fw_upload/blob_vorbereiten.py <extern>/wifi_nvram_image.h <extern>/nv.blob
 
-Ausführen (**nur nach Lizenz- und SWD-Freigabe**):
+Ausführen (**nur nach neuer Lizenz- und SWD-Freigabe**):
 
     sudo env BLOB=<extern>/fw.blob NVRAM=<extern>/nv.blob \
         FREIGABE_D=127e3ecbd847f3c630e618a9a60395a5d5407a6af4ae9351c32d0fff31a1535b \
@@ -147,7 +182,7 @@ Ausführen (**nur nach Lizenz- und SWD-Freigabe**):
 
 ### Genau diese OpenOCD-Aufrufe
 
-Im Trockenlauf mit einer Attrappe aufgezeichnet. Bis auf Programmname und Einsprung dieselben wie in Schritt C. Jeder Aufruf beginnt mit:
+Vorab im Trockenlauf mit einer Attrappe aufgezeichnet, im Lauf so verwendet. Bis auf Programmname und Einsprung dieselben wie in Schritt C. Jeder Aufruf beginnt mit:
 
     openocd -s /usr/share/openocd/scripts -f interface/stlink.cfg -f target/stm32f4x.cfg \
         -c "gdb_port disabled" -c "tcl_port disabled" -c "telnet_port disabled"
@@ -165,15 +200,18 @@ Kein `flash`, `program`, `erase`, `write_image` oder `unlock`.
 
 ## Prüfung ohne Board
 
+Stand vor dem Lauf, soweit nicht anders vermerkt. Danach sind die Messwerte in Simulator und Test übernommen.
+
 | Prüfung | Ergebnis |
 |---|---|
-| Ablauf mit dem echten Treiber gegen den simulierten Chip (`tests/host/test_schritt_d.c`), mit Zufallsbytes statt Firmware und NVRAM | 3042 bestanden, 0 fehlgeschlagen (jede 3. Fehlerstelle). Mit Sanitizern jede 23.: 768 bestanden |
+| Ablauf mit dem echten Treiber gegen den simulierten Chip (`tests/host/test_schritt_d.c`), mit Zufallsbytes statt Firmware und NVRAM | 3058 bestanden, 0 fehlgeschlagen (jede 3. Fehlerstelle). Mit Sanitizern jede 23.: 799 bestanden (beides nach dem Abgleich) |
+| **Nachbildung des Board-Laufs** (nach dem Lauf ergänzt) | Ausgabe ab `[2]` zeilengleich mit dem Protokoll, 950 ms und 6 ms getroffen. Die Rechenzeit des STM32 ist dafür passend gewählt |
 | In jedem dieser Läufe | nur die drei Lesebefehle, höchstens 6, kein Datenrahmen, Funk nie eingeschaltet, höchstens ein Start und ein Upload, Chip am Ende aus |
 | Fehlerfälle darin | falsche Firmware oder falsches NVRAM, acht Startfehler, gekippte Bits im Upload, Busfehler über den ganzen Ablauf verteilt, verlorene Antworten, stummer Chip, Funk schon an, ungültige MAC-Adresse |
 | Zweite Sperre einzeln | 300 Befehlsnummern, lesend und schreibend, dazu fremde und ähnliche Namen, Datenkanal und verkürzte Rahmen |
-| Abfragemodus im Treibertest (S24) | enthalten in `bcm_drv: 2043 bestanden` |
+| Abfragemodus im Treibertest (S24, S25) | enthalten in `bcm_drv: 3541 bestanden` (nach dem Abgleich) |
 | Absichtlich eingebaute Fehler | 14 von 14 von mindestens einem Test erkannt (sechs im Treiber, acht im Testprogramm). Drei der Treiberfehler findet nur der Treibertest S24, weil das Testprogramm sie nicht auslösen kann |
 | `run.sh` mit Attrappen | ohne Freigabe, mit Freigabe für C, ohne NVRAM, NVRAM im Repo, falsches NVRAM, falsche Firmware: je 0 OpenOCD-Aufrufe. Mit Freigabe: die vier Aufrufe oben |
 | Basistest, Schritt A, B und C | Abbilder unverändert (`9baa6f8c…`, `06f76fb9…`, `dd51233f…`, `4a84b5d3…`) |
 
-**Grenze:** Bis zum ersten Rahmen ist der Simulator an die Messung aus Schritt C angeglichen. Die Antworten auf die drei Abfragen sind Annahme. Genau das soll der Lauf klären.
+**Grenze:** Der Simulator folgt den Messungen aus Schritt A bis D bis zu den Antworten auf die drei Abfragen. Einstellungen, Ereignisse und Join bleiben Annahme.

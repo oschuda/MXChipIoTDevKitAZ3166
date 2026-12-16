@@ -81,6 +81,7 @@ static bcm_config_t make_cfg(void)
     return c;
 }
 
+static uint32_t g_answer_ms;    /* Antwortzeit des Chips, 0 = sofort wie gemessen */
 static int g_cores_running;     /* 1: Kerne laufen nach dem Einschalten, Gegenfall zum echten Chip */
 
 /* wie nach einem Neustart des Mikrocontrollers: Speicher genullt */
@@ -103,6 +104,7 @@ static void fresh(void)
     g_s.ap_ssid = SSID;
     g_s.ap_psk = PSK;
     g_s.cores_running = g_cores_running;
+    g_s.answer_ms = g_answer_ms;
     g_now = 1000u;
     chip_sim_time(&g_s, g_now);
     (void)new_driver(&b, &c);
@@ -193,15 +195,17 @@ static void s01_boot(void)
     printf("  Start bis bereit, Kerne %s: %lu ms simuliert, %lu Buszugriffe\n",
            g_cores_running ? "laufend" : "im Reset", (unsigned long)t, (unsigned long)g_s.ops);
     CHECK("S01", g_d.state == BCM_ST_READY && g_d.err == BCM_ERR_NONE);
-    CHECK("S01", g_s.boots == 1u && g_s.mail_acks == 1u);
+    CHECK("S01", g_s.boots == 1u && g_s.mail_acks <= 1u);
     CHECK("S01", memcmp(g_s.ram, g_fw, FW_LEN) == 0);
-    CHECK("S01", strcmp(g_d.version, "simulierte Firmware 1.0\n") == 0);
+    CHECK("S01", strcmp(g_d.version, "wl0: Aug 12 2020 08:18:58 version 5.90.230.38 FWID 01-0\n") == 0);
     CHECK("S01", g_s.trace_n == 9u);
     for (i = 0; i < 9u; i++) {
         CHECK("S01", g_s.trace[i].cmd == cmds[i]);
     }
     CHECK("S01", g_s.hostmask == 0xF0u && g_s.funcmask == 2u);
     CHECK("S01", bcm_drv_join_status(&g_d) == -1 && !bcm_drv_is_up(&g_d));
+    run(5);                                             /* die Startmeldung wird genau einmal quittiert */
+    CHECK("S01", g_s.mail_acks == 1u && (g_s.intstatus & 0xC0u) == 0u);
     violations("S01");
 }
 
@@ -1221,7 +1225,7 @@ static void s24_probe(void)
 
     probe_begin();
     CHECK("S24", run_until(BCM_ST_READY, 6000) < 6000u && g_s.requests == 3u && g_d.resends == 0u);
-    CHECK("S24", strncmp(g_d.version, "simulierte Firmware", 19) == 0);
+    CHECK("S24", strstr(g_d.version, "version 5.90.230.38") != NULL);
     CHECK("S24", memcmp(g_d.mac, g_s.mac, 6u) == 0 && g_d.radio_up == 0u);
     CHECK("S24", g_s.trace[0].cmd == 262u && strcmp(g_s.trace[0].name, "ver") == 0);
     CHECK("S24", g_s.trace[1].cmd == 262u && strcmp(g_s.trace[1].name, "cur_etheraddr") == 0);
@@ -1275,6 +1279,40 @@ static void s24_probe(void)
     CHECK("S24", run_until(BCM_ST_READY, 6000) < 6000u && g_s.requests == 9u && g_s.radio);
 }
 
+/* Abfragen wie im Board-Lauf von Schritt D: ohne Interrupt, die Antwort liegt beim ersten Nachsehen bereit */
+static void s25_probe_measured(void)
+{
+    static const uint32_t ms[] = { 0u, 1u, 20u, 99u };
+    uint32_t i, t;
+
+    probe_begin();
+    g_s.irq_dead = 1;
+    CHECK("S25", run_until(BCM_ST_CONFIG, 5000) < 5000u);
+    t = run_until(BCM_ST_READY, 5000);
+    CHECK("S25", t <= 6u && g_s.requests == 3u && g_d.resends == 0u && g_d.rx_bad == 0u && g_d.rx_errs == 0u);
+    /* Der Interrupt-Status blieb bis dahin ungelesen, die Startmeldung unquittiert (Messwert 0x000200C0) */
+    CHECK("S25", g_s.intstatus == 0x000200C0u && g_s.mail_acks == 0u);
+    run(BCM_POLL_MS + 5u);
+    CHECK("S25", g_s.mail_acks == 1u && (g_s.intstatus & 0xC0u) == 0u && g_d.state == BCM_ST_READY && g_s.requests == 3u);
+    violations("S25");
+
+    for (i = 0; i < sizeof ms / sizeof ms[0]; i++) {    /* spaetere Antworten: mit Interrupt sofort, ohne im 100-ms-Takt */
+        probe_begin();
+        g_s.answer_ms = ms[i];
+        (void)run_until(BCM_ST_CONFIG, 5000);
+        t = run_until(BCM_ST_READY, 5000);
+        CHECK("S25", t >= 3u * ms[i] && t <= 3u * (ms[i] + 2u) + 3u && g_d.resends == 0u);
+        violations("S25");
+        probe_begin();
+        g_s.answer_ms = ms[i];
+        g_s.irq_dead = 1;
+        (void)run_until(BCM_ST_CONFIG, 5000);
+        t = run_until(BCM_ST_READY, 5000);
+        CHECK("S25", t >= 3u * ms[i] && t <= 3u * (BCM_POLL_MS + 2u) + 3u && g_d.resends == 0u);
+        violations("S25");
+    }
+}
+
 int main(void)
 {
     uint32_t i;
@@ -1311,6 +1349,21 @@ int main(void)
     s21_start_lock();
     s22_unstable_lock();
     s23_first_frame();
+    s24_probe();
+    s25_probe_measured();
+    g_answer_ms = 3u;                                   /* Gegenfall: der Treiber muss auf jede Antwort warten */
+    s01_boot();
+    s02_options();
+    s05_boot_bus_sweep();
+    s06_join();
+    s09_interrupted_join();
+    s10_lost_answers();
+    s11_bad_status();
+    s12_link_loss();
+    s13_no_irq();
+    s15_credit();
+    s16_run_bus_sweep();
+    s18_chain();
     s24_probe();
     printf("  Buszugriffe je Schritt: hoechstens %lu (Grenze %u)\n", (unsigned long)g_max_ops, BCM_STEP_BUS_MAX);
     CHECK("Schrittgrenze", g_max_ops <= BCM_STEP_BUS_MAX);
