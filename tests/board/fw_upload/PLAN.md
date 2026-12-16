@@ -1,6 +1,6 @@
 # Plan: Firmware-Upload in den BCM43362 (Stufe 3, Schritt 2)
 
-Stand: 2026-12-16. **Schritt A (`SCHRITT_A.md`), Schritt B (`SCHRITT_B.md`), Schritt C (`SCHRITT_C.md`, Start der Firmware) und Schritt D (`SCHRITT_D.md`, Treiber mit drei Leseabfragen ohne Funk) sind auf dem Board bestanden, je in einem Lauf. Alle Freigaben dafür sind verbraucht. Funk und Join brauchen einen eigenen Plan und eine neue Freigabe.**
+Stand: 2026-12-16. **Schritt A (`SCHRITT_A.md`), Schritt B (`SCHRITT_B.md`), Schritt C (`SCHRITT_C.md`, Start der Firmware) und Schritt D (`SCHRITT_D.md`, Treiber mit drei Leseabfragen ohne Funk) sind auf dem Board bestanden, je in einem Lauf. Alle Freigaben dafür sind verbraucht. Für den ersten Funktest liegt ein Plan vor (`SCHRITT_E.md`), er ist weder vorbereitet noch freigegeben. Ein Join braucht einen eigenen Plan und eine neue Freigabe.**
 
 **Ziel:** Die Chip-Firmware (213 732 Byte) einmal in das RAM des BCM43362 laden und vollständig zurücklesen. Der ARM-Kern des Chips bleibt dabei im Reset. Schritt C startet danach die Firmware, bis sie sich bereit meldet. Schritt D lässt den Treiber selbst laufen und stellt drei Leseabfragen.
 
@@ -26,6 +26,7 @@ Schritt A (Abschnitt 4) kommt ohne Herstellerdatei aus.
 | **Schritt B:** Firmware flüchtig ins RAM laden, zweimal zurücklesen, ARM-Kern nicht starten. Lokal, ohne Veröffentlichung und ohne Weitergabe | für einen Lauf **freigegeben und ausgeführt**. Ein weiterer Lauf braucht Lizenz- **und** SWD-Freigabe neu |
 | **Schritt C:** Firmware und NVRAM laden und die Firmware auf dem Chip **ausführen**, ohne Join | für einen Lauf **freigegeben und ausgeführt**. Ein weiterer Lauf braucht Lizenz- **und** SWD-Freigabe neu |
 | **Schritt D:** wie C, dazu drei Leseabfragen an die laufende Firmware, ohne Funk und ohne Join | für einen Lauf **freigegeben und ausgeführt**. Ein weiterer Lauf braucht Lizenz- **und** SWD-Freigabe neu |
+| **Schritt E:** Firmware mit eingeschaltetem Funk ausführen, passive Suche bei höchstens 3 dBm, ohne Join | **nicht freigegeben**. Nur Plan, siehe `SCHRITT_E.md`. Braucht eigene Lizenz- **und** SWD-Freigabe |
 | Firmware oder Teile davon ins Repository aufnehmen, auch als Array, Archiv oder Testdatei | **blockiert durch G-B** |
 | Firmware ausliefern: Abbild, Release, Update oder Gerät mit enthaltener Chip-Firmware | **blockiert durch G-B** |
 
@@ -130,6 +131,10 @@ Der eigene Treiber `bcm_drv.c` startet den Chip selbst, mit Upload, Zurücklesen
 
 Der Widerspruch bei den NVRAM-Werten ist danach geklärt worden (`NVRAM.md`). Ablauf, Abbruchregeln, Risiken und Auswertung: `SCHRITT_D.md`.
 
+### Schritt E: erster Funktest mit passiver Suche (nur Plan, gesperrt)
+
+Land und Sendeleistung (3 dBm) vor `UP` setzen und zurücklesen, Funk höchstens 8 s einschalten, einmal passiv suchen, abschalten. Ohne Join und ohne Zugangsdaten. Treiber, Testprogramm und Ablaufskript sind dafür noch nicht vorbereitet. Ablauf, Abbruchregeln und Textvorschlag für die Freigabe: `SCHRITT_E.md`.
+
 ### Gemeinsames Ende
 
 PA9 low, Flash erneut lesen und 1 MiB vergleichen, `reset run`, Ausgabe der normalen Firmware und Dienste prüfen. Das Ende läuft auch nach einem Abbruch.
@@ -201,7 +206,10 @@ Das Chip-RAM nutzt sich durch Uploads nicht ab. Es geht um Laufzeit und Stromspi
 | – | Treiber: Sendeleistung als Pflicht, begrenzt und vor `UP` setzen, mit Host-Tests | nein | **erledigt**, siehe `../../host/chip_sim/README.md`, „Sendeleistung“. Am echten Chip nicht geprüft |
 | – | Schwellen für Kanalbelegung klären | nein | offen. Unter 10 dBm Strahlungsleistung laut EN 300 328 nicht verlangt, siehe `NVRAM.md`, Punkt 2 |
 | – | Antennenvariante per Sichtprüfung, Strommessung (Gate G-G), Lizenz des NVRAM bei MXCHIP anfragen | nein (Messung: ja) | offen, siehe `NVRAM.md`, „Offene Punkte“ |
-| später | Grundeinstellungen, Funk, Join | ja | **gesperrt**. Je Schritt eigener Plan, neue Lizenz- und SWD-Freigabe |
+| – | Plan für E | nein | **erledigt**, siehe `SCHRITT_E.md` |
+| – | Suchmodus im Treiber, Testprogramm, Abschaltzeitgeber, Sperre in `run.sh` und Host-Tests für E | nein | offen, `SCHRITT_E.md`, V1 bis V10 |
+| E | Grundeinstellungen, Land und Leistung vor `UP`, Funk kurz ein, passive Suche | **ja** | **gesperrt**. Braucht die Vorbereitung und eine eigene Lizenz- und SWD-Freigabe |
+| später | aktive Suche, Join | ja | **gesperrt**. Je Schritt eigener Plan, neue Lizenz- und SWD-Freigabe |
 
 A, B, C und D liefen getrennt. D belegt den Treiber bis zu drei Leseabfragen. Das ist **keine** Freigabe für Grundeinstellungen, Funk oder Join. Jeder dieser Schritte braucht einen eigenen Plan und eine neue Lizenz- und SWD-Freigabe.
 
@@ -218,6 +226,8 @@ A, B, C und D liefen getrennt. D belegt den Treiber bis zu drei Leseabfragen. Da
 
 **Schritt D** (erteilt und mit einem Lauf verbraucht)**:**
 > Freigabe für einen Lauf von Schritt D aus `tests/board/fw_upload/SCHRITT_D.md` auf dem AZ3166 über ST-LINK/SWD, nur im RAM, mit dem Programm SHA-256 `127e3ecb…`. Lizenzfreigabe für diesen Lauf: Die WLAN-Firmware (213 732 Byte, SHA-256 `bdda2ad3…`) und das NVRAM (1 066 Byte, SHA-256 `e2fca9d5…`) dürfen außerhalb des Repos bereitgestellt, in den BCM43362 geladen und **dort ausgeführt** werden. An die laufende Firmware gehen nur **drei Leseabfragen**: Version, MAC-Adresse und Funkzustand. Kein Funk, kein Join, keine Zugangsdaten. Keine Weitergabe; G-B bleibt für Repository und Auslieferung bestehen. Flash nur lesen. Kein Löschen, Schreiben oder Restore.
+
+**Schritt E** (nicht erteilt)**:** Entwurf in `SCHRITT_E.md`. Er ist erst verwendbar, wenn das Programm gebaut und seine Prüfsumme eingetragen ist.
 
 ## 10. Schutzregeln
 
