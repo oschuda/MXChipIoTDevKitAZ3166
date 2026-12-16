@@ -33,6 +33,7 @@ Externe Komponenten haben unterschiedliche Lizenzen. Das Referenzprojekt enthäl
 | Zephyr (Board-Dateien) | Apache-2.0 | GitHub-Metadaten | [BEWIESEN] |
 | CMSIS (Core GCC) | Apache-2.0 | SPDX-Kennung im Header von `cmsis_gcc.h` | [BEWIESEN] |
 | STMicroelectronics-Header (`nau88c10.h` u. a.) | BSD-3-Clause-artig | Header-Text | [BEWIESEN] |
+| lwIP 2.2.1 (`firmware/third_party/lwip/`) | BSD-3-Clause, eine nur eingebundene Kopfdatei mit eigenem freizügigem Text | `COPYING` und alle Dateiköpfe geprüft, siehe `NOTICE.md` | [BEWIESEN] |
 | WLAN-Firmware `43362A2_bin.c` | **unbekannt** | kein Lizenzhinweis im Blob | [UNBEKANNT] |
 | WICED-Bibliothek `libwiced_sdk_bin.a` | **unbekannt** | keine LICENSE-Datei | [UNBEKANNT] |
 

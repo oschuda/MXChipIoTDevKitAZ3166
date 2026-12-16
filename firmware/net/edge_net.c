@@ -1,0 +1,93 @@
+/* edge_net.c - siehe edge_net.h */
+#include <stddef.h>
+#include <string.h>
+#include "discovery.h"
+#include "edge_net.h"
+
+static int  w_init(void *x)     { return ((bcm_drv_t *)x)->bus.power != NULL ? 0 : -1; }
+static int  w_start(void *x, const wifi_cred_t *c) { return bcm_drv_join(x, c->ssid, c->psk); }
+static int  w_poll(void *x)     { return bcm_drv_join_status(x); }
+static int  w_is_up(void *x)    { return bcm_drv_is_up(x); }
+static void w_leave(void *x)    { bcm_drv_leave(x); }
+
+static void on_eth(void *ctx, const uint8_t *eth, uint16_t len)
+{
+    (void)ctx;
+    ip_port_rx(eth, len);
+}
+
+static int send_eth(void *ctx, const uint8_t *eth, uint16_t len)
+{
+    int rc = bcm_drv_send(ctx, eth, len);
+
+    return rc == 0 ? 0 : rc == BCM_E_CREDIT ? 1 : -1;
+}
+
+int edge_net_start(edge_net_t *n, const bcm_bus_t *bus, const edge_blob_t *blob, const edge_config_t *c)
+{
+    bcm_config_t d;
+
+    edge_net_stop(n);
+    if (cfg_check(c) != CFG_OK) {
+        return EDGE_NET_CONFIG;
+    }
+    memset(&d, 0, sizeof d);
+    d.fw = blob->fw;
+    d.fw_len = blob->fw_len;
+    d.nvram = blob->nvram;
+    d.nvram_len = blob->nvram_len;
+    d.verify = 1u;
+    d.net = 1u;
+    d.on_eth = on_eth;
+    memcpy(d.country, c->country, 3u);
+    d.tx_dbm = c->tx_dbm;
+    if (bcm_drv_init(&n->drv, bus, &d) != 0) {
+        return EDGE_NET_DRIVER;
+    }
+    n->wifi.ctx = &n->drv;
+    n->wifi.init = w_init;
+    n->wifi.join_start = w_start;
+    n->wifi.join_poll = w_poll;
+    n->wifi.is_up = w_is_up;
+    n->wifi.leave = w_leave;
+    net_init(&n->net);
+    (void)net_set_wifi_credentials(&n->net, c->ssid, c->psk);                       /* beides ist schon geprueft */
+    (void)net_set_mqtt_broker(&n->net, c->host, c->port, DISCOVERY_AVAIL_TOPIC);
+    ip_port_start(c, DISCOVERY_NODE, send_eth, &n->drv);
+    net_enable(&n->net);
+    n->running = 1u;
+    return 0;
+}
+
+void edge_net_step(edge_net_t *n, uint32_t now_ms)
+{
+    if (!n->running) {
+        return;
+    }
+    bcm_drv_step(&n->drv, now_ms);
+    ip_port_step(now_ms, bcm_drv_is_up(&n->drv), n->drv.mac);
+    net_tick(&n->net, now_ms, &n->wifi, &ip_port_mqtt);
+    (void)net_announce_pending(&n->net, &n->announced, discovery_messages(), DISCOVERY_COUNT);
+}
+
+int edge_net_state(edge_net_t *n, const uint8_t *json, uint32_t len)
+{
+    return n->running ? net_queue(&n->net, DISCOVERY_STATE_TOPIC, json, len) : -1;
+}
+
+void edge_net_stop(edge_net_t *n)
+{
+    if (n->running) {
+        net_disable(&n->net, &n->wifi, &ip_port_mqtt);
+        ip_port_stop();
+        bcm_drv_off(&n->drv);                   /* ohne Wirkung, wenn gesperrt: Dann ist der Chip schon aus */
+    }
+    cfg_wipe(n, (uint32_t)sizeof *n);
+}
+
+void edge_net_unlock(edge_net_t *n)
+{
+    if (n->running) {
+        bcm_drv_lock_reset(&n->drv);
+    }
+}

@@ -1,0 +1,45 @@
+# Fremde Bibliothek: lwIP 2.2.1 (IP, TCP, DHCP, DNS, MQTT-Client)
+
+**Stand:** 2026-12-16 · **Status:** übernommen für den Netzbetrieb (`firmware/net/`), auf dem Host geprüft. **Nicht** im Standardabbild (`phase2.elf`).
+
+## Herkunft und Lizenz
+
+| Punkt | Wert |
+|---|---|
+| Quelle | `https://github.com/lwip-tcpip/lwip`, Tag `STABLE-2_2_1_RELEASE` |
+| Commit | `77dcd25a72509eb83f72b033d219b1d40cd8eb95` |
+| Lizenz | BSD-3-Clause, Copyright (c) 2001, 2002 Swedish Institute of Computer Science. Volltext: `COPYING`. Nach ADR-08 Regel 2 zum Linken erlaubt |
+| Umfang | 95 Dateien unter `src/` und `COPYING`: alle Kopfdateien, vom Quelltext nur die Dateien aus `firmware/net/sources.sh` |
+| Prüfsummen | `SHA256SUMS`, prüfen mit `sha256sum -c SHA256SUMS` in diesem Ordner |
+
+`.gitattributes` schaltet die Umwandlung der Zeilenenden ab. Sonst stimmen die Prüfsummen unter Windows nicht.
+
+Weitere Urheber stehen in den Köpfen der Dateien (unter anderem Erik Andersson für den MQTT-Client, Leon Woestenberg und Simon Goldschmidt). Es gilt überall derselbe Lizenztext, mit einer Ausnahme: `src/include/netif/ppp/ppp_impl.h` hat einen eigenen freizügigen Text ohne Copyleft (Marc Boucher, Global Election Systems). lwIP bindet die Datei nur ein, PPP ist abgeschaltet und erzeugt keinen Code.
+
+Bei einer Auslieferung muss der Text aus `COPYING` in der Dokumentation oder den Begleitunterlagen stehen.
+
+## Eigene Änderungen
+
+Zwei Fehlerkorrekturen in `src/apps/mqtt/mqtt.c`, Funktion `mqtt_parse_incoming()`, jeweils mit Kommentar `EdgeNode`. Alles andere ist unverändert.
+
+**1. Speicher überschreiben**
+
+- **Problem:** Der feste Kopf einer MQTT-Nachricht hat höchstens vier Längenbytes (MQTT 3.1.1, 2.2.3). Das Original prüft das nicht. Ein fehlerhafter oder feindlicher Broker kann mit beliebig vielen Längenbytes über das Ende von `rx_buffer` hinausschreiben.
+- **Änderung:** Beim fünften Längenbyte wird die Verbindung getrennt.
+- **Nachweis:** `tests/host/test_edge_net.c`, Fall `n09_hostile`. Ohne die Änderung brechen die Sanitizer dort ab (Gegenprobe).
+
+**2. Endlosschleife**
+
+- **Problem:** Bei Nachrichten über 128 Byte, die in mehreren Empfangspuffern liegen, rechnet das Original mit der Länge des **ersten** Puffers. Ist der verbraucht, ergibt sich 0, und der Client bleibt in der Schleife. Bei einem negativen Ergebnis entsteht eine falsche, sehr große Länge. Auf dem Gerät stünde damit die ganze Hauptschleife, bis der Watchdog auslöst. Dafür genügt eine einzige lange Nachricht.
+- **Änderung:** Es gilt der Puffer, in dem die aktuelle Stelle liegt.
+- **Nachweis:** derselbe Testfall. Ohne die Änderung endet er nicht.
+
+SHA-256 von `mqtt.c`: Original `f0049a7c8736fe51eb02667efe065599df8647b6aef8132a89e9abcad41f038a`, hier `efda69f9f825d5383f242061e4be14a2b68dfb795bf1ed7fce70b44241463349`.
+
+Beim Wechsel auf eine neuere Fassung prüfen, ob die Korrekturen dort enthalten sind. Beide Fehler sind von hier aus **nicht** an das lwIP-Projekt gemeldet.
+
+## Bekannte Einschränkungen
+
+- Der MQTT-Client erwartet die vier Byte der Verbindungsantwort (CONNACK) in **einem** TCP-Segment. Kommen sie geteilt an, trennt er und verbindet neu. Broker senden sie üblicherweise zusammen.
+- Kein TLS (ADR-03). `apps/altcp_tls` ist nicht übernommen.
+- Einstellungen und Puffergrößen: `firmware/net/lwipopts.h`.

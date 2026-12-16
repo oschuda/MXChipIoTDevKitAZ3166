@@ -1,6 +1,6 @@
 # ADR-03: MQTT-Client
 
-**Status:** Freigegeben (Entscheidung des Nutzers, 2026-12-14): zuerst NetX-Duo-MQTT prüfen · **Stand:** 2026-12-14
+**Status:** Freigegeben (Entscheidung des Nutzers, 2026-12-14): zuerst NetX-Duo-MQTT prüfen. **Für den Bare-Metal-Pfad geändert: lwIP** (Auftrag des Nutzers, 2026-12-16, siehe Nachtrag) · **Stand:** 2026-12-16
 
 ## Kontext
 
@@ -33,3 +33,15 @@ Nicht empfohlen: Option 3, solange die Lizenz nicht geprüft ist.
 
 - Falls Option 2 passt, entfällt eigener MQTT-Code. Die Wiederverbindungslogik bleibt eigener Code (Anwendungsschicht).
 - Falls Option 1 nötig wird, ist die Umsetzung eigener Code und braucht eigene Tests.
+
+## Nachtrag 2026-12-16: lwIP statt NetX Duo
+
+**Entscheidung:** IP, TCP, DHCP, DNS und MQTT kommen aus lwIP 2.2.1 (BSD-3-Clause). Der Nutzer hat lwIP im Auftrag für M3 vorgegeben.
+
+**Warum das passt:** NetX Duo braucht ThreadX. Der eigene WLAN-Treiber läuft ohne Betriebssystem in der Hauptschleife, ebenso lwIP mit `NO_SYS=1`. Alle Puffer sind statisch. Der mitgelieferte MQTT-Client kann QoS 1, Retain und letzten Willen. Die Wiederverbindung bleibt wie geplant eigener Code (`net_step`, `mqtt_step`).
+
+**Unverändert:** Kein TLS in Version 1. **Folge:** Benutzer und Kennwort des Brokers gehen im Klartext durch das Netz, und das Gerät kann nicht prüfen, ob es mit dem richtigen Broker spricht. Vertretbar nur im eigenen, vertrauenswürdigen Netz und mit einem eigenen Broker-Konto, das nur die Themen dieses Geräts schreiben darf. Für TLS wären zusätzlich nötig: eine Bibliothek (etwa mbedTLS, Lizenz prüfen), eine Uhrzeit für Zertifikate und deutlich mehr RAM. Das ist eine spätere, eigene Entscheidung.
+
+**Gefunden und behoben:** Zwei Fehler im MQTT-Client von lwIP 2.2.1. Ein fehlerhafter oder feindlicher Broker konnte damit Speicher überschreiben oder das Gerät in eine Endlosschleife bringen. Einzelheiten: `firmware/third_party/lwip/NOTICE.md`.
+
+Umsetzung: `firmware/net/`. Speicherbedarf: `docs/speicherbudget.md`, M-3.

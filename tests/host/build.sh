@@ -94,7 +94,7 @@ SIM_SRC="$DRV_DIR/bcm_frame.c $DRV_DIR/bcm_drv.c $SIM_DIR/chip_sim.c $SIM_DIR/te
     -I"$DRV_DIR" -I"$SIM_DIR" -I"$PC_DIR" -I"$WIFI_DIR" $SIM_SRC -o "$WORK/bcm_drv_O2"
 "$WORK/bcm_drv_O2"
 
-# Ablauf der Board-Testprogramme fuer Schritt A bis E gegen den simulierten Chip
+# Ablauf der Board-Testprogramme fuer Schritt A bis F gegen den simulierten Chip
 for o in "-O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all" "-O2"; do
     "$CC_BIN" -std=c99 -pedantic -Wall -Wextra -Werror -Wno-unused-function $o -I"$HERE" -I"$SIM_DIR" \
         "$HERE/test_schritt_a.c" "$SIM_DIR/chip_sim.c" -o "$WORK/schritt_a"
@@ -111,6 +111,30 @@ for o in "-O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all" "-O2"; 
     "$CC_BIN" -std=c99 -pedantic -Wall -Wextra -Werror -Wno-unused-function $o -I"$HERE" -I"$SIM_DIR" \
         "$HERE/test_schritt_e.c" "$SIM_DIR/chip_sim.c" -o "$WORK/schritt_e"
     "$WORK/schritt_e"
+    "$CC_BIN" -std=c99 -pedantic -Wall -Wextra -Werror -Wno-unused-function $o -I"$HERE" -I"$SIM_DIR" \
+        "$HERE/test_schritt_f.c" "$SIM_DIR/chip_sim.c" -o "$WORK/schritt_f"
+    "$WORK/schritt_f"
+done
+
+# Konfiguration (Pruefung, Datensatz, Speicher, Konsole) und das Werkzeug, das den Datensatz fuer Schritt F baut
+CFG_DIR="$HERE/../../firmware/app/config"
+CFG_SRC="$CFG_DIR/edge_config.c $CFG_DIR/config_store.c $CFG_DIR/config_console.c $DRV_DIR/bcm_drv.c $DRV_DIR/bcm_frame.c $HERE/test_edge_config.c"
+for o in "-O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all" "-O2"; do
+    "$CC_BIN" -std=c99 -pedantic -Wall -Wextra -Werror $o -I"$CFG_DIR" -I"$DRV_DIR" $CFG_SRC -o "$WORK/edge_config"
+    sh "$HERE/test_config_record.sh" "$WORK/edge_config"
+done
+
+# Netzbetrieb: Treiber, lwIP, MQTT und die Automaten gegen simulierten Chip, Accesspoint und Broker
+ROOT="$HERE/../.."
+. "$ROOT/firmware/net/sources.sh"
+for o in "-O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all" "-O2"; do
+    rm -rf "$WORK/lwip" && mkdir "$WORK/lwip"
+    for f in $LWIP_SRC; do
+        "$CC_BIN" -std=c99 -Wall $o -DEDGE_LWIP_STATS $NET_INC -c "$f" -o "$WORK/lwip/$(basename "$f" .c).o"
+    done
+    "$CC_BIN" -std=c99 -pedantic -Wall -Wextra -Werror $o -DEDGE_LWIP_STATS $NET_INC -I"$SIM_DIR" -I"$HERE/net_sim" \
+        $NET_SRC $APP_SRC "$SIM_DIR/chip_sim.c" "$HERE/net_sim/net_sim.c" "$HERE/test_edge_net.c" "$WORK"/lwip/*.o -o "$WORK/edge_net"
+    "$WORK/edge_net"
 done
 
 echo "tests/host: beide Laeufe ohne Fehler"

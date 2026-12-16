@@ -1,6 +1,6 @@
 # Externe Abhängigkeiten
 
-Stand: 2026-12-14. Jede externe Komponente bekommt einen Eintrag. Ohne geprüfte Lizenz wird keine Komponente eingesetzt (ADR-08).
+Stand: 2026-12-16. Jede externe Komponente bekommt einen Eintrag. Ohne geprüfte Lizenz wird keine Komponente eingesetzt (ADR-08).
 
 Lizenzangaben aus GitHub-Metadaten sind `[BEWIESEN]` nur für die Repository-Lizenz. Inhaltliche Prüfung der Lizenzdateien ist separat zu dokumentieren.
 
@@ -36,6 +36,12 @@ Lizenzangaben aus GitHub-Metadaten sind `[BEWIESEN]` nur für die Repository-Liz
 | SSD1306-Treiber | `afiskon/stm32-ssd1306` (Commit 5499db3a7d6b0101bf8dd096347e6bd541c2ae5d, Ursprung 4ilo 2016), übernommen nach `firmware/third_party/ssd1306/` | MIT. Ursprung 4ilo: Copyright (c) 2016 Olivier Van den Eede (`LICENSE-4ilo.md`, Hash `c2d241de…`). Fassung afiskon: Copyright (c) 2018 Aleksander Alekseev (`LICENSE`, Hash `11bc96d0…`). Kette in `NOTICE.md` geschlossen | **Übernommen (ohne HAL).** Patch: HAL-Aufrufe durch `ssd1306_port_reset`, `ssd1306_port_write_command`, `ssd1306_port_write_data`, `ssd1306_port_delay_ms` ersetzt. Schrift auf `Font_6x8` reduziert. Messung mit `--gc-sections`: 2506 B Flash, 1034 B RAM (`-Os`, Neumessung; erster Lauf 2508 B / 1032 B). Ohne gc: 8820 B. Port-Implementierung für das Board offen (Pins und Bus unbekannt, siehe `docs/hardware.md`). Details in `firmware/third_party/ssd1306/NOTICE.md` | [BEWIESEN] (Lizenz, Hashes), [BEWIESEN] (Link-Größe, Stub), Port offen |
 | SSD1306-Ursprung | `4ilo/ssd1306-stm32HAL` | MIT, Copyright (c) 2016 Olivier Van den Eede (`LICENSE.md` vollständig gelesen, Volltext in `firmware/third_party/ssd1306/LICENSE-4ilo.md`) | Ursprung der Fassung, keine eigene Abhängigkeit | [BEWIESEN] |
 | Arduino-C++-Wrapper (ST `*Sensor.cpp`, Microsoft `OledDisplay.cpp`) | `microsoft/devkit-sdk` | ST-BSD bzw. MS-MIT | **Verbindlich ausgeschlossen** für den Bare-Metal-Pfad: keine Übernahme, keine Abhängigkeit, kein Aufruf aus `firmware/`. Begründung: Der Pfad hat keine Arduino-Laufzeit, die Wrapper hängen an der Arduino-/SDK-Schicht. Festlegung 2026-12-15, die Dateien wurden nicht im Einzelnen gelesen | [BEWIESEN] (Festlegung) |
+
+## 2a. Übernommen für den Netzbetrieb
+
+| Komponente | Ort | Lizenz | Entscheidung | Status |
+|---|---|---|---|---|
+| lwIP 2.2.1 (IP, TCP, DHCP, DNS, MQTT-Client) | `firmware/third_party/lwip/`, Commit `77dcd25a…` | BSD-3-Clause | **Übernommen** (2026-12-16, ADR-03 Nachtrag). Zwei eigene Korrekturen in `mqtt.c`. Nicht im Standardabbild. Prüfsummen und Änderung: `NOTICE.md` | [BEWIESEN] (Lizenz, Hashes), auf dem Board ungetestet |
 
 ## 3. Build-Werkzeuge (Ubuntu-Pakete, Freigabe ausstehend)
 

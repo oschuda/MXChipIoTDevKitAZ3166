@@ -96,3 +96,30 @@ Status aller Rechnungen: [PLAUSIBEL] (Auslegung), nicht gemessen.
 - **Reproduzierbarkeit:** zwei Builds aus sauberem `build/`, sha256 identisch für `.elf`, `.bin`, `.hex`, `.map`
 - **Aussage:** Die Messung zeigt nur den Grundgerüst-Stand. Sie sagt nichts über WLAN, MQTT oder KWS-Modell. Die Netzwerk- und KWS-Werte oben bleiben Rechnungen.
 - **Evidenz:** E-044, E-045, E-046
+
+### M-3: Netzbetrieb mit eigenem Treiber und lwIP (2026-12-16)
+
+Ersetzt die Schätzung „Netzwerkpfad ≈ 47 KB“ (NetX Duo und WICED) oben. Gemessen mit `arm-none-eabi-gcc` 10.3.1, Cortex-M4, `-Os`, `--gc-sections`, als Link mit leeren Bus- und Flashfunktionen. Nur übersetzt, nie auf dem Board gelaufen.
+
+| Teil | Flash |
+|---|---|
+| lwIP mit MQTT-Client | 40 148 Byte |
+| WLAN-Treiber | 6 680 Byte |
+| Anbindung (`firmware/net/`) | 2 385 Byte |
+| Konfiguration, Speicher, Konsole | 3 586 Byte |
+| Automaten und Discovery | 2 579 Byte |
+| **Zusammen nach dem Binden**, ohne Startcode | **53 992 Byte** |
+
+| Statisches RAM | Größe |
+|---|---|
+| Heap von lwIP | 8 215 Byte |
+| feste Puffer von lwIP | 5 493 Byte |
+| Treiber und Automaten (`edge_net_t`) | 3 968 Byte |
+| Anbindung, mit einem Rahmenpuffer | 3 152 Byte |
+| Konfiguration und Konsole | 724 Byte |
+| **Zusammen nach dem Binden**, ohne Startcode | **22 240 Byte**, 17 % von 128 KB |
+
+- **Heap von lwIP:** 8 192 Byte reserviert, im Host-Test höchstens 2 672 Byte benutzt. Empfangspuffer: höchstens 3 von 8. Ein kleinerer Heap ist möglich, die Reserve bleibt vorerst.
+- **Nicht enthalten:** Chip-Firmware (213 732 Byte, liegt im Flash oder kommt von außen, Gate G-B), NVRAM (1 066 Byte), SDIO-Ansteuerung, Stack, übrige Anwendung.
+- **Stack:** nicht gemessen.
+- **Einordnung `[BEWIESEN]` als Messung:** Der Netzwerkpfad bleibt unter der Grenze von 64 KB aus ADR-01.

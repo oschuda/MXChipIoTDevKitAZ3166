@@ -1,0 +1,50 @@
+/*
+ * edge_net.h - Netzbetrieb in einem Stueck: Konfiguration, WLAN-Treiber, IP, MQTT, Discovery (C99).
+ *
+ * Verbindet die vorhandenen Teile, ohne eigene Zustaende: edge_config -> bcm_drv -> ip_port (lwIP) -> net_step -> discovery.
+ * Noch NICHT im Standardabbild (phase2.elf). Nur auf dem Host geprueft, gegen einen simulierten Chip und ein simuliertes Netz.
+ * Anwendung: edge_net_start() mit gueltiger Konfiguration, edge_net_step() in jedem Durchlauf der Hauptschleife.
+ */
+#ifndef EDGE_NET_H
+#define EDGE_NET_H
+
+#include "bcm_drv.h"
+#include "edge_config.h"
+#include "ip_port.h"
+#include "net_step.h"
+
+/* Firmware und NVRAM des WLAN-Chips kommen immer von aussen (ADR-08 Regel 5, Gate G-B). */
+typedef struct {
+    const uint8_t *fw;
+    uint32_t       fw_len;
+    const uint8_t *nvram;
+    uint32_t       nvram_len;
+} edge_blob_t;
+
+typedef struct {
+    uint8_t     running;
+    bcm_drv_t   drv;
+    net_t       net;
+    wifi_port_t wifi;
+    uint32_t    announced;
+} edge_net_t;
+
+#define EDGE_NET_CONFIG (-1)        /* Konfiguration fehlt oder ist ungueltig: Der Chip bleibt aus */
+#define EDGE_NET_DRIVER (-2)        /* Treiber lehnt ab (Bus unvollstaendig, Land, Leistung) */
+
+/* n muss beim ersten Aufruf genullt sein. Laeuft schon etwas, wird es zuerst beendet (neue Konfiguration).
+ * Hebt dabei eine Sperre des Treibers auf: nur auf Auftrag des Nutzers erneut aufrufen. 0 = gestartet. */
+int  edge_net_start(edge_net_t *n, const bcm_bus_t *bus, const edge_blob_t *blob, const edge_config_t *c);
+
+void edge_net_step(edge_net_t *n, uint32_t now_ms);
+
+/* Messwerte als JSON. Der neueste Stand gewinnt. 0 = gemerkt, -1 = ungueltig. */
+int  edge_net_state(edge_net_t *n, const uint8_t *json, uint32_t len);
+
+/* Trennt alles, schaltet den Chip aus und loescht die Zugangsdaten aus dem Speicher. */
+void edge_net_stop(edge_net_t *n);
+
+/* Hebt die Sperre nach zu vielen Ausfaellen auf (BCM_ST_LOCKED). Nur auf Auftrag des Nutzers. */
+void edge_net_unlock(edge_net_t *n);
+
+#endif

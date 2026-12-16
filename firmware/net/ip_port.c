@@ -1,0 +1,415 @@
+/* ip_port.c - siehe ip_port.h */
+#include <stddef.h>
+#include <string.h>
+#include "ip_port.h"
+#include "lwip/apps/mqtt_priv.h"
+#include "lwip/dhcp.h"
+#include "lwip/dns.h"
+#include "lwip/etharp.h"
+#include "lwip/init.h"
+#include "lwip/mem.h"
+#include "lwip/netif.h"
+#include "lwip/pbuf.h"
+#include "lwip/stats.h"
+#include "lwip/timeouts.h"
+#include "netif/ethernet.h"
+
+enum { M_IDLE = 0, M_ADDR, M_DNS, M_CONNECT, M_UP, M_FAIL };
+
+static struct {
+    uint32_t       now;
+    uint8_t        ready;               /* lwIP initialisiert */
+    uint8_t        up;
+    uint8_t        mode;                /* CFG_IP_* */
+    ip4_addr_t     ip, mask, gw, dns;
+    ip_send_t      send;
+    void          *ctx;
+    const char    *client_id;
+    char           user[CFG_USER_MAX + 1u];
+    char           pass[CFG_PASS_MAX + 1u];
+
+    struct netif   nif;
+    struct dhcp    dhcp;
+    struct pbuf   *rx[IP_RX_QUEUE];
+    uint32_t       rx_n;
+    struct pbuf   *tx[IP_TX_QUEUE];
+    uint32_t       tx_n;
+    uint8_t        frame[IP_FRAME_MAX];
+    ip_stats_t     st;
+
+    mqtt_client_t  client;
+    const mqtt_broker_t *broker;
+    uint32_t       gen;                 /* macht spaete Antworten der Namensaufloesung ungueltig */
+    uint8_t        m;
+} g;
+
+u32_t sys_now(void) { return g.now; }
+
+/* --- Rahmen --- */
+
+static int send_now(struct pbuf *p)
+{
+    uint16_t n = pbuf_copy_partial(p, g.frame, IP_FRAME_MAX, 0);
+    int      rc = g.send(g.ctx, g.frame, n);
+
+    if (rc == 0) {
+        g.st.tx++;
+    } else if (rc < 0) {
+        g.st.tx_dropped++;
+    }
+    return rc;
+}
+
+static err_t link_output(struct netif *nif, struct pbuf *p)
+{
+    struct pbuf *q;
+
+    (void)nif;
+    if (!g.up || p->tot_len > IP_FRAME_MAX) {
+        g.st.tx_dropped++;
+        return ERR_IF;
+    }
+    if (g.tx_n == 0u && send_now(p) <= 0) {
+        return ERR_OK;                          /* verworfene Rahmen wiederholt das Protokoll darueber */
+    }
+    q = g.tx_n < IP_TX_QUEUE ? pbuf_clone(PBUF_RAW, PBUF_RAM, p) : NULL;
+    if (q == NULL) {
+        g.st.tx_dropped++;
+        return ERR_MEM;
+    }
+    g.tx[g.tx_n++] = q;
+    g.st.tx_queued++;
+    return ERR_OK;
+}
+
+static void shift(struct pbuf **q, uint32_t *n)
+{
+    (*n)--;
+    memmove(&q[0], &q[1], *n * sizeof q[0]);
+}
+
+static void flush_tx(void)
+{
+    while (g.tx_n != 0u && send_now(g.tx[0]) <= 0) {
+        (void)pbuf_free(g.tx[0]);
+        shift(g.tx, &g.tx_n);
+    }
+}
+
+static void drop_queues(void)
+{
+    while (g.tx_n != 0u) {
+        (void)pbuf_free(g.tx[--g.tx_n]);
+    }
+    while (g.rx_n != 0u) {
+        (void)pbuf_free(g.rx[--g.rx_n]);
+    }
+}
+
+void ip_port_rx(const uint8_t *eth, uint16_t len)
+{
+    struct pbuf *p;
+
+    if (!g.up || len < 14u || len > IP_FRAME_MAX) {
+        return;
+    }
+    p = g.rx_n < IP_RX_QUEUE ? pbuf_alloc(PBUF_RAW, len, PBUF_POOL) : NULL;
+    if (p == NULL) {
+        g.st.rx_dropped++;
+        return;
+    }
+    (void)pbuf_take(p, eth, len);
+    g.rx[g.rx_n++] = p;
+    g.st.rx++;
+}
+
+static void handle_rx(void)
+{
+    uint32_t     k;
+    struct pbuf *p;
+
+    for (k = 0u; k < IP_RX_QUEUE && g.rx_n != 0u; k++) {
+        p = g.rx[0];
+        shift(g.rx, &g.rx_n);
+        if (g.nif.input(p, &g.nif) != ERR_OK) {
+            (void)pbuf_free(p);
+        }
+    }
+}
+
+/* --- Adresse --- */
+
+static err_t nif_init(struct netif *nif)
+{
+    nif->name[0] = 'w';
+    nif->name[1] = 'l';
+    nif->mtu = 1500u;
+    nif->hwaddr_len = 6u;
+    nif->flags = NETIF_FLAG_BROADCAST | NETIF_FLAG_ETHARP | NETIF_FLAG_ETHERNET;
+    nif->output = etharp_output;
+    nif->linkoutput = link_output;
+    return ERR_OK;
+}
+
+static void link_change(int up, const uint8_t *mac)
+{
+    if (up) {
+        memcpy(g.nif.hwaddr, mac, 6u);
+        g.up = 1u;
+        netif_set_link_up(&g.nif);
+        if (g.mode == CFG_IP_STATIC) {
+            netif_set_addr(&g.nif, &g.ip, &g.mask, &g.gw);
+            dns_setserver(0u, &g.dns);
+        } else {
+            (void)dhcp_start(&g.nif);
+        }
+        return;
+    }
+    g.up = 0u;                                  /* ab hier geht nichts mehr hinaus, auch keine DHCP-Freigabe */
+    if (g.mode == CFG_IP_DHCP) {
+        dhcp_release_and_stop(&g.nif);
+    }
+    netif_set_link_down(&g.nif);
+    netif_set_addr(&g.nif, IP4_ADDR_ANY4, IP4_ADDR_ANY4, IP4_ADDR_ANY4);     /* beendet auch alte TCP-Verbindungen */
+    etharp_cleanup_netif(&g.nif);               /* das naechste Netz kann dieselben Adressen anders vergeben */
+    dns_setserver(0u, NULL);
+    dns_setserver(1u, NULL);
+    drop_queues();
+}
+
+int ip_port_has_addr(void) { return g.up && !ip4_addr_isany_val(*netif_ip4_addr(&g.nif)); }
+
+void ip_port_addr(uint8_t out[4])
+{
+    memcpy(out, netif_ip4_addr(&g.nif), 4u);
+}
+
+const ip_stats_t *ip_port_stats(void) { return &g.st; }
+
+/* --- MQTT --- */
+
+static void failed(ip_mqtt_err_t e)
+{
+    g.st.mqtt_err = e;
+    g.m = M_FAIL;
+}
+
+static void on_mqtt(mqtt_client_t *c, void *arg, mqtt_connection_status_t s)
+{
+    (void)c;
+    (void)arg;
+    if (s == MQTT_CONNECT_ACCEPTED) {
+        g.m = M_UP;
+        g.st.mqtt_err = IP_MQTT_NONE;
+    } else if (g.m == M_UP) {
+        failed(IP_MQTT_LOST);
+    } else if (s == MQTT_CONNECT_REFUSED_USERNAME_PASS || s == MQTT_CONNECT_REFUSED_NOT_AUTHORIZED_) {
+        failed(IP_MQTT_LOGIN);
+    } else {
+        failed(s < MQTT_CONNECT_DISCONNECTED ? IP_MQTT_REFUSED : IP_MQTT_TCP);
+    }
+}
+
+static void mq_open(const ip_addr_t *a)
+{
+    struct mqtt_connect_client_info_t i;
+
+    memset(&i, 0, sizeof i);
+    i.client_id = g.client_id;
+    i.client_user = g.user[0] != '\0' ? g.user : NULL;
+    i.client_pass = g.pass[0] != '\0' ? g.pass : NULL;
+    i.keep_alive = IP_MQTT_KEEPALIVE_S;
+    i.will_topic = g.broker->avail;
+    i.will_msg = "offline";
+    i.will_qos = 1u;
+    i.will_retain = 1u;
+    g.m = M_CONNECT;
+    if (mqtt_client_connect(&g.client, a, g.broker->port, on_mqtt, NULL, &i) != ERR_OK) {
+        failed(IP_MQTT_TCP);
+    }
+}
+
+static void on_dns(const char *name, const ip_addr_t *a, void *arg)
+{
+    (void)name;
+    if (g.m != M_DNS || (uint32_t)(uintptr_t)arg != g.gen) {
+        return;                                 /* Antwort auf einen abgebrochenen Versuch */
+    }
+    if (a == NULL) {
+        failed(IP_MQTT_DNS);
+    } else {
+        mq_open(a);
+    }
+}
+
+static void mqtt_progress(void)
+{
+    ip_addr_t a;
+    uint8_t   lit[4];
+    err_t     e;
+
+    if (g.m != M_ADDR || !ip_port_has_addr()) {
+        return;
+    }
+    if (cfg_parse_ip(g.broker->host, lit)) {
+        IP4_ADDR(&a, lit[0], lit[1], lit[2], lit[3]);
+        mq_open(&a);
+        return;
+    }
+    g.m = M_DNS;
+    e = dns_gethostbyname(g.broker->host, &a, on_dns, (void *)(uintptr_t)g.gen);
+    if (e == ERR_OK) {
+        mq_open(&a);
+    } else if (e != ERR_INPROGRESS) {
+        failed(IP_MQTT_DNS);
+    }
+}
+
+static int mq_start(void *ctx, const mqtt_broker_t *b)
+{
+    (void)ctx;
+    mqtt_disconnect(&g.client);
+    g.broker = b;
+    g.gen++;
+    g.st.mqtt_err = IP_MQTT_NONE;
+    g.m = M_ADDR;
+    return 0;
+}
+
+static int mq_poll(void *ctx)
+{
+    (void)ctx;
+    return g.m == M_UP ? MQTT_CONN_OK : g.m == M_FAIL || g.m == M_IDLE ? MQTT_CONN_FAIL : MQTT_CONN_PENDING;
+}
+
+static int mq_is_connected(void *ctx)
+{
+    (void)ctx;
+    return g.m == M_UP && ip_port_has_addr() && mqtt_client_is_connected(&g.client);
+}
+
+static void on_puback(void *arg, err_t e)
+{
+    (void)arg;
+    if (e != ERR_OK && g.m == M_UP) {
+        failed(IP_MQTT_LOST);                   /* Config oder "online" fehlt beim Broker: neu verbinden sendet alles erneut */
+    }
+}
+
+static int mq_publish(void *ctx, const char *topic, const uint8_t *payload, uint32_t len, int retain)
+{
+    (void)ctx;
+    if (g.m != M_UP || len > MQTT_PAYLOAD_MAX) {
+        return -1;
+    }
+    return mqtt_publish(&g.client, topic, payload, (u16_t)len, retain ? 1u : 0u, retain ? 1u : 0u,
+                        retain ? on_puback : NULL, NULL) == ERR_OK ? 0 : -1;
+}
+
+/* Ohne MQTT-DISCONNECT: Der Broker veroeffentlicht dann den letzten Willen "offline". */
+static void mq_close(void *ctx)
+{
+    (void)ctx;
+    if (g.st.mqtt_err == IP_MQTT_NONE && g.m != M_IDLE && g.m != M_UP) {        /* Frist des Automaten abgelaufen */
+        g.st.mqtt_err = g.m == M_ADDR ? IP_MQTT_NO_ADDR : g.m == M_DNS ? IP_MQTT_DNS : IP_MQTT_TCP;
+    }
+    g.m = M_IDLE;
+    g.gen++;
+    mqtt_disconnect(&g.client);
+}
+
+const mqtt_port_t ip_port_mqtt = { NULL, mq_start, mq_poll, mq_is_connected, mq_publish, mq_close };
+
+/* --- Ablauf --- */
+
+void ip_port_start(const edge_config_t *c, const char *client_id, ip_send_t send, void *ctx)
+{
+    if (!g.ready) {
+        lwip_init();
+        (void)netif_add(&g.nif, NULL, NULL, NULL, NULL, nif_init, ethernet_input);
+        netif_set_default(&g.nif);
+        netif_set_up(&g.nif);
+        dhcp_set_struct(&g.nif, &g.dhcp);
+        g.ready = 1u;
+    }
+    ip_port_stop();
+    memset(&g.st, 0, sizeof g.st);
+    g.mode = c->ip_mode;
+    memcpy(&g.ip, c->ip, 4u);
+    memcpy(&g.mask, c->mask, 4u);
+    memcpy(&g.gw, c->gw, 4u);
+    memcpy(&g.dns, c->dns, 4u);
+    memcpy(g.user, c->user, sizeof g.user);
+    memcpy(g.pass, c->pass, sizeof g.pass);
+    g.client_id = client_id;
+    g.send = send;
+    g.ctx = ctx;
+}
+
+void ip_port_step(uint32_t now_ms, int up, const uint8_t mac[6])
+{
+    g.now = now_ms;
+    if (!g.ready) {
+        return;
+    }
+    if (g.send == NULL) {                       /* beendet: nur alte TCP-Verbindungen auslaufen lassen */
+        sys_check_timeouts();
+        return;
+    }
+    if ((up != 0) != (g.up != 0u)) {
+        link_change(up, mac);
+    }
+    handle_rx();
+    sys_check_timeouts();
+    mqtt_progress();
+    if (g.up) {
+        flush_tx();
+    }
+}
+
+/* Freier Heap von lwIP: Dort stehen noch gesendete Segmente, auch das CONNECT mit dem Kennwort des Brokers. Vom groessten
+ * Stueck abwaerts belegt, passt jede Anforderung genau in eine Luecke; so bleibt kein Rest unberuehrt. */
+static void wipe_heap(void)
+{
+    struct hole { struct hole *next; } *list = NULL, *p;
+    uint32_t n;
+#if LWIP_STATS
+    struct stats_mem keep = lwip_stats.mem;     /* zaehlt nicht als Verbrauch der Anwendung */
+#endif
+
+    for (n = MEM_SIZE; n >= MEM_ALIGNMENT; ) {
+        p = mem_malloc((mem_size_t)n);
+        if (p == NULL) {
+            n -= MEM_ALIGNMENT;
+            continue;
+        }
+        cfg_wipe(p, n);
+        p->next = list;
+        list = p;
+    }
+    while (list != NULL) {
+        p = list;
+        list = p->next;
+        mem_free(p);
+    }
+#if LWIP_STATS
+    lwip_stats.mem = keep;
+#endif
+}
+
+void ip_port_stop(void)
+{
+    if (!g.ready) {
+        return;
+    }
+    mq_close(NULL);
+    if (g.up) {
+        link_change(0, NULL);
+    }
+    cfg_wipe(g.user, sizeof g.user);
+    cfg_wipe(g.pass, sizeof g.pass);
+    cfg_wipe(g.client.output.buf, sizeof g.client.output.buf);
+    cfg_wipe(g.frame, sizeof g.frame);
+    wipe_heap();                                /* nach link_change(): alte Verbindungen halten dann nichts mehr fest */
+    g.send = NULL;
+}

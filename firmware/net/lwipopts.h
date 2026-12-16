@@ -1,0 +1,68 @@
+/*
+ * lwipopts.h - Einstellungen fuer lwIP 2.2.1 (firmware/third_party/lwip): ohne Betriebssystem, nur IPv4, ein Broker.
+ * Kein TLS (ADR-03). Alle Puffer sind statisch.
+ */
+#ifndef EDGE_LWIPOPTS_H
+#define EDGE_LWIPOPTS_H
+
+#define NO_SYS                     1
+#define SYS_LIGHTWEIGHT_PROT       0       /* lwIP laeuft nur in der Hauptschleife, nie in einem Interrupt */
+#define LWIP_SOCKET                0
+#define LWIP_NETCONN               0
+
+#define LWIP_IPV4                  1
+#define LWIP_IPV6                  0
+#define LWIP_ARP                   1
+#define LWIP_ICMP                  1
+#define LWIP_RAW                   0
+#define LWIP_IGMP                  0
+#define LWIP_AUTOIP                0
+#define LWIP_ACD                   0       /* keine Suche nach doppelten Adressen, weder bei DHCP noch bei fester Adresse */
+#define LWIP_DHCP_DOES_ACD_CHECK   0
+#define LWIP_DHCP                  1
+#define LWIP_DNS                   1
+#define DNS_TABLE_SIZE             2
+#define DNS_MAX_SERVERS            2
+#define DNS_MAX_NAME_LENGTH        64      /* wie CFG_HOST_MAX + 1 */
+#define LWIP_UDP                   1
+#define LWIP_TCP                   1
+#define LWIP_ALTCP                 0
+#define IP_REASSEMBLY              0
+#define IP_FRAG                    0
+#define IP_FORWARD                 0
+
+#define TCP_MSS                    536
+#define TCP_WND                    (2 * TCP_MSS)
+#define TCP_SND_BUF                (4 * TCP_MSS)
+#define TCP_SND_QUEUELEN           16
+#define TCP_QUEUE_OOSEQ            0
+#define MEMP_NUM_TCP_PCB           3
+#define MEMP_NUM_TCP_PCB_LISTEN    1
+#define MEMP_NUM_TCP_SEG           TCP_SND_QUEUELEN
+#define MEMP_NUM_UDP_PCB           3
+#define MEMP_NUM_SYS_TIMEOUT       (LWIP_NUM_SYS_TIMEOUT_INTERNAL + 1)      /* dazu der Zeitgeber des MQTT-Clients */
+#define MEMP_NUM_PBUF              16
+#define PBUF_POOL_SIZE             8
+#define PBUF_POOL_BUFSIZE          512     /* grosse Rahmen liegen in mehreren Puffern */
+#define MEM_ALIGNMENT              8
+#define MEM_SIZE                   8192
+
+#define MQTT_OUTPUT_RINGBUF_SIZE   1024
+#define MQTT_VAR_HEADER_BUFFER_LEN 128
+#define MQTT_REQ_MAX_IN_FLIGHT     6
+#define MQTT_CYCLIC_TIMER_INTERVAL 1
+#define MQTT_REQ_TIMEOUT           20      /* s bis zur Bestaetigung einer QoS-1-Nachricht */
+
+#define LWIP_NETIF_HOSTNAME        0
+#define LWIP_NETIF_LINK_CALLBACK   0
+#define LWIP_NETIF_STATUS_CALLBACK 0
+#define LWIP_NETIF_TX_SINGLE_PBUF  1
+
+#ifdef EDGE_LWIP_STATS                     /* nur fuer Host-Tests: findet verlorene Puffer */
+#define LWIP_STATS                 1
+#define LWIP_STATS_DISPLAY         0
+#else
+#define LWIP_STATS                 0
+#endif
+
+#endif
