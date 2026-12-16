@@ -6,10 +6,14 @@
 # Schritt B braucht zusaetzlich: env BLOB=<Firmware ausserhalb des Repos> FREIGABE_B=<SHA-256 von schritt_b.bin>
 # Schritt C ebenso: env BLOB=<Firmware> NVRAM=<NVRAM, ebenfalls ausserhalb> FREIGABE_C=<SHA-256 von schritt_c.bin>
 # Schritt D wie Schritt C, aber mit FREIGABE_D=<SHA-256 von schritt_d.bin>
+# Schritt E (Funk!) wie Schritt C, aber mit FREIGABE_E=<SHA-256 von schritt_e.bin>. Dazu muessen beide
+# Hintergrunddienste angegeben sein und laufen, und der Pi darf keine Unterspannung melden.
+# Ein Programm, das hier nicht bekannt ist, wird nicht ausgefuehrt.
 set -euo pipefail
 P=$1; D=$(dirname "$P"); WANT=$2; BASE=$3; SIZE=$4; shift 4
 SVC=("$@")
 DEV=${DEV:-/dev/ttyACM0}                  # nur fuer den Trockenlauf aenderbar
+THR=${THR:-/sys/devices/platform/soc/soc:firmware/get_throttled}       # ebenso
 OCD=(timeout 300 openocd -s /usr/share/openocd/scripts -f interface/stlink.cfg -f target/stm32f4x.cfg
      -c "gdb_port disabled" -c "tcl_port disabled" -c "telnet_port disabled")
 fail() { echo "ABBRUCH: $*"; exit 1; }
@@ -18,6 +22,15 @@ services() {
     [ ${#SVC[@]} -gt 0 ] || { echo "nicht geprueft, keine angegeben"; return 0; }
     systemctl show "${SVC[@]}" -p Id,ActiveState,MainPID,NRestarts | paste -sd' '
 }
+power_state() {     # 0 = Versorgung des Pi in Ordnung, 1 = Unterspannung jetzt. Fehler, wenn nicht lesbar
+    local v
+    v=$(cat "$THR" 2> /dev/null) || return 1
+    [[ "$v" =~ ^[0-9a-f]+$ ]] || return 1
+    echo $((0x$v & 1))
+}
+WATCH=0; LOW=0
+watch_power() { [ "$WATCH" = 0 ] || [ "$(power_state || echo 1)" = 0 ] || LOW=1; }
+
 free() { ! fuser "$DEV" "$NODE" > /dev/null 2>&1; }
 
 LOAD=()
@@ -43,6 +56,17 @@ schritt_d)
     [ "${FREIGABE_D:-}" = "$WANT" ] || fail "Schritt D ist gesperrt: Freigabe fuer Lizenz und SWD fehlt"
     extern_file BLOB $FW 0x2000A000
     extern_file NVRAM e2fca9d54900c35042010364d987991fbb37794ce68dc69348f2946f27d84fe4 0x2003F000 ;;
+schritt_e)                                      # schaltet den Funk ein
+    [ "${FREIGABE_E:-}" = "$WANT" ] || fail "Schritt E ist gesperrt: Freigabe fuer Lizenz und SWD fehlt"
+    extern_file BLOB $FW 0x2000A000
+    extern_file NVRAM e2fca9d54900c35042010364d987991fbb37794ce68dc69348f2946f27d84fe4 0x2003F000
+    [ ${#SVC[@]} -ge 2 ] || fail "beide Hintergrunddienste angeben"
+    for s in "${SVC[@]}"; do systemctl is-active -q "$s" || fail "ein Hintergrunddienst laeuft nicht"; done
+    power_state > /dev/null || fail "Unterspannungsmeldung des Pi nicht lesbar"
+    [ "$(power_state)" = 0 ] || fail "der Pi meldet Unterspannung"
+    WATCH=1 ;;
+sdio_basis|schritt_a) ;;                        # ohne Herstellerdateien
+*) fail "unbekanntes Programm" ;;
 esac
 [ "$(id -u)" = 0 ] || fail "braucht root fuer die Belegungspruefung"
 [ "$(sha "$P.bin")" = "$WANT" ] || fail "Testprogramm hat eine andere Pruefsumme"
@@ -78,11 +102,13 @@ timeout 170 cat $DEV > "$D/uart.log" & CAT=$!
 sleep 0.5
 "${OCD[@]}" -c init -c "reset halt" "${LOAD[@]}" -c "load_image $P.bin 0x20000000 bin" -c "resume $ENTRY" -c shutdown > "$D/ocd2.log" 2>&1 || { cat "$D/ocd2.log"; fail "Laden"; }
 grep -E "halted|downloaded|written|Warn|Error" "$D/ocd2.log" || true
-for _ in $(seq 1 320); do grep -aq "=== ENDE\|!!! Fault" "$D/uart.log" 2> /dev/null && break; sleep 0.5; done
+for _ in $(seq 1 320); do watch_power; grep -aq "=== ENDE\|!!! Fault" "$D/uart.log" 2> /dev/null && break; sleep 0.5; done
 sleep 0.5
 kill $CAT 2> /dev/null || true; wait $CAT 2> /dev/null || true
 cat "$D/uart.log"
 OK=1
+watch_power
+[ "$LOW" = 0 ] || { echo "PI MELDETE UNTERSPANNUNG WAEHREND DES LAUFS"; OK=0; }
 grep -aq "Abbildsumme=$SUM" "$D/uart.log" || { echo "ABBILDSUMME FEHLT ODER FALSCH, erwartet $SUM"; OK=0; }
 grep -aq "=== ENDE: bestanden [0-9]* nicht bestanden 0" "$D/uart.log" || { echo "TEST NICHT BESTANDEN ODER NICHT BEENDET"; OK=0; }
 

@@ -44,4 +44,7 @@ __attribute__((naked, used)) void entry(void)
 
 __attribute__((section(".vectors"), used)) static void *const k_vec[16] = {
     __stack_top, (void *)entry, (void *)vec_fault, (void *)vec_fault, (void *)vec_fault, (void *)vec_fault, (void *)vec_fault
+#ifdef TICK_HANDLER
+    , [15] = (void *)TICK_HANDLER                /* SysTick */
+#endif
 };

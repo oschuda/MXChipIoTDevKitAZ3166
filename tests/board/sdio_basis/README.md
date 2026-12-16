@@ -9,7 +9,7 @@ Stand: 2026-12-15. Läuft auf dem AZ3166 **nur im RAM**. Polling ohne DMA und oh
 | Datei | Zweck |
 |---|---|
 | `sdio_basis.c` | Testprogramm, ohne Bibliotheken |
-| `../common/sdio_*.h` | SDIO-Host, Kernsteuerung und Einsprung, gemeinsam mit `../fw_upload/schritt_a.c`, `schritt_b.c`, `schritt_c.c` und `schritt_d.c` |
+| `../common/sdio_*.h` | SDIO-Host, Kernsteuerung und Einsprung, gemeinsam mit `../fw_upload/schritt_a.c`, `schritt_b.c`, `schritt_c.c`, `schritt_d.c` und `schritt_e.c` |
 | `../common/ram.ld` | Linkerskript, alles ab `0x20000000` |
 | `../common/build.sh` | Bau mit `arm-none-eabi-gcc`, Prüfung auf Flash-Adressen, Prüfsumme. Kein Board-Zugriff |
 | `../common/run.sh` | Ablauf auf dem Board über OpenOCD |

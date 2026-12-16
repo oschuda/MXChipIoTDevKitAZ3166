@@ -51,9 +51,16 @@ typedef struct {
     uint32_t bad_cmd;               /* dieses Kommando bekommt bad_status */
     const char *bad_name;           /* oder diese Variable */
     uint32_t bad_status;
+    uint32_t bad_at;                /* oder die wievielte Anfrage (ab 1) */
     uint32_t country_busy;          /* so viele Leseanfragen nach dem Land scheitern mit Fehlerstatus */
     const char *country_other;      /* Chip uebernimmt stillschweigend dieses Land statt des gesetzten */
     uint32_t tx_other;              /* ungleich 0: Chip uebernimmt stillschweigend diesen Leistungswert */
+    int      up_ignored;            /* UP wird bestaetigt, der Funk bleibt aus */
+    int      down_ignored;          /* DOWN wird bestaetigt, der Funk bleibt an */
+    int      scan_silent;           /* Suche beginnt, ihr Ende wird nie gemeldet */
+    uint32_t scan_end;              /* Status am Ende der Suche, 0 = ordentlich */
+    uint32_t scan_nets;             /* so viele Netze hoert die Suche */
+    int      scan_fast;             /* Ergebnisse liegen vor der Antwort auf die Suchanfrage bereit */
     int      tx_zero;               /* Chip meldet als Leistung immer 0 */
     int      tx_reset_at_up;        /* UP setzt die Leistung auf die Vorgabe der Firmware zurueck */
     int      disassoc_error;        /* Trennen ohne Verbindung meldet einen Fehler */
@@ -80,6 +87,10 @@ typedef struct {
     uint32_t requests;
     uint32_t data_frames;
     uint32_t mail_acks;
+    uint32_t ups;                   /* Befehl UP */
+    uint32_t up_ops;                /* Buszugriffe bis zum ersten UP, 0 = keines */
+    uint32_t radio_ms;              /* laengste Zeit mit eingeschaltetem Funk */
+    uint32_t scans;
     uint32_t radio_no_limit;        /* Funk eingeschaltet, ohne dass eine Sendeleistung gesetzt war (NuttX tut das) */
     uint32_t radio_no_country;      /* Funk eingeschaltet, ohne dass ein Land gesetzt war (NuttX tut das) */
     uint32_t trace_n;
@@ -117,6 +128,8 @@ typedef struct {
     struct { uint32_t due; uint32_t len; uint8_t seen; uint8_t f[SIM_FRAME]; } q[SIM_Q];
     uint8_t  evmask[17];
     int      radio;
+    uint32_t t_radio;
+    uint32_t passive;
     uint32_t qtxpower;              /* Viertel-dBm, nach jedem Start 127 = nur Grenzen der Firmware (angenommen) */
     char     country[3];            /* leer nach jedem Start */
     uint32_t infra, wpa_auth, wsec, sup_wpa;

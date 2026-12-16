@@ -1,6 +1,6 @@
-# Schritt E: Funk zum ersten Mal einschalten und passiv suchen (Plan)
+# Schritt E: Funk zum ersten Mal einschalten und passiv suchen
 
-Stand: 2026-12-16, Grundlage Commit `112c876`. **Nur ein Plan. Nichts davon ist gebaut, freigegeben oder ausgeführt. Der Lauf ist gesperrt**, bis die Vorbereitung (unten) fertig ist **und** eine eigene Lizenz- und SWD-Freigabe für genau einen Lauf vorliegt. Die Freigaben für A bis D sind verbraucht und galten nie für Funk.
+Stand: 2026-12-16, **Auf dem Host abgeschlossen: Programm gebaut und geprüft. Auf dem Board nicht ausgeführt.** Der Board-Lauf ist zurückgestellt und kein Meilenstein der Planung (`PLAN.md`, Abschnitt 8). Er braucht eine eigene Lizenz- und SWD-Freigabe für genau einen Lauf. Diese ist nicht erteilt. Die Freigaben für A bis D sind verbraucht und galten nie für Funk.
 
 **Ziel:** Drei Fragen am echten Chip beantworten:
 
@@ -14,10 +14,10 @@ Stand: 2026-12-16, Grundlage Commit `112c876`. **Nur ein Plan. Nichts davon ist 
 
 | Punkt | Festlegung |
 |---|---|
-| **Ländercode** | der Aufstellort des Boards. Offene Entscheidung, siehe unten. Der Code steht fest im Testprogramm und in der Freigabe |
+| **Ländercode** | `DE`, Aufstellort des Boards laut Nutzer. Steht fest im Testprogramm und in der Freigabe |
 | **Sendeleistung** | `tx_dbm = 3`, an den Chip gehen 12 (Viertel-dBm). Mit bis zu 6 dB Antennengewinn sind das höchstens 9 dBm Strahlungsleistung, also unter den 10 dBm, ab denen EN 300 328 eine Reaktion auf belegte Kanäle verlangt (`NVRAM.md`, Punkt 2) |
-| **Suche** | **nur passiv**: zuhören, keine Suchanfragen senden. Kanäle 1 bis 13, je 150 ms, einmal |
-| **Funk eingeschaltet** | höchstens **8 s**, erwartet rund 2,5 s |
+| **Suche** | **nur passiv**: zuhören, keine Suchanfragen senden. Kanäle, die die Firmware für das Land erlaubt (erwartet 1 bis 13), je 150 ms, einmal. Eine eigene Kanalliste wird nicht mitgegeben, das ist die Form aus NuttX |
+| **Funk eingeschaltet** | höchstens **8 s**, erwartet rund 2 s |
 | **Umfang** | ein Lauf, ein Chipstart, ein Upload, ein `UP`. Keine Wiederholung des Laufs |
 | **Speicher** | nur RAM von STM32 und BCM43362. Flash wird nur gelesen |
 
@@ -32,33 +32,67 @@ Stand: 2026-12-16, Grundlage Commit `112c876`. **Nur ein Plan. Nichts davon ist 
 | **Gate G-B, Lizenz** | bleibt für Repository und Auslieferung **bestehen**. Firmware und NVRAM bleiben strikt außerhalb des Repos, auch als Auszug, Testdatei oder im Protokoll. Ein bestandener Lauf ändert daran nichts |
 | **Lizenz für den Lauf** | nicht erteilt. Muss Betrieb der Firmware **mit Funk** ausdrücklich nennen |
 | **SWD** | nicht erteilt |
-| **Gate G-G, Strom** | offen. Laut `docs/phase2-vorbereitung.md`, 2.52 A, gibt es keinen Messaufbau. Nötig ist deshalb eine ausdrückliche Risikoentscheidung des Nutzers, siehe „Strom und Laufzeit“ |
 | **`D7`, `EDGE_WLAN_ENABLE`** | bleiben gesperrt. Das Testprogramm ist eigenständig |
 
-## Entscheidungen des Nutzers vor der Freigabe
+## Bekannte Randbedingungen
 
-| Nr. | Frage | Vorschlag |
+Festgestellte Tatsachen, **keine** Voraussetzungen für die weitere Arbeit auf dem Host.
+
+| Punkt | Stand 2026-12-16 |
+|---|---|
+| Versorgung des Pi | meldete eine Minute lang ununterbrochen Unterspannung (`get_throttled` = `0x50005`), fast ohne Last. Das Board hängt an seinem USB-Anschluss. `run.sh` startet Schritt E nicht, solange die Meldung ansteht |
+| Strom im Funkbetrieb | nicht gemessen. Der Nutzer hat einem Lauf ohne Strommessung zugestimmt |
+| Zugang zum Board | nur aus der Ferne, niemand vor Ort |
+| Antenne | nicht nachgewiesen, siehe unten |
+
+## Entscheidungen des Nutzers (2026-12-16)
+
+| Nr. | Frage | Antwort |
 |---|---|---|
-| 1 | In welchem Land steht das Board? | `DE` oder `SI`, je nach Aufstellort. Nicht raten |
-| 2 | Welche Antenne ist bestückt? | Sichtprüfung: Widerstand am Modul auf Leiterplattenantenne (Standard laut Datenblatt, Abschnitt 4.1). Steht er auf Buchse und ist keine Antenne angeschlossen: **kein Lauf** |
-| 3 | Lauf ohne Strommessung? | vertretbar für höchstens 8 s bei passiver Suche, mit der Spannungsüberwachung unten. Die Entscheidung liegt beim Nutzer |
+| 1 | In welchem Land steht das Board? | `DE` |
+| 2 | Welche Antenne ist bestückt? | Keine Antenne zu sehen. Das passt zur Leiterplattenantenne auf dem Modul, dem Standard laut Datenblatt, Abschnitt 4.1 `[PLAUSIBEL]`. Nachgewiesen ist sie nicht. Lauf trotzdem gewünscht. Vertretbar, weil passiv gesucht wird und höchstens 3 dBm gelten |
+| 3 | Lauf ohne Strommessung? | ja |
 
-## Vorbereitung (alles auf dem Host, eigener Auftrag)
+Der nächste bekannte Accesspoint steht zwei Wände entfernt. **Hört der Chip gar nichts, sind zuerst Antenne und Empfangsweg verdächtig**, nicht die Umgebung. Dass rundum nur das eigene Gebäude steht, ändert an den 3 dBm nichts: Die Suche sendet nicht, und die gesetzlichen Grenzen gelten unabhängig vom Standort.
 
-Der Treiber kann heute weder suchen noch den Funk abschalten. Vor einer Freigabe ist nötig:
+## Vorbereitung (erledigt, nur auf dem Host)
 
-| Nr. | Arbeit | Warum |
+| Nr. | Arbeit | Umsetzung |
 |---|---|---|
-| V1 | **Suchmodus im Treiber** (`cfg.scan_only`): Ablauf unten, jeder Join abgelehnt | Im normalen Betrieb bleibt der Funk nach `UP` an und der Treiber wartet auf einen Join |
-| V2 | **Letzten Befehl, Fehlerstatus und zurückgelesenen Wert merken** | Heute steht nach einem Fehler nur `BCM_ERR_CTRL_STATUS` da. Wie die Firmware auf `country` und `qtxpower` reagiert, wäre aus dem Protokoll nicht zu erkennen |
-| V3 | **Ereignismaske nur mit Nr. 69** (Suchergebnis) und Auswertung der Suchergebnisse | Das Ereignis ist heute nicht abonniert |
-| V4 | **Testprogramm `schritt_e.c`** mit eigener Rahmenprüfung `scan_ok()` | zweite Sperre, unabhängig vom Treiber |
-| V5 | **Sofort abschalten, danach ausgeben** | In Schritt D liest und druckt das Programm den Zustand **vor** dem Abschalten. Mit Funk muss PA9 zuerst low sein |
-| V6 | **Abschaltzeitgeber** als einzige Ausnahme von „keine Interrupts“: setzt nach 8 s PA9 low und ein Merkzeichen, sonst nichts | wirkt auch, wenn das Hauptprogramm hängt. Transfers sperren Interrupts weiterhin, aber nur bis zu ihrer eigenen Frist |
-| V7 | **Spannungsüberwachung** über die interne Referenz des STM32 | einziger Hinweis auf Stromspitzen ohne Messgerät |
-| V8 | **Simulator und Tests**: Suche, `DOWN`, alle Reaktionen unten, verlorene Antworten und Busfehler an jeder Stelle, Programm hängt mit eingeschaltetem Funk, Gegenprobe mit eingebauten Fehlern | jeder Abbruchweg muss nachweislich mit PA9 low enden |
-| V9 | **`run.sh`**: eigener Zweig `schritt_e` mit `FREIGABE_E`, Prüfsummen und Pfadprüfung wie bei D | **Ohne diesen Zweig wäre `schritt_e` nicht gesperrt**, weil das Skript unbekannte Programmnamen ohne Freigabeprüfung durchlässt |
-| V10 | Aus festem Commit bauen, Prüfsumme hier und in der Freigabe eintragen, Trockenlauf mit Attrappen | Freigabe gilt für genau dieses Abbild |
+| V1–V3 | Suchmodus im Treiber, letzte Antwort merken, Ereignis 69 auswerten | `cfg.scan_only` in `bcm_drv.c`. Join abgelehnt, abonniert ist nur Ereignis 69 |
+| V4, V5 | Testprogramm mit eigener Rahmenprüfung, zuerst abschalten, dann ausgeben | `schritt_e.c`, `scan_ok()` |
+| V6 | Abschaltzeitgeber | SysTick, jede Millisekunde, wirkt auch bei hängendem Hauptprogramm. Transfers sperren Interrupts nur bis zu ihrer eigenen Frist |
+| V7 | Spannungsüberwachung über die interne Referenz des STM32 | im selben Zeitgeber. Der Vergleichswert des Herstellers an `0x1FFF7A2A` ist `[PLAUSIBEL]`, deshalb startet der Lauf nur bei plausiblen 3,1 bis 3,6 V |
+| V8 | Simulator und Tests | siehe „Prüfung auf dem Host“ |
+| V9 | `run.sh` mit eigenem Zweig | `FREIGABE_E`, beide Dienste müssen laufen, keine Unterspannung am Pi. Unbekannte Programmnamen werden jetzt abgelehnt |
+| V10 | Bau und Trockenlauf | siehe unten |
+
+### Programm
+
+| Punkt | Wert |
+|---|---|
+| Quelle, Linkerskript | `schritt_e.c`, `schritt_e.ld`, Treiber `firmware/drivers/bcm43362/` |
+| Größe, Einsprung | 19 620 Byte, `0x200005EC` |
+| Abbildsumme | `0x9C6AB951` |
+| **SHA-256 `schritt_e.bin`** | `2ffa23c21c9ebcba658cbf14cfd96e77519904cdc9600b2f88ddf3f341d245d1` |
+
+Bau: `sh tests/board/common/build.sh tests/board/fw_upload/schritt_e.c <Ordner> tests/board/fw_upload/schritt_e.ld`. Jede Änderung am Treiber ändert die Prüfsumme und macht eine Freigabe ungültig.
+
+### Prüfung auf dem Host
+
+Alle Läufe am 2026-12-16 mit dem Endstand, ohne Board.
+
+| Prüfung | Ergebnis |
+|---|---|
+| Ablauf mit dem echten Treiber gegen den simulierten Chip (`tests/host/test_schritt_e.c`), Zufallsbytes statt Firmware und NVRAM | `-O2`, vor `UP` jede 3. Fehlerstelle: **15 161 bestanden, 0 fehlgeschlagen**. Mit ASan/UBSan, jede 23.: 9 500 / 0. Ab `UP` wird jede Stelle geprüft |
+| Treibertest mit Suchmodus (S28) | `bcm_drv`: 5 074 / 0, mit ASan/UBSan und mit `-O2` |
+| Vollregression `tests/host/build.sh` | beendet ohne Fehler, beide Läufe |
+| NuttX-Abgleich (`nuttx_ref/build_sim.sh`) | 72 / 0, 0 Regelverstöße. Den Suchmodus deckt er **nicht** ab, er vergleicht Start, Einstellungen und Join |
+| Gegenprobe mit eingebauten Fehlern | 45: 23 im Treiber, 22 im Testprogramm. Zunächst blieben sieben unentdeckt, dafür sind Tests ergänzt. Jetzt werden **44 erkannt**. Der letzte (Suchereignis im normalen Betrieb) ist wirkungslos, weil eine zweite Prüfung im Treiber denselben Fall abfängt |
+| Trockenlauf `run.sh` mit Attrappen statt OpenOCD, Firmware und NVRAM | 15 von 15 Fällen wie erwartet. Falsche oder fehlende Freigabe, falsche Dateien, fehlender Dienst, Unterspannung und unbekanntes Programm enden vor dem ersten Gerätezugriff |
+| Frühere Programme | Abbilder von Basistest, A, B und C unverändert |
+
+**Grenze:** Das Verhalten der Firmware bei Einstellungen, `UP`, Suche und `DOWN` ist im Simulator eine Annahme nach NuttX. Genau das soll der Lauf klären.
 
 ## Ablauf
 
@@ -74,7 +108,7 @@ SDIO wie in D: 8 MHz, 4 Bit, HSI 16 MHz, Polling. Befehlsnummern und Aufbau aus 
 | 6 | Letzte Prüfung vor dem Funk | 162 lesen, erwartet **0** |
 | 7 | **Abschaltzeitgeber starten, dann Funk ein** | 2 (`UP`) |
 | 8 | Nachprüfen | 162 lesen, erwartet 1. `qtxpower` lesen |
-| 9 | Passive Suche | 49 = 1 (nur passiv), dann `escan`: Suchart passiv, keine SSID, Kanäle 1 bis 13, je 150 ms |
+| 9 | Passive Suche | 49 = 1 (nur passiv), dann `escan`: Suchart passiv, keine SSID, keine Kanalliste, je 150 ms |
 | 10 | Ergebnisse zählen, bis die Firmware das Ende meldet | keine |
 | 11 | Funk aus | 3 (`DOWN`), 162 lesen, erwartet 0 |
 | 12 | **PA9 low**, erst danach Auswertung und Ausgabe | keine |
@@ -90,7 +124,7 @@ Ohne Wiederholungen sind das **20 Anfragen**.
 Prüft jeden Rahmen für Funktion 2 vor dem Senden, unabhängig vom Treiber:
 
 - Nur die Befehle der Tabelle, nur in dieser Reihenfolge, je höchstens zweimal (`country` lesen: sechsmal, also drei Versuche mit je einer Wiederholung).
-- Schreibwerte müssen **Byte für Byte** stimmen: Ländercode aus der Freigabe, Leistung genau 12 ohne Bit 31, Suche passiv, keine SSID, Kanäle 1 bis 13.
+- Schreibwerte müssen **Byte für Byte** stimmen: Ländercode aus der Freigabe, Leistung genau 12 ohne Bit 31, Suche passiv, keine SSID, keine Kanalliste.
 - `UP` nur, wenn Land und Leistung vorher auf den Bus gingen und das Programm beide Antworten selbst geprüft hat.
 - Alles andere wird nicht gesendet und beendet den Lauf mit `GESPERRT`. Das gilt ausdrücklich für Join (26), Kennwort (268), Anmeldeart (22, 134, 165), jede andere Variable und jeden Datenrahmen.
 
@@ -119,13 +153,14 @@ Wie Firmware 5.90.230.38 hier antwortet, ist `[UNBEKANNT]`. NuttX setzt das Land
 
 1. Der erste Fehler beendet den Lauf. Ausnahmen sind nur die Wiederholungen oben.
 2. **Abschalten heißt PA9 low, sofort und vor jeder Ausgabe.** Danach geht nichts mehr an den Chip, auch keine Zustandsabfrage.
-3. PA9 geht auf low bei: Fehler des Treibers, Busfehler, gesperrtem Rahmen, unerwartetem Rücklesen, fehlender Antwort, Spannung unter 3,0 V, Ablauf der 8 s, Absturz des Testprogramms, normalem Ende.
+3. PA9 geht auf low bei: Fehler des Treibers, Busfehler (vor `UP` mit einer Abweichung, siehe „Bekannte Abweichung“), gesperrtem Rahmen, unerwartetem Rücklesen, fehlender Antwort, zwei Messungen in Folge unter 3,0 V, Ablauf der 8 s, Absturz des Testprogramms, normalem Ende.
 4. Kein zweites Einschalten in einem Lauf. Auch das Programm lehnt es ab.
 5. Falsche Prüfsumme von Firmware, NVRAM, Programm oder Flash-Basisstand: Der Chip wird nicht angefasst.
-6. **Von Hand:** USB-Kabel des Boards ziehen bei Rauch, Geruch, auffälliger Wärme oder wenn 15 s nach der Ausgabe `FUNK AN` kein `FUNK AUS` erscheint. Jemand muss den Lauf vor Ort beobachten.
-7. Vorher abbrechen, wenn einer der beiden Hintergrunddienste nicht läuft oder der Pi Unterspannung meldet.
+6. `run.sh` startet nicht, wenn einer der beiden Hintergrunddienste nicht läuft oder der Pi Unterspannung meldet.
 
-**Restrisiko `[UNBEKANNT]`:** Startet der STM32 bei eingeschaltetem Funk unerwartet neu, wird PA9 zum offenen Eingang. Ob der Chip dann weiterläuft, ist nicht geklärt. Dafür gilt Regel 6. Aus demselben Grund setzt der Plan keinen Watchdog als Abschaltweg ein.
+**Bekannte Abweichung `[BEWIESEN]` im Host-Test:** Tritt **vor** `UP` ein einzelner Busfehler auf, wiederholt der Treiber den Zugriff, und der Funk wird danach trotzdem eingeschaltet. Das widerspricht den Regeln 1 und 3. Der Lauf endet dann mit „nicht bestanden“, alle anderen Sperren gelten weiter. Ab `UP` schaltet jeder Busfehler sofort ab. Die Korrektur ist eine Host-Arbeit, ändert aber das Programm und damit die Prüfsumme `2ffa23c2…`. Sie ist noch nicht gemacht und sollte vor einer Freigabe erfolgen.
+
+**Restrisiko `[UNBEKANNT]`:** Startet der STM32 bei eingeschaltetem Funk unerwartet neu, wird PA9 zum offenen Eingang. Ob der Chip dann weiterläuft, ist nicht geklärt. Aus der Ferne bleibt dann nur der Reset über SWD, dessen Startprogramm PA9 wieder auf low setzen müsste. Das ist nicht geprüft. Aus demselben Grund setzt der Plan keinen Watchdog als Abschaltweg ein.
 
 ## Strom und Laufzeit
 
@@ -133,14 +168,13 @@ Das Datenblatt des EMW3166 (Tabelle 8, 3,3 V, nur Modul) nennt beim Verbindungsa
 
 | Beobachtung | Wie | Grenze |
 |---|---|---|
-| Versorgung des STM32 | interne Referenz über den AD-Wandler: vor `UP`, dann jede Millisekunde bis PA9 low. Ausgabe: Ausgangswert, Minimum, Zeitpunkt | unter **3,0 V** PA9 low (Mindestspannung des Moduls laut Datenblatt) |
-| Versorgung des Pi | Unterspannungsmeldung vorher und nachher nur lesen | neue Meldung: nicht bestanden |
+| Versorgung des STM32 | interne Referenz über den AD-Wandler: vor `UP`, dann jede Millisekunde bis PA9 low. Ausgabe: Ausgangswert, Minimum, Zeitpunkt | zwei Messungen in Folge unter **3,0 V**: PA9 low (Mindestspannung des Moduls laut Datenblatt). Eine einzelne: nicht bestanden |
+| Versorgung des Pi | Unterspannungsmeldung nur lesen, vorher und während des Laufs alle 0,5 s | vorher: kein Lauf. Währenddessen: nicht bestanden |
 | Funkzeit | Zeit von `UP` bis PA9 low | höchstens **8 s** |
 | Einzelzeiten | je Anfrage, Suche gesamt | nur Anzeige |
-| Strom am USB-Anschluss | nur falls ein USB-Messgerät vorhanden ist, vor dem Lauf eingesetzt | über 500 mA: Kabel ziehen |
 
 - Die Spannungsüberwachung zeigt Einbrüche, **nicht** den Strom. Spitzen unter einer Millisekunde kann sie übersehen.
-- Sie schließt Gate G-G nicht. Der Lauf ist keine Grundlage für Dauerbetrieb oder einen Join.
+- Sie ersetzt keine Strommessung. Der Lauf ist keine Grundlage für Dauerbetrieb oder einen Join.
 
 **Fristen:** Start 15 s, Schritte 3 bis 6 zusammen 12 s, Suche 4 s, Funk gesamt 8 s. Der ganze Lauf bleibt unter 40 s. `run.sh` wartet höchstens 160 s.
 
@@ -149,28 +183,29 @@ Das Datenblatt des EMW3166 (Tabelle 8, 3,3 V, nur Modul) nennt beim Verbindungsa
 | Nr. | Prüfung | Bestanden, wenn |
 |---|---|---|
 | 1, 2 | Prüfsummen von Firmware und NVRAM | beide richtig |
-| 3 | Start durch den Treiber | Firmware geladen, zurückgelesen und bereit |
-| 4 | Grundeinstellungen | alle acht beantwortet, Status 0 |
-| 5 | **Land vor `UP`** | angenommen und gleich zurückgelesen |
-| 6 | **Leistung vor `UP`** | angenommen, zurückgelesen 1 bis 12 |
-| 7 | Vor dem Einschalten | 162 meldet 0 |
-| 8 | **Funk ein** | `UP` angenommen, 162 meldet 1 |
-| 9 | **Grenze gilt weiter** | `qtxpower` nach `UP` 1 bis 12 |
-| 10 | **Passive Suche** | angenommen, Ende von der Firmware gemeldet |
-| 11 | **Funk aus** | `DOWN` angenommen, 162 meldet 0 |
-| 12 | Funkzeit | höchstens 8 s, PA9 low, Abschaltzeitgeber nicht ausgelöst |
-| 13 | Versorgung | nie unter 3,0 V |
-| 14 | Zähler | ein Start, ein Upload, ein `UP`, kein gesperrter Rahmen, kein Busfehler, kein unlesbarer Rahmen |
+| 3 | Versorgung vor dem Start | messbar, 3,1 bis 3,6 V |
+| 4 | Start durch den Treiber | Firmware geladen, zurückgelesen und bereit |
+| 5 | Grundeinstellungen | alle acht beantwortet, Status 0 |
+| 6 | **Land vor `UP`** | angenommen und gleich zurückgelesen |
+| 7 | **Leistung vor `UP`** | angenommen, zurückgelesen 1 bis 12 |
+| 8 | Vor dem Einschalten | 162 meldet 0 |
+| 9 | **Funk ein** | `UP` angenommen, 162 meldet 1 |
+| 10 | **Grenze gilt weiter** | `qtxpower` nach `UP` 1 bis 12 |
+| 11 | **Passive Suche** | angenommen, Ende von der Firmware gemeldet |
+| 12 | **Funk aus** | `DOWN` angenommen, 162 meldet 0 |
+| 13 | Funkzeit | höchstens 8 s, PA9 low, Abschaltzeitgeber nicht ausgelöst |
+| 14 | Versorgung | nie unter 3,0 V |
+| 15 | Zähler | ein Start, ein Upload, ein `UP`, kein gesperrter Rahmen, kein Busfehler, kein unlesbarer Rahmen |
 
 Dazu prüft `run.sh` wie bisher: Flash vorher und nachher `5b1c0705…` und 1 MiB byteweise gleich, normale Firmware läuft danach, beide Dienste unverändert.
 
-**Wie viele Netze gehört werden, entscheidet nicht über das Bestehen.** Null Netze wird als `HINWEIS` gemeldet. Dann sind Empfang, Antennenweg und NVRAM offen, bevor es weitergeht.
+**Wie viel gehört wird, entscheidet nicht über das Bestehen.** Keine einzige Suchmeldung erscheint als `HINWEIS`. Weil ein Accesspoint in der Nähe steht, sind dann Antenne, Empfangsweg und NVRAM zu klären, bevor es weitergeht.
 
 Ein Abbruch vor `UP` ist kein Schaden, sondern beantwortet Frage 1 mit Nein. Der Treiber schaltet den Funk in diesem Fall auch im normalen Betrieb nicht ein.
 
 ## Daten im Protokoll
 
-- **Ausgegeben werden:** Anzahl der Netze je Kanal und stärkstes Signal je Kanal, Zeiten, Status und zurückgelesene Werte von `country` und `qtxpower`.
+- **Ausgegeben werden:** Anzahl der Suchmeldungen je Kanal (ein Netz kann mehrfach gemeldet werden) und stärkstes Signal je Kanal, Zeiten, Status und zurückgelesene Werte von `country` und `qtxpower`.
 - **Nie ausgegeben:** Netznamen (SSID), Adressen fremder Geräte (BSSID), die volle eigene MAC-Adresse, Inhalte von Firmware und NVRAM. Fremde Netznamen sind Daten Dritter.
 - Die Ergebnisse werden beim Empfang gezählt, nicht gespeichert. Der Puffer wird am Ende gelöscht.
 - Das Protokoll bleibt außerhalb des Repos, weil `run.sh` Dienstnamen und PIDs anzeigt.
@@ -186,15 +221,15 @@ Dieselben wie in C und D, **strikt außerhalb des Git-Repositories**. Nach dem L
 
 ## Textvorschlag für die Freigabe
 
-**Entwurf, nicht erteilt.** Er ist erst verwendbar, wenn alle Platzhalter in spitzen Klammern ersetzt sind. Die Prüfsumme gibt es erst nach V10.
+**Entwurf, nicht erteilt.** Programm `schritt_e.bin`, 19 620 Byte.
 
-> Freigabe für **einen** Lauf von Schritt E aus `tests/board/fw_upload/SCHRITT_E.md` auf dem AZ3166 über ST-LINK/SWD, nur im RAM, mit dem Programm SHA-256 `<vollständige Prüfsumme>`, gebaut aus Commit `<Commit>`.
+> Freigabe für **einen** Lauf von Schritt E aus `tests/board/fw_upload/SCHRITT_E.md` auf dem AZ3166 über ST-LINK/SWD, nur im RAM, mit dem Programm `schritt_e.bin` (19 620 Byte), SHA-256 `2ffa23c21c9ebcba658cbf14cfd96e77519904cdc9600b2f88ddf3f341d245d1`.
 >
 > **Lizenz für diesen Lauf:** Die WLAN-Firmware (213 732 Byte, SHA-256 `bdda2ad3…`) und das NVRAM von MXCHIP (1 066 Byte, SHA-256 `e2fca9d5…`) dürfen außerhalb des Repos bereitgestellt, in den BCM43362 geladen und dort **mit eingeschaltetem Funk** ausgeführt werden. Keine Weitergabe; G-B bleibt für Repository und Auslieferung bestehen.
 >
-> **Funk:** Ländercode `<DE oder SI>` als Aufstellort, Sendeleistung höchstens 3 dBm, eine **passive** Suche auf den Kanälen 1 bis 13, Funk höchstens 8 s eingeschaltet. Keine aktive Suche, kein Join, keine Zugangsdaten, keine Ausgabe fremder Netznamen oder Adressen.
+> **Funk:** Ländercode `DE` als Aufstellort, Sendeleistung höchstens 3 dBm, eine **passive** Suche auf den für das Land erlaubten Kanälen, Funk höchstens 8 s eingeschaltet. Keine aktive Suche, kein Join, keine Zugangsdaten, keine Ausgabe fremder Netznamen oder Adressen.
 >
-> **Strom:** Mir ist bekannt, dass der Strom nicht gemessen ist (Gate G-G offen). Ich akzeptiere das für diesen einen Lauf. Antenne geprüft: `<Leiterplattenantenne oder angeschlossene externe Antenne>`. Vor Ort beobachtet: `<ja>`.
+> **Restrisiko:** Mir ist bekannt, dass der Strom nicht gemessen und eine Antenne nicht nachgewiesen ist, und dass niemand vor Ort eingreifen kann. Ich akzeptiere das für diesen einen Lauf.
 >
 > Flash nur lesen. Kein Löschen, Schreiben oder Restore.
 

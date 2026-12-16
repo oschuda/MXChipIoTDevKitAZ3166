@@ -93,16 +93,17 @@ void chip_sim_raw(chip_sim_t *s, const uint8_t *f, uint32_t len)
     }
 }
 
-static void event_at(chip_sim_t *s, uint32_t type, uint32_t status, uint32_t reason, uint16_t flags, uint32_t delay)
+static uint8_t *event_data(chip_sim_t *s, uint32_t type, uint32_t status, uint32_t reason, uint16_t flags, uint32_t delay,
+                           uint32_t extra)
 {
     uint8_t *f;
 
     if (((s->evmask[type >> 3] >> (type & 7u)) & 1u) == 0u) {
-        return;                                 /* nicht abonniert */
+        return NULL;                            /* nicht abonniert */
     }
-    f = q_new(s, 12u + 4u + 72u, 1u, delay);
+    f = q_new(s, 12u + 4u + 72u + extra, 1u, delay);
     if (f == NULL) {
-        return;
+        return NULL;
     }
     f += 16;
     f[12] = 0x88; f[13] = 0x6C;
@@ -113,6 +114,66 @@ static void event_at(chip_sim_t *s, uint32_t type, uint32_t status, uint32_t rea
     b32(f + 28, type);
     b32(f + 32, status);
     b32(f + 36, reason);
+    b32(f + 44, extra);
+    return f + 72;
+}
+
+static void event_at(chip_sim_t *s, uint32_t type, uint32_t status, uint32_t reason, uint16_t flags, uint32_t delay)
+{
+    (void)event_data(s, type, status, reason, flags, delay, 0u);
+}
+
+static void radio_off(chip_sim_t *s)
+{
+    if (s->radio && s->ups != 0u && s->now - s->t_radio > s->radio_ms) {
+        s->radio_ms = s->now - s->t_radio;
+    }
+    s->radio = 0;
+}
+
+/* Passive Suche. Aufbau der Anfrage und der Ergebnisse nach NuttX, am Chip nicht geprueft. */
+static void scan(chip_sim_t *s, const uint8_t *p, uint32_t len)
+{
+    static const uint8_t any[6] = { 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF };
+    uint32_t dwell, i, at;
+
+    if (len != 74u || g32(p) != 1u || p[4] != 1u || p[5] != 0u || g32(p + 8) != 0u || memcmp(p + 44, any, 6u) != 0 ||
+        p[50] != 2u || g32(p + 68) != 0u || p[72] != 0u || p[73] != 0u) {
+        bad(s, "Suche mit falschem Aufbau", len);
+        return;
+    }
+    if (p[51] != 1u || s->passive != 1u) {
+        bad(s, "Suche ist nicht passiv", p[51]);
+    }
+    if (!s->radio) {
+        bad(s, "Suche bei ausgeschaltetem Funk", 0u);
+    }
+    s->scans++;
+    dwell = s->scan_fast ? 0u : g32(p + 60);
+    for (i = 0u; i < s->scan_nets; i++) {
+        uint8_t *e;
+
+        at = i * 13u / s->scan_nets;            /* gleichmaessig auf Kanal 1 bis 13 */
+        e = event_data(s, 69u, 8u, 0u, 0u, (at + 1u) * dwell, 12u + 128u);
+        if (e == NULL) {
+            return;
+        }
+        p32(e, 140u);
+        e[10] = 1u;
+        p32(e + 12, 109u);
+        p32(e + 16, 128u);
+        memset(e + 20, 0x5A, 6u);               /* Adresse und Name muessen im Treiber verschwinden */
+        e[30] = 8u;
+        memcpy(e + 31, "FREMDNET", 8u);
+        e[84] = (uint8_t)(i & 1u ? at + 3u : at + 1u);      /* 802.11n mit 40 MHz: Mitte liegt daneben */
+        e[90] = (uint8_t)(0u - 40u - i);
+        e[91] = 0xFFu;
+        e[93] = (uint8_t)(i & 1u);
+        e[100] = (uint8_t)(i & 1u ? at + 1u : 0u);
+    }
+    if (!s->scan_silent) {
+        event_at(s, 69u, s->scan_end, 0u, 0u, 13u * dwell);
+    }
 }
 
 void chip_sim_event(chip_sim_t *s, uint32_t type, uint32_t status, uint32_t reason, uint16_t flags)
@@ -254,7 +315,7 @@ static void control(chip_sim_t *s, const uint8_t *c, uint32_t n)
     if (s->slow_at == s->requests) {
         delay = s->slow_ms;
     }
-    if ((s->bad_cmd != 0u && s->bad_cmd == cmd) || (s->bad_name != NULL && name != NULL && strcmp(s->bad_name, name) == 0)) {
+    if ((s->bad_at != 0u && s->bad_at == s->requests) || (s->bad_cmd != 0u && s->bad_cmd == cmd) || (s->bad_name != NULL && name != NULL && strcmp(s->bad_name, name) == 0)) {
         status = s->bad_status;
     } else if (name != NULL) {
         if (strcmp(name, "event_msgs") == 0 && plen == 17u) {
@@ -280,13 +341,28 @@ static void control(chip_sim_t *s, const uint8_t *c, uint32_t n)
     } else {
         switch (cmd) {
         case 2u:
-            s->radio = 1;
+            s->ups++;
+            if (s->up_ops == 0u) {
+                s->up_ops = s->ops;
+            }
+            if (!s->up_ignored) {
+                if (!s->radio) {
+                    s->t_radio = s->now;
+                }
+                s->radio = 1;
+            }
             s->radio_no_country += (uint32_t)(s->country[0] == '\0');
             s->radio_no_limit += (uint32_t)(s->qtxpower == 127u);
             if (s->tx_reset_at_up) {
                 s->qtxpower = 127u;
             }
             break;
+        case 3u:
+            if (!s->down_ignored) {
+                radio_off(s);
+            }
+            break;
+        case 49u:  s->passive = g32(p); break;
         case 20u:  s->infra = g32(p); break;
         case 134u: s->wsec = g32(p); break;
         case 165u: s->wpa_auth = g32(p); break;
@@ -314,6 +390,9 @@ static void control(chip_sim_t *s, const uint8_t *c, uint32_t n)
     if (s->short_answers != 0u && len > s->short_answers) {
         len = s->short_answers;
     }
+    if (cmd == 263u && status == 0u && s->scan_fast && strcmp(name, "escan") == 0) {
+        scan(s, p, plen);                       /* Ergebnisse und Ende liegen vor der Antwort */
+    }
     copies = s->dup_answers ? 2u : 1u;
     for (i = 0u; i < copies; i++) {
         uint8_t *f = q_new(s, 12u + 16u + len, 0u, delay);
@@ -339,6 +418,9 @@ static void control(chip_sim_t *s, const uint8_t *c, uint32_t n)
         } else if (cmd == 162u && len >= 4u) {
             p32(f + 28, (uint32_t)s->radio);
         }
+    }
+    if (cmd == 263u && status == 0u && strcmp(name, "escan") == 0 && !s->scan_fast) {
+        scan(s, p, plen);
     }
     if (cmd == 26u && status == 0u) {
         join(s, p, plen);
@@ -422,8 +504,12 @@ int chip_sim_power(void *ctx, int on)
         s->radio = s->assoc = 0;
         memset(s->country, 0, sizeof s->country);
         s->qtxpower = 127u;
+        s->passive = 0u;
         s->infra = s->wpa_auth = s->wsec = s->sup_wpa = 0u;
         memset(s->pmk, 0, sizeof s->pmk);
+    }
+    if (!on) {
+        radio_off(s);
     }
     s->powered = on;
     return 0;

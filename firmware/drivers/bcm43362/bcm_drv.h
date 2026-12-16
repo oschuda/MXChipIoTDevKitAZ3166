@@ -28,6 +28,8 @@
 #define BCM_POLL_MS           100u    /* Nachsehen auch ohne Interrupt */
 #define BCM_BUS_ERR_MAX       3u      /* Busfehler in Folge im Betrieb */
 #define BCM_RX_ERR_MAX        8u      /* unlesbare Rahmen in Folge */
+#define BCM_SCAN_DWELL_MS     150u    /* passive Suche: so lange je Kanal zuhoeren */
+#define BCM_SCAN_TIMEOUT_MS   4000u   /* bis dahin muss die Firmware das Ende der Suche melden */
 #define BCM_COUNTRY_TRIES     3u      /* Ruecklesen des Landes; der Chip darf kurz nach dem Setzen ablehnen */
 #define BCM_INIT_COUNTRY      (-2)    /* bcm_drv_init(): Laendercode fehlt oder ist ungueltig */
 #define BCM_INIT_TXPOWER      (-3)    /* bcm_drv_init(): Sendeleistung fehlt oder ist ungueltig */
@@ -63,6 +65,8 @@ typedef struct {
     uint8_t        probe;                     /* 1 = Abfragemodus: nach dem Start nur Version, MAC-Adresse und
                                                * Funkzustand lesen. Sendet keine Einstellung, schaltet den Funk
                                                * nicht ein und lehnt jeden Join ab. 0 = normaler Betrieb */
+    uint8_t        scan_only;                 /* 1 = Suchmodus: Grundeinstellungen, Funk ein, einmal passiv suchen, Funk aus,
+                                               * dann "bereit". Lehnt jeden Join ab. Nicht zusammen mit probe */
     char           country[3];                /* Pflicht im normalen Betrieb, ohne Vorgabe: zwei Grossbuchstaben
                                                * und '\0', z. B. "DE" oder "SI". Geht vor dem Einschalten des
                                                * Funks an den Chip. Im Abfragemodus ohne Bedeutung */
@@ -106,7 +110,9 @@ typedef enum {
     BCM_ERR_CTRL_STATUS,
     BCM_ERR_RX,
     BCM_ERR_COUNTRY,                          /* Chip hat das Land nicht bestaetigt, Funk bleibt aus */
-    BCM_ERR_TXPOWER                           /* Chip hat die Begrenzung der Sendeleistung nicht bestaetigt */
+    BCM_ERR_TXPOWER,                          /* Chip hat die Begrenzung der Sendeleistung nicht bestaetigt */
+    BCM_ERR_RADIO,                            /* Suchmodus: Funkzustand anders als erwartet */
+    BCM_ERR_SCAN                              /* Suchmodus: Suche nicht oder nicht sauber beendet */
 } bcm_err_t;
 
 typedef struct {
@@ -148,6 +154,15 @@ typedef struct {
     char         version[64];                 /* Versionstext der Chip-Firmware */
     uint8_t      mac[6];                      /* nur im Abfragemodus gefuellt */
     uint8_t      radio_up;                    /* nur im Abfragemodus: 1 = Funk ist an */
+    uint8_t      ans_step;                    /* letzte beantwortete Anfrage (Schrittnummer, siehe bcm_drv.c) ... */
+    uint8_t      fail_step;                   /* Schritt, bei dem der Treiber aufgab, 0 = keiner */
+    uint32_t     ans_status;                  /* ... ihr Status aus Sicht der Firmware ... */
+    uint32_t     ans_value;                   /* ... und die ersten 4 Byte ihrer Daten */
+    uint8_t      scan_run;                    /* Suchmodus: 0 keine, 1 gerade begonnen, 2 laeuft, 3 beendet */
+    uint8_t      scan_n[15];                  /* Suchmeldungen je Kanal 1 bis 14, [0] = anderer Kanal. Hoechstens 255 */
+    int8_t       scan_rssi[15];               /* staerkstes Signal je Kanal in dBm, gilt nur bei scan_n > 0 */
+    uint32_t     scan_status;                 /* Status, mit dem die Firmware die Suche beendet hat */
+    uint32_t     t_scan;
     uint32_t     resends;
     uint32_t     rx_bad;                      /* verworfene Rahmen */
     uint32_t     link_lost;
@@ -183,7 +198,7 @@ uint8_t bcm_tx_qdbm(const char country[3], int8_t dbm);
 void bcm_drv_step(bcm_drv_t *d, uint32_t now_ms);
 
 /* Verbindungswunsch (WPA2-PSK). Startet den Chip neu, falls er aus oder ausgefallen ist.
- * 0, oder -1 bei falschen Angaben, im Zustand BCM_ST_LOCKED und im Abfragemodus. */
+ * 0, oder -1 bei falschen Angaben, im Zustand BCM_ST_LOCKED, im Abfrage- und im Suchmodus. */
 int  bcm_drv_join(bcm_drv_t *d, const char *ssid, const char *psk);
 
 /* 0 = verbunden, 1 = laeuft, -1 = fehlgeschlagen. Keine eigene Frist: die setzt der Aufrufer. */

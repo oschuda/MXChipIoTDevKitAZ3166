@@ -1594,6 +1594,141 @@ static void s27_tx_power(void)
     }
 }
 
+static int scan_begin(const char *cc, int dbm, uint8_t probe)
+{
+    bcm_bus_t    b = make_bus();
+    bcm_config_t c = make_cfg();
+
+    fresh();
+    g_s.scan_nets = 5u;
+    memcpy(c.country, cc, 3u);
+    c.tx_dbm = (int8_t)dbm;
+    c.probe = probe;
+    c.scan_only = 1u;
+    return new_driver(&b, &c);
+}
+
+/* Suchmodus gescheitert: Chip stromlos, Grund und Zahl der Einschaltbefehle wie erwartet */
+static void scan_failed(bcm_err_t e, uint32_t ups, uint32_t scans)
+{
+    (void)run_until(BCM_ST_FAILED, 15000u);
+    CHECK("S28", g_d.state == BCM_ST_FAILED && g_d.err == e && !g_s.powered && !g_s.radio);
+    CHECK("S28", g_s.ups == ups && g_s.scans == scans && g_d.fail_step != 0u);
+    violations("S28");
+}
+
+/* Suchmodus: Funk ein, einmal passiv suchen, Funk aus. Nie ein Join. */
+static void s28_scan(void)
+{
+    static const uint32_t order[20] = { 263, 86, 110, 20, 263, 263, 262, 263, 263, 262, 263, 262, 162, 2, 162, 262, 49, 263, 3, 162 };
+    uint32_t i, n;
+
+    CHECK("S28", scan_begin("DE", 3, 1u) == -1 && scan_begin(k_none, 3, 0u) == BCM_INIT_COUNTRY);
+    CHECK("S28", scan_begin("DE", 0, 0u) == BCM_INIT_TXPOWER && g_s.ops == 0u);
+
+    for (i = 0; i < 4u; i++) {                          /* Regelfall, kein Netz, viele Netze, sofortige Ergebnisse */
+        CHECK("S28", scan_begin("DE", 3, 0u) == 0);
+        g_s.scan_nets = i == 1u ? 0u : i == 2u ? 40u : 5u;
+        g_s.scan_fast = i == 3u;
+        CHECK("S28", run_until(BCM_ST_READY, 9000) < 9000u && g_d.err == BCM_ERR_NONE && g_d.fail_step == 0u);
+        CHECK("S28", g_s.requests == 20u && g_s.ups == 1u && g_s.scans == 1u && !g_s.radio && g_d.scan_run == 3u);
+        for (n = 0; n < 20u; n++) CHECK("S28", g_s.trace[n].cmd == order[n]);
+        CHECK("S28", strcmp(g_s.trace[17].name, "escan") == 0 && g_s.trace[17].data[51] == 1u && g_s.trace[17].data[60] == BCM_SCAN_DWELL_MS);
+        for (n = 0; n < 17u; n++) CHECK("S28", g_s.evmask[n] == (n == 8u ? 0x20u : 0u));     /* nur Ereignis 69 */
+        for (n = 0; n < 14u && i != 1u && i != 2u; n++) {
+            CHECK("S28", g_d.scan_n[n] == (n == 1u || n == 3u || n == 6u || n == 8u || n == 11u));
+        }
+        CHECK("S28", i == 1u || i == 2u || (g_d.scan_rssi[1] == -40 && g_d.scan_rssi[11] == -44));
+        if (i == 1u) for (n = 0; n < 15u; n++) CHECK("S28", g_d.scan_n[n] == 0u);
+        if (i == 2u) CHECK("S28", g_d.scan_n[1] == 4u && g_d.scan_rssi[1] == -40);          /* das staerkste bleibt stehen */
+        CHECK("S28", !has_secret(&g_d, sizeof g_d) && bcm_drv_join(&g_d, SSID, PSK) == -1);
+        n = g_s.requests;
+        run(6000);                                      /* danach Ruhe: keine zweite Suche, Funk bleibt aus */
+        CHECK("S28", g_d.state == BCM_ST_READY && g_s.requests == n && g_s.ups == 1u && !g_s.radio);
+        violations("S28");
+    }
+
+    for (i = 1; i <= 20u; i++) {                        /* jede Anfrage: Fehlerstatus oder keine Antwort */
+        (void)scan_begin("DE", 3, 0u);
+        g_s.bad_at = i;
+        g_s.bad_status = 0xFFFFFFE9u;
+        if (i == 10u) {                                 /* Land lesen darf wiederholt werden */
+            CHECK("S28", run_until(BCM_ST_READY, 9000) < 9000u && g_s.requests == 21u);
+        } else {
+            scan_failed(BCM_ERR_CTRL_STATUS, i > 14u, i > 18u);
+            CHECK("S28", g_d.ans_status == 0xFFFFFFE9u && g_d.fail_step == g_d.ans_step && g_s.requests == i);
+        }
+        (void)scan_begin("DE", 3, 0u);
+        g_s.drop_at = i;
+        g_s.drop_n = 1000u;
+        scan_failed(BCM_ERR_CTRL_TIMEOUT, i > 14u, i > 18u);
+        CHECK("S28", i == 1u || g_d.fail_step != g_d.ans_step);
+    }
+
+    for (i = 0; i < 9u; i++) {
+        static const struct { bcm_err_t e; uint8_t ups, scans; } want[9] = {
+            { BCM_ERR_RADIO, 0, 0 }, { BCM_ERR_RADIO, 1, 0 }, { BCM_ERR_TXPOWER, 1, 0 }, { BCM_ERR_SCAN, 1, 1 }, { BCM_ERR_SCAN, 1, 1 },
+            { BCM_ERR_RADIO, 1, 1 }, { BCM_ERR_RADIO, 0, 0 }, { BCM_ERR_COUNTRY, 0, 0 }, { BCM_ERR_TXPOWER, 0, 0 }
+        };
+
+        (void)scan_begin("DE", 3, 0u);
+        if (i == 0u) g_s.radio_at_boot = 1;
+        if (i == 1u) g_s.up_ignored = 1;
+        if (i == 2u) g_s.tx_reset_at_up = 1;
+        if (i == 3u) g_s.scan_end = 4u;
+        if (i == 4u) g_s.scan_silent = 1;
+        if (i == 5u) g_s.down_ignored = 1;
+        if (i == 6u) {                                  /* Funkzustand nur mit zwei Byte gemeldet */
+            while (g_s.requests < 12u && g_d.state != BCM_ST_FAILED) {
+                g_now++;
+                chip_sim_time(&g_s, g_now);
+                one_step();                             /* einzeln, damit Anfrage 13 noch nicht unterwegs ist */
+            }
+            g_s.short_answers = 2u;
+            g_s.pad_zero = 1;
+        }
+        if (i == 7u) g_s.country_other = "US";
+        if (i == 8u) g_s.tx_other = 13u;
+        scan_failed(want[i].e, want[i].ups, want[i].scans);
+        CHECK("S28", g_s.radio_ms <= (i == 4u ? 4100u : i == 3u || i == 5u ? 2100u : 100u));
+        if (i == 3u) CHECK("S28", g_d.scan_status == 4u);
+    }
+
+    (void)scan_begin("DE", 3, 0u);                      /* Ende der Suche vor ihrem Beginn zaehlt nicht */
+    while (g_s.ups == 0u && g_d.state != BCM_ST_FAILED) run(1);
+    chip_sim_event(&g_s, 69u, 0u, 0u, 0u);
+    CHECK("S28", run_until(BCM_ST_READY, 9000) < 9000u && g_s.scans == 1u && g_d.scan_n[11] == 1u);
+    violations("S28");
+    (void)scan_begin("DE", 3, 0u);                      /* Zaehler laeuft nicht ueber, unvollstaendige Meldung zaehlt nicht */
+    g_s.scan_nets = 40u;
+    while (g_d.scan_run != 2u && g_d.state != BCM_ST_FAILED) run(1);
+    g_d.scan_n[13] = 254u;
+    chip_sim_event(&g_s, 69u, 8u, 0u, 0u);
+    CHECK("S28", run_until(BCM_ST_READY, 9000) < 9000u && g_d.scan_n[13] == 255u && g_d.scan_n[0] == 0u);
+    for (i = 1, n = 0; i <= 12u; i++) n += g_d.scan_n[i];
+    CHECK("S28", n == 37u);                             /* 3 der 40 Netze liegen auf Kanal 13 */
+    violations("S28");
+
+    (void)scan_begin("DE", 3, 0u);                      /* Meldung ohne Angaben zum Netz zaehlt auf keinem Kanal */
+    g_s.scan_nets = 0u;
+    g_s.scan_silent = 1;
+    while (g_d.scan_run != 2u && g_d.state != BCM_ST_FAILED) run(1);
+    chip_sim_event(&g_s, 69u, 8u, 0u, 0u);
+    run(200);
+    chip_sim_event(&g_s, 69u, 0u, 0u, 0u);
+    CHECK("S28", run_until(BCM_ST_READY, 2000) < 2000u);
+    for (i = 0; i < 15u; i++) CHECK("S28", g_d.scan_n[i] == 0u);
+    violations("S28");
+
+    fresh();                                            /* normaler Betrieb: Suchereignisse bleiben ohne Wirkung */
+    CHECK("S28", connect_now(8000));
+    g_s.evmask[8] |= 0x20u;
+    chip_sim_event(&g_s, 69u, 4u, 0u, 0u);
+    run(500);
+    CHECK("S28", bcm_drv_is_up(&g_d) && g_d.scan_run == 0u && g_s.scans == 0u);
+    violations("S28");
+}
+
 int main(void)
 {
     uint32_t i;
@@ -1634,6 +1769,7 @@ int main(void)
     s25_probe_measured();
     s26_country();
     s27_tx_power();
+    s28_scan();
     g_answer_ms = 3u;                                   /* Gegenfall: der Treiber muss auf jede Antwort warten */
     s01_boot();
     s02_options();
@@ -1650,6 +1786,7 @@ int main(void)
     s24_probe();
     s26_country();
     s27_tx_power();
+    s28_scan();
     printf("  Buszugriffe je Schritt: hoechstens %lu (Grenze %u)\n", (unsigned long)g_max_ops, BCM_STEP_BUS_MAX);
     CHECK("Schrittgrenze", g_max_ops <= BCM_STEP_BUS_MAX);
     printf("bcm_drv: %d bestanden, %d fehlgeschlagen\n", g_pass, g_fail);

@@ -14,7 +14,7 @@ wifi_step ─► port_adapter ─► wlan_shim_t ─► bcm_drv.c ─► bcm_bus
 | Datei | Zweck |
 |---|---|
 | `chip_sim.c/.h` | simulierter BCM43362: Register, RAM, Kernsteuerung, Rahmen, Ereignisse, Access Point. Störungen einzeln einschaltbar |
-| `test_bcm_drv.c` | 27 Testgruppen (S01–S27) |
+| `test_bcm_drv.c` | 28 Testgruppen (S01–S28) |
 | `../nuttx_ref/build_sim.sh` | lässt den unveränderten NuttX-Treiber gegen denselben Simulator laufen |
 
 - Der Simulator nutzt `bcm_frame.c` absichtlich nicht. Sonst könnten sich Fehler gegenseitig aufheben.
@@ -31,6 +31,10 @@ wifi_step ─► port_adapter ─► wlan_shim_t ─► bcm_drv.c ─► bcm_bus
 5. Join: sieben Anfragen (WPA2-PSK, AES), dann zwei Ereignisse abwarten: Netz bestätigt und Schlüssel ausgehandelt.
 
 **Abfragemodus (`cfg.probe`):** Statt Schritt 4 liest der Treiber nur Version, MAC-Adresse und Funkzustand, dann „bereit“. Er sendet keine Einstellung, schaltet den Funk nicht ein und lehnt jeden Join ab. Mit diesem Modus lief der Treiber im Board-Test Schritt D (`../../board/fw_upload/SCHRITT_D.md`).
+
+**Suchmodus (`cfg.scan_only`):** Grundeinstellungen wie in Schritt 4, abonniert ist aber nur das Suchereignis (Nr. 69). Danach prüft der Treiber, dass der Funk aus ist, schaltet ihn ein, prüft Funkzustand und Sendeleistung, sucht **einmal passiv**, schaltet den Funk wieder aus und meldet „bereit“. 20 Anfragen, jeder Join wird abgelehnt, nicht mit dem Abfragemodus kombinierbar. Bei jedem Fehler geht der Chip aus. Gezählt werden nur Meldungen und stärkstes Signal je Kanal, Netznamen und Adressen übernimmt der Treiber nicht. Gedacht für den ersten Funktest (`../../board/fw_upload/SCHRITT_E.md`), am echten Chip nicht geprüft.
+
+Nach einem Fehler zeigen `fail_step`, `ans_step`, `ans_status` und `ans_value`, bei welcher Anfrage der Treiber aufgab und was die Firmware zuletzt antwortete. Das gilt in allen Betriebsarten.
 
 ### Ländercode
 
@@ -103,6 +107,7 @@ In der EU gelten damit höchstens 13,5 dBm, sonst höchstens 10 dBm.
 | S25 | Abfragen nach den Messwerten aus Schritt D: ohne Interrupt in höchstens 6 ms beantwortet, Interrupt-Status dabei `0x000200C0`, Startmeldung danach genau einmal quittiert. Spätere Antworten bis 99 ms, mit und ohne Interrupt |
 | S26 | Ländercode: acht gültige und 16 ungültige Angaben, Reihenfolge vor `UP`, erneutes Setzen nach jedem Start, Chip lehnt ab, meldet ein anderes Land, antwortet nicht oder zu kurz, ist kurz beschäftigt; Abfragemodus ohne Land |
 | S27 | Sendeleistung: alle Ländercodes mit allen 256 Werten gegen die Obergrenze, Werte innerhalb und über der Grenze, vier ungültige, Reihenfolge Land, Leistung, `UP`, erneutes Setzen nach jedem Start, Chip lehnt ab, meldet mehr, 0, Bit 31 oder zu wenig Byte, antwortet nicht, verliert die Grenze beim Einschalten; Abfragemodus ohne Wert |
+| S28 | Suchmodus: Reihenfolge der 20 Anfragen, passiv, nur Ereignis 69, kein, fünf und 40 Netze, Ergebnisse vor der Antwort, danach Ruhe. Fehlerstatus und fehlende Antwort bei jeder Anfrage, Funk schon an, `UP` oder `DOWN` wirkungslos, Leistung nach `UP` verloren, Suche mit Fehler oder ohne Ende, Suchende zur falschen Zeit. Immer Chip aus, nie ein Join |
 
 S01, S02 und S05 laufen zweimal: mit Kernen im Reset (wie am echten Chip) und mit laufenden Kernen (`cores_running`). So bleibt auch der Weg „laufenden Kern anhalten“ geprüft.
 
@@ -131,6 +136,7 @@ Die meisten Gruppen mit laufender Firmware laufen ein zweites Mal mit 3 ms Antwo
 | Antworten auf Version und Funkzustand | Text der echten Firmware (5.90.230.38), Funk 0 bis `UP` | gemessen in Schritt D. Das Zeichen hinter dem Text ist angenommen |
 | MAC-Adresse | erfundene lokale Adresse, anders als im NVRAM des Tests | am Chip gültig, Herstellerteil `C8:93:46`, anders als im NVRAM. Die echte Adresse steht absichtlich nicht im Repo |
 | Antwortzeit | sofort (`answer_ms` = 0) | am Chip lag jede der drei Antworten beim ersten Nachsehen bereit (Schritt D). Für andere Befehle angenommen |
+| Suche, `DOWN`, Suchereignis | Aufbau nach NuttX, Ergebnisse gleichmäßig auf Kanal 1 bis 13 verteilt | nicht gemessen |
 | Interrupt-Status nach den Abfragen | `0x000200C0`, `0x00800000` verschwindet mit der ersten Anfrage | Endwert gemessen in Schritt D, der Zeitpunkt ist angenommen |
 | Statusadresse am RAM-Ende | nur mit dem Schalter `shared` | am Chip `0x000214EC`, Statuswort 1 |
 
@@ -141,10 +147,10 @@ Die meisten Gruppen mit laufender Firmware laufen ein zweites Mal mit 3 ms Antwo
 
 ## Ergebnis
 
-- `bcm_drv: 4184 bestanden, 0 fehlgeschlagen`, mit ASan/UBSan (`-O1`) und mit `-O2`.
+- `bcm_drv: 5074 bestanden, 0 fehlgeschlagen`, mit ASan/UBSan (`-O1`) und mit `-O2`.
 - NuttX am selben Simulator: startet und verbindet mit **0 Regelverstößen** (`sim_nuttx: 72 bestanden, 0 fehlgeschlagen`). Gleich bei beiden Treibern: alle 16 Anfragen von NuttX (der eigene Treiber sendet zusätzlich zwei für das Land und drei für die Sendeleistung), das gesamte Chip-RAM nach dem Upload und die verglichenen Register.
-- Gegenprobe mit 25 absichtlich eingebauten Fehlern in Kopien von `bcm_drv.c`: Im ersten Durchgang blieben zwei unentdeckt (verbunden ohne Netz-Bestätigung, Zeitüberlauf in einer Wartezeit). Dafür sind Tests ergänzt (S06, S17), seitdem werden alle 25 erkannt. Nach dem Abgleich mit dem echten Chip kamen zehn weitere dazu (sieben im Simulator, drei im Treiber), alle erkannt, dann 15 für die Sperre, ebenfalls alle erkannt. Nach Schritt C kamen sieben dazu (drei im Treiber, vier im Simulator), alle von mindestens einem Test erkannt. Für den Abfragemodus kamen sechs im Treiber dazu, alle durch S24 erkannt, nach Schritt D sieben weitere (vier in Simulator und Host-Anbindung, drei im Treiber): alle von mindestens einem Test erkannt. Für den Ländercode kamen 14 im Treiber dazu. Einer blieb zunächst unentdeckt (Fehlerstatus beim Setzen ignoriert), S26 ist dafür ergänzt. Für die Sendeleistung kamen 15 dazu. Auch hier blieb einer zunächst unentdeckt (zu kurze Antwort gilt als bestätigt), S27 ist dafür ergänzt. Seitdem werden alle erkannt. Die Gegenprobe liegt nicht als Skript im Repo.
-- Größe (Cortex-M4, `-Os`): `bcm_drv.c` 4 895 Byte, `bcm_frame.c` 952 Byte, RAM 1 912 Byte je Treiberinstanz. Firmware des Chips nicht mitgezählt.
+- Gegenprobe mit 25 absichtlich eingebauten Fehlern in Kopien von `bcm_drv.c`: Im ersten Durchgang blieben zwei unentdeckt (verbunden ohne Netz-Bestätigung, Zeitüberlauf in einer Wartezeit). Dafür sind Tests ergänzt (S06, S17), seitdem werden alle 25 erkannt. Nach dem Abgleich mit dem echten Chip kamen zehn weitere dazu (sieben im Simulator, drei im Treiber), alle erkannt, dann 15 für die Sperre, ebenfalls alle erkannt. Nach Schritt C kamen sieben dazu (drei im Treiber, vier im Simulator), alle von mindestens einem Test erkannt. Für den Abfragemodus kamen sechs im Treiber dazu, alle durch S24 erkannt, nach Schritt D sieben weitere (vier in Simulator und Host-Anbindung, drei im Treiber): alle von mindestens einem Test erkannt. Für den Ländercode kamen 14 im Treiber dazu. Einer blieb zunächst unentdeckt (Fehlerstatus beim Setzen ignoriert), S26 ist dafür ergänzt. Für die Sendeleistung kamen 15 dazu. Auch hier blieb einer zunächst unentdeckt (zu kurze Antwort gilt als bestätigt), S27 ist dafür ergänzt. Seitdem werden alle erkannt. Für den Suchmodus kamen 23 dazu. Zwei blieben zunächst unentdeckt, dafür sind Simulator und S28 ergänzt. Einer ist wirkungslos, weil eine zweite Prüfung denselben Fall abfängt. Die Gegenprobe liegt nicht als Skript im Repo.
+- Größe (Cortex-M4, `-Os`): `bcm_drv.c` 5 449 Byte, `bcm_frame.c` 952 Byte, RAM 1 964 Byte je Treiberinstanz. Firmware des Chips nicht mitgezählt.
 
 Befund für die Anbindung: `wifi_step` ruft `init()` nach **jeder** Wartezeit auf. Nur der erste Aufruf von `bcm_drv_init()` startet den Chip, weitere ändern nichts. Sonst würde jeder Verbindungsabbruch einen neuen Firmware-Upload kosten. Die Shim-Funktion muss deshalb auch die Rückgabe 1 als Erfolg werten. Den Neustart nach einem Ausfall macht der Treiber selbst, bis die Sperre greift (`../../board/fw_upload/PLAN.md`, Abschnitt 7).
 
@@ -166,4 +172,4 @@ Befund für die Anbindung: `wifi_step` ruft `init()` nach **jeder** Wartezeit au
 - `enumerate()` steht für Kartensuche, 4-Bit-Umschaltung und Takt. Der echte Ablauf (CMD5, CMD3, CMD7; NuttX wartet nach dem Umschalten 500 ms) gehört zum SDIO-Teil in Stufe 3. Die hier simulierten 330 ms bis „bereit“ enthalten weder Bus- noch Rechenzeit und sind keine Vorhersage für das Board (gemessen: 950 ms bis zur ersten Abfrage). `../test_schritt_d.c` bildet diese Zeiten nach, mit passend gewählter Rechenzeit des STM32.
 - Verzögerungen und Ereigniswerte des Simulators sind gewählt, nicht gemessen. Ausnahmen stehen im Abgleich.
 - Hängt der Chip, während nichts zu senden ist, bleibt die Verbindung scheinbar stehen (S12). Erst die nächste Anfrage fällt auf. Für MQTT müsste dessen Verbindungsprüfung das abdecken.
-- Nur WPA2-PSK mit AES. Keine Suche nach Netzen, kein Stromsparen, kein TCP/IP.
+- Nur WPA2-PSK mit AES. Suche nur im Suchmodus, passiv und ohne Netznamen. Kein Stromsparen, kein TCP/IP.

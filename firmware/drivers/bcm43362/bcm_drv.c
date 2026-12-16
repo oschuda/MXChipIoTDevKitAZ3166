@@ -110,7 +110,8 @@ enum {
     J_END,
     L_DISASSOC,
     P_VERSION, P_MAC, P_RADIO,                  /* Abfragemodus: nur Lesebefehle */
-    P_END
+    P_END,
+    S_OFF_BEFORE, S_ON, S_PASSIVE, S_ESCAN, S_DOWN, S_OFF_AFTER     /* Suchmodus, zusaetzlich zu C_... */
 };
 
 #define EV_SET_SSID     0u
@@ -120,6 +121,10 @@ enum {
 #define EV_DISASSOC_IND 12u
 #define EV_LINK         16u
 #define EV_PSK_SUP      46u
+#define EV_ESCAN        69u
+#define ESCAN_PARTIAL   8u
+#define ESCAN_LEN       74u
+#define REQ_MAX         76u                     /* groesste Nutzlast einer Anfrage, auf 4 Byte gerundet */
 #define SUP_OTHER       512u
 
 static const uint8_t k_events[] = {
@@ -175,6 +180,7 @@ static void stop(bcm_drv_t *d, bcm_state_t st, bcm_err_t e)
 /* Ausfall des Chips: zaehlen und entscheiden, ob ein weiterer Start erlaubt bleibt */
 static void fail(bcm_drv_t *d, bcm_err_t e)
 {
+    d->fail_step = d->cmd != C_NONE ? d->cmd : d->ans_step;
     if (d->state < BCM_ST_READY) {
         d->start_fails++;
     }
@@ -260,6 +266,9 @@ static void boot_begin(bcm_drv_t *d)
     d->keyed = 0u;
     d->ssid_sent = 0u;
     d->ready_seen = 0u;
+    d->fail_step = d->ans_step = d->scan_run = 0u;
+    d->ans_status = d->ans_value = d->scan_status = 0u;
+    memset(d->scan_n, 0, sizeof d->scan_n);
     d->starts++;
     memset(d->version, 0, sizeof d->version);
 }
@@ -484,13 +493,13 @@ static void boot_step(bcm_drv_t *d, uint32_t now)
 
 /* --- Anfragen --- */
 
-/* Fuellt r und p fuer die Anfrage d->cmd. p hat Platz fuer die groesste Nutzlast (68 Byte). */
+/* Fuellt r und p fuer die Anfrage d->cmd. p hat Platz fuer REQ_MAX Byte. */
 static void make_request(const bcm_drv_t *d, bcm_request_t *r, uint8_t *p)
 {
     uint32_t i;
 
     memset(r, 0, sizeof *r);
-    memset(p, 0, 68u);
+    memset(p, 0, REQ_MAX);
     r->set = 1u;
     r->data = p;
     r->data_len = 4u;
@@ -506,6 +515,10 @@ static void make_request(const bcm_drv_t *d, bcm_request_t *r, uint8_t *p)
     case C_EVENTS:
         r->name = "event_msgs";
         r->data_len = BCM_EVENT_MASK_LEN;
+        if (d->cfg.scan_only) {
+            (void)bcm_event_mask_set(p, EV_ESCAN);
+            break;
+        }
         for (i = 0u; i < sizeof k_events; i++) {
             (void)bcm_event_mask_set(p, k_events[i]);
         }
@@ -537,7 +550,25 @@ static void make_request(const bcm_drv_t *d, bcm_request_t *r, uint8_t *p)
         memcpy(p + 4, d->ssid, i);
         break;
     case P_MAC:      r->name = "cur_etheraddr"; r->set = 0u; r->data_len = 6u; break;
+    case S_OFF_BEFORE:
+    case S_ON:
+    case S_OFF_AFTER:
     case P_RADIO:    r->cmd = 162u; r->set = 0u; break;
+    case S_PASSIVE:  r->cmd = 49u; p[0] = 1u; break;
+    case S_ESCAN:                               /* alle Netze, Kanalliste leer: die Firmware nimmt die des Landes */
+        r->name = "escan";
+        r->data_len = ESCAN_LEN;
+        p[0] = 1u;                              /* Version */
+        p[4] = 1u;                              /* beginnen */
+        p[6] = 1u;                              /* Kennung */
+        memset(p + 44, 0xFF, 6u);               /* jede Station */
+        p[50] = 2u;                             /* jede Netzart */
+        p[51] = 1u;                             /* passiv */
+        memset(p + 52, 0xFF, 8u);               /* aktive Suche: Vorgaben, hier ohne Bedeutung */
+        wr32(p + 60, BCM_SCAN_DWELL_MS);
+        memset(p + 64, 0xFF, 4u);
+        break;
+    case S_DOWN:     r->cmd = 3u; r->data_len = 0u; break;
     default:         r->cmd = 52u; r->data_len = 12u; break;    /* J_DISASSOC, L_DISASSOC */
     }
     if (r->name != NULL) {
@@ -578,10 +609,17 @@ static int send_buf(bcm_drv_t *d, uint32_t n)
 static void cmd_step(bcm_drv_t *d, uint32_t now)
 {
     bcm_request_t r;
-    uint8_t       p[68];
+    uint8_t       p[REQ_MAX];
     int           n;
 
     if (d->cmd == C_NONE) {
+        if (d->scan_run == 1u) {
+            d->scan_run = 2u;
+            d->t_scan = now;
+        } else if (d->scan_run == 2u && now - d->t_scan > BCM_SCAN_TIMEOUT_MS) {
+            fail(d, BCM_ERR_SCAN);
+            return;
+        }
         if (d->state < BCM_ST_READY) {
             return;
         }
@@ -671,12 +709,102 @@ static int tx_confirmed(const bcm_drv_t *d, const bcm_rx_t *rx)
     return rx->data_len >= 4u && rd32(rx->data) != 0u && rd32(rx->data) <= d->tx_qdbm;
 }
 
+/* Im Suchmodus kommen nach manchen Einstellungen eigene Anfragen dazwischen. */
+static uint8_t next_config(const bcm_drv_t *d, uint8_t c)
+{
+    if (d->cfg.scan_only) {
+        switch (c) {
+        case C_TXPOWER_READ:  return S_OFF_BEFORE;
+        case C_RADIO_UP:      return S_ON;
+        case C_TXPOWER_CHECK: return S_PASSIVE;
+        default: break;
+        }
+    }
+    return (uint8_t)(c + 1u);
+}
+
+/* Antwort auf eine Anfrage des Suchmodus */
+static void on_scan_answer(bcm_drv_t *d, uint8_t c, const bcm_rx_t *rx)
+{
+    if (rx->status != 0u) {
+        fail(d, BCM_ERR_CTRL_STATUS);
+        return;
+    }
+    if ((c == S_OFF_BEFORE || c == S_ON || c == S_OFF_AFTER) &&
+        (rx->data_len < 4u || (rd32(rx->data) != 0u) != (c == S_ON))) {
+        fail(d, BCM_ERR_RADIO);
+        return;
+    }
+    switch (c) {
+    case S_OFF_BEFORE: start_cmd(d, C_RADIO_UP); break;
+    case S_ON:         start_cmd(d, C_TXPOWER_CHECK); break;
+    case S_PASSIVE:    start_cmd(d, S_ESCAN); break;
+    case S_ESCAN:
+        if (d->scan_run == 3u) {                /* Ende kam schon vor der Antwort */
+            start_cmd(d, S_DOWN);
+        } else {
+            d->scan_run = 1u;
+        }
+        break;
+    case S_DOWN:       start_cmd(d, S_OFF_AFTER); break;
+    default:
+        d->state = BCM_ST_READY;
+        d->start_fails = 0u;
+        break;
+    }
+}
+
+/* Suchergebnis: 12 Byte Kopf, dann ein Netz. Gezaehlt wird nur, Namen und Adressen werden nicht uebernommen. */
+static void on_scan_event(bcm_drv_t *d, const bcm_rx_t *rx)
+{
+    uint32_t ch;
+    int8_t   rssi;
+
+    if (rx->event != EV_ESCAN || d->state != BCM_ST_CONFIG || d->scan_run == 3u ||
+        (d->scan_run == 0u && d->cmd != S_ESCAN)) {
+        return;
+    }
+    if (rx->event_status == ESCAN_PARTIAL) {
+        if (rx->data_len < 104u) {
+            return;                             /* ohne vollstaendige Angaben zu einem Netz */
+        }
+        ch = rx->data[93] != 0u ? rx->data[100] : rx->data[84];     /* 802.11n: Hauptkanal, sonst Kanal */
+        if (ch > 14u) {
+            ch = 0u;
+        }
+        rssi = (int8_t)rx->data[90];
+        if (d->scan_n[ch] == 0u || rssi > d->scan_rssi[ch]) {
+            d->scan_rssi[ch] = rssi;
+        }
+        if (d->scan_n[ch] != 255u) {
+            d->scan_n[ch]++;
+        }
+        return;
+    }
+    d->scan_status = rx->event_status;
+    if (rx->event_status != 0u) {
+        fail(d, BCM_ERR_SCAN);
+        return;
+    }
+    d->scan_run = 3u;
+    if (d->cmd == C_NONE) {                     /* sonst steht die Antwort auf die Suchanfrage noch aus */
+        start_cmd(d, S_DOWN);
+    }
+}
+
 static void on_answer(bcm_drv_t *d, const bcm_rx_t *rx)
 {
     uint8_t c = d->cmd;
 
     d->cmd = C_NONE;
     if (c == C_NONE) {
+        return;
+    }
+    d->ans_step = c;
+    d->ans_status = rx->status;
+    d->ans_value = rx->data_len >= 4u ? rd32(rx->data) : 0u;
+    if (c >= S_OFF_BEFORE) {
+        on_scan_answer(d, c, rx);
         return;
     }
     if (c >= P_VERSION) {
@@ -706,7 +834,7 @@ static void on_answer(bcm_drv_t *d, const bcm_rx_t *rx)
             fail(d, BCM_ERR_TXPOWER);
             return;
         }
-        c++;
+        c = next_config(d, c);
         if (c == C_CONFIG_END) {
             d->state = BCM_ST_READY;
             d->start_fails = 0u;
@@ -734,6 +862,10 @@ static void on_event(bcm_drv_t *d, const bcm_rx_t *rx)
 {
     int down = 0;
 
+    if (d->cfg.scan_only) {
+        on_scan_event(d, rx);
+        return;
+    }
     switch (rx->event) {
     case EV_SET_SSID:
         if (d->state == BCM_ST_JOINING && d->ssid_sent) {
@@ -914,7 +1046,7 @@ uint8_t bcm_tx_qdbm(const char country[3], int8_t dbm)
 int bcm_drv_init(bcm_drv_t *d, const bcm_bus_t *bus, const bcm_config_t *cfg)
 {
     if (d == NULL || bus == NULL || cfg == NULL || bus->power == NULL || bus->enumerate == NULL ||
-        bus->write == NULL || bus->read == NULL || bus->irq == NULL) {
+        bus->write == NULL || bus->read == NULL || bus->irq == NULL || (cfg->probe && cfg->scan_only)) {
         return -1;
     }
     if (d->magic == DRV_MAGIC) {
@@ -966,7 +1098,7 @@ int bcm_drv_join(bcm_drv_t *d, const char *ssid, const char *psk)
     size_t np;
 
     if (d == NULL || ssid == NULL || psk == NULL || d->bus.power == NULL || d->state == BCM_ST_LOCKED ||
-        d->cfg.probe) {
+        d->cfg.probe || d->cfg.scan_only) {
         return -1;
     }
     ns = strlen(ssid);

@@ -1,4 +1,4 @@
-/* schritt_a_host.h - fuer Schritt A bis D: Ersatz fuer tests/board/common/sdio_hw.h auf dem Host: gleiche Funktionen, simulierter Chip. */
+/* schritt_a_host.h - fuer Schritt A bis E: Ersatz fuer tests/board/common/sdio_hw.h auf dem Host: gleiche Funktionen, simulierter Chip. */
 #ifndef SCHRITT_A_HOST_H
 #define SCHRITT_A_HOST_H
 
@@ -25,7 +25,20 @@ static uint32_t   g_ns_byte;        /* Rechenzeit je Byte und Durchlauf (schreib
 static uint32_t   g_us_frame;       /* Rechenzeit je gesendetem Rahmen auf Funktion 2, 0 = keine */
 #define CYCCNT g_cyc
 
-static void tick(uint32_t us) { g_cyc += us * 16u; chip_sim_time(&g_sim, 1000u + (uint32_t)(g_cyc / 16000u)); }
+static void     (*g_on_ms)(void);  /* Zeitgeber des Testprogramms, einmal je ms; NULL = aus */
+
+static void tick(uint32_t us)
+{
+    uint32_t ms = g_cyc / 16000u, end;
+
+    g_cyc += us * 16u;
+    end = g_cyc / 16000u;
+    while (g_on_ms != NULL && ms < end) {       /* auch in langen Wartezeiten jede ms einzeln */
+        chip_sim_time(&g_sim, 1000u + ++ms);
+        g_on_ms();
+    }
+    chip_sim_time(&g_sim, 1000u + end);
+}
 static void kick(void) { }
 static uint32_t us_since(uint32_t t) { return (g_cyc - t) / 16u; }
 static void wait_us(uint32_t us) { tick(us); }
