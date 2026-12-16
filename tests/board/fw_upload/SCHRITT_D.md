@@ -45,7 +45,7 @@ Stand: 2026-12-16. **Auf dem Board ausgeführt und bestanden: 10 von 10 Prüfung
 
 - **Weiterer Lauf von D:** neue Lizenz- und SWD-Freigabe. `run.sh` bricht ohne `FREIGABE_D=<SHA-256 des Programms>` **vor** dem ersten OpenOCD-Aufruf ab. Die Variable schützt vor Versehen und ersetzt keine Freigabe.
 - **Gate G-B** bleibt für Repository und Auslieferung bestehen.
-- **Funkbetrieb:** Vorher muss der `[WIDERSPRUCH]` bei den NVRAM-Werten geklärt sein (`SCHRITT_C.md`, „Herkunft und Lizenz des NVRAM“). Sendeleistung und Antenne hängen davon ab.
+- **Funkbetrieb:** Der Widerspruch bei den NVRAM-Werten ist nach dem Lauf geklärt worden (`NVRAM.md`). Die dort genannten offenen Punkte, vor allem die Ländereinstellung, sind vorher zu lösen.
 - **Grundeinstellungen, Funk, Suche nach Netzen, Join:** eigener Plan und neue Freigabe.
 
 ## Warum der Treiber einen Abfragemodus braucht

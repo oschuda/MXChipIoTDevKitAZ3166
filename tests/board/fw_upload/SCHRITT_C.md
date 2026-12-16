@@ -34,7 +34,7 @@ Stand: 2026-12-16. **Auf dem Board ausgeführt und bestanden: 13 von 13 Prüfung
 
 **Folgerung:** Reihenfolge, Registerwerte und Fristen des Startablaufs, die das Programm aus `bcm_drv.c` nachbildet, funktionieren am echten Chip. Das NVRAM von MXCHIP reicht für den Start.
 
-**Hier nicht geprüft:** der Treiber `bcm_drv.c` selbst, Anfragen an die Firmware und Schreiben auf Funktion 2 (danach mit Schritt D belegt). Offen sind Funk, Join, Interrupts, DMA, mehr als 8 MHz, Dauerbetrieb und der Stromverbrauch. `[UNBEKANNT]`: die Bedeutung von `0x00800000` im Interrupt-Status und ob die NVRAM-Werte für den Funk zu diesem Board passen.
+**Hier nicht geprüft:** der Treiber `bcm_drv.c` selbst, Anfragen an die Firmware und Schreiben auf Funktion 2 (danach mit Schritt D belegt). Offen sind Funk, Join, Interrupts, DMA, mehr als 8 MHz, Dauerbetrieb und der Stromverbrauch. `[UNBEKANNT]`: die Bedeutung von `0x00800000` im Interrupt-Status und wie sich die NVRAM-Werte im Funkbetrieb verhalten.
 
 **Dateien:** `schritt_c_lauf1.txt` bleibt außerhalb des Repositories, weil es Dienstnamen und PIDs enthält. Firmware, NVRAM und Flash-Abzüge sind auf Pi und PC gelöscht.
 
@@ -42,7 +42,7 @@ Stand: 2026-12-16. **Auf dem Board ausgeführt und bestanden: 13 von 13 Prüfung
 
 - **Weiterer Lauf von C:** neue Lizenz- und SWD-Freigabe. `run.sh` bricht ohne `FREIGABE_C=<SHA-256 des Programms>` **vor** dem ersten OpenOCD-Aufruf ab. Die Variable schützt vor Versehen und ersetzt keine Freigabe.
 - **Gate G-B** bleibt für Repository und Auslieferung bestehen.
-- **Funkbetrieb:** Vorher muss der Widerspruch bei den NVRAM-Werten geklärt sein (siehe unten).
+- **Funkbetrieb:** Der Widerspruch bei den NVRAM-Werten ist geklärt (`NVRAM.md`), die dort genannten offenen Punkte nicht.
 - **Treiber auf dem Board und erste Abfragen:** inzwischen mit Schritt D bestanden (`SCHRITT_D.md`), ein weiterer Lauf ist gesperrt. **Funk und Join:** eigener Plan und neue Freigabe.
 
 ## Grenzen
@@ -80,12 +80,12 @@ Das NVRAM ist eine Liste von Einstellungen für Funkteil, Antennenschalter und K
 | **`microsoft/devkit-sdk`**, Commit `a02676631eb7ca70a71cdd182d47aac0843b069a`, `AZ3166/src/system/az3166-driver/TARGET_AZ3166/wifi_nvram_image.h` | bitgleich | gleicher Dateikopf. Das Repo steht unter MIT |
 | Herstellerbibliothek aus `eclipse-threadx/iot-devkit` (`libwiced_sdk_bin.a`, `wwd_resources.c.obj`) | 965 Byte, SHA-256 `613f7e7658394a673de4e5fb97697d6b792c8bb4be59a504fb3199b0edd7f851` | kein Lizenztext, wie bei der Firmware |
 
-**`[WIDERSPRUCH]` Die Werte in der Bibliothek sind andere.** Sie nennen einen anderen Boardtyp und unterscheiden sich bei Sendeleistung, Kalibrierung und Antennenschalter.
+**Die Werte in der Bibliothek sind andere.** Der Widerspruch ist inzwischen aufgelöst: Sie gehören zum Evaluationsboard BCM943362WCD4, nicht zum AZ3166. Die Datei von MXCHIP stimmt mit der für das verbaute Modul EMW3166 überein. Vergleich und Bewertung: `NVRAM.md`.
 
-**Entscheidung:** Schritt C nimmt die Datei von MXCHIP. Sie ist ausdrücklich für das AZ3166 abgelegt, liegt in zwei Repos gleich vor und hat einen Lizenzhinweis. `[PLAUSIBEL]`, dass sie zu diesem Board passt; am Board belegt ist nur, dass die Firmware damit startet. Für den Start ohne Funk war der Unterschied ohne sichtbare Folgen. **Vor dem ersten Funkbetrieb muss er geklärt sein**, weil Sendeleistung und Antenne davon abhängen.
+**Entscheidung:** Schritt C nimmt die Datei von MXCHIP. Sie ist ausdrücklich für das AZ3166 abgelegt, liegt in zwei Repos gleich vor und hat einen Lizenzhinweis. Der spätere Vergleich bestätigt die Wahl. Am Board belegt ist nur, dass die Firmware damit startet und Abfragen beantwortet, nicht der Funkbetrieb.
 
 **Lizenzlage:**
-- **NVRAM:** Der Dateikopf nennt Apache 2.0. Ob MXCHIP alle Werte selbst unter diese Lizenz stellen durfte, ist nicht belegt `[UNBEKANNT]`. Deshalb gilt dieselbe Regel wie für die Firmware: nicht ins Repo, nicht ausliefern, Gate G-B bleibt.
+- **NVRAM:** Der Dateikopf nennt Apache 2.0. Dieselben Werte tragen im selben Repo in der Datei für das Modul einen Vermerk gegen Weitergabe `[WIDERSPRUCH]`. Ob MXCHIP alle Werte selbst unter diese Lizenz stellen durfte, ist nicht belegt `[UNBEKANNT]`. Deshalb gilt dieselbe Regel wie für die Firmware: nicht ins Repo, nicht ausliefern, Gate G-B bleibt.
 - **Firmware:** Weiterhin kein Lizenztext des Herstellers. Daran ändert der Fund nichts.
 
 **MAC-Adresse:** Das NVRAM enthält eine allgemeine Platzhalter-Adresse, keine Kennung dieses Geräts. Für Schritt C reicht das. Nachtrag aus Schritt D: Die laufende Firmware meldet eine andere, gültige Adresse, nicht diesen Platzhalter.

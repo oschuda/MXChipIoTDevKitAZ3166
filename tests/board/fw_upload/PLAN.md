@@ -37,7 +37,7 @@ Schritt A (Abschnitt 4) kommt ohne Herstellerdatei aus.
 
 - **Quelle:** `eclipse-threadx/iot-devkit`, Commit `4d8a667098ad…`, `binary_build/src/43362A2_bin.c`.
 - **Prüfung:** SHA-256 der C-Datei `68cebdc6…`, der 213 732 Array-Bytes `bdda2ad3…`. Beide Werte vollständig abgleichen, bei Abweichung abbrechen.
-- **NVRAM (nur Schritt C und D):** eigene Datei von MXCHIP, 1 066 Byte, SHA-256 `e2fca9d5…`. Herkunft, Lizenz und der Widerspruch zu den Werten in der Herstellerbibliothek: `SCHRITT_C.md`. Es gelten dieselben Regeln wie für die Firmware. **Vor dem ersten Funkbetrieb muss der Widerspruch geklärt sein.**
+- **NVRAM (nur Schritt C und D):** eigene Datei von MXCHIP, 1 066 Byte, SHA-256 `e2fca9d5…`. Herkunft, Lizenz und Vergleich mit den Werten in der Herstellerbibliothek: `NVRAM.md`. Es gelten dieselben Regeln wie für die Firmware. Die Werte der Bibliothek gehören zu einem Evaluationsboard und dürfen auf dem AZ3166 **nicht** für Funk verwendet werden.
 - **Ort:** nur in einem Ordner außerhalb von Repo und Build-Baum (`EDGE_WLAN_PORT_DIR`), auf dem Pi nur temporär. Danach löschen.
 - **Nie ins Protokoll:** Inhalt der Firmware. Bei Abweichungen nur Adresse, Anzahl und Prüfsumme ausgeben.
 - Das Testprogramm enthält die Firmware nicht. OpenOCD lädt sie als zweite Datei ins RAM des STM32.
@@ -128,7 +128,7 @@ Der eigene Treiber `bcm_drv.c` startet den Chip selbst, mit Upload, Zurücklesen
 
 **Doppelte Sperre gegen Funk:** Im normalen Betrieb sendet der Treiber nach dem Start von selbst `UP` und schaltet damit den Funk ein. Für D hat er deshalb einen Abfragemodus (`cfg.probe`), der nur die drei Lesebefehle sendet und jeden Join ablehnt. Unabhängig davon prüft das Testprogramm jeden Rahmen vor dem Bus und lässt nur diese drei durch.
 
-Der Widerspruch bei den NVRAM-Werten bleibt offen und muss **vor** dem ersten Funkbetrieb geklärt sein. Ablauf, Abbruchregeln, Risiken und Auswertung: `SCHRITT_D.md`.
+Der Widerspruch bei den NVRAM-Werten ist danach geklärt worden (`NVRAM.md`). Ablauf, Abbruchregeln, Risiken und Auswertung: `SCHRITT_D.md`.
 
 ### Gemeinsames Ende
 
@@ -196,10 +196,12 @@ Das Chip-RAM nutzt sich durch Uploads nicht ab. Es geht um Laufzeit und Stromspi
 | C | NVRAM, Start des ARM-Kerns, Funktion 2 bis zur Bereitschaft | **ja** | **erledigt**, 13 von 13. Freigabe verbraucht |
 | – | Abfragemodus im Treiber, Testprogramm und Linkerskript für D | nein | **erledigt**, siehe `SCHRITT_D.md` |
 | D | Treiber `bcm_drv.c` auf dem Board, drei Leseabfragen, Funk aus | **ja** | **erledigt**, 10 von 10. Freigabe verbraucht |
-| – | Widerspruch bei den NVRAM-Werten klären | nein | offen, vor dem ersten Funkbetrieb nötig |
+| – | Widerspruch bei den NVRAM-Werten klären | nein | **erledigt**, siehe `NVRAM.md`: MXCHIP-Datei gilt, Bibliothek gehört zu anderem Board |
+| – | Treiber: Land als Pflicht und vor `UP` setzen, mit Host-Tests | nein | offen, vor dem ersten Funkbetrieb nötig |
+| – | Schwellen für Kanalbelegung und Begrenzung der Sendeleistung klären | nein | offen, vor dem ersten Funkbetrieb nötig |
 | später | Grundeinstellungen, Funk, Join | ja | eigener Plan, eigene Freigabe |
 
-A, B, C und D liefen getrennt. D belegt den Treiber bis zu drei Leseabfragen. Das ist **keine** Freigabe für Grundeinstellungen, Funk oder Join.
+A, B, C und D liefen getrennt. D belegt den Treiber bis zu drei Leseabfragen. Das ist **keine** Freigabe für Grundeinstellungen, Funk oder Join. Jeder dieser Schritte braucht einen eigenen Plan und eine neue Lizenz- und SWD-Freigabe.
 
 ## 9. Textvorschläge für die Freigaben
 
