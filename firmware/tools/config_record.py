@@ -1,0 +1,149 @@
+#!/usr/bin/env python3
+"""Baut den Datensatz der Konfiguration (Aufbau: firmware/app/config/edge_config.c).
+
+  config_record.py <Ziel>              fragt alle Werte ab, Kennwoerter unsichtbar
+  config_record.py <Ziel> <Quelle>     liest "name = wert" je Zeile aus einer Datei
+
+Ziel und Quelle muessen ausserhalb jedes Git-Repositorys liegen. Das Ziel ist nur fuer den Besitzer lesbar.
+Werte werden nie ausgegeben und nie als Argument angenommen (sie stuenden sonst in der Prozessliste).
+Namen: land leistung ssid kennwort broker port benutzer brokerkennwort ip maske gateway dns
+ip = dhcp oder eine Adresse. Keine Vorgaben: Was fehlt, fuehrt zum Abbruch.
+"""
+import getpass
+import ipaddress
+import os
+import re
+import struct
+import sys
+import zlib
+
+NAMES = ["land", "leistung", "ssid", "kennwort", "broker", "port", "benutzer", "brokerkennwort", "ip", "maske", "gateway", "dns"]
+OPTIONAL = {"benutzer", "brokerkennwort", "maske", "gateway", "dns"}
+SECRET = {"kennwort", "brokerkennwort"}
+
+
+def stop(msg):
+    sys.exit("ABBRUCH: " + msg)
+
+
+def outside_repo(path):
+    d = os.path.dirname(os.path.realpath(path))
+    while True:
+        if os.path.exists(os.path.join(d, ".git")):
+            stop("Pfad liegt in einem Git-Repository")
+        up = os.path.dirname(d)
+        if up == d:
+            return
+        d = up
+
+
+def read_file(path):
+    v = {}
+    with open(path, encoding="utf-8") as f:
+        for n, line in enumerate(f, 1):
+            line = line.rstrip("\r\n")
+            if not line.strip() or line.lstrip().startswith("#"):
+                continue
+            name, sep, val = line.partition("=")
+            name = name.strip()
+            if not sep or name not in NAMES or name in v:
+                stop("Zeile %d nicht verstanden" % n)
+            v[name] = val[1:] if val.startswith(" ") else val
+    return v
+
+
+def ask():
+    v = {}
+    for name in NAMES:
+        if name in ("maske", "gateway", "dns") and v["ip"] == "dhcp":
+            continue
+        prompt = name + (" (leer = ohne)" if name in OPTIONAL else "") + ": "
+        v[name] = getpass.getpass(prompt) if name in SECRET else input(prompt)
+    return v
+
+
+def text(v, name, lo, hi, field, ascii_only=True):
+    b = v.get(name, "").encode("utf-8")
+    if not lo <= len(b) <= hi or 0 in b or (ascii_only and any(c < 32 or c > 126 for c in b)):
+        stop(name + " ungueltig")
+    return b.ljust(field, b"\0")
+
+
+def number(v, name, hi):
+    s = v.get(name, "")
+    if not re.fullmatch(r"[0-9]{1,5}", s) or not 1 <= int(s) <= hi:
+        stop(name + " ungueltig")
+    return int(s)
+
+
+def ip4(v, name, needed=True):
+    s = v.get(name, "")
+    if not s and not needed:
+        return ipaddress.IPv4Address(0)
+    try:
+        return ipaddress.IPv4Address(s)
+    except ValueError:
+        stop(name + " ungueltig")
+
+
+def build(v):
+    for name in NAMES:
+        if name not in v and name not in OPTIONAL:
+            stop(name + " fehlt")
+    land = v["land"]
+    if not re.fullmatch(r"[A-Z]{2}", land) or land == "XX":
+        stop("land ungueltig")
+    host = v["broker"]
+    if re.fullmatch(r"[0-9.]+", host):
+        a = ip4({"broker": host}, "broker")
+        host_is_ip = True
+        if a.packed[0] in (0, 127) or a.packed[0] >= 224:
+            stop("broker ungueltig")
+    else:
+        host_is_ip = False
+        if not re.fullmatch(r"[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)*", host):
+            stop("broker ungueltig")
+    if v.get("brokerkennwort") and not v.get("benutzer"):
+        stop("brokerkennwort ohne benutzer")
+    if v["ip"] == "dhcp":
+        if any(v.get(n) for n in ("maske", "gateway", "dns")):
+            stop("maske, gateway oder dns passt nicht zu dhcp")
+        mode, addr = 1, b"\0" * 16
+    else:
+        ip, mask, gw, dns = ip4(v, "ip"), ip4(v, "maske"), ip4(v, "gateway", False), ip4(v, "dns", False)
+        inv = ~int(mask) & 0xFFFFFFFF
+        bad = inv < 3 or inv & (inv + 1) or int(mask) == 0 or ip.packed[0] in (0, 127) or ip.packed[0] >= 224
+        bad = bad or int(ip) & inv in (0, inv)
+        if int(gw):
+            bad = bad or int(gw) & int(mask) != int(ip) & int(mask) or gw == ip or int(gw) & inv in (0, inv)
+        if bad or (not host_is_ip and not int(dns)):
+            stop("ip, maske, gateway oder dns ungueltig")
+        mode, addr = 2, ip.packed + mask.packed + gw.packed + dns.packed
+    body = land.encode() + bytes([number(v, "leistung", 127), mode]) + struct.pack("<HH", number(v, "port", 65535), 0) + addr
+    body += text(v, "ssid", 1, 32, 32, False) + text(v, "kennwort", 8, 63, 64) + text(v, "broker", 1, 63, 64)
+    body += text(v, "benutzer", 0, 32, 36) + text(v, "brokerkennwort", 0, 64, 64)
+    head = struct.pack("<HHI", 1, 300, 1)
+    rec = b"EDGC" + head + struct.pack("<I", zlib.crc32(head + body)) + body
+    assert len(rec) == 300
+    return rec
+
+
+def main():
+    if len(sys.argv) not in (2, 3) or sys.argv[1].startswith("-"):
+        sys.exit(__doc__)
+    dst = sys.argv[1]
+    outside_repo(dst)
+    if len(sys.argv) == 3:
+        outside_repo(sys.argv[2])
+        v = read_file(sys.argv[2])
+    else:
+        v = ask()
+    rec = build(v)
+    fd = os.open(dst, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)      # nichts ueberschreiben
+    with os.fdopen(fd, "wb") as f:
+        f.write(rec)
+    print("Datensatz geschrieben, 300 Byte. Nach Gebrauch loeschen.")
+
+
+if __name__ == "__main__":
+    main()

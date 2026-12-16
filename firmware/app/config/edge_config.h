@@ -1,0 +1,68 @@
+/*
+ * edge_config.h - Pflichtkonfiguration und Zugangsdaten: Pruefung und Datensatz (C99).
+ *
+ * Ein Datensatz fuer alle Wege: Konsole, Flash (config_store.h) und Testprogramm Schritt F benutzen ihn.
+ * Es gibt KEINE Vorgaben. Fehlt etwas oder ist es ungueltig, gibt es keine Konfiguration, und der Funk bleibt aus.
+ * Werte stehen nie im Quelltext, im Abbild oder im Protokoll. Meldungen nennen nur das Feld, nie den Inhalt.
+ */
+#ifndef EDGE_CONFIG_H
+#define EDGE_CONFIG_H
+
+#include <stdint.h>
+
+#define CFG_SSID_MAX   32u
+#define CFG_PSK_MIN    8u
+#define CFG_PSK_MAX    63u
+#define CFG_HOST_MAX   63u
+#define CFG_USER_MAX   32u
+#define CFG_PASS_MAX   64u
+#define CFG_RECORD_LEN 300u          /* Laenge des Datensatzes in Byte, durch 4 teilbar */
+
+typedef struct {
+    char     country[3];                  /* zwei Grossbuchstaben */
+    int8_t   tx_dbm;                      /* Wunsch in dBm, ab 1. Der Treiber kuerzt: hoechstens 13,5 (EU) oder 10 (andere) */
+    char     ssid[CFG_SSID_MAX + 1u];
+    char     psk[CFG_PSK_MAX + 1u];
+    char     host[CFG_HOST_MAX + 1u];     /* Broker: Name oder IPv4-Adresse */
+    uint16_t port;
+    char     user[CFG_USER_MAX + 1u];     /* leer = ohne Anmeldung am Broker */
+    char     pass[CFG_PASS_MAX + 1u];
+    uint8_t  ip_mode;                     /* CFG_IP_*; 0 = nicht eingestellt */
+    uint8_t  ip[4], mask[4], gw[4], dns[4];       /* nur bei CFG_IP_STATIC */
+} edge_config_t;
+
+#define CFG_IP_DHCP   1u
+#define CFG_IP_STATIC 2u
+
+typedef enum {
+    CFG_OK = 0,
+    CFG_E_RECORD,                         /* kein Datensatz, falsche Fassung, Laenge oder Pruefsumme */
+    CFG_E_COUNTRY,
+    CFG_E_POWER,
+    CFG_E_SSID,
+    CFG_E_PSK,
+    CFG_E_HOST,
+    CFG_E_PORT,
+    CFG_E_LOGIN,                          /* Broker-Anmeldung: Kennwort ohne Benutzer oder unzulaessige Zeichen */
+    CFG_E_IP
+} cfg_err_t;
+
+/* Prueft alle Felder. CFG_OK oder der erste Mangel. */
+cfg_err_t cfg_check(const edge_config_t *c);
+
+/* Feldname zum Fehler, ohne Inhalt. Nie NULL. */
+const char *cfg_err_name(cfg_err_t e);
+
+/* 1 = Text ist eine IPv4-Adresse, out gefuellt. */
+int cfg_parse_ip(const char *s, uint8_t out[4]);
+
+/* Schreibt einen geprueften Datensatz. seq zaehlt die Speicherungen. CFG_OK oder der Mangel; dann ist out genullt. */
+cfg_err_t cfg_encode(const edge_config_t *c, uint32_t seq, uint8_t out[CFG_RECORD_LEN]);
+
+/* Liest und prueft einen Datensatz. Bei jedem Fehler ist c genullt. seq darf NULL sein. */
+cfg_err_t cfg_decode(const uint8_t in[CFG_RECORD_LEN], edge_config_t *c, uint32_t *seq);
+
+/* Loescht so, dass der Uebersetzer es nicht wegoptimiert. */
+void cfg_wipe(void *p, uint32_t len);
+
+#endif
