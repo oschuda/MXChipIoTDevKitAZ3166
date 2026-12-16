@@ -20,12 +20,16 @@ Host-Tests für die Phase-2-Anwendungslogik (`firmware/app/phase2/app_logic.h/.c
 | `port_contract/test_port_contract.c` | 11 Vertragstests (T1–T11), 82 Prüfungen. Port-Adapter (`port_contract/port_adapter.c`) gegen einen Test-Shim (`port_contract/wlan_shim.h`): Join-Fehler, Join-Timeout mit `leave()`, Link-Abbruch, publish-Fehler mit FIFO-Leerung und `mqtt_lost`, unvollständiger Port, Zugangsdaten-Grenzen, `net_tick`-Takt (100 ms, abwechselnd WLAN und MQTT), Neuaufbau mit erneut eingereihter Discovery (`net_announce_pending`), Grenzfälle der Einreihung, MQTT bei WLAN-Abbruch, Aufräumen vor dem nächsten Join. Kein mico-os-Code, kein Treiber. Entwurf und Entscheidungspunkte: `port_contract/README.md` |
 | `test_discovery.c` | 5 Testfunktionen (D1–D5), 105 Prüfungen. Discovery-Configs (`firmware/app/phase2/discovery.c`): Länge (232 und 227 Byte), Pflichtfelder, Reihenfolge, erneutes Senden nach WLAN-Abbruch und nach publish-Fehler, ohne Port keine Wirkung. Kein Broker, kein Home Assistant |
 | `test_bcm_frame.c` | 10 Testfunktionen (F01–F10), 234 Prüfungen. Rahmenformat SDPCM/CDC/BDC des WLAN-Chips (`firmware/drivers/bcm43362/bcm_frame.c`) mit festen Bytefolgen, Grenzwerten und 100 000 Zufallsrahmen. Kein Chip, kein SDIO |
-| `chip_sim/` | Treiberablauf (`firmware/drivers/bcm43362/bcm_drv.c`) gegen einen simulierten Chip: 28 Testgruppen, 5074 Prüfungen. Start, Firmware-Upload, Abfragemodus ohne Funk, Ländercode und begrenzte Sendeleistung vor `UP`, Join, Fristen, Fehlerpfade. Siehe `chip_sim/README.md` |
+| `chip_sim/` | Treiberablauf (`firmware/drivers/bcm43362/bcm_drv.c`) gegen einen simulierten Chip: 32 Testgruppen, 107 277 Prüfungen. Start, Firmware-Upload, Abfragemodus ohne Funk, Ländercode und begrenzte Sendeleistung vor `UP`, Join, Fristen, Fehlerpfade. Siehe `chip_sim/README.md` |
 | `test_schritt_a.c` | Ablauf des Board-Testprogramms `../board/fw_upload/schritt_a.c` gegen den simulierten Chip, 682 Prüfungen. Kein Board |
 | `test_schritt_b.c` | Ablauf von `../board/fw_upload/schritt_b.c` gegen den simulierten Chip, mit Zufallsbytes statt der Chip-Firmware. 2460 Prüfungen mit `-O2`, 242 mit Sanitizern (nur jede 11. Fehlerstelle). Kein Board |
 | `test_schritt_c.c` | Ablauf von `../board/fw_upload/schritt_c.c` (Start der Chip-Firmware ohne Join) gegen den simulierten Chip, mit Zufallsbytes statt Firmware und NVRAM. 7999 Prüfungen mit `-O2`, 775 mit Sanitizern. Kein Board |
 | `test_schritt_d.c` | Ablauf von `../board/fw_upload/schritt_d.c` (Treiber `bcm_drv.c` mit drei Leseabfragen, ohne Funk) gegen den simulierten Chip, mit Zufallsbytes statt Firmware und NVRAM. Bildet auch den Board-Lauf nach (Ausgabe zeilengleich, 950 ms, 6 ms). 3058 Prüfungen mit `-O2` (jede 3. Fehlerstelle), 799 mit Sanitizern (jede 23.). Kein Board |
 | `test_schritt_e.c` | Ablauf von `../board/fw_upload/schritt_e.c` (Funk kurz ein, passive Suche, aus) gegen den simulierten Chip, mit Zufallsbytes statt Firmware und NVRAM. Zeitgeber und Spannungsmessung sind nachgestellt. 17180 Prüfungen mit `-O2`, 11647 mit Sanitizern. Kein Board |
+| `test_schritt_f.c` | Ablauf von `../board/fw_upload/schritt_f.c` (ein WLAN-Join, halten, trennen) gegen den simulierten Chip, mit erfundenen Zugangsdaten. 13 795 Prüfungen mit `-O2`, 6 379 mit Sanitizern. Prüft nach jedem Lauf auch, dass Kennwort, Netzname und MAC-Adresse nirgends stehen bleiben. Kein Board |
+| `test_edge_config.c` | Konfiguration (`firmware/app/config/`): Pflichtfelder ohne Vorgabe, Datensatz mit Prüfsumme, zwei Kopien mit Stromausfall an jeder Stelle und fehlerhaftem Flash, Konsole ohne Echo. 612 Prüfungen |
+| `test_config_record.sh` | Werkzeug `firmware/tools/config_record.py` gegen den C-Leser: zwei gültige Datensätze, 27 Ablehnungen, keine Werte in der Ausgabe |
+| `test_edge_net.c`, `net_sim/` | **Netzbetrieb** vom Chipstart bis zur MQTT-Nachricht, mit Treiber und lwIP. Siehe `net_sim/README.md`. 2 609 Prüfungen mit `-O2`, 2 059 mit Sanitizern |
 | `nuttx_ref/` | Differenztest desselben Codecs gegen unveränderten NuttX-Code. Braucht `NUTTX_DIR`, läuft **nicht** in `build.sh`. Siehe `nuttx_ref/README.md` |
 | `build.sh` | baut und startet alle Tests zweimal: mit ASan/UBSan (`-O1`) und ohne Sanitizer (`-O2`) |
 
@@ -33,13 +37,14 @@ Die getestete Logik liegt in `firmware/app/phase2/`:
 - `app_logic.h`
 - `app_logic.c`
 
-Der eigene WLAN-Treiber (Rahmen-Codec und Ablauf) liegt in `firmware/drivers/bcm43362/` und ist in keinem Firmware-Build. Einordnung: `port_contract/README.md`, Abschnitt 10.
+Der eigene WLAN-Treiber (Rahmen-Codec und Ablauf) liegt in `firmware/drivers/bcm43362/` und ist in keinem Firmware-Build. Dasselbe gilt für `firmware/app/config/` und `firmware/net/`. Einordnung: `port_contract/README.md`, Abschnitt 10.
 
 ## Abhängigkeiten
 
 - Nur C99-Standardbibliothek (`stdint.h`, `stddef.h`, `stdio.h`, `string.h`).
 - Host-Compiler: `gcc` oder `clang` (Standard `gcc`, Umschalten über `CC`).
-- Keine Abhängigkeit zu `firmware/platform/`, `firmware/third_party/`, HAL, CMake oder der Arm-Toolchain.
+- Keine Abhängigkeit zu `firmware/platform/`, HAL, CMake oder der Arm-Toolchain. Nur der Netzbetrieb braucht `firmware/third_party/lwip`, nur `test_config_record.sh` braucht Python 3.
+- Laufzeit des Gesamtlaufs: rund 30 Minuten auf dem Raspberry Pi 3B+.
 
 ## Aufruf
 
@@ -59,4 +64,4 @@ Das Skript legt nur ein temporäres Verzeichnis an und löscht es beim Beenden.
 
 ## Status
 
-Abgelegt, nicht eingecheckt. Ein Commit erfolgt nur auf ausdrückliche Anforderung.
+Eingecheckt. Gesamtstand des Projekts: `ABSCHLUSS.md` im Hauptordner.

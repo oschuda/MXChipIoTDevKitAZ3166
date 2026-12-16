@@ -1,6 +1,6 @@
 # Plan: Firmware-Upload in den BCM43362 (Stufe 3, Schritt 2)
 
-Stand: 2026-12-16. **Schritt A (`SCHRITT_A.md`), Schritt B (`SCHRITT_B.md`), Schritt C (`SCHRITT_C.md`, Start der Firmware) und Schritt D (`SCHRITT_D.md`, Treiber mit drei Leseabfragen ohne Funk) sind auf dem Board bestanden, je in einem Lauf. Alle Freigaben dafür sind verbraucht. Der erste Funktest (`SCHRITT_E.md`) ist auf dem Host abgeschlossen. Sein Board-Lauf ist zurückgestellt, nicht freigegeben und nicht ausgeführt. Die weitere Arbeit läuft vollständig auf dem Host (Abschnitt 8).**
+Stand: 2026-12-16. **Schritt A (`SCHRITT_A.md`), Schritt B (`SCHRITT_B.md`), Schritt C (`SCHRITT_C.md`, Start der Firmware) und Schritt D (`SCHRITT_D.md`, Treiber mit drei Leseabfragen ohne Funk) sind auf dem Board bestanden, je in einem Lauf. Alle Freigaben dafür sind verbraucht. Der erste Funktest (`SCHRITT_E.md`) ist auf dem Host abgeschlossen. Ebenso Schritt F (`SCHRITT_F.md`, ein WLAN-Join). Beide Board-Läufe sind zurückgestellt, nicht freigegeben und nicht ausgeführt. Die Meilensteine M1 bis M4 sind auf dem Host erledigt (Abschnitt 8). Gesamtstand: `ABSCHLUSS.md` im Hauptordner.**
 
 **Ziel:** Die Chip-Firmware (213 732 Byte) einmal in das RAM des BCM43362 laden und vollständig zurücklesen. Der ARM-Kern des Chips bleibt dabei im Reset. Schritt C startet danach die Firmware, bis sie sich bereit meldet. Schritt D lässt den Treiber selbst laufen und stellt drei Leseabfragen.
 
@@ -27,6 +27,7 @@ Schritt A (Abschnitt 4) kommt ohne Herstellerdatei aus.
 | **Schritt C:** Firmware und NVRAM laden und die Firmware auf dem Chip **ausführen**, ohne Join | für einen Lauf **freigegeben und ausgeführt**. Ein weiterer Lauf braucht Lizenz- **und** SWD-Freigabe neu |
 | **Schritt D:** wie C, dazu drei Leseabfragen an die laufende Firmware, ohne Funk und ohne Join | für einen Lauf **freigegeben und ausgeführt**. Ein weiterer Lauf braucht Lizenz- **und** SWD-Freigabe neu |
 | **Schritt E:** Firmware mit eingeschaltetem Funk ausführen, passive Suche bei höchstens 3 dBm, ohne Join | **nicht freigegeben**. Vorbereitet, siehe `SCHRITT_E.md`. Board-Lauf zurückgestellt. Braucht eigene Lizenz- **und** SWD-Freigabe |
+| **Schritt F:** wie E, dazu eine Anmeldung am eigenen WLAN mit begrenzter Leistung | **nicht freigegeben**. Vorbereitet, siehe `SCHRITT_F.md`. Erst nach Auswertung von E. Braucht eigene Lizenz- **und** SWD-Freigabe |
 | Firmware oder Teile davon ins Repository aufnehmen, auch als Array, Archiv oder Testdatei | **blockiert durch G-B** |
 | Firmware ausliefern: Abbild, Release, Update oder Gerät mit enthaltener Chip-Firmware | **blockiert durch G-B** |
 
@@ -135,6 +136,10 @@ Der Widerspruch bei den NVRAM-Werten ist danach geklärt worden (`NVRAM.md`). Ab
 
 Land und Sendeleistung (3 dBm) vor `UP` setzen und zurücklesen, Funk höchstens 8 s einschalten, einmal passiv suchen, abschalten. Ohne Join und ohne Zugangsdaten. Treiber, Testprogramm (`schritt_e.bin`, 19 608 Byte, SHA-256 `93d1f4b3…`) und Ablaufskript sind gebaut und auf dem Host geprüft. Ergebnisse, bekannte Randbedingungen, Ablauf, Abbruchregeln und Textvorschlag für die Freigabe: `SCHRITT_E.md`.
 
+### Schritt F: ein WLAN-Join (auf dem Host abgeschlossen, Board-Lauf zurückgestellt)
+
+Wie E, aber mit Zugangsdaten aus einem getrennt geladenen Datensatz: verbinden, 5 s halten, trennen, abschalten. Funk höchstens 30 s, keine eigenen Datenrahmen. Programm `schritt_f.bin`, 23 284 Byte, SHA-256 `3975b07e…`. Ablauf, Umgang mit den Zugangsdaten, Ergebnisse und Textvorschlag: `SCHRITT_F.md`.
+
 ### Gemeinsames Ende
 
 PA9 low, Flash erneut lesen und 1 MiB vergleichen, `reset run`, Ausgabe der normalen Firmware und Dienste prüfen. Das Ende läuft auch nach einem Abbruch.
@@ -184,7 +189,7 @@ PA9 low, Flash erneut lesen und 1 MiB vergleichen, `reset run`, Ausgabe der norm
 - Die Werte 5 und 10 Minuten sind gewählt, nicht gemessen. Fällt ein Chip seltener als alle 10 Minuten aus, greift die Sperre nicht. Das kostet höchstens einen Upload je 10 Minuten.
 - Ein Neustart des STM32 setzt die Zähler zurück. Startet der STM32 selbst ständig neu, etwa durch den Watchdog, schützt die Sperre nicht.
 - Beim ersten Verbinden können zwei Fehlstarts direkt aufeinander folgen: einer durch `init()`, einer durch den Join.
-- Noch offen: Meldung der Sperre an Anzeige oder Konsole und ein Bedienweg zum Aufheben.
+- Aufheben durch den Nutzer: Konsolenbefehl `entsperren` (`firmware/app/config/config_console.c`) und `edge_net_unlock()`, auf dem Host geprüft. Offen: Meldung der Sperre auf der Anzeige und der Empfang der Konsole auf dem Board.
 
 Das Chip-RAM nutzt sich durch Uploads nicht ab. Es geht um Laufzeit und Stromspitzen. Nach einem Neustart des STM32 ist ein Upload immer nötig.
 
@@ -209,27 +214,29 @@ Das Chip-RAM nutzt sich durch Uploads nicht ab. Es geht um Laufzeit und Stromspi
 | – | Plan für E | nein | **erledigt**, siehe `SCHRITT_E.md` |
 | – | Suchmodus im Treiber, Testprogramm, Abschaltzeitgeber, Sperre in `run.sh` und Host-Tests für E | nein | **erledigt**, `SCHRITT_E.md`, V1 bis V10 |
 
-### Nächste Meilensteine (nur Host)
+### Meilensteine (nur Host): alle erledigt
 
-Kein Meilenstein braucht das Board, Herstellerdateien im Repo oder Arbeiten vor Ort. Alles wird gegen den simulierten Chip und mit synthetischen Zugangsdaten geprüft.
+Stand 2026-12-16. Kein Meilenstein brauchte das Board, Herstellerdateien im Repo oder Arbeiten vor Ort. Alles ist gegen den simulierten Chip und mit erfundenen Zugangsdaten geprüft.
 
-| Nr. | Meilenstein | Inhalt | Fertig, wenn |
+| Nr. | Meilenstein | Inhalt | Ergebnis |
 |---|---|---|---|
 | M1 | **Schritt E abschließen** | Suchmodus, Testprogramm, Ablaufskript, Dokumentation | **erledigt**, siehe `SCHRITT_E.md`. Programm SHA-256 `93d1f4b3…`. Jeder Busfehler bricht jetzt auch vor `UP` sofort ab |
-| M2 | **Schritt F: WLAN-Join in Treiber und Simulator** | Der Join-Ablauf steht im Treiber und ist gegen den Simulator geprüft (S06 bis S12). Offen: Plan `SCHRITT_F.md`, Testprogramm mit eigener Rahmenprüfung wie in E, Übergabe der Zugangsdaten ohne Spur in Abbild und Protokoll, weitere Störungen im Simulator (Schlüsselwechsel, Abmeldung durch den Access Point, hängender Chip im Leerlauf) | alle Abbruchwege enden mit ausgeschaltetem Chip, Gegenprobe ohne unentdeckten Fehler |
-| M3 | **lwIP und MQTT** | Auswahl und Lizenzprüfung nach `docs/abhaengigkeiten.md`, Netzanbindung über die Datenrahmen des Treibers, DHCP, Verbindung zu `net_step` und `mqtt_step`, Speicherbedarf gegen `docs/speicherbudget.md` | Weg vom Treiber bis zur MQTT-Nachricht läuft im Host-Test, auch bei Abbruch und Wiederverbinden |
-| M4 | **Konfiguration und Sicherheit** | Eingabeweg und Speicherort der Zugangsdaten (`docs/phase2-vorbereitung.md`, 2.52 B und C, 2.62), Löschen, TLS-Entscheidung und Prüfung des Brokers, keine Geheimnisse in Protokoll, Abbild oder Repo | Architektur entschieden und beschrieben, Format und Prüfung der Konfiguration host-getestet |
+| M2 | **Schritt F: WLAN-Join in Treiber und Simulator** | Join, Link-Verlust, Abmeldung, Fristen, Sperre, Testprogramm mit eigener Rahmenprüfung | **erledigt**, siehe `SCHRITT_F.md`. Treiber 107 277 / 0, Testprogramm 13 795 / 0. Alle Abbruchwege enden mit ausgeschaltetem Chip. NuttX-Vergleich 72 / 0, 0 Regelverstöße (deckt Start, Einstellungen und Join ab, nicht die neuen Nachfragen) |
+| M3 | **lwIP und MQTT** | lwIP 2.2.1 (BSD-3-Clause), DHCP oder feste Adresse, DNS, MQTT mit letztem Willen, Wiederverbindung | **erledigt**, siehe `../../host/net_sim/README.md`. 2 609 / 0. Vom Treiber bis zur MQTT-Nachricht, auch bei Abbruch, Verlust und feindlichen Daten. Speicher: `docs/speicherbudget.md`, M-3 |
+| M4 | **Konfiguration und Sicherheit** | Pflichtfelder ohne Vorgabe, Datensatz, zwei Flash-Kopien, Konsole, Werkzeug für Schritt F, TLS-Entscheidung | **erledigt**, siehe ADR-07 und ADR-03 (Nachträge). 612 / 0. Kein TLS in Version 1 |
 
-M2 und M4 hängen zusammen: Der Weg der Zugangsdaten muss vor dem Testprogramm für F feststehen. M3 kann parallel beginnen.
+**Reihenfolge der Umsetzung:** zuerst der Weg der Zugangsdaten (M4), dann F (M2), dann das Netz (M3). Alle drei benutzen denselben Datensatz.
+
+**Bleibt offen, weil es das Board braucht:** siehe `ABSCHLUSS.md`, „Was fehlt“.
 
 ### Zurückgestellt (nicht Teil der Meilensteine)
 
 | Schritt | Inhalt | Freigabe |
 |---|---|---|
 | E, Board-Lauf | Grundeinstellungen, Land und Leistung vor `UP`, Funk kurz ein, passive Suche | nicht erteilt. Eigene Lizenz- und SWD-Freigabe |
-| F, Board-Lauf, aktive Suche | nach Auswertung von E | nicht erteilt. Je Schritt eigener Plan, neue Lizenz- und SWD-Freigabe |
+| F, Board-Lauf | ein Join, halten, trennen. Erst nach Auswertung von E. Eine aktive Suche ist nicht enthalten | nicht erteilt. Je Schritt eigener Plan, neue Lizenz- und SWD-Freigabe |
 
-**Folge:** Bis zu einem Board-Lauf bleibt das Verhalten der echten Firmware ab den Grundeinstellungen `[UNBEKANNT]`. M2 und M3 beruhen dort auf NuttX und Annahmen und sind nach einem Lauf abzugleichen.
+**Folge:** Bis zu einem Board-Lauf bleibt das Verhalten der echten Firmware ab den Grundeinstellungen `[UNBEKANNT]`. M2 und M3 beruhen dort auf NuttX und Annahmen und sind nach einem Lauf abzugleichen. Dazu gehören die Antworten auf Land und Leistung, die Ereignisse beim Verbinden und Trennen und die Vergabe des Sendeguthabens.
 
 A, B, C und D liefen getrennt. D belegt den Treiber bis zu drei Leseabfragen. Das ist **keine** Freigabe für Grundeinstellungen, Funk oder Join. Jeder dieser Schritte braucht einen eigenen Plan und eine neue Lizenz- und SWD-Freigabe.
 
@@ -248,6 +255,8 @@ A, B, C und D liefen getrennt. D belegt den Treiber bis zu drei Leseabfragen. Da
 > Freigabe für einen Lauf von Schritt D aus `tests/board/fw_upload/SCHRITT_D.md` auf dem AZ3166 über ST-LINK/SWD, nur im RAM, mit dem Programm SHA-256 `127e3ecb…`. Lizenzfreigabe für diesen Lauf: Die WLAN-Firmware (213 732 Byte, SHA-256 `bdda2ad3…`) und das NVRAM (1 066 Byte, SHA-256 `e2fca9d5…`) dürfen außerhalb des Repos bereitgestellt, in den BCM43362 geladen und **dort ausgeführt** werden. An die laufende Firmware gehen nur **drei Leseabfragen**: Version, MAC-Adresse und Funkzustand. Kein Funk, kein Join, keine Zugangsdaten. Keine Weitergabe; G-B bleibt für Repository und Auslieferung bestehen. Flash nur lesen. Kein Löschen, Schreiben oder Restore.
 
 **Schritt E** (nicht erteilt)**:** Entwurf in `SCHRITT_E.md`. Programm `schritt_e.bin`, 19 608 Byte, SHA-256 `93d1f4b3160b47fc52fba6e57dcc6a889c7772aa6a84e3e9747daeded1de3d11`.
+
+**Schritt F** (nicht erteilt)**:** Entwurf in `SCHRITT_F.md`. Programm `schritt_f.bin`, 23 284 Byte, SHA-256 `3975b07e302db1b7b123376291e65dd7b4796d377cc55b6a5ed24bf3517e8a93`.
 
 ## 10. Schutzregeln
 

@@ -1,0 +1,108 @@
+# Projektabschluss: WLAN und MQTT auf dem Host
+
+Stand: 2026-12-16 · Projekt HomeSphere.EdgeNode, Board MXChip AZ3166
+
+**Ergebnis:** Der Weg von den Zugangsdaten über die WLAN-Anmeldung bis zur MQTT-Nachricht ist geschrieben und auf dem Host geprüft. **Auf dem Board ist davon nur der Start des WLAN-Chips belegt** (Schritte A bis D). Das Gerät funkt noch nicht: Board-Läufe bleiben zurückgestellt, und der Netzbetrieb ist nicht im Standardabbild.
+
+| Meilenstein | Ergebnis auf dem Host | Beschreibung |
+|---|---|---|
+| M1, Schritt E: Funk ein, passiv suchen | fertig | `tests/board/fw_upload/SCHRITT_E.md` |
+| M2, Schritt F: WLAN-Anmeldung | fertig | `tests/board/fw_upload/SCHRITT_F.md` |
+| M3, lwIP und MQTT | fertig | `tests/host/net_sim/README.md` |
+| M4, Zugangsdaten und Konfiguration | fertig | `docs/adr/ADR-07-konfigurationsspeicher.md`, Nachtrag |
+
+## Was jetzt geht
+
+- **Konfiguration ohne Vorgaben:** Land, Sendeleistung, Netz, Broker und IP-Art sind Pflicht. Fehlt etwas oder ist es ungültig, bleibt der Chip stromlos. Die Sendeleistung kürzt der Treiber auf höchstens 13,5 dBm in der EU und 10 dBm in anderen Ländern.
+- **WLAN:** Anmeldung mit WPA2, Erkennen von Abmeldung, hängendem Chip und ausgefallenem Funk, Neustart mit wachsenden Wartezeiten. Nach drei gescheiterten Starts oder fünf Ausfällen sperrt der Treiber, bis ein Mensch ihn freigibt.
+- **Netz:** DHCP oder feste Adresse, Namensauflösung, MQTT mit Anmeldung, letztem Willen und Home-Assistant-Discovery. Nach jeder geprüften Störung verbindet sich das Gerät von selbst wieder.
+- **Vorbereitete Board-Läufe:** Die Programme für E und F liegen bereit. `run.sh` verweigert beide ohne ausdrückliche Freigabe.
+
+## Prüfung
+
+Alles am 2026-12-16 auf dem Raspberry Pi übersetzt und ausgeführt, ohne Zugriff auf das Board. Aufruf: `sh tests/host/build.sh`. Jeder Test läuft zweimal: mit ASan/UBSan und mit `-O2`.
+
+| Prüfung | bestanden / fehlgeschlagen (`-O2`) |
+|---|---|
+| WLAN-Treiber gegen simulierten Chip | 107 277 / 0 |
+| Testprogramm Schritt E | 17 180 / 0 |
+| Testprogramm Schritt F | 13 795 / 0 |
+| Konfiguration, Speicher, Konsole | 612 / 0, dazu 27 Ablehnungen des Werkzeugs wie erwartet |
+| Netzbetrieb mit lwIP und MQTT | 2 609 / 0 |
+| Gesamtlauf mit allen älteren Tests | Rückgabe 0, beide Durchgänge |
+| Vergleich mit dem NuttX-Treiber am selben Simulator | 72 / 0, 0 Regelverstöße |
+| Trockenlauf `run.sh` mit Attrappen | E 15 von 15, F 21 von 21 |
+
+**Gegenprobe:** 82 Fehler absichtlich eingebaut, in Konfiguration (22), Testprogramm F (16), Treiber (12) und Netzbetrieb (32). 80 werden erkannt. Zwei sind wirkungslos, weil eine zweite Prüfung oder der Ablauf denselben Fall abdeckt. Mehrere blieben zunächst unentdeckt, vor allem im Netzteil. Dafür sind Tests ergänzt. Die Skripte der Gegenprobe liegen nicht im Repository.
+
+**Dabei gefunden und behoben:**
+
+- Zwei Fehler im MQTT-Client von lwIP 2.2.1: Ein fehlerhafter oder feindlicher Broker konnte Speicher überschreiben oder das Gerät in eine Endlosschleife bringen (`firmware/third_party/lwip/NOTICE.md`). Sie sind nicht an das lwIP-Projekt gemeldet.
+- Nach dem Abschalten stand das Broker-Kennwort noch in freigegebenen Puffern von lwIP. Sie werden jetzt überschrieben.
+- Antwortete das Netz nie, brauchte der Treiber sein Sendeguthaben auf und startete den Chip unnötig neu. Jetzt bleibt ein Rahmen für Steuerbefehle frei.
+- Nach einem Verbindungsverlust behielt lwIP alte Zuordnungen von IP- und Geräteadressen.
+
+## Abbilder und Prüfsummen
+
+| Datei | Größe | SHA-256 | Stand |
+|---|---|---|---|
+| `schritt_e.bin` | 19 608 Byte | `93d1f4b3160b47fc52fba6e57dcc6a889c7772aa6a84e3e9747daeded1de3d11` | unverändert, nie auf dem Board gelaufen |
+| `schritt_f.bin` | 23 284 Byte | `3975b07e302db1b7b123376291e65dd7b4796d377cc55b6a5ed24bf3517e8a93` | neu, nie auf dem Board gelaufen |
+| Flash auf dem Board | 1 MiB | `5b1c0705…` | unberührt |
+
+Die Abbilder liegen nicht im Repository. Sie lassen sich mit der Toolchain 10.3.1 bytegleich bauen. **Jede Änderung am Treiber ändert die Prüfsumme und macht eine Freigabe ungültig.**
+
+## Gate G-B: Dateien des Herstellers
+
+Das Gate bleibt **offen**. Der Hersteller hat keinen Lizenztext geliefert.
+
+| Datei | Größe | SHA-256 |
+|---|---|---|
+| Firmware des WLAN-Chips | 213 732 Byte | `bdda2ad334081d5394bb7a3c8b731eb7cfad73a0f5c89cd4f463ffd95022b51f` |
+| NVRAM von MXCHIP | 1 066 Byte | `e2fca9d54900c35042010364d987991fbb37794ce68dc69348f2946f27d84fe4` |
+
+1. Beide Dateien bleiben **strikt außerhalb des Repositorys**, auch als Auszug, Array, Testdatei oder Protokoll.
+2. Sie werden nicht ausgeliefert, auch nicht in einem Abbild.
+3. Vor jeder Verwendung wird die Prüfsumme verglichen. Bei Abweichung: Abbruch.
+4. Jeder Lauf auf dem Board braucht eine neue Lizenz- **und** SWD-Freigabe. Die Freigaben für A bis D sind verbraucht.
+5. Die Tests verwenden stattdessen Zufallsbytes.
+
+**Folge:** Solange G-B offen ist, kann kein Gerät mit WLAN ausgeliefert werden.
+
+## Was fehlt
+
+**Nur mit Board-Lauf zu klären.** Alle Läufe sind zurückgestellt, keiner ist freigegeben.
+
+- **`[UNBEKANNT]` Wie die echte Firmware reagiert.** Belegt sind Start und drei Leseabfragen. Alles danach beruht auf NuttX und Annahmen: Antworten auf Land und Leistung vor dem Einschalten, Funk, Ereignisse beim Verbinden und Trennen, Vergabe des Sendeguthabens. Reihenfolge: erst E auswerten, dann F.
+- **Strom beim Senden.** Nicht gemessen. Der Pi meldete zuletzt Unterspannung, `run.sh` startet dann nicht.
+- **Antenne.** Nicht nachgewiesen.
+- **Löschzeit der Flash-Sektoren** gegen die Watchdog-Frist von 2 s (Gate G-F).
+
+**Für den Netzbetrieb auf dem Gerät noch zu schreiben** (Liste in `firmware/README.md`): SDIO-Anbindung im laufenden Betrieb, möglichst mit DMA; Flashzugriff; Empfang der Konsole; Zufallszahlen; Einbau in `phase2.elf`; Anzeige einer Sperre.
+
+**Noch nicht geprüft:** ein echter MQTT-Broker. Der Test benutzt einen eigenen, einfachen Broker.
+
+## Bekannte Schwächen
+
+| Schwäche | Folge |
+|---|---|
+| Kein TLS (ADR-03) | Das Broker-Kennwort geht im Klartext durch das Netz, und das Gerät kann den Broker nicht prüfen. Nur im eigenen Netz einsetzen, mit einem Broker-Konto, das nur die Themen dieses Geräts schreiben darf |
+| Konfiguration unverschlüsselt im Flash (ADR-07) | Wer das Board in der Hand hat, kann die Kennwörter auslesen |
+| Nur WPA2 mit AES | kein WPA3, kein Firmennetz mit Benutzeranmeldung |
+| Keine Suche nach doppelten Adressen | Eine falsch gewählte feste Adresse fällt nicht auf |
+
+## Regeln, die weiter gelten
+
+- Keine Zugangsdaten, Netznamen, vollständigen MAC-Adressen, internen Adressen, Dienstnamen oder PIDs im Repository. Zugangsdaten entstehen nur mit `firmware/tools/config_record.py` außerhalb des Repos oder später an der Konsole.
+- Kein Zugriff über ST-LINK/SWD, kein Löschen, Schreiben oder Wiederherstellen des Flash ohne ausdrückliche Freigabe mit Ziel.
+- Die beiden Hintergrunddienste auf dem Pi laufen ungestört weiter.
+
+## Nächste Entscheidungen
+
+| Entscheidung | Wer |
+|---|---|
+| Freigabe für Schritt E, Text in `SCHRITT_E.md` | Projektinhaber |
+| Anfrage an MXCHIP zur Lizenz von Firmware und NVRAM | Projektinhaber |
+| Lokale, nicht versionierte Dateien mit Zugangsdaten entfernen und Kennwörter wechseln, wie für das Projektende vorgemerkt | Projektinhaber |
+| Veröffentlichen der lokalen Commits | Projektinhaber |
+| Die beiden lwIP-Fehler an das lwIP-Projekt melden | Projektinhaber |

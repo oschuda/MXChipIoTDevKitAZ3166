@@ -3481,3 +3481,16 @@ Die Zahlen aus 2.57 E und 2.58 A.6 waren falsch eingeordnet:
 - **Korrektur der Größe:** Die Bibliothek enthält die Firmware (`43362A2_bin.c.obj`) und die NVRAM-Daten (`wifi_nvram_image`) bereits. `arm-none-eabi-size` ergibt 290 250 B Code und Konstanten, 128 B Daten und 5 736 B BSS. Die bisherige Summe 721 396 B (2.61 E) zählt die Firmware doppelt und rechnet mit der Archivgröße. Sie gilt nicht mehr. ThreadX, NetX Duo und die Anwendung kommen hinzu. [BEWIESEN für die Bibliothek, Gesamtabbild offen]
 - **Lizenz:** Das Repo steht unter MIT. Für `wiced_sdk` gibt es keinen eigenen Herstellerlizenztext. G-B ist bei Herkunft, Version und SHA-256 erfüllt, beim Lizenztext offen. [BEWIESEN (Fehlen)]
 - **Abhängigkeiten:** Die Bibliothek braucht ThreadX und NetX Duo. [BEWIESEN]
+
+### 2.63 Zugangsdaten, WLAN-Anmeldung, lwIP und MQTT auf dem Host (Stand 2026-12-16)
+
+**Status: gebaut und auf dem Host geprüft. Nicht auf dem Board, nicht im Standardabbild.** Gesamtstand und Grenzen: `ABSCHLUSS.md`.
+
+| Offener Punkt | Jetzt |
+|---|---|
+| 2.52 C.1 Eingabeweg | Laborweg entschieden: Konsole ohne Echo (2.58). Auswertung fertig (`firmware/app/config/config_console.c`), Empfang auf dem Board fehlt |
+| 2.52 C.2 Speicherort | Sektoren 10 und 11, Ablauf fertig (ADR-07 Nachtrag), Flashzugriff für das Board fehlt |
+| 2.52 C.3 Löschen | `loeschen ja` leert beide Kopien. Ein ersetztes Kennwort bleibt nicht in der alten Kopie |
+| 2.53, 2.56 Ports für WLAN und MQTT | umgesetzt: `firmware/net/edge_net.c` verbindet Treiber, lwIP und die Automaten |
+| 2.62 C.2 Port gegen die WICED-Bibliothek | entfällt. Der eigene Treiber ersetzt die Bibliothek. Firmware und NVRAM des Chips bleiben nötig (Gate G-B) |
+| G-F, G-G, Strommessung, Board-Läufe | unverändert offen |
