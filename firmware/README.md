@@ -13,7 +13,7 @@ Quellcode der HomeSphere.EdgeNode-Firmware. Stand 2026-12-16.
 
 **Nie hier ablegen:** Zugangsdaten, MAC-Adressen und die Dateien des Herstellers für den WLAN-Chip (Firmware, NVRAM), auch nicht als Auszug (ADR-08 Regel 5, Gate G-B).
 
-Build: `tools/build.sh`. Host-Tests: `sh tests/host/build.sh`. Gesamtstand: `ABSCHLUSS.md`.
+Build: `tools/build.sh`. Host-Tests: `sh tests/host/build.sh`. Gesamtstand: `HOST_ABSCHLUSS.md`.
 
 ## Was für den Netzbetrieb auf dem Board fehlt
 

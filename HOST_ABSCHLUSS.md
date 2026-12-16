@@ -1,6 +1,8 @@
-# Projektabschluss: WLAN und MQTT auf dem Host
+# Abschluss der Host-Arbeit: WLAN und MQTT (kein Projektabschluss)
 
 Stand: 2026-12-16 · Projekt HomeSphere.EdgeNode, Board MXChip AZ3166
+
+**Dies ist nicht der Projektabschluss.** Ein `ABSCHLUSS.md` entsteht erst, wenn die Integration in `phase2.elf` und die Läufe auf dem Board gemessen sind. Bis dahin gilt dieses Dokument.
 
 **Ergebnis:** Der Weg von den Zugangsdaten über die WLAN-Anmeldung bis zur MQTT-Nachricht ist geschrieben und auf dem Host geprüft. **Auf dem Board ist davon nur der Start des WLAN-Chips belegt** (Schritte A bis D). Das Gerät funkt noch nicht: Board-Läufe bleiben zurückgestellt, und der Netzbetrieb ist nicht im Standardabbild.
 

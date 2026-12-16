@@ -3484,7 +3484,7 @@ Die Zahlen aus 2.57 E und 2.58 A.6 waren falsch eingeordnet:
 
 ### 2.63 Zugangsdaten, WLAN-Anmeldung, lwIP und MQTT auf dem Host (Stand 2026-12-16)
 
-**Status: gebaut und auf dem Host geprüft. Nicht auf dem Board, nicht im Standardabbild.** Gesamtstand und Grenzen: `ABSCHLUSS.md`.
+**Status: gebaut und auf dem Host geprüft. Nicht auf dem Board, nicht im Standardabbild.** Gesamtstand und Grenzen: `HOST_ABSCHLUSS.md`.
 
 | Offener Punkt | Jetzt |
 |---|---|

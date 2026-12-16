@@ -64,4 +64,4 @@ Das Skript legt nur ein temporäres Verzeichnis an und löscht es beim Beenden.
 
 ## Status
 
-Eingecheckt. Gesamtstand des Projekts: `ABSCHLUSS.md` im Hauptordner.
+Eingecheckt. Gesamtstand des Projekts: `HOST_ABSCHLUSS.md` im Hauptordner.
