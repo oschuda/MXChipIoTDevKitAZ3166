@@ -33,11 +33,13 @@ static uint32_t     g_loop, g_ms, g_kicks;
 static uint32_t     g_chars, g_steps, g_measures, g_init;
 static int32_t      g_temp;
 static uint32_t     g_mark_steps, g_mark_chars, g_mark_measures;
+static uint32_t     g_halts, g_first_halt, g_bus_off, g_bus_off_at;
+static int          g_quiet = 1;            /* 0 = Netz laeuft noch */
 static char         g_text[64];
 
 static void type(const char *s) { while (*s) (void)sys_ring_put(g_ring, static_cast<uint8_t>(*s++)); }
 
-/* Das Drehbuch laeuft in app_abort_bus_stop_due(): genau einmal je Schleifendurchlauf, nach Konsole und Netzschritt. */
+/* Das Drehbuch laeuft in app_abort_log_due(): genau einmal am Ende jedes Schleifendurchlaufs. */
 static void scenario()
 {
     ++g_loop;
@@ -47,14 +49,22 @@ static void scenario()
     if (g_loop == 8u) { g_p->hts_ok = 0; g_p->app.frames++; }                   /* Rahmen ohne gueltige Messung */
     if (g_loop == 10u) {
         CHECK(g_steps == 10u && g_chars == 7u && g_measures == 1u && g_temp == 215);
+        CHECK(g_halts == 0u && g_bus_off == 0u);
+        g_quiet = 0;                                                            /* das Netz ist an */
         g_p->app.abort_code = APP_ABORT_PLAUS;                                  /* ab hier ABBRUCH E6 */
         g_p->hts_ok = 1;
         g_mark_steps = g_steps; g_mark_chars = g_chars; g_mark_measures = g_measures;
     }
     if (g_loop == 12u) type("entsperren\r");
     if (g_loop == 15u) g_p->app.frames++;
+    if (g_loop == 16u) {
+        CHECK(g_first_halt == 11u && g_halts == 6u);                            /* im ersten Durchlauf nach dem Abbruch, dann weiter */
+        CHECK(g_bus_off == 0u);                                                 /* Abbruch noch nicht abgeschlossen: Netz laeuft */
+        g_quiet = 1;
+    }
     if (g_loop == 20u) {
-        CHECK(g_steps == g_mark_steps);                                         /* Netz wird nicht mehr bearbeitet */
+        CHECK(g_bus_off == 1u && g_bus_off_at == 17u);                          /* erst danach, genau einmal */
+        CHECK(g_steps == g_mark_steps + 10u);                                   /* der Netzschritt treibt das Abschalten */
         CHECK(g_chars == g_mark_chars + 11u);                                   /* die Konsole weiter */
         CHECK(g_measures == g_mark_measures);                                   /* keine Messwerte mehr */
         std::longjmp(g_end, 1);
@@ -81,10 +91,12 @@ void     phase2_start(phase2_t *p, const app_clock_t *) { g_p = p; }
 int      app_setup_ok(uint32_t bits) { return bits == 0u; }
 void     app_raise_abort(app_t *a, uint32_t code, uint32_t) { a->abort_code = code; }
 int      app_step(app_t *) { return 0; }
-int      app_abort_bus_stop_due(const app_t *) { scenario(); return 0; }
-int      app_abort_log_due(app_t *) { return 0; }
+int      app_abort_bus_stop_due(const app_t *a) { return a->abort_code != APP_ABORT_NONE; }
+int      app_abort_log_due(app_t *) { scenario(); return 0; }
 size_t   app_fmt_abort_lines(const app_t *, char *l0, size_t, char *l1, size_t) { l0[0] = l1[0] = '\0'; return 0; }
-void     i2c1_poll_disable(void) {}
+void     i2c1_poll_disable(void) { g_bus_off++; g_bus_off_at = g_loop + 1u; }
+void sys_netapp_halt(sys_netapp_t *) { if (g_halts++ == 0u) g_first_halt = g_loop + 1u; }
+int  sys_netapp_quiet(const sys_netapp_t *) { return g_quiet; }
 
 void sys_hw_cycles_init(void) {}
 void sys_led_init(void) {}

@@ -1,5 +1,6 @@
 #include "sys_netapp.h"
 #include <string.h>
+#include "discovery.h"
 
 static sys_rng_t *g_rng;
 static uint32_t   g_fallback;
@@ -24,6 +25,8 @@ const char *sys_netapp_state_name(sys_na_state_t s)
     case NA_OFF_NORNG:    return "aus: Zufallsquelle gesperrt";
     case NA_OFF_DRIVER:   return "aus: Treiber lehnt ab";
     case NA_ON:           return "an";
+    case NA_HALTING:      return "wird abgeschaltet (Sensorabbruch)";
+    case NA_HALTED:       return "aus: Sensorabbruch";
     default:              return "speichert";
     }
 }
@@ -61,6 +64,7 @@ static void try_start(sys_netapp_t *a)
     cfg_err_t     e;
 
     stop_net(a);
+    if (a->halt) { a->st = NA_HALTED; return; }         /* nach einem Sensorabbruch startet nichts mehr */
     e = cfg_load(a->p.flash, &cfg);
     if (e != CFG_OK || cfg_check(&cfg) != CFG_OK) { a->st = NA_OFF_NOCONFIG; goto out; }
     a->blob_err = (sys_blob_err_t)a->p.blob(a->p.ctx, &fw, &fl, &nv, &nl);
@@ -150,6 +154,66 @@ int sys_netapp_measure(sys_netapp_t *a, int32_t temp_tenth_c, uint32_t hum_tenth
 
 void sys_netapp_char(sys_netapp_t *a, char c) { cfg_console_char(&a->con, c); }
 
+void sys_netapp_halt(sys_netapp_t *a)
+{
+    a->halt = 1u;
+}
+
+int sys_netapp_quiet(const sys_netapp_t *a) { return !a->net.running; }
+
+static void halt_finish(sys_netapp_t *a)
+{
+    if (a->net.running) {
+        edge_net_stop(&a->net);
+        (void)a->p.bus->power(a->p.bus->ctx, 0);        /* in jedem Zustand des Treibers: PA9 low */
+        say(a, "WLAN-Chip aus\r\n");
+    }
+    a->st = NA_HALTED;
+}
+
+/* Ein Schritt des Abschaltens. Der Netzautomat (net_tick) laeuft nur, solange "offline" noch hinaus muss. */
+static void halt_step(sys_netapp_t *a, uint32_t now_ms)
+{
+    static const uint8_t off[] = "offline";
+    bcm_drv_t           *d = &a->net.drv;
+
+    if (a->st == NA_HALTED) return;
+    if (!a->net.running) { halt_finish(a); return; }
+    if (a->halt_phase == 0u) {
+        say(a, "Sensorabbruch: Netz wird abgeschaltet\r\n");
+        a->st = NA_HALTING;
+        a->t_halt = now_ms;
+        /* Ohne Verbindung gibt es nichts abzumelden, und ein noch aus- oder startender Chip wird nicht erst hochgefahren */
+        if (!bcm_drv_is_up(d)) { halt_finish(a); return; }
+        a->halt_phase = 1u;
+    }
+    if (now_ms - a->t_halt >= SYS_HALT_MAX_MS) { halt_finish(a); return; }
+    if (a->halt_phase == 1u) {                          /* "offline", solange die Verbindung steht */
+        if (net_mqtt_state(&a->net.net) == MQTT_ST_CONNECTED) {
+            if (a->halt_sent == 0u) {
+                if (net_enqueue(&a->net.net, DISCOVERY_AVAIL_TOPIC, off, (uint32_t)sizeof off - 1u, 1) == 0) a->halt_sent = 1u;
+            } else if (a->net.net.mqtt.ob_count == 0u) {
+                if (a->halt_sent == 1u) { a->halt_sent = 2u; a->t_phase = now_ms; }
+                else if (now_ms - a->t_phase >= SYS_HALT_SEND_MS) a->halt_phase = 2u;
+            }
+            if (a->halt_phase == 1u) { edge_net_step(&a->net, now_ms); return; }
+        }
+        a->halt_phase = 2u;
+    }
+    if (a->halt_phase == 2u) {                          /* MQTT schliessen, WLAN abmelden */
+        mqtt_disable(&a->net.net.mqtt, &ip_port_mqtt);
+        wifi_disable(&a->net.net.wifi, &a->net.wifi);
+        a->t_phase = now_ms;
+        a->halt_phase = 3u;
+    }
+    bcm_drv_step(d, now_ms);
+    ip_port_step(now_ms, bcm_drv_is_up(d), d->mac);
+    if ((d->state == BCM_ST_READY && !d->leave_pending && d->cmd == 0u) || d->state >= BCM_ST_FAILED || d->state == BCM_ST_OFF ||
+        now_ms - a->t_phase >= SYS_HALT_LEAVE_MS) {
+        halt_finish(a);
+    }
+}
+
 void sys_netapp_step(sys_netapp_t *a, uint32_t now_ms)
 {
     int         locked;
@@ -157,6 +221,11 @@ void sys_netapp_step(sys_netapp_t *a, uint32_t now_ms)
     char        lines[3][SYS_LV_LINE];
     uint32_t    i;
 
+    if (a->halt) {                                      /* Anzeige der Sperre ruht: "entsperren" wirkt nicht mehr */
+        halt_step(a, now_ms);
+        if (a->p.led != 0) a->p.led(a->p.ctx, 0);
+        return;
+    }
     if (a->st == NA_ON && !sys_rng_ok(a->p.rng)) {      /* Quelle ausgefallen: Netz sofort beenden */
         stop_net(a);
         a->st = NA_OFF_NORNG;

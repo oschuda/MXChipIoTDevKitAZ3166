@@ -7,6 +7,10 @@
  * Ablauf: Start -> Konfiguration laden -> nur wenn Konfiguration gueltig UND Blob geprueft UND Zufallsquelle ok: Netz starten.
  * Sonst bleibt der Chip aus (fail-closed). "speichern" beendet das Netz VOR dem Schreiben (Flash-Loeschen haelt den
  * Prozessor an) und startet es danach mit der neuen Konfiguration. Faellt die Zufallsquelle aus, wird das Netz beendet.
+ *
+ * Sensorabbruch (sys_netapp_halt): "offline" an den Broker, MQTT schliessen, vom WLAN abmelden, dann Strom aus (PA9). In
+ * kleinen Schritten in sys_netapp_step, spaetestens nach SYS_HALT_MAX_MS. Bis zum Neustart startet das Netz nicht wieder,
+ * die Konsole bleibt bedienbar.
  */
 #ifndef SYS_NETAPP_H
 #define SYS_NETAPP_H
@@ -16,6 +20,10 @@
 #include "sys_blob.h"
 #include "sys_lock_view.h"
 #include "sys_rng.h"
+
+#define SYS_HALT_MAX_MS    3000u              /* danach Strom aus, gleich wie weit */
+#define SYS_HALT_SEND_MS    500u              /* nach dem Senden von "offline" auf den Draht warten */
+#define SYS_HALT_LEAVE_MS  1000u              /* hoechstens so lange auf die Abmeldung warten */
 
 typedef struct {
     void              *ctx;
@@ -35,7 +43,9 @@ typedef enum {
     NA_OFF_NORNG,                             /* Zufallsquelle gesperrt */
     NA_OFF_DRIVER,                            /* Treiber lehnt den Start ab */
     NA_ON,
-    NA_SAVING                                 /* zwischen "vor dem Schreiben" und "gespeichert" */
+    NA_SAVING,                                /* zwischen "vor dem Schreiben" und "gespeichert" */
+    NA_HALTING,                               /* Sensorabbruch: Netz wird beendet */
+    NA_HALTED                                 /* Sensorabbruch: Netz aus bis zum Neustart */
 } sys_na_state_t;
 
 typedef struct {
@@ -47,6 +57,10 @@ typedef struct {
     sys_blob_err_t     blob_err;
     uint32_t           starts;
     uint8_t            oled_dirty;
+    uint8_t            halt;                  /* 1 = Abschalten verlangt, gilt bis zum Neustart */
+    uint8_t            halt_phase;
+    uint8_t            halt_sent;
+    uint32_t           t_halt, t_phase;
     char               oled_last[3][SYS_LV_LINE];
 } sys_netapp_t;
 
@@ -56,6 +70,11 @@ void sys_netapp_step(sys_netapp_t *a, uint32_t now_ms);               /* in jede
 /* Messwerte fuer Home Assistant ({"t":21.5,"h":45.0}), in Zehnteln. 0 = gemerkt, -1 = Netz ist aus. */
 int  sys_netapp_measure(sys_netapp_t *a, int32_t temp_tenth_c, uint32_t hum_tenth_pct);
 const char *sys_netapp_state_name(sys_na_state_t s);
+
+/* Netz geordnet beenden und WLAN-Chip ausschalten. Darf in jedem Durchlauf gerufen werden. */
+void sys_netapp_halt(sys_netapp_t *a);
+/* 1 = kein Netz und kein Funk mehr, was zu beenden waere */
+int  sys_netapp_quiet(const sys_netapp_t *a);
 
 /* Von aussen: lwIP verlangt Zufall und eine nicht zurueckkehrende Assert-Funktion (Anschluss in sys_netapp.c) */
 void sys_netapp_bind_rng(sys_rng_t *g);

@@ -245,9 +245,9 @@ Stand 2026-12-16. Kein Meilenstein brauchte das Board, Herstellerdateien im Repo
 
 **Gegenprobe** (`tests/host/gegenprobe_sys.py`): 64 absichtlich eingebaute Fehler in `firmware/sys/`, den Hardwareschichten, `phase2_main.cpp`, der Konsole, dem Treiber und dem Layout. Im ersten Lauf 62 erkannt. Die zwei Lücken (SDIO-Länge 12 Byte, Dauer bis zum Abbruch bei einem Datenfehler) sind mit Tests geschlossen und werden nun erkannt (beide einzeln nachgeprüft). Einen Fehler in der Firmware selbst hat die Prüfung nicht gefunden.
 
-**Befund zu `ABBRUCH E…`:** Die Hauptschleife bearbeitet dann nur noch die Konsole. War das Netz an, bleibt der Chip eingeschaltet und angemeldet, ohne bedient zu werden, und die LED-Anzeige einer Sperre steht. Das ist das bisherige Verhalten (2.57), kein Fehler der Verdrahtung. Ob der Funk in diesem Fall abgeschaltet werden soll, ist nicht entschieden.
+**Befund zu `ABBRUCH E…`:** Die Hauptschleife bearbeitete nur noch die Konsole. War das Netz an, blieb der Chip eingeschaltet und angemeldet, ohne bedient zu werden. **Auf Wunsch des Nutzers geändert (2026-12-16, nur Host):** Das Netz wird jetzt geordnet beendet (`offline`, MQTT schließen, abmelden, PA9 aus, höchstens 3 s), erst dann wird I2C1 stillgelegt. Die Konsole bleibt bedienbar, das Netz startet bis zum Neustart nicht wieder. Neues Abbild mit Netz-Port: `76c63bae…` (vorher `a1a7b66a…`). Gegenprobe jetzt 74 eingebaute Fehler: im vollen Lauf 73 erkannt, der letzte (Gesamtfrist) nach einem zusätzlichen Testfall. Das Abbild endet bei `0x0801A9C4`, unter der Grenze bleiben 153 148 Byte.
 
-**Abbilder:** `a1a7b66a…` (Netz-Port), `5b1c0705…` (Stand auf dem Board) und die übrigen Varianten sind unverändert. Die Restore-Sicherung `495b6cf9…` auf dem Pi stimmt (nur gelesen). Der Flash des Boards wurde nicht gelesen und nicht berührt.
+**Abbilder bei dieser Prüfung:** `a1a7b66a…` (Netz-Port), `5b1c0705…` (Stand auf dem Board) und die übrigen Varianten sind unverändert. Die Restore-Sicherung `495b6cf9…` auf dem Pi stimmt (nur gelesen). Der Flash des Boards wurde nicht gelesen und nicht berührt.
 
 **Schritt E:** nicht ausgeführt, Befund in `SCHRITT_E.md`.
 

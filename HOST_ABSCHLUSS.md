@@ -19,6 +19,7 @@ Stand: 2026-12-16 · Projekt HomeSphere.EdgeNode, Board MXChip AZ3166
 - **Konfiguration ohne Vorgaben:** Land, Sendeleistung, Netz, Broker und IP-Art sind Pflicht. Fehlt etwas oder ist es ungültig, bleibt der Chip stromlos. Die Sendeleistung kürzt der Treiber auf höchstens 13,5 dBm in der EU und 10 dBm in anderen Ländern.
 - **WLAN:** Anmeldung mit WPA2, Erkennen von Abmeldung, hängendem Chip und ausgefallenem Funk, Neustart mit wachsenden Wartezeiten. Nach drei gescheiterten Starts oder fünf Ausfällen sperrt der Treiber, bis ein Mensch ihn freigibt.
 - **Netz:** DHCP oder feste Adresse, Namensauflösung, MQTT mit Anmeldung, letztem Willen und Home-Assistant-Discovery. Nach jeder geprüften Störung verbindet sich das Gerät von selbst wieder.
+- **Sensorabbruch:** Netz und WLAN-Chip werden geordnet abgeschaltet, die Konsole bleibt bedienbar (nur Host-Stand).
 - **Geräteseite (nur Host-Stand):** SDIO mit DMA, Flashzugriff mit Watchdog-Budget, Konsolenempfang, Zufallsgenerator, Anzeige der Sperre und Prüfung der Chipfirmware (`firmware/sys/`). Die Logik ist getestet, die Register- und DMA-Zugriffe nur gegen ein Registermodell.
 - **Vorbereitete Board-Läufe:** Die Programme für E und F liegen bereit. `run.sh` verweigert beide ohne ausdrückliche Freigabe.
 
@@ -33,15 +34,15 @@ Alles am 2026-12-16 auf dem Raspberry Pi übersetzt und ausgeführt, ohne Zugrif
 | Testprogramm Schritt F | 13 795 / 0 |
 | Konfiguration, Speicher, Konsole | 612 / 0, dazu 27 Ablehnungen des Werkzeugs wie erwartet |
 | Netzbetrieb mit lwIP und MQTT | 2 609 / 0 |
-| Bausteine für `phase2.elf` und Gesamtablauf (`test_sys.c`) | 241 970 / 0 |
+| Bausteine für `phase2.elf` und Gesamtablauf (`test_sys.c`) | 242 030 / 0 |
 | Hardwareschichten gegen Registermodell (`test_hw.c`) | 464 / 0 |
-| Hauptschleife von `phase2_main.cpp` (`test_phase2_main.cpp`) | 8 / 0 |
+| Hauptschleife von `phase2_main.cpp` (`test_phase2_main.cpp`) | 12 / 0 |
 | Flash-Layout (`test_layout.py`) | 0 Fehler |
 | Gesamtlauf mit allen älteren Tests | Rückgabe 0, beide Durchgänge |
 | Vergleich mit dem NuttX-Treiber am selben Simulator | 72 / 0, 0 Regelverstöße |
 | Trockenlauf `run.sh` mit Attrappen | E 15 von 15, F 21 von 21 |
 
-**Gegenprobe:** 82 Fehler absichtlich eingebaut, in Konfiguration (22), Testprogramm F (16), Treiber (12) und Netzbetrieb (32). 80 werden erkannt. Zwei sind wirkungslos, weil eine zweite Prüfung oder der Ablauf denselben Fall abdeckt. Mehrere blieben zunächst unentdeckt, vor allem im Netzteil. Dafür sind Tests ergänzt. Die Skripte dieser Gegenprobe liegen nicht im Repository. Für die Geräteseite kommen 64 Fehler hinzu (`tests/host/gegenprobe_sys.py`, liegt im Repository), alle erkannt.
+**Gegenprobe:** 82 Fehler absichtlich eingebaut, in Konfiguration (22), Testprogramm F (16), Treiber (12) und Netzbetrieb (32). 80 werden erkannt. Zwei sind wirkungslos, weil eine zweite Prüfung oder der Ablauf denselben Fall abdeckt. Mehrere blieben zunächst unentdeckt, vor allem im Netzteil. Dafür sind Tests ergänzt. Die Skripte dieser Gegenprobe liegen nicht im Repository. Für die Geräteseite kommen 74 Fehler hinzu (`tests/host/gegenprobe_sys.py`, liegt im Repository), alle erkannt.
 
 **Dabei gefunden und behoben:**
 
@@ -56,7 +57,7 @@ Alles am 2026-12-16 auf dem Raspberry Pi übersetzt und ausgeführt, ohne Zugrif
 |---|---|---|---|
 | `schritt_e.bin` | 19 608 Byte | `93d1f4b3160b47fc52fba6e57dcc6a889c7772aa6a84e3e9747daeded1de3d11` | unverändert, nie auf dem Board gelaufen |
 | `schritt_f.bin` | 23 284 Byte | `3975b07e302db1b7b123376291e65dd7b4796d377cc55b6a5ed24bf3517e8a93` | neu, nie auf dem Board gelaufen |
-| `phase2.bin` mit `EDGE_NET_PORT` | 108 360 Byte | `a1a7b66a5b221171e30a6c1eade07c8fcfa77d5b07a4a682a735536d940fd798` | neu, nie auf dem Board gelaufen |
+| `phase2.bin` mit `EDGE_NET_PORT` | 108 996 Byte | `76c63bae9165fd9625298c3fce5fd8fa77c26949096c046485883d9ff219db73` | neu, nie auf dem Board gelaufen |
 | Flash auf dem Board | 1 MiB | `5b1c0705…` | unberührt |
 
 Mit ausgeschaltetem Netz-Port baut `phase2.elf` bytegleich wie vorher (geprüft in vier Varianten gegen `61ee41e`).

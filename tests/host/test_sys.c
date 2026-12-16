@@ -392,7 +392,8 @@ static uint32_t    g_cmd52, g_cmd53, g_unaligned;
 
 static void from_chip(void *ctx, const uint8_t *e, uint32_t len) { net_sim_eth(ctx, e, len); }
 static int  to_chip(void *ctx, const uint8_t *e, uint32_t len, uint32_t delay) { return chip_sim_eth(ctx, e, len, delay); }
-static int  hw_power(void *c, int on) { (void)c; return chip_sim_power(&g_s, on); }
+static int  g_assoc_at_off = -1;          /* war der Chip beim Ausschalten noch angemeldet? */
+static int  hw_power(void *c, int on) { (void)c; if (!on && g_s.powered) g_assoc_at_off = g_s.assoc; return chip_sim_power(&g_s, on); }
 static int  hw_enum(void *c, uint32_t now) { (void)c; (void)now; return chip_sim_enumerate(&g_s); }
 static int  hw_cmd52(void *c, int wr, uint8_t fn, uint32_t addr, uint8_t val, uint8_t *out)
 {
@@ -534,7 +535,8 @@ static void app_run(uint32_t ms)
         sys_netapp_step(&g_app, g_now);
     }
 }
-static int online(void) { return g_app.st == NA_ON && net_mqtt_state(&g_app.net.net) == MQTT_ST_CONNECTED && g_l.online; }
+/* auch der Treiber muss laufen: nach einem Chipausfall steht der MQTT-Zustand noch bis zum naechsten Takt auf verbunden */
+static int online(void) { return g_app.st == NA_ON && bcm_drv_is_up(&g_app.net.drv) && net_mqtt_state(&g_app.net.net) == MQTT_ST_CONNECTED && g_l.online; }
 static uint32_t until_online(uint32_t max) { uint32_t t; for (t = 0; t < max && !online(); t += 10u) app_run(10); return t; }
 static int leaked(void) { return strstr(g_out, SSID) || strstr(g_out, PSK) || strstr(g_out, BPW) || strstr(g_out, "broker.example"); }
 static int sent_state(const char *text)
@@ -544,6 +546,15 @@ static int sent_state(const char *text)
     const uint8_t *d = net_sim_last(&g_l, DISCOVERY_STATE_TOPIC, &n, &r, &q);
 
     return d != NULL && n == strlen(text) && memcmp(d, text, n) == 0;
+}
+static uint32_t until_quiet(uint32_t max) { uint32_t t; for (t = 0; t < max && !(sys_netapp_quiet(&g_app) && g_app.st == NA_HALTED); t += 10u) app_run(10); return t; }
+static int avail_is(const char *text)
+{
+    uint32_t       n = 0;
+    uint8_t        r = 0, q = 0;
+    const uint8_t *d = net_sim_last(&g_l, DISCOVERY_AVAIL_TOPIC, &n, &r, &q);
+
+    return d != NULL && n == strlen(text) && memcmp(d, text, n) == 0 && r == 1u && q == 1u;
 }
 static void configure(const char *land, const char *leistung)
 {
@@ -708,6 +719,117 @@ static void t_app(void)
     CHECK(sys_netapp_measure(&g_app, 215, 450u) == -1);
 }
 
+/* ------------------------------------------------------------------ Sensorabbruch: Netz und Funk aus */
+static void stored_and_online(const char *name)
+{
+    g_case = name;
+    r_reset(); (void)sys_rng_init(&g_rng, &k_rhw);
+    g_blob_err = SYS_BLOB_OK;
+    f_reset(); g_f.hook = flash_hook;
+    app_up();
+    configure("DE", "10"); typ("speichern");
+    CHECK(until_online(200000) < 80000u);
+    app_run(2000);                                                          /* "online" und Discovery sind beim Broker */
+    g_out[0] = '\0';
+}
+static void stays_off(void)
+{
+    uint32_t ups = g_s.power_ups, ops = g_s.ops;
+
+    app_run(60000);
+    CHECK(g_s.power_ups == ups && g_s.ops == ops && !g_s.powered && !g_app.net.running && g_app.st == NA_HALTED);
+    typ("entsperren"); typ("speichern"); app_run(10000);
+    CHECK(g_s.power_ups == ups && !g_s.powered && g_app.st == NA_HALTED && sys_netapp_quiet(&g_app));
+    CHECK(sys_netapp_measure(&g_app, 215, 450u) == -1 && g_led == 0);
+}
+static void t_halt(void)
+{
+    uint32_t t;
+
+    stored_and_online("Abbruch bei stehender Verbindung");
+    CHECK(avail_is("online"));
+    g_assoc_at_off = -1;
+    sys_netapp_halt(&g_app);
+    CHECK(!sys_netapp_quiet(&g_app));                                       /* noch an, bis die Schritte gelaufen sind */
+    t = until_quiet(10000);
+    CHECK(t >= SYS_HALT_SEND_MS && t < SYS_HALT_MAX_MS);
+    CHECK(avail_is("offline"));                                             /* ausdruecklich gesendet, nicht nur letzter Wille */
+    CHECK(g_assoc_at_off == 0);                                             /* vor dem Ausschalten vom WLAN abgemeldet */
+    CHECK(!g_s.powered && g_s.violations == 0u && g_l.violations == 0u);
+    CHECK(count_of("Netz wird abgeschaltet") == 1 && count_of("WLAN-Chip aus") == 1 && !leaked());
+    sys_netapp_halt(&g_app); app_run(100);                                  /* mehrfach gerufen: nichts Neues */
+    CHECK(count_of("WLAN-Chip aus") == 1);
+    typ("status"); CHECK(strstr(g_out, "aus: Sensorabbruch") != NULL && !leaked());
+    stays_off();
+    typ("loeschen ja"); CHECK(strstr(g_out, "geloescht") != NULL && g_app.st == NA_HALTED);  /* Konsole bleibt bedienbar */
+
+    stored_and_online("Abbruch vor dem ersten Schritt");
+    app_up();                                                               /* Neustart: Konfiguration da, Chip noch aus */
+    CHECK(g_app.st == NA_ON);
+    sys_netapp_halt(&g_app);
+    app_run(10);
+    CHECK(g_s.power_ups == 0u && g_s.ops == 0u && g_app.st == NA_HALTED && sys_netapp_quiet(&g_app));
+    stays_off();
+
+    stored_and_online("Abbruch waehrend des Chipstarts");
+    app_up();
+    app_run(60);
+    CHECK(g_s.powered && !bcm_drv_is_up(&g_app.net.drv));
+    sys_netapp_halt(&g_app);
+    app_run(20);
+    CHECK(!g_s.powered && g_app.st == NA_HALTED);
+    stays_off();
+
+    stored_and_online("Abbruch bei verstummtem Broker");
+    g_l.dead = 1;
+    sys_netapp_halt(&g_app);
+    CHECK(until_quiet(10000) <= SYS_HALT_MAX_MS + 100u && !g_s.powered);
+    stays_off();
+
+    stored_and_online("Abbruch bei haengendem Chip");
+    g_s.hang = 1;
+    sys_netapp_halt(&g_app);
+    CHECK(until_quiet(10000) <= SYS_HALT_MAX_MS + 100u && !g_s.powered);
+    g_s.hang = 0;
+    stays_off();
+
+    stored_and_online("Abbruch bei verweigertem Senden");                    /* "offline" kommt nie an: trotzdem aus */
+    g_s.no_credit = 1;
+    sys_netapp_halt(&g_app);
+    CHECK(until_quiet(10000) <= SYS_HALT_MAX_MS + 100u && !g_s.powered);
+    g_s.no_credit = 0;
+    stays_off();
+
+    stored_and_online("Abbruch bei voller Warteschlange");
+    { static const uint8_t x[] = "x"; uint32_t i; for (i = 0; i < 8u; i++) (void)net_enqueue(&g_app.net.net, "test/fuellung", x, 1u, 0); }
+    sys_netapp_halt(&g_app);
+    CHECK(until_quiet(10000) < SYS_HALT_MAX_MS && avail_is("offline") && !g_s.powered);
+
+    stored_and_online("Abbruch, Warteschlange leert sich nie");             /* dann beendet nur noch die Gesamtfrist */
+    sys_netapp_halt(&g_app);
+    {
+        static const uint8_t x[] = "x";
+
+        for (t = 0; t < 10000u && g_app.st != NA_HALTED; t += 10u) {
+            app_run(10);
+            (void)net_enqueue(&g_app.net.net, "test/fuellung", x, 1u, 0);
+        }
+    }
+    CHECK(t >= SYS_HALT_MAX_MS - 20u && t <= SYS_HALT_MAX_MS + 100u && !g_s.powered);
+    stays_off();
+
+    stored_and_online("Abbruch im gesperrten Zustand");
+    { uint32_t i, k; for (i = 0; i < BCM_LOCK_FAILS; i++) { CHECK(until_online(200000) < 80000u); g_s.hang = 1; for (k = 0; k < 60000u && bcm_drv_is_up(&g_app.net.drv); k += 10u) app_run(10); g_s.hang = 0; } }
+    CHECK(g_app.net.drv.state == BCM_ST_LOCKED);
+    g_out[0] = '\0';
+    sys_netapp_halt(&g_app);
+    app_run(10);
+    CHECK(g_app.st == NA_HALTED && sys_netapp_quiet(&g_app) && count_of("aufgehoben") == 0);
+    g_led_edges = 0u; app_run(10000);
+    CHECK(g_led_edges == 0u && g_led == 0);
+    stays_off();
+}
+
 int main(void)
 {
     r_reset();
@@ -720,6 +842,7 @@ int main(void)
     t_sdio_unit();
     r_reset();
     t_app();
+    t_halt();
     printf("test_sys: %d Pruefungen, %d Fehler\n", g_pass + g_fail, g_fail);
     return g_fail != 0;
 }

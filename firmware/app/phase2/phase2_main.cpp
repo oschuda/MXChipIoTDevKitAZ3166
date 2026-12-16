@@ -212,14 +212,16 @@ int main()
         (void)app_step(&g_p.app);    /* hoechstens ein Slot, kehrt sofort zurueck */
 
 #if EDGE_NET_PORT
-        /* Konsole immer, Netz im ABBRUCH pausiert (2.57 A, D). Discovery reiht edge_net selbst ein. */
+        /* Konsole immer. Im ABBRUCH wird das Netz geordnet beendet und der WLAN-Chip ausgeschaltet, sonst liefe er
+         * unueberwacht weiter. Discovery reiht edge_net selbst ein. */
+        if (g_p.app.abort_code != APP_ABORT_NONE) {
+            sys_netapp_halt(&g_app);
+        }
         for (int c = sys_ring_get(&g_rx); c >= 0; c = sys_ring_get(&g_rx)) {
             board::watchdog_kick();
             sys_netapp_char(&g_app, static_cast<char>(c));
         }
-        if (g_p.app.abort_code == APP_ABORT_NONE) {
-            sys_netapp_step(&g_app, board::millis());
-        }
+        sys_netapp_step(&g_app, board::millis());
 #elif EDGE_NET_ENABLE
         /* Verbindungsschicht: im ABBRUCH pausiert (2.57 A, D). Ohne freigegebenen Funk-Port bleiben die Ports NULL. */
         if (g_p.app.abort_code == APP_ABORT_NONE) {
@@ -231,7 +233,12 @@ int main()
 
         /* Abbruch: Sensorslots sind gestoppt, die Anzeige ist einmal gezeichnet. Danach
          * I2C1 stilllegen, damit keine Busaktivitaet mehr stattfindet. Einmal, ohne Neustart. */
-        if (!bus_stopped && app_abort_bus_stop_due(&g_p.app) != 0) {
+        /* Der Abbruch ist erst abgeschlossen, wenn auch Netz und Funk aus sind (spaetestens SYS_HALT_MAX_MS). */
+        bool radio_quiet = true;
+#if EDGE_NET_PORT
+        radio_quiet = sys_netapp_quiet(&g_app) != 0;
+#endif
+        if (!bus_stopped && radio_quiet && app_abort_bus_stop_due(&g_p.app) != 0) {
             i2c1_poll_disable();
             bus_stopped = true;
             core::log::line("I2C1 stillgelegt (Abbruch)");

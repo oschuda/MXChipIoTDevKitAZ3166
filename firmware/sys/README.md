@@ -16,9 +16,9 @@ cmake --build build/port
 
 | Abbild mit allen vier Schaltern, Toolchain 10.3.1 | Wert |
 |---|---|
-| `phase2.bin` | 108 360 Byte, SHA-256 `a1a7b66a5b221171e30a6c1eade07c8fcfa77d5b07a4a682a735536d940fd798` |
+| `phase2.bin` | 108 996 Byte, SHA-256 `76c63bae9165fd9625298c3fce5fd8fa77c26949096c046485883d9ff219db73` |
 | Reproduzierbarkeit | zweimal in verschiedenen Ordnern gebaut, gleiche Prüfsumme |
-| Statisches RAM | 28 652 Byte (`.data` 572, `.bss` 28 080), dazu 8 KiB Stapelreserve |
+| Statisches RAM | 28 664 Byte (`.data` 572, `.bss` 28 092), dazu 8 KiB Stapelreserve |
 | Verbotene Libc-Symbole | keine (`check_phase2_symbols.sh`) |
 
 ## Teile
@@ -40,7 +40,7 @@ cmake --build build/port
 - **Speichern:** Vor dem Schreiben wird das Netz beendet, danach neu gestartet, auch wenn das Schreiben scheitert.
 - **Sperre:** Die Benutzer-LED (PC13) blitzt je 2 s zweimal (Start mehrfach gescheitert) oder dreimal (zu viele Ausfälle). Die Konsole meldet den Wechsel einmal, das OLED zeigt `WLAN GESPERRT`. Freigabe nur mit `entsperren`.
 - **Messwerte:** Nach jedem Messrahmen geht `{"t":…,"h":…}` an das Zustandsthema.
-- **Abbruch der Sensorik** (`ABBRUCH E…`): Das Netz wird wie bisher nicht mehr bearbeitet, die Konsole weiterhin. War das Netz an, bleibt der Chip eingeschaltet. Ob er dann abgeschaltet werden soll, ist offen.
+- **Abbruch der Sensorik** (`ABBRUCH E…`): Das Netz wird geordnet beendet und der WLAN-Chip ausgeschaltet: `offline` an den Broker, MQTT schließen, vom WLAN abmelden, dann PA9 aus. Spätestens nach 3 s geht der Strom in jedem Fall aus. War die Verbindung noch nicht aufgebaut, geht er sofort aus. Erst danach wird I2C1 stillgelegt. Das Netz startet bis zum Neustart nicht wieder, auch nicht durch `speichern`. Die Konsole bleibt bedienbar. Ein `DOWN`-Befehl an die Firmware wird nicht geschickt: Abgeschaltet wird über den Reset-Pin.
 
 ## Flash-Aufteilung
 

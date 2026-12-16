@@ -130,10 +130,10 @@ Vollständiges Abbild mit `EDGE_PHASE2`, `EDGE_NET_ENABLE`, `EDGE_NET_PORT` und 
 
 | Größe | Wert |
 |---|---|
-| `phase2.bin` | 108 360 Byte (Grenze im Linkerskript: 262 144 Byte, `0x08040000`) |
+| `phase2.bin` | 108 996 Byte (Grenze im Linkerskript: 262 144 Byte, `0x08040000`) |
 | `.data` (mit den Flash-Routinen im RAM) | 572 Byte |
-| `.bss` | 28 080 Byte |
-| **Statisches RAM** | **28 652 Byte**, 22 % von 128 KB, dazu 8 KiB Stapelreserve |
+| `.bss` | 28 092 Byte |
+| **Statisches RAM** | **28 664 Byte**, 22 % von 128 KB, dazu 8 KiB Stapelreserve |
 
 - **Außerhalb des Abbilds:** Chipfirmware und NVRAM, 214 798 Byte, ab `0x08040000` vorgesehen (Gate G-B).
 - **Stack:** weiterhin nicht gemessen.
