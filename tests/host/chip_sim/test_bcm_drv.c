@@ -55,6 +55,8 @@ static void on_eth(void *ctx, const uint8_t *eth, uint16_t len)
     }
 }
 
+static void swallow(void *ctx, const uint8_t *eth, uint32_t len) { (void)ctx; (void)eth; (void)len; }
+
 static bcm_bus_t make_bus(void)
 {
     bcm_bus_t b;
@@ -68,6 +70,8 @@ static bcm_bus_t make_bus(void)
     return b;
 }
 
+static uint8_t g_net;           /* 1: Treiber im Netzbetrieb */
+
 static bcm_config_t make_cfg(void)
 {
     bcm_config_t c;
@@ -80,6 +84,7 @@ static bcm_config_t make_cfg(void)
     c.on_eth = on_eth;
     memcpy(c.country, "DE", 3u);
     c.tx_dbm = 10;
+    c.net = g_net;
     return c;
 }
 
@@ -154,6 +159,7 @@ static void clear_faults(void)
     g_s.bus_fail_n = g_s.drop_n = g_s.slow_at = g_s.bad_cmd = 0;
     g_s.bad_name = NULL;
     g_s.ap_silent = g_s.dup_answers = 0;
+    g_s.ap_status = g_s.lose_after = 0u;
     g_s.country_busy = 0u;
     g_s.country_other = NULL;
     g_s.tx_other = 0u;
@@ -569,7 +575,7 @@ static void s15_credit(void)
 
     for (n = 1; n <= 4u; n += 3u) {
         fresh();
-        g_s.credit_window = (uint8_t)n;
+        g_s.credit_window = (uint8_t)(n + g_net);       /* im Netzbetrieb bleibt einer fuer Steuerbefehle frei */
         CHECK("S15", bcm_drv_send(&g_d, eth, 100) == BCM_E_ARG);
         CHECK("S15", connect_now(5000));
         g_eth_n = g_eth_bad = 0;
@@ -1729,6 +1735,191 @@ static void s28_scan(void)
     violations("S28");
 }
 
+/* --- Netzbetrieb: MAC-Adresse, Nachfragen bei stiller Verbindung, Gruende --- */
+
+static void s29_net(void)
+{
+    static const uint8_t lose[] = { 5, 6, 11, 12 };
+    uint8_t  eth[60];
+    uint32_t i, k, n;
+
+    fresh();
+    CHECK("S29", run_until(BCM_ST_READY, 6000) < 6000u && g_s.requests == 15u && strcmp(g_s.trace[14].name, "cur_etheraddr") == 0);
+    CHECK("S29", g_d.mac_ok && memcmp(g_d.mac, g_s.mac, 6u) == 0 && connect_now(8000) && g_s.requests == 22u);
+    run(29000);                                         /* still, aber noch unter der Frist */
+    CHECK("S29", g_d.checks == 0u && g_s.requests == 22u);
+    run(2000);
+    CHECK("S29", g_d.checks == 1u && g_s.requests == 23u && g_s.trace[22].cmd == 162u && bcm_drv_is_up(&g_d));
+    run(100000);
+    CHECK("S29", g_d.checks == 4u && bcm_drv_is_up(&g_d));
+    for (i = 0; i < 60u; i++) eth[i] = (uint8_t)(7u + i);
+    for (i = 0, n = g_d.checks, g_eth_n = g_eth_bad = 0u; i < 60u; i++) {       /* Verkehr ersetzt die Nachfrage */
+        CHECK("S29", chip_sim_eth(&g_s, eth, sizeof eth, 0u) == 0);
+        run(1000);
+    }
+    CHECK("S29", g_d.checks == n && g_eth_n == 60u && g_eth_bad == 0u);
+    bcm_drv_leave(&g_d);
+    run(100000);                                        /* ohne Verbindung wird nicht gefragt */
+    CHECK("S29", g_d.checks == n && g_d.state == BCM_ST_READY && g_s.requests == 22u + n + 1u);
+    violations("S29");
+
+    for (i = 0; i < 3u; i++) {                          /* Chip tot oder Funk heimlich aus: erkannt, danach neuer Start */
+        fresh();
+        CHECK("S29", connect_now(8000));
+        if (i == 0u) g_s.hang = 1;
+        if (i == 1u) g_s.radio = 0;
+        if (i == 2u) { g_s.bad_cmd = 162u; g_s.bad_status = 1u; }
+        run(29000);
+        CHECK("S29", bcm_drv_is_up(&g_d));
+        run(5500);
+        CHECK("S29", g_d.state == BCM_ST_FAILED && !g_s.powered && bcm_drv_join_status(&g_d) == -1);
+        CHECK("S29", g_d.err == (i == 0u ? BCM_ERR_CTRL_TIMEOUT : i == 1u ? BCM_ERR_RADIO : BCM_ERR_CTRL_STATUS));
+        clear_faults();
+        CHECK("S29", connect_now(8000) && g_s.boots == 2u && g_d.mac_ok);
+        run(31000);
+        CHECK("S29", bcm_drv_is_up(&g_d));
+        violations("S29");
+    }
+    for (i = 0; i < 4u; i++) {                          /* ohne brauchbare MAC-Adresse kein Betrieb */
+        fresh();
+        if (i == 0u) memset(g_s.mac, 0, 6u);
+        if (i == 1u) g_s.mac[0] |= 1u;
+        if (i == 2u) g_s.short_answers = 4u;
+        if (i == 3u) { g_s.bad_name = "cur_etheraddr"; g_s.bad_status = 1u; }
+        (void)bcm_drv_join(&g_d, SSID, PSK);
+        run(5000);
+        CHECK("S29", g_d.state == BCM_ST_FAILED && g_d.err == (i == 3u ? BCM_ERR_CTRL_STATUS : BCM_ERR_MAC) && !g_d.mac_ok);
+        CHECK("S29", !g_s.powered && g_s.requests == 15u && bcm_drv_join_status(&g_d) == -1 && !has_secret(&g_d, sizeof g_d));
+        violations("S29");
+    }
+    for (i = 0; i < 5u; i++) {                          /* warum ein Join scheitert; der Chip bleibt an */
+        static const bcm_join_err_t e[5] = { BCM_JOIN_NO_NET, BCM_JOIN_REFUSED, BCM_JOIN_KEY, BCM_JOIN_CHIP, BCM_JOIN_NONE };
+        fresh();
+        if (i == 0u) g_s.ap_ssid = "ANDERES";
+        if (i == 1u) g_s.ap_status = 1u;
+        if (i == 2u) g_s.ap_psk = "anderes-kennwort";
+        if (i == 3u) { g_s.bad_cmd = 134u; g_s.bad_status = 1u; }
+        if (i == 4u) g_s.ap_silent = 1;
+        for (k = 0; k < 8u; k++) {                      /* auch oft: falsche Zugangsdaten sind kein Ausfall des Chips */
+            CHECK("S29", bcm_drv_join(&g_d, SSID, PSK) == 0 && g_d.join_err == BCM_JOIN_NONE);
+            run(3000);
+            CHECK("S29", g_d.join_err == e[i] && bcm_drv_join_status(&g_d) == (i == 4u ? 1 : -1));
+        }
+        CHECK("S29", g_s.boots == 1u && g_d.fails == 0u && g_d.start_fails == 0u && g_d.state != BCM_ST_LOCKED);
+        clear_faults();
+        CHECK("S29", connect_now(8000) && g_d.join_err == BCM_JOIN_NONE && !has_secret(&g_d, sizeof g_d));
+        violations("S29");
+    }
+    for (i = 0; i < sizeof lose; i++) {                 /* Access Point trennt: Ereignis und Link */
+        fresh();
+        CHECK("S29", connect_now(8000));
+        chip_sim_lose(&g_s, lose[i], 7u);
+        run(300);
+        CHECK("S29", g_d.state == BCM_ST_READY && g_d.link_lost == 1u && g_d.join_err == BCM_JOIN_LOST && bcm_drv_join_status(&g_d) == -1);
+        CHECK("S29", connect_now(8000) && g_d.join_err == BCM_JOIN_NONE && g_s.boots == 1u);
+        g_s.lose_after = 2000u;                         /* und noch einmal, waehrend Daten laufen */
+        g_s.lose_type = lose[i];
+        for (k = 0; k < 4000u; k++) { (void)chip_sim_eth(&g_s, eth, sizeof eth, 0u); run(1); }
+        CHECK("S29", g_d.link_lost == 2u && g_d.state == BCM_ST_READY);
+        violations("S29");
+    }
+    fresh();                                            /* nach der Antwort auf das Kennwort steht es nirgends mehr */
+    CHECK("S29", run_until(BCM_ST_READY, 6000) < 6000u && bcm_drv_join(&g_d, SSID, PSK) == 0);
+    for (i = 0; i < 2000u && g_s.requests < 21u; i++) run(1);
+    run(g_answer_ms + 1u);
+    for (i = 0; i < 500u && g_d.ans_step < 21u && g_s.requests < 22u; i++) run(1);
+    CHECK("S29", !has_secret(&g_d, sizeof g_d));
+    g_net = 0u;                                         /* ohne Netzbetrieb bleibt alles wie frueher */
+    fresh();
+    CHECK("S29", connect_now(8000));
+    run(120000);
+    CHECK("S29", g_d.checks == 0u && g_s.requests == 21u && !g_d.mac_ok);
+    g_net = 1u;
+}
+
+/* Ein langes Kennwort ueberragt den naechsten Befehl: Auch sein Ende darf nicht im Puffer bleiben */
+static void s32_long_psk(void)
+{
+    static const char key[] = "0123456789-lang-lang-lang-lang-lang-lang-lang-lang-ENDSTUECK-01";
+    const uint8_t    *b = (const uint8_t *)&g_d;
+    uint32_t          i, found = 0;
+
+    fresh();
+    g_s.ap_psk = key;
+    CHECK("S32", sizeof key == 64u && bcm_drv_join(&g_d, SSID, key) == 0);
+    for (i = 0; i < 8000u && (g_s.requests == 0u || g_s.trace[g_s.requests - 1u].cmd != 26u); i++) run(1);      /* Netzname geht hinaus */
+    CHECK("S32", i < 8000u && g_d.state == BCM_ST_JOINING);
+    for (i = 0; i + 12u <= sizeof g_d; i++) {
+        found += (uint32_t)(memcmp(b + i, key + 51, 12u) == 0);
+    }
+    CHECK("S32", found == 0u);
+    CHECK("S32", run_until(BCM_ST_UP, 8000) < 8000u);
+    violations("S32");
+}
+
+/* Ein Netz, das nie antwortet: Die eigenen Rahmen duerfen das Guthaben fuer Steuerbefehle nicht aufbrauchen */
+static void s31_silent_net(void)
+{
+    uint8_t  eth[60] = { 0 };
+    uint32_t i, sent = 0, blocked = 0;
+    int      rc;
+
+    fresh();
+    CHECK("S31", connect_now(8000));
+    g_s.on_eth = swallow;
+    for (i = 0; i < 100000u; i++) {
+        rc = bcm_drv_send(&g_d, eth, sizeof eth);
+        CHECK("S31", rc == 0 || rc == BCM_E_CREDIT);
+        if (rc == 0) sent++; else blocked++;
+        run(1);
+    }
+    CHECK("S31", sent == g_s.data_frames && sent > 300u && blocked > 0u && bcm_drv_is_up(&g_d) && g_s.boots == 1u);
+    CHECK("S31", g_d.checks >= 90u && g_d.checks <= 101u && g_d.resends == 0u);          /* rund einmal je Sekunde */
+    run(5000);                                          /* nichts wartet mehr: hoechstens noch eine Nachfrage, dann wieder Ruhe */
+    i = g_d.checks;
+    run(20000);
+    CHECK("S31", g_d.checks == i && bcm_drv_is_up(&g_d));
+    violations("S31");
+}
+
+/* Sperre im Netzbetrieb, mit dem Automaten davor */
+static void s30_net_lock(void)
+{
+    uint32_t i, t;
+
+    fresh();                                            /* Chip nennt nie eine MAC-Adresse: gescheiterte Starts */
+    memset(g_s.mac, 0, 6u);
+    for (i = 0; i < BCM_LOCK_STARTS; i++) {
+        (void)bcm_drv_join(&g_d, SSID, PSK);
+        run(5000);
+    }
+    CHECK("S30", g_d.err == BCM_ERR_MAC);
+    locked_stays("S30", BCM_LOCK_START);
+    g_s.mac[0] = 2u;
+    unlock_works("S30");
+
+    chain_begin();                                      /* Chip haengt immer wieder: der Automat startet neu, bis die Sperre greift */
+    for (i = 0; i < BCM_LOCK_FAILS; i++) {
+        t = chain_until(WIFI_ST_CONNECTED, 70000);
+        CHECK("S30", t < 70000u && g_d.fails == i);
+        g_s.hang = 1;
+        t = chain_until(WIFI_ST_BACKOFF, 40000);
+        CHECK("S30", t > 25000u && t < 36000u && g_d.err == BCM_ERR_CTRL_TIMEOUT);
+        g_s.hang = 0;
+    }
+    CHECK("S30", g_d.state == BCM_ST_LOCKED && g_d.lock == BCM_LOCK_UNSTABLE && g_s.power_ups == BCM_LOCK_FAILS);
+    CHECK("S30", chain_unlock() && chain_until(WIFI_ST_CONNECTED, 70000) < 70000u);
+    violations("S30");
+
+    chain_begin();                                      /* stille, aber gesunde Verbindung: die Nachfragen belegen den stabilen Betrieb */
+    CHECK("S30", chain_until(WIFI_ST_CONNECTED, 15000) < 15000u);
+    run_failure();
+    CHECK("S30", g_d.fails == 1u && chain_until(WIFI_ST_BACKOFF, 2000) < 2000u && chain_until(WIFI_ST_CONNECTED, 15000) < 15000u);
+    (void)chain_until(WIFI_ST_BACKOFF, 640000);
+    CHECK("S30", g_w.state == WIFI_ST_CONNECTED && g_d.fails == 0u && g_d.checks >= 19u);
+    violations("S30");
+}
+
 int main(void)
 {
     uint32_t i;
@@ -1770,6 +1961,20 @@ int main(void)
     s26_country();
     s27_tx_power();
     s28_scan();
+    g_net = 1u;
+    s05_boot_bus_sweep();
+    s06_join();
+    s12_link_loss();
+    s16_run_bus_sweep();
+    s18_chain();
+    s21_start_lock();
+    s22_unstable_lock();
+    s29_net();
+    s30_net_lock();
+    s31_silent_net();
+    s32_long_psk();
+    s15_credit();
+    g_net = 0u;
     g_answer_ms = 3u;                                   /* Gegenfall: der Treiber muss auf jede Antwort warten */
     s01_boot();
     s02_options();
@@ -1787,6 +1992,10 @@ int main(void)
     s26_country();
     s27_tx_power();
     s28_scan();
+    g_net = 1u;
+    s18_chain();
+    s29_net();
+    s30_net_lock();
     printf("  Buszugriffe je Schritt: hoechstens %lu (Grenze %u)\n", (unsigned long)g_max_ops, BCM_STEP_BUS_MAX);
     CHECK("Schrittgrenze", g_max_ops <= BCM_STEP_BUS_MAX);
     printf("bcm_drv: %d bestanden, %d fehlgeschlagen\n", g_pass, g_fail);

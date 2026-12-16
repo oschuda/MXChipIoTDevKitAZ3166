@@ -15,6 +15,12 @@
 #include <stdint.h>
 #include "bcm_frame.h"
 
+/* 1 = Netzbetrieb (cfg.net) eingebaut. 0 laesst ihn weg, damit das schon gepruefte Testprogramm schritt_e
+ * bitgleich bleibt. */
+#ifndef BCM_NET
+#define BCM_NET 1
+#endif
+
 #define BCM_RAM_SIZE          0x3C000u
 #define BCM_NVRAM_MAX         4096u
 #define BCM_UPLOAD_CHUNK      2048u
@@ -30,6 +36,8 @@
 #define BCM_RX_ERR_MAX        8u      /* unlesbare Rahmen in Folge */
 #define BCM_SCAN_DWELL_MS     150u    /* passive Suche: so lange je Kanal zuhoeren */
 #define BCM_SCAN_TIMEOUT_MS   4000u   /* bis dahin muss die Firmware das Ende der Suche melden */
+#define BCM_IDLE_CHECK_MS     30000u  /* Netzbetrieb: so lange nichts gehoert, dann nachfragen, ob der Chip noch lebt */
+#define BCM_CREDIT_CHECK_MS   1000u   /* Netzbetrieb: Senden wartet so lange auf Guthaben, dann nachfragen; die Antwort erneuert es */
 #define BCM_COUNTRY_TRIES     3u      /* Ruecklesen des Landes; der Chip darf kurz nach dem Setzen ablehnen */
 #define BCM_INIT_COUNTRY      (-2)    /* bcm_drv_init(): Laendercode fehlt oder ist ungueltig */
 #define BCM_INIT_TXPOWER      (-3)    /* bcm_drv_init(): Sendeleistung fehlt oder ist ungueltig */
@@ -75,6 +83,10 @@ typedef struct {
                                                * die Grenze fuer Land und Modul gekuerzt, siehe tx_qdbm */
     void         (*on_eth)(void *ctx, const uint8_t *eth, uint16_t len);   /* NULL erlaubt */
     void          *eth_ctx;
+#if BCM_NET
+    uint8_t        net;                       /* 1 = Netzbetrieb: liest nach dem Einschalten die MAC-Adresse und fragt bei
+                                               * stiller Verbindung nach, ob der Chip noch antwortet. 0 = ohne beides */
+#endif
 } bcm_config_t;
 
 typedef enum {
@@ -112,8 +124,19 @@ typedef enum {
     BCM_ERR_COUNTRY,                          /* Chip hat das Land nicht bestaetigt, Funk bleibt aus */
     BCM_ERR_TXPOWER,                          /* Chip hat die Begrenzung der Sendeleistung nicht bestaetigt */
     BCM_ERR_RADIO,                            /* Suchmodus: Funkzustand anders als erwartet */
-    BCM_ERR_SCAN                              /* Suchmodus: Suche nicht oder nicht sauber beendet */
+    BCM_ERR_SCAN,                             /* Suchmodus: Suche nicht oder nicht sauber beendet */
+    BCM_ERR_MAC                               /* Netzbetrieb: Chip nennt keine brauchbare MAC-Adresse */
 } bcm_err_t;
+
+/* Warum der letzte Join scheiterte oder die Verbindung endete (nur mit BCM_NET) */
+typedef enum {
+    BCM_JOIN_NONE = 0,                        /* kein Grund bekannt, auch: laeuft noch oder Frist des Aufrufers */
+    BCM_JOIN_NO_NET,                          /* Netz nicht gefunden */
+    BCM_JOIN_REFUSED,                         /* Netz lehnt ab */
+    BCM_JOIN_KEY,                             /* Schluesselaushandlung gescheitert, meist falsches Kennwort */
+    BCM_JOIN_CHIP,                            /* Chip lehnt eine Einstellung ab */
+    BCM_JOIN_LOST                             /* Verbindung stand und ging verloren */
+} bcm_join_err_t;
 
 typedef struct {
     uint32_t     magic;                       /* gesetzt, sobald bcm_drv_init() gelaufen ist */
@@ -152,7 +175,7 @@ typedef struct {
 
     uint8_t      tx_qdbm;                     /* geltende Obergrenze der Sendeleistung in Viertel-dBm, nach dem Kuerzen */
     char         version[64];                 /* Versionstext der Chip-Firmware */
-    uint8_t      mac[6];                      /* nur im Abfragemodus gefuellt */
+    uint8_t      mac[6];                      /* nur im Abfrage- und im Netzbetrieb gefuellt */
     uint8_t      radio_up;                    /* nur im Abfragemodus: 1 = Funk ist an */
     uint8_t      ans_step;                    /* letzte beantwortete Anfrage (Schrittnummer, siehe bcm_drv.c) ... */
     uint8_t      fail_step;                   /* Schritt, bei dem der Treiber aufgab, 0 = keiner */
@@ -175,6 +198,13 @@ typedef struct {
     uint32_t     t_ready;
     uint32_t     starts;                      /* alle Chipstarts seit bcm_drv_init(), nur Anzeige */
     uint32_t     uploads;                     /* davon mit begonnenem Firmware-Upload */
+#if BCM_NET
+    bcm_join_err_t join_err;
+    uint8_t      mac_ok;                      /* mac gilt (Netzbetrieb) */
+    uint32_t     t_alive;                     /* letzter gueltiger Rahmen */
+    uint32_t     checks;                      /* Nachfragen bei stiller Verbindung oder fehlendem Guthaben */
+    uint8_t      tx_wait;                     /* 1 = ein Datenrahmen wartet auf Sendeguthaben */
+#endif
     uint8_t      buf[BCM_BUF_SIZE];
 } bcm_drv_t;
 
@@ -211,7 +241,9 @@ void bcm_drv_off(bcm_drv_t *d);               /* im Zustand BCM_ST_LOCKED ohne W
  * Anwendung oder des Nutzers, nicht fuer automatische Wiederholungen. Startet nichts: das tut der naechste Join. */
 void bcm_drv_lock_reset(bcm_drv_t *d);
 
-/* Sendet einen Ethernet-Rahmen. 0, oder BCM_E_* (BCM_E_CREDIT = spaeter erneut versuchen). */
+/* Sendet einen Ethernet-Rahmen. 0, oder BCM_E_* (BCM_E_CREDIT = spaeter erneut versuchen).
+ * Im Netzbetrieb bleibt ein Rahmen Guthaben fuer Steuerbefehle frei, wie bei Linux brcmfmac. Sonst koennte ein Netz,
+ * das nie antwortet, den Treiber stumm machen: Der Chip erneuert das Guthaben nur mit eigenen Rahmen. */
 int  bcm_drv_send(bcm_drv_t *d, const uint8_t *eth, uint16_t len);
 
 #endif

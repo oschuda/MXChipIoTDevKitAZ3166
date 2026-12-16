@@ -8,6 +8,8 @@
 # Schritt D wie Schritt C, aber mit FREIGABE_D=<SHA-256 von schritt_d.bin>
 # Schritt E (Funk!) wie Schritt C, aber mit FREIGABE_E=<SHA-256 von schritt_e.bin>. Dazu muessen beide
 # Hintergrunddienste angegeben sein und laufen, und der Pi darf keine Unterspannung melden.
+# Schritt F (Funk und Anmeldung am WLAN) wie Schritt E, aber mit FREIGABE_F=<SHA-256 von schritt_f.bin> und
+# CONFIG=<Datensatz aus firmware/tools/config_record.py, ausserhalb des Repos, Rechte 600>. Das RAM wird danach ueberschrieben.
 # Ein Programm, das hier nicht bekannt ist, wird nicht ausgefuehrt.
 set -euo pipefail
 P=$1; D=$(dirname "$P"); WANT=$2; BASE=$3; SIZE=$4; shift 4
@@ -34,6 +36,7 @@ watch_power() { [ "$WATCH" = 0 ] || [ "$(power_state || echo 1)" = 0 ] || LOW=1;
 free() { ! fuser "$DEV" "$NODE" > /dev/null 2>&1; }
 
 LOAD=()
+WIPE=()
 extern_file() {     # <Variable> <SHA-256> <Adresse>: Herstellerdatei pruefen und zum Laden vormerken
     local f g
     f=$(realpath -e "${!1:-}" 2> /dev/null) || fail "$1 fehlt"
@@ -42,6 +45,16 @@ extern_file() {     # <Variable> <SHA-256> <Adresse>: Herstellerdatei pruefen un
     while [ "$g" != / ]; do g=$(dirname "$g"); [ ! -e "${g%/}/.git" ] || fail "$1 liegt in einem Git-Repository"; done
     [ "$(sha "$f")" = "$2" ] || fail "$1 hat eine andere Pruefsumme"
     LOAD+=(-c "load_image $f $3 bin")
+}
+config_file() {     # Zugangsdaten: nur Ort, Groesse und Rechte pruefen. Keine Pruefsumme: sie waere ein Merkmal des Kennworts
+    local f g
+    f=$(realpath -e "${CONFIG:-}" 2> /dev/null) || fail "CONFIG fehlt"
+    [[ "$f" =~ ^[A-Za-z0-9/._-]+$ ]] || fail "CONFIG-Pfad enthaelt Sonderzeichen"
+    g=$f
+    while [ "$g" != / ]; do g=$(dirname "$g"); [ ! -e "${g%/}/.git" ] || fail "CONFIG liegt in einem Git-Repository"; done
+    [ "$(stat -c '%F %s %a' "$f")" = "regular file 300 600" ] || fail "CONFIG: 300 Byte und Rechte 600 erwartet"
+    [ "$(head -c 4 "$f" | tr -d '\0')" = EDGC ] || fail "CONFIG ist kein Datensatz"
+    LOAD+=(-c "load_image $f $1 bin")
 }
 FW=bdda2ad334081d5394bb7a3c8b731eb7cfad73a0f5c89cd4f463ffd95022b51f
 case "$(basename "$P")" in                      # Sperre vor jedem Geraetezugriff
@@ -56,8 +69,14 @@ schritt_d)
     [ "${FREIGABE_D:-}" = "$WANT" ] || fail "Schritt D ist gesperrt: Freigabe fuer Lizenz und SWD fehlt"
     extern_file BLOB $FW 0x2000A000
     extern_file NVRAM e2fca9d54900c35042010364d987991fbb37794ce68dc69348f2946f27d84fe4 0x2003F000 ;;
-schritt_e)                                      # schaltet den Funk ein
-    [ "${FREIGABE_E:-}" = "$WANT" ] || fail "Schritt E ist gesperrt: Freigabe fuer Lizenz und SWD fehlt"
+schritt_e|schritt_f)                            # schaltet den Funk ein
+    if [ "$(basename "$P")" = schritt_e ]; then
+        [ "${FREIGABE_E:-}" = "$WANT" ] || fail "Schritt E ist gesperrt: Freigabe fuer Lizenz und SWD fehlt"
+    else
+        [ "${FREIGABE_F:-}" = "$WANT" ] || fail "Schritt F ist gesperrt: Freigabe fuer Lizenz und SWD fehlt"
+        config_file 0x2003F800
+        WIPE=(-c "reset halt" -c "mww 0x20000000 0 65536")      # 256 KB RAM: keine Zugangsdaten zuruecklassen
+    fi
     extern_file BLOB $FW 0x2000A000
     extern_file NVRAM e2fca9d54900c35042010364d987991fbb37794ce68dc69348f2946f27d84fe4 0x2003F000
     [ ${#SVC[@]} -ge 2 ] || fail "beide Hintergrunddienste angeben"
@@ -82,6 +101,9 @@ TOUCHED=0
 finish() {
     if [ "$TOUCHED" = 1 ]; then
         echo "--- Abschluss: Reset in die normale Firmware"
+        if [ ${#WIPE[@]} -gt 0 ]; then
+            "${OCD[@]}" -c init "${WIPE[@]}" -c shutdown > "$D/ocd_wipe.log" 2>&1 && echo "RAM ueberschrieben" || echo "RAM NICHT UEBERSCHRIEBEN: Zugangsdaten koennen noch darin stehen"
+        fi
         "${OCD[@]}" -c init -c "reset run" -c shutdown > "$D/ocd_end.log" 2>&1 && echo "Reset ok" || { echo "RESET FEHLGESCHLAGEN"; cat "$D/ocd_end.log"; }
     fi
     echo "Dienste nachher: $(services)"

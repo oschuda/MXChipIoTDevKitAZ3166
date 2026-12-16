@@ -181,6 +181,29 @@ void chip_sim_event(chip_sim_t *s, uint32_t type, uint32_t status, uint32_t reas
     event_at(s, type, status, reason, flags, 0u);
 }
 
+void chip_sim_lose(chip_sim_t *s, uint32_t type, uint32_t reason)
+{
+    s->assoc = 0;
+    event_at(s, type, 0u, reason, 0u, 0u);
+    event_at(s, 16u, 0u, reason, 0u, 1u);
+}
+
+int chip_sim_eth(chip_sim_t *s, const uint8_t *eth, uint32_t len, uint32_t delay)
+{
+    uint8_t *f;
+
+    if (!s->powered || !s->assoc || s->hang || len + 16u > SIM_FRAME || s->q_n >= SIM_Q - 8u) {
+        return -1;                              /* wie im Funk: der Rahmen ist verloren */
+    }
+    f = q_new(s, 16u + len, 2u, delay);
+    if (f == NULL) {
+        return -1;
+    }
+    f[12] = 0x20u;
+    memcpy(f + 16, eth, len);
+    return 0;
+}
+
 /* --- Zeit --- */
 
 void chip_sim_time(chip_sim_t *s, uint32_t now_ms)
@@ -200,6 +223,9 @@ void chip_sim_time(chip_sim_t *s, uint32_t now_ms)
             p32(s->ram + SIM_RAM - 4u, s->shared);
             p32(s->ram + s->shared, s->shared_flags);
         }
+    }
+    if (s->lose_after != 0u && s->assoc && s->now - s->t_assoc >= s->lose_after) {
+        chip_sim_lose(s, s->lose_type != 0u ? s->lose_type : 5u, 2u);
     }
     for (i = 0u; i < s->q_n; i++) {
         if (!s->q[i].seen && (int32_t)(s->now - s->q[i].due) >= 0) {
@@ -252,6 +278,10 @@ static void join(chip_sim_t *s, const uint8_t *p, uint32_t len)
         event_at(s, 0u, 3u, 0u, 0u, 300u);      /* kein Netz gefunden */
         return;
     }
+    if (s->ap_status != 0u) {
+        event_at(s, 0u, s->ap_status, 0u, 0u, 300u);
+        return;
+    }
     if (strcmp(s->pmk, s->ap_psk) != 0) {
         event_at(s, 16u, 0u, 0u, 1u, 200u);
         event_at(s, 0u, 0u, 0u, 0u, 201u);
@@ -259,6 +289,7 @@ static void join(chip_sim_t *s, const uint8_t *p, uint32_t len)
         return;
     }
     s->assoc = 1;
+    s->t_assoc = s->now;
     if (s->psk_first) {
         event_at(s, 46u, 6u, 0u, 0u, 200u);
         event_at(s, 16u, 0u, 0u, 1u, 210u);
@@ -457,7 +488,11 @@ static int frame_in(chip_sim_t *s, const uint8_t *f, uint32_t len)
     } else if (f[5] == 2u && n >= off + 4u && f[off] == 0x20u && f[off + 3] == 0u) {
         uint8_t *e;
         s->data_frames++;
-        if (!s->hang) {
+        if (s->on_eth != NULL) {
+            if (!s->hang && s->assoc) {
+                s->on_eth(s->eth_ctx, f + off + 4u, n - off - 4u);
+            }
+        } else if (!s->hang) {
             e = q_new(s, 12u + n - off, 2u, 0u);        /* Echo */
             if (e != NULL) {
                 memcpy(e + 12, f + off, n - off);

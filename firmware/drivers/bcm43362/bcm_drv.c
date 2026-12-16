@@ -111,7 +111,8 @@ enum {
     L_DISASSOC,
     P_VERSION, P_MAC, P_RADIO,                  /* Abfragemodus: nur Lesebefehle */
     P_END,
-    S_OFF_BEFORE, S_ON, S_PASSIVE, S_ESCAN, S_DOWN, S_OFF_AFTER     /* Suchmodus, zusaetzlich zu C_... */
+    S_OFF_BEFORE, S_ON, S_PASSIVE, S_ESCAN, S_DOWN, S_OFF_AFTER,    /* Suchmodus, zusaetzlich zu C_... */
+    N_MAC, N_CHECK                              /* Netzbetrieb: MAC-Adresse nach C_TXPOWER_CHECK, Nachfrage im Betrieb */
 };
 
 #define EV_SET_SSID     0u
@@ -192,6 +193,12 @@ static void fail(bcm_drv_t *d, bcm_err_t e)
     }
     stop(d, d->lock != BCM_LOCK_NONE ? BCM_ST_LOCKED : BCM_ST_FAILED, e);
 }
+
+#if BCM_NET
+static void join_reason(bcm_drv_t *d, bcm_join_err_t e) { d->join_err = e; }
+#else
+#define join_reason(d, e) ((void)0)
+#endif
 
 /* --- Registerzugriffe --- */
 
@@ -549,10 +556,16 @@ static void make_request(const bcm_drv_t *d, bcm_request_t *r, uint8_t *p)
         p[0] = (uint8_t)i;
         memcpy(p + 4, d->ssid, i);
         break;
+#if BCM_NET
+    case N_MAC:
+#endif
     case P_MAC:      r->name = "cur_etheraddr"; r->set = 0u; r->data_len = 6u; break;
     case S_OFF_BEFORE:
     case S_ON:
     case S_OFF_AFTER:
+#if BCM_NET
+    case N_CHECK:
+#endif
     case P_RADIO:    r->cmd = 162u; r->set = 0u; break;
     case S_PASSIVE:  r->cmd = 49u; p[0] = 1u; break;
     case S_ESCAN:                               /* alle Netze, Kanalliste leer: die Firmware nimmt die des Landes */
@@ -632,6 +645,13 @@ static void cmd_step(bcm_drv_t *d, uint32_t now)
         } else if (d->leave_pending) {
             d->leave_pending = 0u;
             start_cmd(d, L_DISASSOC);
+#if BCM_NET
+        } else if (d->cfg.net && d->state == BCM_ST_UP && !d->alive &&
+                   now - d->t_alive > (d->tx_wait ? BCM_CREDIT_CHECK_MS : BCM_IDLE_CHECK_MS)) {
+            d->tx_wait = 0u;                    /* alive oben: t_alive folgt erst am Ende dieses Schritts */
+            d->checks++;
+            start_cmd(d, N_CHECK);
+#endif
         } else {
             return;
         }
@@ -720,8 +740,40 @@ static uint8_t next_config(const bcm_drv_t *d, uint8_t c)
         default: break;
         }
     }
+#if BCM_NET
+    if (d->cfg.net && !d->cfg.scan_only && c == C_TXPOWER_CHECK) {
+        return N_MAC;
+    }
+#endif
     return (uint8_t)(c + 1u);
 }
+
+#if BCM_NET
+/* Antwort auf eine Anfrage des Netzbetriebs */
+static void on_net_answer(bcm_drv_t *d, uint8_t c, const bcm_rx_t *rx)
+{
+    static const uint8_t none[6] = { 0 };
+
+    if (rx->status != 0u) {
+        fail(d, BCM_ERR_CTRL_STATUS);
+        return;
+    }
+    if (c == N_CHECK) {                         /* eine Antwort allein reicht nicht: der Funk muss noch an sein */
+        if (rx->data_len < 4u || rd32(rx->data) == 0u) {
+            fail(d, BCM_ERR_RADIO);
+        }
+        return;
+    }
+    if (rx->data_len < 6u || (rx->data[0] & 1u) != 0u || memcmp(rx->data, none, 6u) == 0) {
+        fail(d, BCM_ERR_MAC);
+        return;
+    }
+    memcpy(d->mac, rx->data, 6u);
+    d->mac_ok = 1u;
+    d->state = BCM_ST_READY;
+    d->start_fails = 0u;
+}
+#endif
 
 /* Antwort auf eine Anfrage des Suchmodus */
 static void on_scan_answer(bcm_drv_t *d, uint8_t c, const bcm_rx_t *rx)
@@ -803,6 +855,12 @@ static void on_answer(bcm_drv_t *d, const bcm_rx_t *rx)
     d->ans_step = c;
     d->ans_status = rx->status;
     d->ans_value = rx->data_len >= 4u ? rd32(rx->data) : 0u;
+#if BCM_NET
+    if (c >= N_MAC) {
+        on_net_answer(d, c, rx);
+        return;
+    }
+#endif
     if (c >= S_OFF_BEFORE) {
         on_scan_answer(d, c, rx);
         return;
@@ -846,10 +904,16 @@ static void on_answer(bcm_drv_t *d, const bcm_rx_t *rx)
     if (c == J_PMK && !d->join_pending) {       /* ein neuer Join hat schon sein eigenes Kennwort */
         wipe_psk(d);
     }
+#if BCM_NET
+    if (c == J_PMK) {                           /* die Antwort kann das Kennwort wiederholen */
+        memset(d->buf, 0, sizeof d->buf);
+    }
+#endif
     if (c >= J_END || d->state != BCM_ST_JOINING || d->join_pending) {
         return;                                 /* Trennen beantwortet, oder Join inzwischen ueberholt */
     }
     if (rx->status != 0u && c != J_DISASSOC) {  /* Trennen ohne Verbindung darf scheitern */
+        join_reason(d, BCM_JOIN_CHIP);
         join_failed(d);
         return;
     }
@@ -870,6 +934,7 @@ static void on_event(bcm_drv_t *d, const bcm_rx_t *rx)
     case EV_SET_SSID:
         if (d->state == BCM_ST_JOINING && d->ssid_sent) {
             if (rx->event_status != 0u) {
+                join_reason(d, rx->event_status == 3u ? BCM_JOIN_NO_NET : BCM_JOIN_REFUSED);
                 join_failed(d);
             } else {
                 d->assoc = 1u;
@@ -879,6 +944,7 @@ static void on_event(bcm_drv_t *d, const bcm_rx_t *rx)
     case EV_PSK_SUP:
         if (d->state == BCM_ST_JOINING && d->ssid_sent) {
             if (rx->event_reason != 0u) {
+                join_reason(d, BCM_JOIN_KEY);
                 join_failed(d);
             } else {
                 d->keyed = 1u;
@@ -904,6 +970,7 @@ static void on_event(bcm_drv_t *d, const bcm_rx_t *rx)
         if (d->state == BCM_ST_UP) {
             d->state = BCM_ST_READY;
             d->link_lost++;
+            join_reason(d, BCM_JOIN_LOST);
             d->join_rc = -1;
         }
     }
@@ -995,6 +1062,11 @@ static void stable_step(bcm_drv_t *d, uint32_t now)
             d->fails = 0u;
         }
     }
+#if BCM_NET
+    if (d->alive) {
+        d->t_alive = now;
+    }
+#endif
     d->alive = 0u;
 }
 
@@ -1115,6 +1187,7 @@ int bcm_drv_join(bcm_drv_t *d, const char *ssid, const char *psk)
     memcpy(d->psk, psk, np + 1u);
     d->join_pending = 1u;
     d->join_rc = 1;
+    join_reason(d, BCM_JOIN_NONE);
     return 0;
 }
 
@@ -1165,6 +1238,13 @@ int bcm_drv_send(bcm_drv_t *d, const uint8_t *eth, uint16_t len)
     if (d == NULL || d->state != BCM_ST_UP) {
         return BCM_E_ARG;
     }
+#if BCM_NET
+    if (d->cfg.net && (uint8_t)(d->link.tx_max - d->link.tx_seq) < 2u) {
+        d->tx_wait = 1u;
+        return BCM_E_CREDIT;
+    }
+    d->tx_wait = 0u;
+#endif
     n = bcm_build_data(&d->link, eth, len, d->buf, BCM_TX_MAX);
     if (n < 0) {
         return n;

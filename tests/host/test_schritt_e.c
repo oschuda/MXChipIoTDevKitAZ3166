@@ -117,20 +117,20 @@ static void gate(void)
             if (s != 0u) g_k.done[s - 1u] = 1u;
             (void)frame(k, b, sizeof b);
             ok = k_step[k].cmd == k_step[s].cmd && k_step[k].set == k_step[s].set && strcmp(k_step[k].name, k_step[s].name) == 0;
-            CHECK("Sperre", scan_ok(b, 192u) == (int)ok);
+            CHECK("Sperre", gate_ok(b, 192u) == (int)ok);
         }
         if (s != 0u) {                                  /* vorige Antwort fehlt oder war falsch: nicht weiter */
             memset(&g_k, 0, sizeof g_k);
             g_k.at = s;
             g_k.tries = 9u;
             (void)frame(s, b, sizeof b);
-            CHECK("Sperre", scan_ok(b, 192u) == 0);
+            CHECK("Sperre", gate_ok(b, 192u) == 0);
         }
         memset(&g_k, 0, sizeof g_k);                    /* Wiederholungen sind begrenzt */
         g_k.at = s;
         if (s != 0u) g_k.done[s - 1u] = 1u;
         (void)frame(s, b, sizeof b);
-        for (i = 0, passed = 0; i < 10u; i++) passed += (uint32_t)scan_ok(b, 192u);
+        for (i = 0, passed = 0; i < 10u; i++) passed += (uint32_t)gate_ok(b, 192u);
         CHECK("Sperre", passed == k_step[s].tries);
         n = frame(s, b, sizeof b);
         for (i = 0; i < n; i++) {                       /* ausser Pruefwort, Nummer, Guthaben und Kennung zaehlt jedes Byte */
@@ -139,7 +139,7 @@ static void gate(void)
             g_k.at = s;
             if (s != 0u) g_k.done[s - 1u] = 1u;
             b[i] ^= 1u;
-            CHECK("Sperre", scan_ok(b, 192u) == 0);
+            CHECK("Sperre", gate_ok(b, 192u) == 0);
             b[i] ^= 1u;
         }
     }
@@ -147,7 +147,7 @@ static void gate(void)
     g_k.at = STEPS;
     g_k.done[STEPS - 1u] = 1u;
     (void)frame(0u, b, sizeof b);
-    CHECK("Sperre", scan_ok(b, 192u) == 0);             /* nach dem letzten Schritt nichts mehr */
+    CHECK("Sperre", gate_ok(b, 192u) == 0);             /* nach dem letzten Schritt nichts mehr */
 }
 /* Treiber mit fremden Einstellungen hinter der Sperre. Rueckgabe: Zahl der durchgelassenen Anfragen */
 static uint32_t foreign(const char *cc, int dbm, uint8_t scan_only, uint8_t probe)

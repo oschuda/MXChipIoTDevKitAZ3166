@@ -65,6 +65,9 @@ typedef struct {
     int      tx_reset_at_up;        /* UP setzt die Leistung auf die Vorgabe der Firmware zurueck */
     int      disassoc_error;        /* Trennen ohne Verbindung meldet einen Fehler */
     int      ap_silent;             /* Join bleibt ohne Ereignis */
+    uint32_t ap_status;             /* ungleich 0: Netz lehnt mit diesem Status ab */
+    uint32_t lose_after;            /* ungleich 0: so viele ms nach dem Verbinden trennt der Access Point ... */
+    uint32_t lose_type;             /* ... mit diesem Ereignis, 0 = 5 (Abmeldung) */
     int      psk_first;             /* Ereignisse in anderer Reihenfolge */
     int      cores_running;         /* Kerne laufen nach dem Einschalten (echter Chip: beide im Reset) */
     int      bus_needs_alp;         /* Gegenfall zum echten Chip: Grundtakt endet ohne Anforderung, Bus braucht ihn */
@@ -77,6 +80,9 @@ typedef struct {
     uint32_t run_ms;                /* Zeit vom Start des ARM-Kerns bis bereit, 0 = Vorgabe 240 */
     uint32_t shared;                /* ungleich 0: Firmware schreibt beim Start diese Adresse ans RAM-Ende */
     uint32_t shared_flags;          /* ... und diesen Wert dorthin */
+
+    void   (*on_eth)(void *ctx, const uint8_t *eth, uint32_t len);      /* Gegenstelle im Funknetz. NULL = Echo */
+    void    *eth_ctx;
 
     /* --- Beobachtung --- */
     uint32_t violations;
@@ -135,6 +141,7 @@ typedef struct {
     uint32_t infra, wpa_auth, wsec, sup_wpa;
     char     pmk[65];
     int      assoc;
+    uint32_t t_assoc;
 } chip_sim_t;
 
 void chip_sim_init(chip_sim_t *s);              /* alles auf 0, danach Vorgaben setzen */
@@ -148,6 +155,8 @@ int  chip_sim_read(void *ctx, uint8_t fn, uint32_t addr, uint8_t *buf, uint32_t 
 int  chip_sim_irq(void *ctx);
 
 void chip_sim_event(chip_sim_t *s, uint32_t type, uint32_t status, uint32_t reason, uint16_t flags);
+void chip_sim_lose(chip_sim_t *s, uint32_t type, uint32_t reason);       /* Access Point trennt: Ereignis und Link weg */
+int  chip_sim_eth(chip_sim_t *s, const uint8_t *eth, uint32_t len, uint32_t delay);      /* Rahmen aus dem Funknetz, 0 = angenommen */
 void chip_sim_raw(chip_sim_t *s, const uint8_t *f, uint32_t len);
 
 #endif

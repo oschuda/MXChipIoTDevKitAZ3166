@@ -60,7 +60,7 @@ Der nächste bekannte Accesspoint steht zwei Wände entfernt. **Hört der Chip g
 | Nr. | Arbeit | Umsetzung |
 |---|---|---|
 | V1–V3 | Suchmodus im Treiber, letzte Antwort merken, Ereignis 69 auswerten | `cfg.scan_only` in `bcm_drv.c`. Join abgelehnt, abonniert ist nur Ereignis 69 |
-| V4, V5 | Testprogramm mit eigener Rahmenprüfung, zuerst abschalten, dann ausgeben | `schritt_e.c`, `scan_ok()` |
+| V4, V5 | Testprogramm mit eigener Rahmenprüfung, zuerst abschalten, dann ausgeben | `schritt_e.c`, `gate_ok()` |
 | V6 | Abschaltzeitgeber | SysTick, jede Millisekunde, wirkt auch bei hängendem Hauptprogramm. Transfers sperren Interrupts nur bis zu ihrer eigenen Frist |
 | V7 | Spannungsüberwachung über die interne Referenz des STM32 | im selben Zeitgeber. Der Vergleichswert des Herstellers an `0x1FFF7A2A` ist `[PLAUSIBEL]`, deshalb startet der Lauf nur bei plausiblen 3,1 bis 3,6 V |
 | V8 | Simulator und Tests | siehe „Prüfung auf dem Host“ |
@@ -91,6 +91,7 @@ Alle Läufe am 2026-12-16, ohne Board. Nach der Korrektur (siehe „Abbruchregel
 | Gegenprobe mit eingebauten Fehlern | 46: 23 im Treiber, 23 im Testprogramm (nach der Korrektur wiederholt). Acht blieben zunächst unentdeckt, dafür sind Tests ergänzt. Jetzt werden **45 erkannt**. Der letzte (Suchereignis im normalen Betrieb) ist wirkungslos, weil eine zweite Prüfung im Treiber denselben Fall abfängt |
 | Trockenlauf `run.sh` mit Attrappen statt OpenOCD, Firmware und NVRAM | 15 von 15 Fällen wie erwartet. Falsche oder fehlende Freigabe, falsche Dateien, fehlender Dienst, Unterspannung und unbekanntes Programm enden vor dem ersten Gerätezugriff |
 | Frühere Programme | Abbilder von Basistest, A, B und C unverändert |
+| Nachprüfung nach Schritt F | Gemeinsame Teile von E und F liegen jetzt in `funk.h` und `funk_bus.h`, der Treiber hat den Netzbetrieb bekommen. **`schritt_e.bin` ist danach Byte für Byte gleich** (19 608 Byte, `93d1f4b3…`). `test_schritt_e.c`: 17 180 / 0 und 11 647 / 0, Trockenlauf 15 von 15 |
 
 **Grenze:** Das Verhalten der Firmware bei Einstellungen, `UP`, Suche und `DOWN` ist im Simulator eine Annahme nach NuttX. Genau das soll der Lauf klären.
 
@@ -119,7 +120,7 @@ Ohne Wiederholungen sind das **20 Anfragen**.
 - Die 162 heißt in NuttX `WLC_GET_UP`. Sie gibt Auskunft über `UP`, ist aber **keine** Messung der Abstrahlung.
 - `DOWN` ist der saubere Weg. **Die Abschaltung, auf die sich der Test verlässt, ist PA9.** Bei jedem Fehler entfällt `DOWN`, PA9 geht sofort auf low.
 
-### Zweite Sperre vor dem Bus (`scan_ok()`)
+### Zweite Sperre vor dem Bus (`gate_ok()`)
 
 Prüft jeden Rahmen für Funktion 2 vor dem Senden, unabhängig vom Treiber:
 
