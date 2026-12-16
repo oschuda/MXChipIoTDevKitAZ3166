@@ -106,7 +106,9 @@ enum {
     C_CONFIG_END,
     J_SUP_WPA, J_WPA_AUTH, J_WSEC, J_AUTH, J_DISASSOC, J_PMK, J_SSID,
     J_END,
-    L_DISASSOC
+    L_DISASSOC,
+    P_VERSION, P_MAC, P_RADIO,                  /* Abfragemodus: nur Lesebefehle */
+    P_END
 };
 
 #define EV_SET_SSID     0u
@@ -446,7 +448,7 @@ static void boot_step(bcm_drv_t *d, uint32_t now)
         break;
     default:                                    /* OP_DONE */
         d->state = BCM_ST_CONFIG;
-        d->cmd = C_TXGLOM;
+        d->cmd = d->cfg.probe ? P_VERSION : C_TXGLOM;
         d->cmd_fresh = 1u;
         d->t_poll = now;
         d->rx_more = 1u;
@@ -497,6 +499,7 @@ static void make_request(const bcm_drv_t *d, bcm_request_t *r, uint8_t *p)
     case C_INFRA:    r->cmd = 20u; p[0] = 1u; break;
     case C_ROAM:     r->name = "roam_off"; p[0] = 1u; break;
     case C_EAPVER:   r->name = "bsscfg:sup_wpa2_eapver"; r->data_len = 8u; wr32(p + 4, 0xFFFFFFFFu); break;
+    case P_VERSION:
     case C_VERSION:  r->name = "ver"; r->set = 0u; r->data_len = 64u; break;
     case C_EVENTS:
         r->name = "event_msgs";
@@ -526,6 +529,8 @@ static void make_request(const bcm_drv_t *d, bcm_request_t *r, uint8_t *p)
         p[0] = (uint8_t)i;
         memcpy(p + 4, d->ssid, i);
         break;
+    case P_MAC:      r->name = "cur_etheraddr"; r->set = 0u; r->data_len = 6u; break;
+    case P_RADIO:    r->cmd = 162u; r->set = 0u; break;
     default:         r->cmd = 52u; r->data_len = 12u; break;    /* J_DISASSOC, L_DISASSOC */
     }
     if (r->name != NULL) {
@@ -623,6 +628,36 @@ static void join_failed(bcm_drv_t *d)
     }
 }
 
+static void keep_version(bcm_drv_t *d, const bcm_rx_t *rx)
+{
+    uint32_t n = rx->data_len < sizeof d->version - 1u ? rx->data_len : sizeof d->version - 1u;
+
+    memcpy(d->version, rx->data, n);
+    d->version[n] = '\0';
+}
+
+/* Antwort im Abfragemodus */
+static void on_probe(bcm_drv_t *d, uint8_t c, const bcm_rx_t *rx)
+{
+    if (rx->status != 0u || (c == P_MAC && rx->data_len < 6u) || (c == P_RADIO && rx->data_len < 4u)) {
+        fail(d, BCM_ERR_CTRL_STATUS);
+        return;
+    }
+    if (c == P_VERSION) {
+        keep_version(d, rx);
+    } else if (c == P_MAC) {
+        memcpy(d->mac, rx->data, 6u);
+    } else {
+        d->radio_up = rd32(rx->data) != 0u;
+    }
+    if (c + 1u < P_END) {
+        start_cmd(d, (uint8_t)(c + 1u));
+    } else {
+        d->state = BCM_ST_READY;
+        d->start_fails = 0u;
+    }
+}
+
 static void on_answer(bcm_drv_t *d, const bcm_rx_t *rx)
 {
     uint8_t c = d->cmd;
@@ -631,15 +666,17 @@ static void on_answer(bcm_drv_t *d, const bcm_rx_t *rx)
     if (c == C_NONE) {
         return;
     }
+    if (c >= P_VERSION) {
+        on_probe(d, c, rx);
+        return;
+    }
     if (c < C_CONFIG_END) {
         if (rx->status != 0u) {
             fail(d, BCM_ERR_CTRL_STATUS);
             return;
         }
         if (c == C_VERSION) {
-            uint32_t n = rx->data_len < sizeof d->version - 1u ? rx->data_len : sizeof d->version - 1u;
-            memcpy(d->version, rx->data, n);
-            d->version[n] = '\0';
+            keep_version(d, rx);
         }
         c++;
         if (c == C_COUNTRY && d->cfg.country[0] == '\0') {
@@ -870,7 +907,8 @@ int bcm_drv_join(bcm_drv_t *d, const char *ssid, const char *psk)
     size_t ns;
     size_t np;
 
-    if (d == NULL || ssid == NULL || psk == NULL || d->bus.power == NULL || d->state == BCM_ST_LOCKED) {
+    if (d == NULL || ssid == NULL || psk == NULL || d->bus.power == NULL || d->state == BCM_ST_LOCKED ||
+        d->cfg.probe) {
         return -1;
     }
     ns = strlen(ssid);

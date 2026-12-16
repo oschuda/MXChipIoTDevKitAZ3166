@@ -51,6 +51,9 @@ typedef struct {
     uint32_t       nvram_len;
     uint8_t        verify;                    /* 1 = Firmware nach dem Upload zuruecklesen */
     uint8_t        oob_irq;                   /* 1 = eigene Interruptleitung statt SDIO-DAT1 */
+    uint8_t        probe;                     /* 1 = Abfragemodus: nach dem Start nur Version, MAC-Adresse und
+                                               * Funkzustand lesen. Sendet keine Einstellung, schaltet den Funk
+                                               * nicht ein und lehnt jeden Join ab. 0 = normaler Betrieb */
     char           country[3];                /* z. B. "DE" oder leer */
     void         (*on_eth)(void *ctx, const uint8_t *eth, uint16_t len);   /* NULL erlaubt */
     void          *eth_ctx;
@@ -125,6 +128,8 @@ typedef struct {
     char         psk[64];
 
     char         version[64];                 /* Versionstext der Chip-Firmware */
+    uint8_t      mac[6];                      /* nur im Abfragemodus gefuellt */
+    uint8_t      radio_up;                    /* nur im Abfragemodus: 1 = Funk ist an */
     uint32_t     resends;
     uint32_t     rx_bad;                      /* verworfene Rahmen */
     uint32_t     link_lost;
@@ -149,7 +154,7 @@ int  bcm_drv_init(bcm_drv_t *d, const bcm_bus_t *bus, const bcm_config_t *cfg);
 void bcm_drv_step(bcm_drv_t *d, uint32_t now_ms);
 
 /* Verbindungswunsch (WPA2-PSK). Startet den Chip neu, falls er aus oder ausgefallen ist.
- * 0, oder -1 bei falschen Angaben und im Zustand BCM_ST_LOCKED. */
+ * 0, oder -1 bei falschen Angaben, im Zustand BCM_ST_LOCKED und im Abfragemodus. */
 int  bcm_drv_join(bcm_drv_t *d, const char *ssid, const char *psk);
 
 /* 0 = verbunden, 1 = laeuft, -1 = fehlgeschlagen. Keine eigene Frist: die setzt der Aufrufer. */

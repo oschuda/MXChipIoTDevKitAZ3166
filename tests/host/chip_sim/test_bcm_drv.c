@@ -1204,6 +1204,77 @@ static void s23_first_frame(void)
     violations("S23");
 }
 
+/* Abfragemodus (cfg.probe): nur Lesebefehle, kein Funk, kein Join */
+static void probe_begin(void)
+{
+    bcm_bus_t    b = make_bus();
+    bcm_config_t c = make_cfg();
+
+    fresh();
+    c.probe = 1u;
+    (void)new_driver(&b, &c);
+}
+static void s24_probe(void)
+{
+    static const uint8_t k_short[] = { 1u, 3u, 5u };
+    uint32_t i, k;
+
+    probe_begin();
+    CHECK("S24", run_until(BCM_ST_READY, 6000) < 6000u && g_s.requests == 3u && g_d.resends == 0u);
+    CHECK("S24", strncmp(g_d.version, "simulierte Firmware", 19) == 0);
+    CHECK("S24", memcmp(g_d.mac, g_s.mac, 6u) == 0 && g_d.radio_up == 0u);
+    CHECK("S24", g_s.trace[0].cmd == 262u && strcmp(g_s.trace[0].name, "ver") == 0);
+    CHECK("S24", g_s.trace[1].cmd == 262u && strcmp(g_s.trace[1].name, "cur_etheraddr") == 0);
+    CHECK("S24", g_s.trace[2].cmd == 162u);
+    /* Danach bleibt es still: kein Join, keine weitere Anfrage, Funk aus */
+    for (i = 0; i < 5u; i++) {
+        CHECK("S24", bcm_drv_join(&g_d, SSID, PSK) == -1 && !has_secret(&g_d, sizeof g_d));
+        bcm_drv_leave(&g_d);
+        run(2000);
+    }
+    CHECK("S24", g_d.state == BCM_ST_READY && g_s.requests == 3u && !g_s.radio && g_s.data_frames == 0u && g_s.power_ups == 1u);
+    for (k = 0; k < g_s.trace_n; k++) {
+        CHECK("S24", g_s.trace[k].set == 0u);
+    }
+    violations("S24");
+
+    probe_begin();                                      /* Funk schon an: wird gemeldet */
+    g_s.radio_at_boot = 1;
+    CHECK("S24", run_until(BCM_ST_READY, 6000) < 6000u && g_d.radio_up == 1u);
+
+    for (i = 1; i <= 3u; i++) {
+        probe_begin();                                  /* eine Antwort verloren: eine Wiederholung */
+        g_s.drop_at = i;
+        g_s.drop_n = 1u;
+        CHECK("S24", run_until(BCM_ST_READY, 8000) < 8000u && g_d.resends == 1u && g_s.requests == 4u);
+        violations("S24");
+        probe_begin();                                  /* keine Antwort: Fehler, Chip aus, kein neuer Start */
+        g_s.drop_at = i;
+        g_s.drop_n = 1000u;
+        (void)run_until(BCM_ST_FAILED, 9000);
+        CHECK("S24", g_d.state == BCM_ST_FAILED && g_d.err == BCM_ERR_CTRL_TIMEOUT && !g_s.powered);
+        CHECK("S24", bcm_drv_join(&g_d, SSID, PSK) == -1);
+        run(20000);
+        CHECK("S24", g_d.state == BCM_ST_FAILED && g_s.power_ups == 1u && !g_s.radio);
+        probe_begin();                                  /* Fehlerstatus */
+        if (i == 3u) {
+            g_s.bad_cmd = 162u;
+        } else {
+            g_s.bad_name = i == 1u ? "ver" : "cur_etheraddr";
+        }
+        g_s.bad_status = 0xFFFFFFFEu;
+        (void)run_until(BCM_ST_FAILED, 6000);
+        CHECK("S24", g_d.state == BCM_ST_FAILED && g_d.err == BCM_ERR_CTRL_STATUS && g_s.requests == i);
+        probe_begin();                                  /* zu kurze Antwort auf die MAC-Abfrage */
+        g_s.short_answers = k_short[i - 1u];
+        (void)run_until(BCM_ST_FAILED, 6000);
+        CHECK("S24", g_d.state == BCM_ST_FAILED && g_d.err == BCM_ERR_CTRL_STATUS && g_s.requests == 2u);
+    }
+
+    fresh();                                            /* ohne den Schalter unveraendert */
+    CHECK("S24", run_until(BCM_ST_READY, 6000) < 6000u && g_s.requests == 9u && g_s.radio);
+}
+
 int main(void)
 {
     uint32_t i;
@@ -1240,6 +1311,7 @@ int main(void)
     s21_start_lock();
     s22_unstable_lock();
     s23_first_frame();
+    s24_probe();
     printf("  Buszugriffe je Schritt: hoechstens %lu (Grenze %u)\n", (unsigned long)g_max_ops, BCM_STEP_BUS_MAX);
     CHECK("Schrittgrenze", g_max_ops <= BCM_STEP_BUS_MAX);
     printf("bcm_drv: %d bestanden, %d fehlgeschlagen\n", g_pass, g_fail);

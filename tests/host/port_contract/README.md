@@ -160,7 +160,7 @@ Treiber (geplant)   firmware/drivers/bcm43362/          WIE der Chip angesproche
 |---|---|---|
 | 1 | Rahmenformat auf dem Host, Vergleich gegen NuttX | umgesetzt: `tests/host/nuttx_ref/README.md` |
 | 2 | Simulierter Chip: Start, Firmware-Upload, Join, Timeouts | umgesetzt: `tests/host/chip_sim/README.md` |
-| 3 | Auf dem Board | SDIO-Basistest, Schritt A (Takt, 2048-Byte-Blöcke, ganzes Chip-RAM), Schritt B (Firmware-Upload, zweimal zurückgelesen) und Schritt C (NVRAM, Start der Firmware bis zum ersten Rahmen) bestanden: `tests/board/`. Der Treiber selbst, Anfragen, Funk und Join sind auf dem Board offen. Jeder Board-Zugriff braucht eine eigene Freigabe |
+| 3 | Auf dem Board | SDIO-Basistest, Schritt A (Takt, 2048-Byte-Blöcke, ganzes Chip-RAM), Schritt B (Firmware-Upload, zweimal zurückgelesen) und Schritt C (NVRAM, Start der Firmware bis zum ersten Rahmen) bestanden: `tests/board/`. Schritt D (Treiber mit drei Leseabfragen, ohne Funk) ist vorbereitet und gesperrt. Funk und Join sind offen. Jeder Board-Zugriff braucht eine eigene Freigabe |
 
 ### Grenzen bei Firmware und Lizenz
 
@@ -175,4 +175,4 @@ Treiber (geplant)   firmware/drivers/bcm43362/          WIE der Chip angesproche
 - Die SDIO-Pins zwischen STM32F412 und WLAN-Modul stehen in keinem Schaltplan. Auf dem Board sind sie durch den Basistest bestätigt (`tests/board/sdio_basis/README.md`).
 - Takt, Interrupts, DMA, Stromversorgung, Antenne und Funk sind auf dem Host nicht prüfbar.
 - Ein bestandener Vergleich zeigt nur: gleiches Verhalten wie NuttX. Er zeigt nicht, dass der Chip auf diesem Board antwortet.
-- Platzbedarf als Anhaltspunkt `[BEWIESEN]`: Das öffentliche Beispiel `eclipse-threadx/iot-devkit` (Commit `4d8a667`, ThreadX, NetX Duo und WICED) braucht im Release-Bau 308 640 Byte Flash, davon 213 732 Byte Chip-Firmware, und 74 688 Byte RAM. Gemessen am 2026-12-15 mit `arm-none-eabi-gcc` 10.3.1, nur gebaut, nicht geflasht. Der eigene Treiber belegt ohne SDIO-Teil, TCP/IP und Chip-Firmware 5 272 Byte Flash (`bcm_drv.c` 4 320, `bcm_frame.c` 952) und 1 904 Byte RAM (`-Os`, Cortex-M4).
+- Platzbedarf als Anhaltspunkt `[BEWIESEN]`: Das öffentliche Beispiel `eclipse-threadx/iot-devkit` (Commit `4d8a667`, ThreadX, NetX Duo und WICED) braucht im Release-Bau 308 640 Byte Flash, davon 213 732 Byte Chip-Firmware, und 74 688 Byte RAM. Gemessen am 2026-12-15 mit `arm-none-eabi-gcc` 10.3.1, nur gebaut, nicht geflasht. Der eigene Treiber belegt ohne SDIO-Teil, TCP/IP und Chip-Firmware 5 434 Byte Flash (`bcm_drv.c` 4 482, `bcm_frame.c` 952) und 1 912 Byte RAM (`-Os`, Cortex-M4).

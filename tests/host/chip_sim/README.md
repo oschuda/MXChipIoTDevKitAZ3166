@@ -14,7 +14,7 @@ wifi_step ─► port_adapter ─► wlan_shim_t ─► bcm_drv.c ─► bcm_bus
 | Datei | Zweck |
 |---|---|
 | `chip_sim.c/.h` | simulierter BCM43362: Register, RAM, Kernsteuerung, Rahmen, Ereignisse, Access Point. Störungen einzeln einschaltbar |
-| `test_bcm_drv.c` | 23 Testgruppen (S01–S23) |
+| `test_bcm_drv.c` | 24 Testgruppen (S01–S24) |
 | `../nuttx_ref/build_sim.sh` | lässt den unveränderten NuttX-Treiber gegen denselben Simulator laufen |
 
 - Der Simulator nutzt `bcm_frame.c` absichtlich nicht. Sonst könnten sich Fehler gegenseitig aufheben.
@@ -29,6 +29,8 @@ wifi_step ─► port_adapter ─► wlan_shim_t ─► bcm_drv.c ─► bcm_bus
 3. Kern starten, Funktion 2 abwarten, schneller Takt, Interrupts.
 4. Neun Anfragen mit Grundeinstellungen (zehn mit Ländercode), danach „bereit“.
 5. Join: sieben Anfragen (WPA2-PSK, AES), dann zwei Ereignisse abwarten: Netz bestätigt und Schlüssel ausgehandelt.
+
+**Abfragemodus (`cfg.probe`):** Statt Schritt 4 liest der Treiber nur Version, MAC-Adresse und Funkzustand, dann „bereit“. Er sendet keine Einstellung, schaltet den Funk nicht ein und lehnt jeden Join ab. Gedacht für den Board-Test Schritt D (`../../board/fw_upload/SCHRITT_D.md`).
 
 `bcm_drv_step()` kehrt immer sofort zurück. Gemessen: höchstens 7 Buszugriffe je Schritt (Grenze 14), ein Firmware-Stück ist höchstens 2048 Byte groß.
 
@@ -53,6 +55,7 @@ wifi_step ─► port_adapter ─► wlan_shim_t ─► bcm_drv.c ─► bcm_bus
 | S21 | Sperre nach drei gescheiterten Starts in Folge; hält gegen Join, Ausschalten und zweites `init()`; Aufheben |
 | S22 | Sperre bei instabilem Chip: Ausfall nach 0 s bis knapp 10 min, gemischte Fehler, hängender Chip, Rücksetzen nach stabilem Betrieb, ganze Kette über zwei Stunden |
 | S23 | Start der Firmware nach den Messwerten aus Schritt C: bereit nach 240 ms, erster Rahmen auf Kanal 1 mit Guthaben bis 6. Der Treiber sendet erst danach. Reiner Kopf auf Kanal 1 im Betrieb ändert nur das Guthaben. Startzeiten von 1 bis 2 900 ms, Fehler nach Ablauf der Frist von 3 s |
+| S24 | Abfragemodus: genau drei Lesebefehle, Funk bleibt aus, Join abgelehnt. Funk schon an, verlorene Antwort, Fehlerstatus, zu kurze Antwort |
 
 S01, S02 und S05 laufen zweimal: mit Kernen im Reset (wie am echten Chip) und mit laufenden Kernen (`cores_running`). So bleibt auch der Weg „laufenden Kern anhalten“ geprüft.
 
@@ -76,6 +79,7 @@ S01, S02 und S05 laufen zweimal: mit Kernen im Reset (wie am echten Chip) und mi
 | Meldung der Firmware | Postfach `0x00040008`, Interrupt-Status `0x008200C0` | gemessen in Schritt C. Bedeutung von `0x00800000` und `0x00020000` nicht bekannt |
 | Erster Rahmen | 12 Byte, nur Kopf, Nummer 0, Kanal 1, Guthaben bis 6 | gemessen in Schritt C. Die übrigen Kopffelder sind Annahme |
 | Guthaben danach | immer 6 voraus | angenommen |
+| Antworten auf Version, MAC-Adresse und Funkzustand | erfundener Text, erfundene lokale Adresse, Funk aus bis `UP` | angenommen. Klärt Schritt D |
 | Statusadresse am RAM-Ende | nur mit dem Schalter `shared` | am Chip `0x000214EC`, Statuswort 1 |
 
 **Upload ohne Taktanforderung `[BEWIESEN]` für RAM-Zugriffe:** Der Treiber nimmt die Anforderung vor dem Upload zurück, NuttX ebenso. Auf dem Board liefen Schreiben und Lesen des ganzen Chip-RAM so ohne Fehler (Schritt A), ebenso der Upload der Chip-Firmware mit zweimaligem Zurücklesen (Schritt B, `../../board/fw_upload/SCHRITT_B.md`). Frühere Fassungen des Simulators ließen den Takt nach 1 ms enden; das war eine Annahme und ist widerlegt.
@@ -85,10 +89,10 @@ S01, S02 und S05 laufen zweimal: mit Kernen im Reset (wie am echten Chip) und mi
 
 ## Ergebnis
 
-- `bcm_drv: 2004 bestanden, 0 fehlgeschlagen`, mit ASan/UBSan (`-O1`) und mit `-O2`.
+- `bcm_drv: 2043 bestanden, 0 fehlgeschlagen`, mit ASan/UBSan (`-O1`) und mit `-O2`.
 - NuttX am selben Simulator: startet und verbindet mit **0 Regelverstößen** (`sim_nuttx: 63 bestanden, 0 fehlgeschlagen`). Gleich bei beiden Treibern: alle 16 Anfragen, das gesamte Chip-RAM nach dem Upload und die verglichenen Register.
-- Gegenprobe mit 25 absichtlich eingebauten Fehlern in Kopien von `bcm_drv.c`: Im ersten Durchgang blieben zwei unentdeckt (verbunden ohne Netz-Bestätigung, Zeitüberlauf in einer Wartezeit). Dafür sind Tests ergänzt (S06, S17), seitdem werden alle 25 erkannt. Nach dem Abgleich mit dem echten Chip kamen zehn weitere dazu (sieben im Simulator, drei im Treiber), alle erkannt, dann 15 für die Sperre, ebenfalls alle erkannt. Nach Schritt C kamen sieben dazu (drei im Treiber, vier im Simulator), alle von mindestens einem Test erkannt. Die Gegenprobe liegt nicht als Skript im Repo.
-- Größe (Cortex-M4, `-Os`): `bcm_drv.c` 4 320 Byte, `bcm_frame.c` 952 Byte, RAM 1 904 Byte je Treiberinstanz. Firmware des Chips nicht mitgezählt.
+- Gegenprobe mit 25 absichtlich eingebauten Fehlern in Kopien von `bcm_drv.c`: Im ersten Durchgang blieben zwei unentdeckt (verbunden ohne Netz-Bestätigung, Zeitüberlauf in einer Wartezeit). Dafür sind Tests ergänzt (S06, S17), seitdem werden alle 25 erkannt. Nach dem Abgleich mit dem echten Chip kamen zehn weitere dazu (sieben im Simulator, drei im Treiber), alle erkannt, dann 15 für die Sperre, ebenfalls alle erkannt. Nach Schritt C kamen sieben dazu (drei im Treiber, vier im Simulator), alle von mindestens einem Test erkannt. Für den Abfragemodus kamen sechs im Treiber dazu, alle durch S24 erkannt. Die Gegenprobe liegt nicht als Skript im Repo.
+- Größe (Cortex-M4, `-Os`): `bcm_drv.c` 4 482 Byte, `bcm_frame.c` 952 Byte, RAM 1 912 Byte je Treiberinstanz. Firmware des Chips nicht mitgezählt.
 
 Befund für die Anbindung: `wifi_step` ruft `init()` nach **jeder** Wartezeit auf. Nur der erste Aufruf von `bcm_drv_init()` startet den Chip, weitere ändern nichts. Sonst würde jeder Verbindungsabbruch einen neuen Firmware-Upload kosten. Die Shim-Funktion muss deshalb auch die Rückgabe 1 als Erfolg werten. Den Neustart nach einem Ausfall macht der Treiber selbst, bis die Sperre greift (`../../board/fw_upload/PLAN.md`, Abschnitt 7).
 

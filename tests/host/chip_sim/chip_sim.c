@@ -39,7 +39,13 @@ static const uint8_t k_cccr[][2] = {
     { 0x12, 0x01 }, { 0x13, 0x01 }, { 0xF1, 0x01 }, { 0xF2, 0x04 }
 };
 
-void chip_sim_init(chip_sim_t *s) { memset(s, 0, sizeof *s); }
+void chip_sim_init(chip_sim_t *s)
+{
+    static const uint8_t mac[6] = { 0x02, 0x00, 0x00, 0x43, 0x36, 0x2A };       /* erfunden, lokal vergeben */
+
+    memset(s, 0, sizeof *s);
+    memcpy(s->mac, mac, sizeof mac);
+}
 
 /* --- Ausgangsrahmen --- */
 
@@ -122,6 +128,7 @@ void chip_sim_time(chip_sim_t *s, uint32_t now_ms)
     s->now = now_ms;
     if (s->running && !s->announced && s->now - s->t_run >= (s->run_ms != 0u ? s->run_ms : RUN_MS)) {
         s->announced = 1;
+        s->radio = s->radio_at_boot;
         s->intstatus |= INT_READY;              /* Meldung der Firmware an den Host */
         if (!s->no_credit) {
             s->credit = s->credit_window != 0u ? s->credit_window : CREDIT;
@@ -281,6 +288,9 @@ static void control(chip_sim_t *s, const uint8_t *c, uint32_t n)
         default: break;
         }
     }
+    if (s->short_answers != 0u && len > s->short_answers) {
+        len = s->short_answers;
+    }
     copies = s->dup_answers ? 2u : 1u;
     for (i = 0u; i < copies; i++) {
         uint8_t *f = q_new(s, 12u + 16u + len, 0u, delay);
@@ -288,11 +298,16 @@ static void control(chip_sim_t *s, const uint8_t *c, uint32_t n)
             return;
         }
         memcpy(f + 12, c, 16u + len);
+        p32(f + 12 + 4, len);
         p32(f + 12 + 8, (flags & 0xFFFF0000u) | (status != 0u ? 1u : 0u));
         p32(f + 12 + 12, status);
         if (cmd == 262u && strcmp(name, "ver") == 0) {
             memset(f + 28, 0, len);
             memcpy(f + 28, ver, len < sizeof ver ? len : sizeof ver);
+        } else if (cmd == 262u && strcmp(name, "cur_etheraddr") == 0) {
+            memcpy(f + 28, s->mac, len < 6u ? len : 6u);
+        } else if (cmd == 162u && len >= 4u) {
+            p32(f + 28, (uint32_t)s->radio);
         }
     }
     if (cmd == 26u && status == 0u) {

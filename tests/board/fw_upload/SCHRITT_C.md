@@ -43,7 +43,7 @@ Stand: 2026-12-16. **Auf dem Board ausgeführt und bestanden: 13 von 13 Prüfung
 - **Weiterer Lauf von C:** neue Lizenz- und SWD-Freigabe. `run.sh` bricht ohne `FREIGABE_C=<SHA-256 des Programms>` **vor** dem ersten OpenOCD-Aufruf ab. Die Variable schützt vor Versehen und ersetzt keine Freigabe.
 - **Gate G-B** bleibt für Repository und Auslieferung bestehen.
 - **Funkbetrieb:** Vorher muss der Widerspruch bei den NVRAM-Werten geklärt sein (siehe unten).
-- **Treiber auf dem Board, Anfragen, Funk, Join:** eigener Plan und neue Freigabe.
+- **Treiber auf dem Board und erste Abfragen:** Schritt D, vorbereitet und gesperrt (`SCHRITT_D.md`). **Funk und Join:** eigener Plan und neue Freigabe.
 
 ## Grenzen
 
@@ -94,7 +94,7 @@ Das NVRAM ist eine Liste von Einstellungen für Funkteil, Antennenschalter und K
 
 | Punkt | Wert |
 |---|---|
-| Quelle | `schritt_c.c`, `fw_ram.h`, `ablauf.h`, gemeinsamer SDIO-Teil in `../common/` |
+| Quelle | `schritt_c.c`, `fw_ram.h`, `fw_start.h` (nach dem Lauf ausgelagert, Abbild unverändert), `ablauf.h`, gemeinsamer SDIO-Teil in `../common/` |
 | Linkerskript | `schritt_c.ld` |
 | Größe | 11 524 Byte, nur im RAM ab `0x20000000` |
 | Einsprung | `0x20000308` |

@@ -57,6 +57,9 @@ typedef struct {
     int      bus_needs_alp;         /* Gegenfall zum echten Chip: Grundtakt endet ohne Anforderung, Bus braucht ihn */
     int      hang;                  /* Chip antwortet auf nichts mehr */
 
+    int      radio_at_boot;         /* Funk ist nach dem Start schon an (soll nicht vorkommen) */
+    uint8_t  mac[6];                /* Antwort auf cur_etheraddr, Vorgabe in chip_sim_init() */
+    uint32_t short_answers;         /* ungleich 0: Antworten enthalten hoechstens so viele Datenbyte */
     uint32_t run_ms;                /* Zeit vom Start des ARM-Kerns bis bereit, 0 = Vorgabe 240 */
     uint32_t shared;                /* ungleich 0: Firmware schreibt beim Start diese Adresse ans RAM-Ende */
     uint32_t shared_flags;          /* ... und diesen Wert dorthin */

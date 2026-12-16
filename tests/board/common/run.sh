@@ -5,6 +5,7 @@
 # Kein Schreiben, kein Loeschen im Flash, kein Restore. OpenOCD-Flashbefehle kommen nicht vor.
 # Schritt B braucht zusaetzlich: env BLOB=<Firmware ausserhalb des Repos> FREIGABE_B=<SHA-256 von schritt_b.bin>
 # Schritt C ebenso: env BLOB=<Firmware> NVRAM=<NVRAM, ebenfalls ausserhalb> FREIGABE_C=<SHA-256 von schritt_c.bin>
+# Schritt D wie Schritt C, aber mit FREIGABE_D=<SHA-256 von schritt_d.bin>
 set -euo pipefail
 P=$1; D=$(dirname "$P"); WANT=$2; BASE=$3; SIZE=$4; shift 4
 SVC=("$@")
@@ -36,6 +37,10 @@ schritt_b)
     extern_file BLOB $FW 0x2000A000 ;;
 schritt_c)
     [ "${FREIGABE_C:-}" = "$WANT" ] || fail "Schritt C ist gesperrt: Freigabe fuer Lizenz und SWD fehlt"
+    extern_file BLOB $FW 0x2000A000
+    extern_file NVRAM e2fca9d54900c35042010364d987991fbb37794ce68dc69348f2946f27d84fe4 0x2003F000 ;;
+schritt_d)
+    [ "${FREIGABE_D:-}" = "$WANT" ] || fail "Schritt D ist gesperrt: Freigabe fuer Lizenz und SWD fehlt"
     extern_file BLOB $FW 0x2000A000
     extern_file NVRAM e2fca9d54900c35042010364d987991fbb37794ce68dc69348f2946f27d84fe4 0x2003F000 ;;
 esac
