@@ -1,29 +1,62 @@
 # ADR-08: Lizenzpolitik
 
-**Status:** Regeln 1–4 und 6 durch Nutzer angenommen, Lizenz eigener Code proprietär/intern (2026-12-14, D5/D6). Regel 5 bestätigt. · **Stand:** 2026-12-14
+**Status:** MIT, öffentliche Open-Source-Freigabe für den eigenen Code (Entscheidung des Projektinhabers 2026-12-17, ersetzt D6 vom 2026-12-14). Regeln 1–4 und 6 angenommen (D5), Regel 5 bestätigt und um Option 1, Variante B und Option 3a ergänzt. · **Stand:** 2026-12-17
 
 ## Kontext
 
-Externe Komponenten haben unterschiedliche Lizenzen. Das Referenzprojekt enthält WLAN-Binärdateien ohne geklärte Lizenz (REF-004). Der Code soll Clean-Room entstehen.
+Externe Komponenten haben unterschiedliche Lizenzen. Das Referenzprojekt enthält WLAN-Binärdateien ohne geklärte Lizenz (REF-004). Der Code entsteht Clean-Room. Die Prüfung DI-02 (Lizenz- und Nutzungsrechtsprüfung, 2026-12-17) fand drei Widersprüche, die diese Fassung beseitigt: „proprietär, intern“ (Kopf, D6) gegen „noch nicht festgelegt“ (Regel 1), ein öffentliches Remote gegen die Absicht „intern“, und ein NVRAM mit widersprüchlicher Lizenz.
 
 ## Regeln
 
-**Regel 1: Eigener Code.** Lizenz ist noch nicht festgelegt. Freigabe nötig (offene Frage 1).
+**Regel 1: Eigener Code.** Lizenz ist die **MIT-Lizenz**, Datei `LICENSE` im Wurzelverzeichnis. Rechteinhaber: **Erik Denzler, Evolved Digital**, Jahr 2026. Das Repository bleibt **öffentlich**; das ist eine bewusste Open-Source-Freigabe. Die MIT-Lizenz gilt für den eigenen Code, **nicht** für Fremdkomponenten (`firmware/third_party/`, siehe `THIRD-PARTY-NOTICES`) und **nicht** für die Herstellerdateien des WLAN-Chips (Regel 5).
 
-**Regel 2: Linken in die Firmware.** Erlaubt sind permissive Lizenzen: MIT, BSD-3-Clause, Apache-2.0. Copyleft (GPL) ist nicht erlaubt in Komponenten, die ins Firmware-Binary gelinkt werden. Ausnahme: Laufzeitbibliotheken mit Ausnahmeklausel, nach Einzelprüfung.
+**Regel 2: Linken in die Firmware.** Erlaubt sind permissive Lizenzen: MIT, BSD-3-Clause, Apache-2.0. Copyleft (GPL) ist nicht erlaubt in Komponenten, die ins Firmware-Binary gelinkt werden. Ausnahme: Laufzeitbibliotheken mit Ausnahmeklausel, nach Einzelprüfung. Einzelprüfung für `newlib` und die GCC-Startobjekte: `docs/compliance/laufzeit-lizenzen.md`.
 
 **Regel 3: Werkzeuge.** GPL-Werkzeuge (gcc, openocd, dfu-util) sind erlaubt, da sie nicht ins Binary gelangen. Lizenz nach Installation prüfen (`docs/abhaengigkeiten.md`, Abschnitt 3).
 
-**Regel 4: Referenz-Code.** Nur lesen. Kein Kopieren von Quelltext. Fakten (Pins, Adressen, Register) werden mit Quelle dokumentiert.
+**Regel 4: Referenz-Code.** Nur lesen. Kein Kopieren von Quelltext. Fakten (Pins, Adressen, Register) werden mit Quelle dokumentiert. Nachweis für den WLAN-Treiber: `docs/compliance/bcm43362-clean-room.md`.
 
-**Regel 5: Binärdateien.** Vorkompilierte Dateien (WLAN-Firmware, `libwiced_sdk_bin.a`) werden **nicht** in den Quellcode- oder Build-Baum übernommen. Nutzer-Entscheidung 2026-12-14. Sie dürfen nur in einer isolierten Quellenanalyse untersucht werden. Jede Integration braucht eine ausdrückliche Einzelfreigabe in diesem ADR. Voraussetzung ist der Herstellerlizenztext.
+**Regel 5: Binärdateien.** Vorkompilierte Dateien (WLAN-Firmware, `libwiced_sdk_bin.a`) werden **nicht** in den Quellcode- oder Build-Baum übernommen und stehen **nicht** unter der MIT-Lizenz des Projekts. Jede Integration braucht eine ausdrückliche Einzelfreigabe in diesem ADR. Voraussetzung ist der Herstellerlizenztext.
 
 **Regel 6: Keine Cloud-Komponenten.** Siehe Projektvorgabe.
+
+## Entscheidungen vom 2026-12-17
+
+### E1: MIT und Rechteinhaber
+
+- Lizenz des eigenen Codes: MIT. `LICENSE` enthält den unveränderten Standardtext mit „Copyright (c) 2026 Erik Denzler, Evolved Digital“.
+- Quelldateien tragen keinen eigenen Lizenzkopf. Die Lizenz gilt über `LICENSE` für das ganze Repository, soweit eine Datei oder ein Ordner nichts anderes sagt (`firmware/third_party/`).
+
+### E2: KI-Beteiligung und `Co-authored-by`
+
+- Teile des Codes wurden **KI-gestützt erzeugt**. **Architektur, Spezifikation, Review, Tests und Freigabe** liegen bei Erik Denzler, Evolved Digital.
+- Die bestehenden Commits (bis `34512e4`, 43 Commits mit KI-Mitautorenzeile) bleiben **unverändert**. Die Historie wird nicht umgeschrieben.
+- Künftige Commits tragen **keine** KI-`Co-authored-by`-Zeile.
+- Offen (nicht Teil dieser Entscheidung): ob und wie die KI-Beteiligung Schutzfähigkeit und Rechtekette berührt (DI-02, F16). Die Entscheidung des Projektinhabers legt fest, wer das Ergebnis verantwortet, sie ersetzt keine juristische Auskunft.
+
+### E3: Chip-Firmware `43362A2_bin.c`, Option 1
+
+- Die Datei wird **nicht nachgebaut** und **nicht** unter MIT veröffentlicht. Sie ist **nicht Teil** des MIT-Quellbaums. Sie war nie im Index oder in der Historie (geprüft 2026-12-17: keine Datei `43362A2*` in allen Referenzen), `.gitignore` sperrt sie.
+- Bezug **extern**: Der Projektinhaber beschafft sie selbst aus der Herstellerquelle, bereitet sie mit `tests/board/fw_upload/blob_vorbereiten.py` außerhalb jedes Git-Verzeichnisses auf und legt sie im Flash-Bereich ab (Sektoren 6 und 7). Die Firmware prüft Länge und SHA-256 (`firmware/sys/sys_blob.c`), sonst bleibt das Netz aus.
+- **Schnittstelle:** Der Treiber `bcm_drv` bekommt Firmware und NVRAM nur als Zeiger. Die Geräteschicht holt sie über den Rückruf `blob` in `sys_netapp`. Im **Test** ersetzen erfundene Daten (`sys_blob_check_ref`, `chip_sim`) die Herstellerdatei. Alle Host-Tests laufen ohne die Datei. Einzelheiten: `docs/compliance/wlan-entkopplung.md`.
+- Die Lizenzfrage für die Herstellerdatei bleibt offen (DI-02, F1 bis F3). Option 1 beseitigt sie nicht, sie verhindert nur, dass die Datei im MIT-Repository landet.
+
+### E4: NVRAM, Variante B
+
+- Die widersprüchlich lizenzierte Vorlage (`wifi_nvram_image.h`: Apache-2.0 im Kopf, „proprietär“ für dieselben Werte) wird **nicht übernommen** und nicht als Grundlage kopiert.
+- Ersatz: ein **eigener NVRAM-Stand**. Jeder Parameterblock hat Herkunft (Board-Dokumentation, eigene Messung oder zulässige Spezifikation), Begründung und einen HF-/Regulatorik-Prüfpunkt. Vorlage, Regeln und Werkzeug: `docs/compliance/nvram-variante-b.md`.
+- **Stand:** Die Vorlage ist angelegt, **alle Werte sind OFFEN**. Es gibt noch keinen verwendbaren eigenen NVRAM. Funkbetrieb bleibt gesperrt, bis jeder Block belegt ist und die Messung durch den Projektinhaber vorliegt.
+
+### E5: Zukunftspfad, Option 3a
+
+- Als **optionaler Ausstiegspfad für eine künftige Hardware-Revision**: ein externes WLAN-Modem-Modul mit fertiger Firmware als Blackbox, angebunden über UART oder SPI. Dann entfallen Chip-Firmware, NVRAM und der eigene Chiptreiber im Projekt; der Hersteller des Moduls trägt Firmware, NVRAM und Funkzulassung.
+- Keine Entscheidung zur Umsetzung. Voraussetzung wäre eine neue Hardware (der AZ3166 hat den Chip fest verbaut) und ein Modul mit klaren Lizenz- und Zulassungsbedingungen.
 
 ## Lizenzstand (geprüft)
 
 | Komponente | Lizenz | Quelle | Status |
 |---|---|---|---|
+| **Eigener Code** | MIT, Copyright (c) 2026 Erik Denzler, Evolved Digital | `LICENSE` | [BEWIESEN] |
 | ThreadX | MIT | Lizenzdatei `eclipse-threadx/threadx` | [BEWIESEN] |
 | NetX Duo | MIT | Lizenzdatei `eclipse-threadx/netxduo` | [BEWIESEN] |
 | SampleX | MIT | Lizenzdatei `eclipse-threadx/samplex` | [BEWIESEN] |
@@ -31,20 +64,28 @@ Externe Komponenten haben unterschiedliche Lizenzen. Das Referenzprojekt enthäl
 | devkit-sdk | MIT | Lizenzdatei `microsoft/devkit-sdk` | [BEWIESEN] |
 | ELL | MIT | Lizenzdatei `microsoft/ELL/LICENSE.txt` | [BEWIESEN] |
 | Zephyr (Board-Dateien) | Apache-2.0 | GitHub-Metadaten | [BEWIESEN] |
-| CMSIS (Core GCC) | Apache-2.0 | SPDX-Kennung im Header von `cmsis_gcc.h` | [BEWIESEN] |
-| STMicroelectronics-Header (`nau88c10.h` u. a.) | BSD-3-Clause-artig | Header-Text | [BEWIESEN] |
+| CMSIS (Core GCC) | Apache-2.0 | SPDX-Kennung im Header von `cmsis_gcc.h` | [BEWIESEN] (nicht im Bau) |
+| STMicroelectronics-Header (`nau88c10.h` u. a.) | BSD-3-Clause-artig | Header-Text | [BEWIESEN] (nicht im Bau) |
 | lwIP 2.2.1 (`firmware/third_party/lwip/`) | BSD-3-Clause, eine nur eingebundene Kopfdatei mit eigenem freizügigem Text | `COPYING` und alle Dateiköpfe geprüft, siehe `NOTICE.md` | [BEWIESEN] |
-| WLAN-Firmware `43362A2_bin.c` | **unbekannt** | kein Lizenzhinweis im Blob | [UNBEKANNT] |
+| ST-Treiber HTS221, LSM6DSL, LIS2MDL | BSD-3-Clause | Köpfe, `st-mems/NOTICE.md`, `LICENSE-ST-lis2mdl-pid.txt` | [BEWIESEN] |
+| SSD1306 | MIT | `ssd1306/LICENSE`, `LICENSE-4ilo.md` | [BEWIESEN] |
+| `newlib` (9 Objekte), GCC-Startobjekte | siehe `docs/compliance/laufzeit-lizenzen.md` | Quelltextköpfe | [BEWIESEN] soweit dort angegeben |
+| WLAN-Firmware `43362A2_bin.c` | **unbekannt**, nicht Teil des Repositorys (E3) | kein Lizenzhinweis im Blob | [UNBEKANNT] |
+| NVRAM-Vorlage `wifi_nvram_image.h` | **widersprüchlich**, ersetzt durch Variante B (E4) | Köpfe in `board/AZ3166` und `board/MK3166` | [WIDERSPRUCH] |
 | WICED-Bibliothek `libwiced_sdk_bin.a` | **unbekannt** | keine LICENSE-Datei | [UNBEKANNT] |
-
-## Gate vor Phase 2 (offen, Stand 2026-12-14)
-
-Laut `PROJEKTPLAN.md` soll ADR-08 vor Phase 2 abgeschlossen sein. Entschieden am 2026-12-14 durch den Nutzer: Regeln 1–4 und 6 angenommen (D5), Lizenz des eigenen Codes proprietär/intern (D6, offene Frage 1 erledigt). Regel 5 war bereits bestätigt. Die WLAN-Lizenz (offene Frage 2) bleibt offen, der WLAN-Pfad bleibt gesperrt (D7). Die Prüfung der ST-Treiber-Lizenzen (offene Frage 3, D8) steht vor deren Übernahme ins Repo aus. Entscheidungen und Begründung: `docs/adr/gate-entscheidungen.md`.
 
 Das Flash-Backup auf dem Pi enthält die Herstellerfirmware samt RF-Treiber-Image. Es wird nicht ins Repository übernommen und nichts daraus extrahiert.
 
+## Folgen
+
+- Jede Auslieferung legt `LICENSE` und `THIRD-PARTY-NOTICES` bei.
+- Herstellerdateien werden nie mitgeliefert, solange kein Lizenztext sie erlaubt.
+- Der Gate G-B (Lizenznachweis für Herstellerdateien) bleibt für Firmware und alles Funkrelevante offen.
+
 ## Offene Fragen
 
-1. Lizenz des eigenen Codes festlegen (Vorschlag: proprietär, intern).
-2. Herkunft und Lizenz der WLAN-Binärdateien klären. Quelle: Hersteller des Chips (Broadcom, Cypress bzw. Infineon), MXCHIP. Bis dahin ist der WLAN-Pfad für Build und Phase 4 gesperrt.
-3. Die Lizenzdateien einzelner ST-Treiber im Repository vor der Übernahme prüfen.
+1. ~~Lizenz des eigenen Codes festlegen.~~ Erledigt 2026-12-17: MIT (E1).
+2. Herkunft und Lizenz der WLAN-Binärdateien klären. Quelle: Hersteller des Chips (Broadcom, Cypress bzw. Infineon), MXCHIP. Bis dahin ist die Datei **nicht** Teil des Repositorys, und ein Funkbetrieb braucht eine eigene Einzelfreigabe.
+3. ~~Lizenzdateien einzelner ST-Treiber prüfen.~~ Erledigt: Köpfe und Volltext sind belegt (`THIRD-PARTY-NOTICES`).
+4. Eigener NVRAM-Stand (Variante B): Werte und Messung stehen aus, siehe `docs/compliance/nvram-variante-b.md`.
+5. Rechtliche Folgen der KI-Beteiligung (DI-02, F16): nicht Gegenstand dieses ADR.

@@ -77,8 +77,9 @@ Nur Regel 5 (Binärdateien) ist bestätigt. Die übrigen Regeln sind Vorschlag.
 
 - **Optionen:** (a) proprietär, intern (Vorschlag aus ADR-08), (b) MIT, (c) anderes Modell.
 - **Empfehlung:** (a), wie im ADR vorgeschlagen. Die Entscheidung liegt beim Nutzer.
-- **Entscheidung:** [x] (a) proprietär, intern [ ] (b) [ ] (c)
+- **Entscheidung:** [x] (a) proprietär, intern [ ] (b) [ ] (c) — **ersetzt am 2026-12-17: (b) MIT, öffentlich** (siehe Nachtrag)
 - **Datum / Notiz:** 2026-12-14, Nutzer.
+- **Nachtrag 2026-12-17, Nutzer (Projektinhaber):** Lizenz des eigenen Codes ist die **MIT-Lizenz**, Rechteinhaber Erik Denzler, Evolved Digital (2026). Das Repository bleibt öffentlich. Die Entscheidung vom 2026-12-14 gilt nicht mehr. Begründung und Folgen: `ADR-08`, Entscheidungen E1 bis E5.
 
 ### D7: WLAN-Binärdateien (nur Notiz, darf offen bleiben)
 
@@ -117,7 +118,7 @@ Phase 2 darf erst starten, wenn alle folgenden Punkte erfüllt sind:
 | G-3 | D3 entschieden (Revisionskriterien) | [x] unverändert |
 | G-4 | D4 entschieden (Phase-1-Abweichung) | [x] (a) |
 | G-5 | D5 entschieden (ADR-08-Regeln) | [x] Regeln 1–4 und 6 angenommen |
-| G-6 | D6 entschieden (Lizenz eigener Code) | [x] (a) proprietär, intern |
+| G-6 | D6 entschieden (Lizenz eigener Code) | [x] ursprünglich (a) proprietär, intern; seit 2026-12-17 MIT, öffentlich (ADR-08 E1) |
 | G-7 | Phase-1-Abnahme: Kaltstart (E-071) nachgewiesen | [x] nach geändertem Kriterium (Option b, Nutzer 2026-12-15). Ursprüngliches Kriterium (POR + Startzeile) nicht erfüllt. Zeitbezug des Neustarts offen (E-071) |
 | G-8 | Passwort `<host-user>` gewechselt (E-065) | [x] **zurückgestellt bis Projektabschluss** (Nutzerentscheidung 2026-12-14, Freigabe-Wirkung bestätigt 2026-12-15). Kennwort wird bis dahin nicht geändert. Das Risiko bleibt im Register (E-065) dokumentiert. |
 

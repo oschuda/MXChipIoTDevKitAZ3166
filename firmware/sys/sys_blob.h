@@ -15,8 +15,22 @@
 
 #define SYS_BLOB_BASE   0x08040000u
 #define SYS_BLOB_SIZE   0x40000u
+
+/*
+ * Soll-Werte der beiden Dateien. Standard: die bekannten Herstellerdateien (nur Laengen und Pruefsummen, nicht die Dateien).
+ * Ein lokaler Build kann sie ersetzen, ohne eine Quelldatei zu aendern: -DSYS_BLOB_REF_HEADER="pfad/zur/datei.h" (CMake:
+ * -DEDGE_BLOB_REF_HEADER=...). Die Datei definiert SYS_BLOB_REF_FW_LEN, SYS_BLOB_REF_NV_LEN, SYS_BLOB_REF_FW_HASH und
+ * SYS_BLOB_REF_NV_HASH (je 32 Bytes als Liste von Konstanten). Sie entsteht mit tools/nvram_b.py (eigener NVRAM, Variante B)
+ * und liegt ausserhalb des getrackten Baums oder wird bewusst eingecheckt. Siehe docs/compliance/wlan-entkopplung.md.
+ */
+#ifdef SYS_BLOB_REF_HEADER
+#include SYS_BLOB_REF_HEADER
+#define SYS_BLOB_FW_LEN SYS_BLOB_REF_FW_LEN
+#define SYS_BLOB_NV_LEN SYS_BLOB_REF_NV_LEN
+#else
 #define SYS_BLOB_FW_LEN 213732u
 #define SYS_BLOB_NV_LEN 1066u
+#endif
 
 typedef enum { SYS_BLOB_OK = 0, SYS_BLOB_EMPTY, SYS_BLOB_HEADER, SYS_BLOB_LENGTH, SYS_BLOB_HASH_FW, SYS_BLOB_HASH_NVRAM } sys_blob_err_t;
 

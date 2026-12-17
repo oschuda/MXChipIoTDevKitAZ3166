@@ -1,0 +1,447 @@
+THIRD-PARTY-NOTICES
+===================
+
+Projekt HomeSphere.EdgeNode (Firmware fuer MXChip AZ3166). Stand 2026-12-17.
+
+Der eigene Code steht unter der MIT-Lizenz (Datei LICENSE, Copyright (c) 2026
+Erik Denzler, Evolved Digital). Die MIT-Lizenz gilt NICHT fuer die hier genannten
+Fremdkomponenten. Jede Komponente behaelt ihre eigene Lizenz. Wer das Repository,
+ein Firmware-Abbild (phase2.bin) oder ein SDK weitergibt, legt LICENSE und diese
+Datei bei. Die Texte unten stehen unveraendert so, wie sie in den Quelldateien stehen.
+
+Nicht Teil dieses Repositorys und nicht unter MIT: die Firmware und das NVRAM des
+WLAN-Chips BCM43362 (siehe Abschnitt 7).
+
+UEBERSICHT
+----------
+
+Im Quelltext des Repositorys:
+
+  Komponente                    Version / Herkunft                           Lizenz                    Ort
+  lwIP (Kern, MQTT-Client)      2.2.1, Commit 77dcd25a (Kennung: Abschnitt 1)  BSD-3-Clause           firmware/third_party/lwip/
+  ST HTS221-Treiber             V1.1, microsoft/devkit-sdk a02676631eb7      BSD-3-Clause (ST)         firmware/third_party/st-mems/
+  ST LSM6DSL-Treiber            Version nicht ermittelt, gleiche Quelle      BSD-3-Clause (ST)         firmware/third_party/st-mems/
+  ST LIS2MDL-Treiber            STMicroelectronics/lis2mdl-pid, Commit       BSD-3-Clause (ST)         firmware/third_party/st-mems/
+                                nicht vermerkt
+  SSD1306-Treiber               afiskon/stm32-ssd1306 5499db3a7d6b, Ursprung MIT                       firmware/third_party/ssd1306/
+                                4ilo/ssd1306-stm32HAL
+
+Nur im Binaerabbild (aus der Werkzeugkette gelinkt, nicht im Repository):
+
+  newlib 3.3.0, 9 Objekte aus libc_nano.a   BSD-artig (Abschnitt 5)                 Compiler-Paket
+  GCC-Startobjekte crtbegin.o, crti.o, crtn.o   GPL-3.0+ mit GCC Runtime Library Exception 3.1 (Abschnitt 6)
+
+Quellen der Pruefung: docs/abhaengigkeiten.md, firmware/third_party/*/NOTICE.md,
+docs/compliance/laufzeit-lizenzen.md (Einzelnachweis der Laufzeitteile).
+
+1. lwIP 2.2.1 (IP, TCP, UDP, DHCP, DNS, MQTT-Client)
+-----------------------------------------------------
+Quelle: https://github.com/lwip-tcpip/lwip, Tag STABLE-2_2_1_RELEASE, Commit
+77dcd25a72509eb83f72b033d219b1d40cd8eb95 (siehe firmware/third_party/lwip/NOTICE.md
+fuer die vollstaendige Kennung und die Pruefsummen). Ort: firmware/third_party/lwip/.
+
+Urheber laut Dateikoepfen: Swedish Institute of Computer Science, Adam Dunkels,
+Leon Woestenberg, Axon Digital Design B.V., Inico Technologies Ltd, Simon
+Goldschmidt, Erik Andersson (MQTT-Client), Dirk Ziegelmeier, Dominik Spies,
+Jasper Verschueren, Joel Cunningham (Garmin International, Inc.), CITEL
+Technologies Ltd. Es gilt in allen Dateien derselbe Lizenztext, ausser den
+beiden Ausnahmen unten.
+
+ZWEI LOKALE ANPASSUNGEN in firmware/third_party/lwip/src/apps/mqtt/mqtt.c,
+Funktion mqtt_parse_incoming(), im Quelltext mit dem Kommentar "EdgeNode" markiert
+(2026-12-16). Alles andere ist unveraendert (95 Pruefsummen in SHA256SUMS).
+  1. Es werden hoechstens vier Laengenbytes im festen Kopf einer MQTT-Nachricht
+     akzeptiert (MQTT 3.1.1, 2.2.3). Beim fuenften Laengenbyte wird die Verbindung
+     getrennt. Vorher konnte eine fehlerhafte Nachricht ueber das Ende des
+     Empfangspuffers hinaus schreiben.
+  2. Bei Nachrichten, die in mehreren Empfangspuffern (pbuf) liegen, gilt die Laenge
+     des Puffers, in dem die aktuelle Stelle liegt, nicht die des ersten Puffers.
+     Vorher konnte die Verarbeitung endlos laufen.
+  SHA-256 von mqtt.c: Original f0049a7c8736fe51eb02667efe065599df8647b6aef8132a89e9abcad41f038a,
+  hier efda69f9f825d5383f242061e4be14a2b68dfb795bf1ed7fce70b44241463349.
+  Die Anpassungen sind nicht an das lwIP-Projekt gemeldet.
+
+Lizenztext (Datei firmware/third_party/lwip/COPYING):
+
+    Copyright (c) 2001, 2002 Swedish Institute of Computer Science.
+    All rights reserved.
+
+    Redistribution and use in source and binary forms, with or without modification,
+    are permitted provided that the following conditions are met:
+
+    1. Redistributions of source code must retain the above copyright notice,
+       this list of conditions and the following disclaimer.
+    2. Redistributions in binary form must reproduce the above copyright notice,
+       this list of conditions and the following disclaimer in the documentation
+       and/or other materials provided with the distribution.
+    3. The name of the author may not be used to endorse or promote products
+       derived from this software without specific prior written permission.
+
+    THIS SOFTWARE IS PROVIDED BY THE AUTHOR ``AS IS'' AND ANY EXPRESS OR IMPLIED
+    WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF
+    MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT
+    SHALL THE AUTHOR BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL,
+    EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT
+    OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+    INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+    CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING
+    IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY
+    OF SUCH DAMAGE.
+
+Ausnahme firmware/third_party/lwip/src/include/netif/ppp/ppp_impl.h: eigener
+freizuegiger Text (PPP ist abgeschaltet, die Datei erzeugt keinen Code). Text:
+
+    Copyright (c) 2003 by Marc Boucher, Services Informatiques (MBSI) inc.
+    portions Copyright (c) 1997 Global Election Systems Inc.
+
+    The authors hereby grant permission to use, copy, modify, distribute,
+    and license this software and its documentation for any purpose, provided
+    that existing copyright notices are retained in all copies and that this
+    notice and the following disclaimer are included verbatim in any
+    distributions. No written agreement, license, or royalty fee is required
+    for any of the authorized uses.
+
+    THIS SOFTWARE IS PROVIDED BY THE CONTRIBUTORS *AS IS* AND ANY EXPRESS OR
+    IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES
+    OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED.
+    IN NO EVENT SHALL THE CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT,
+    INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT
+    NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+    DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+    THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+
+Ausnahme src/include/lwip/priv/memp_std.h: die Datei hat im Original keinen eigenen
+Lizenzkopf und gehoert zur Lieferung unter dem Text oben.
+
+2. STMicroelectronics: HTS221 und LSM6DSL
+-------------------------------------------
+Dateien: firmware/third_party/st-mems/HTS221_driver.c/.h und
+LSM6DSL_acc_gyro_driver.c/.h. Quelle: microsoft/devkit-sdk, Commit
+a02676631eb7ca70a71cdd182d47aac0843b069a, Pfad AZ3166/src/libraries/Sensors/src/utility/.
+Der Lizenzkopf steht vollstaendig in jeder dieser Dateien.
+
+Anpassung: In HTS221_driver.h ist die Zeile "#define USE_FULL_ASSERT_HTS221"
+auskommentiert (Aenderung des Projekts, Original-SHA-256 dbf08e37..., Begruendung
+in firmware/third_party/st-mems/NOTICE.md). LSM6DSL und HTS221_driver.c sind
+unveraendert.
+
+Text (wortgleich im Kopf der Dateien):
+
+    COPYRIGHT(c) 2016 STMicroelectronics
+
+    Redistribution and use in source and binary forms, with or without modification,
+    are permitted provided that the following conditions are met:
+      1. Redistributions of source code must retain the above copyright notice,
+         this list of conditions and the following disclaimer.
+      2. Redistributions in binary form must reproduce the above copyright notice,
+         this list of conditions and the following disclaimer in the documentation
+         and/or other materials provided with the distribution.
+      3. Neither the name of STMicroelectronics nor the names of its contributors
+         may be used to endorse or promote products derived from this software
+         without specific prior written permission.
+
+    THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+    AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+    IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+    DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+    FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+    DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+    SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+    CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+    OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+    OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+3. STMicroelectronics: LIS2MDL (lis2mdl_reg.c/.h)
+-----------------------------------------------
+Quelle: https://github.com/STMicroelectronics/lis2mdl-pid. Die Dateikoepfe nennen
+"Copyright (c) 2021 STMicroelectronics" und verweisen auf eine Datei LICENSE. Diese
+Datei liegt im Repository als firmware/third_party/st-mems/LICENSE-ST-lis2mdl-pid.txt
+(SHA-256 b54f36a43cf9b8f6292c8f0f3b4c267ebd59859587e0152c94305bc81dda68bc).
+Die Dateien sind unveraendert uebernommen. Text:
+
+    BSD 3-Clause License
+
+    Copyright (c) 2019, STMicroelectronics
+    All rights reserved.
+
+    Redistribution and use in source and binary forms, with or without
+    modification, are permitted provided that the following conditions are met:
+
+    * Redistributions of source code must retain the above copyright notice, this
+      list of conditions and the following disclaimer.
+
+    * Redistributions in binary form must reproduce the above copyright notice,
+      this list of conditions and the following disclaimer in the documentation
+      and/or other materials provided with the distribution.
+
+    * Neither the name of the copyright holder nor the names of its
+      contributors may be used to endorse or promote products derived from
+      this software without specific prior written permission.
+
+    THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+    AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+    IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+    DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+    FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+    DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+    SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+    CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+    OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+    OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+4. SSD1306-Treiber (OLED)
+------------------------
+Ort: firmware/third_party/ssd1306/. Quelle: https://github.com/afiskon/stm32-ssd1306,
+Commit 5499db3a7d6b0101bf8dd096347e6bd541c2ae5d. Ursprung: 4ilo/ssd1306-stm32HAL.
+Anpassungen des Projekts (HAL-Aufrufe durch die Schnittstelle ssd1306_port.h ersetzt,
+Schrift auf Font_6x8 reduziert, ungenutzte Makros entfernt) stehen in
+firmware/third_party/ssd1306/NOTICE.md. Beide Lizenztexte folgen unveraendert.
+
+Hinweis zur Schrift: Die Herkunft der Zeichenformen von Font_6x8 in ssd1306_fonts.c
+ist im Quelltext nicht vermerkt und wurde nicht auf eine aeltere Quelle
+zurueckgefuehrt. Die Datei kommt aus der oben genannten Lieferung.
+
+a) Fassung afiskon (Datei firmware/third_party/ssd1306/LICENSE):
+
+    MIT License
+
+    Copyright (c) 2018 Aleksander Alekseev
+
+    Permission is hereby granted, free of charge, to any person obtaining a copy
+    of this software and associated documentation files (the "Software"), to deal
+    in the Software without restriction, including without limitation the rights
+    to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+    copies of the Software, and to permit persons to whom the Software is
+    furnished to do so, subject to the following conditions:
+
+    The above copyright notice and this permission notice shall be included in all
+    copies or substantial portions of the Software.
+
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+    AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+    SOFTWARE.
+
+b) Ursprung 4ilo (Datei firmware/third_party/ssd1306/LICENSE-4ilo.md):
+
+    Copyright (c) 2016 Olivier Van den Eede - ovde.be
+
+     Permission is hereby granted, free of charge, to any person
+     obtaining a copy of this software and associated documentation
+     files (the "Software"), to deal in the Software without
+     restriction, including without limitation the rights to use,
+     copy, modify, merge, publish, distribute, sublicense, and/or sell
+     copies of the Software, and to permit persons to whom the
+     Software is furnished to do so, subject to the following
+     conditions:
+
+     The above copyright notice and this permission notice shall be
+     included in all copies or substantial portions of the Software.
+
+     THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+     EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES
+     OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+     NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT
+     HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+     WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+     FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
+     OTHER DEALINGS IN THE SOFTWARE.
+
+5. newlib 3.3.0: neun Objekte aus libc_nano.a im Abbild
+---------------------------------------------------------
+Quelle: newlib 3.3.0 (https://sourceware.org/newlib/), installiert als Paket
+libnewlib-arm-none-eabi 3.3.0-1.3. Im Abbild stehen 2 261 Byte aus diesen Objekten.
+Der Einzelnachweis (Objekt, Quelldatei, Lizenz, Auswirkung) steht in
+docs/compliance/laufzeit-lizenzen.md. Nach den gelesenen Dateikoepfen traegt keines der Objekte eine GPL- oder LGPL-Lizenz.
+
+  memcpy (machine/arm/memcpy-armv7m.S)          Copyright (c) 2013 ARM Ltd          Text 5.1
+  strcmp (machine/arm/strcmp-armv7.S)           Copyright (c) 2012-2014 ARM Ltd     Text 5.2
+  strlen (machine/arm/strlen-armv7.S)           Linaro 2010-2013 und ARM 2015       Text 5.3, 5.4
+  memchr (machine/arm/memchr.S)                 Linaro 2010-2011 und ARM 2015       Text 5.3, 5.4
+  memcmp, memset, memmove (libc/string/*.c)     ohne eigenen Kopf: Red Hat          Text 5.7
+  _ctype_ (libc/ctype/ctype_.c)                 Regents of the University of California  Text 5.5
+  __libc_init_array (libc/misc/init.c)          Copyright (C) 2004 CodeSourcery     Text 5.6
+
+5.1 und 5.2 ARM Ltd, Bedingungen wortgleich. Fuer memcpy lautet die erste Zeile
+"Copyright (c) 2013 ARM Ltd", fuer strcmp "Copyright (c) 2012-2014 ARM Ltd":
+
+    Copyright (c) 2013 ARM Ltd
+    All rights reserved.
+
+    Redistribution and use in source and binary forms, with or without
+    modification, are permitted provided that the following conditions
+    are met:
+    1. Redistributions of source code must retain the above copyright
+       notice, this list of conditions and the following disclaimer.
+    2. Redistributions in binary form must reproduce the above copyright
+       notice, this list of conditions and the following disclaimer in the
+       documentation and/or other materials provided with the distribution.
+    3. The name of the company may not be used to endorse or promote
+       products derived from this software without specific prior written
+       permission.
+
+    THIS SOFTWARE IS PROVIDED BY ARM LTD ``AS IS'' AND ANY EXPRESS OR IMPLIED
+    WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF
+    MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED.
+    IN NO EVENT SHALL ARM LTD BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+    SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED
+    TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR
+    PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF
+    LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING
+    NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+    SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+5.3 Linaro Limited (strlen, memchr):
+
+    Copyright (c) 2010-2011, Linaro Limited
+    All rights reserved.
+
+    Redistribution and use in source and binary forms, with or without
+    modification, are permitted provided that the following conditions
+    are met:
+
+       * Redistributions of source code must retain the above copyright
+       notice, this list of conditions and the following disclaimer.
+
+       * Redistributions in binary form must reproduce the above copyright
+       notice, this list of conditions and the following disclaimer in the
+       documentation and/or other materials provided with the distribution.
+
+       * Neither the name of Linaro Limited nor the names of its
+       contributors may be used to endorse or promote products derived
+       from this software without specific prior written permission.
+
+    THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+    "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+    LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+    A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+    HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+    SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+    LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+    DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+    THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+    (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+    OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+5.4 ARM Ltd 2015 (strlen, memchr; im Quelltext steht als Namensverbot "the Linaro"):
+
+    Copyright (c) 2015 ARM Ltd.
+    All rights reserved.
+
+    Redistribution and use in source and binary forms, with or without
+    modification, are permitted provided that the following conditions are met:
+        * Redistributions of source code must retain the above copyright
+    	 notice, this list of conditions and the following disclaimer.
+        * Redistributions in binary form must reproduce the above copyright
+    	 notice, this list of conditions and the following disclaimer in the
+    	 documentation and/or other materials provided with the distribution.
+        * Neither the name of the Linaro nor the
+    	 names of its contributors may be used to endorse or promote products
+    	 derived from this software without specific prior written permission.
+
+    THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+    "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+    LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+    A PARTICULAR PURPOSE ARE DISCLAIMED.  IN NO EVENT SHALL THE COPYRIGHT
+    HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+    SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+    LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+    DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+    THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+    (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+    OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+5.5 The Regents of the University of California (ctype_.c), mit vier Bedingungen.
+Die Bedingung 3 (Werbeklausel) ist hier aus Vorsicht erfuellt:
+
+    Copyright (c) 1989 The Regents of the University of California.
+    All rights reserved.
+
+    Redistribution and use in source and binary forms, with or without
+    modification, are permitted provided that the following conditions
+    are met:
+    1. Redistributions of source code must retain the above copyright
+       notice, this list of conditions and the following disclaimer.
+    2. Redistributions in binary form must reproduce the above copyright
+       notice, this list of conditions and the following disclaimer in the
+       documentation and/or other materials provided with the distribution.
+    3. All advertising materials mentioning features or use of this software
+       must display the following acknowledgement:
+    	This product includes software developed by the University of
+    	California, Berkeley and its contributors.
+    4. Neither the name of the University nor the names of its contributors
+       may be used to endorse or promote products derived from this software
+       without specific prior written permission.
+
+    THIS SOFTWARE IS PROVIDED BY THE REGENTS AND CONTRIBUTORS ``AS IS'' AND
+    ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+    IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+    ARE DISCLAIMED.  IN NO EVENT SHALL THE REGENTS OR CONTRIBUTORS BE LIABLE
+    FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+    DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS
+    OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION)
+    HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
+    LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY
+    OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
+    SUCH DAMAGE.
+
+5.6 CodeSourcery, LLC (init.c):
+
+    Copyright (C) 2004 CodeSourcery, LLC
+
+    Permission to use, copy, modify, and distribute this file
+    for any purpose is hereby granted without fee, provided that
+    the above copyright notice and this notice appears in all
+    copies.
+
+    This file is distributed WITHOUT ANY WARRANTY; without even the implied
+    warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+
+5.7 Red Hat (Sammelhinweis COPYING.NEWLIB fuer Dateien ohne eigenen Kopf):
+
+    Copyright (c) 1994-2009  Red Hat, Inc. All rights reserved.
+
+    This copyrighted material is made available to anyone wishing to use,
+    modify, copy, or redistribute it subject to the terms and conditions
+    of the BSD License.   This program is distributed in the hope that
+    it will be useful, but WITHOUT ANY WARRANTY expressed or implied,
+    including the implied warranties of MERCHANTABILITY or FITNESS FOR
+    A PARTICULAR PURPOSE.  A copy of this license is available at
+    http://www.opensource.org/licenses. Any Red Hat trademarks that are
+    incorporated in the source code or documentation are not subject to
+    the BSD License and may only be used or replicated with the express
+    permission of Red Hat, Inc.
+
+6. GCC-Startobjekte (crtbegin.o, crti.o, crtn.o)
+-----------------------------------------------
+Aus dem Compiler-Paket gcc-arm-none-eabi 15:10.3-2021.07-4 (GCC 10.3.1). Anteil im
+Abbild: 168 Byte Flash, 28 Byte RAM. Quellen im GCC-Projekt: libgcc/crtstuff.c,
+libgcc/config/arm/crti.S, libgcc/config/arm/crtn.S: Copyright Free Software
+Foundation, Inc., GNU General Public License Version 3 oder neuer mit der
+"GCC Runtime Library Exception, Version 3.1" (https://www.gnu.org/licenses/gcc-exception-3.1.html).
+Nach Abschnitt 1 dieser Ausnahme darf Target Code, der durch zulaessige
+Uebersetzung entstanden ist, zusammen mit diesen Laufzeitobjekten unter eigenen
+Bedingungen weitergegeben werden, die zu den Lizenzen der eigenen Module passen.
+Dieses Projekt uebersetzt nur mit GCC und GNU Binutils. Einzelheiten und Grenzen der
+Pruefung: docs/compliance/laufzeit-lizenzen.md. libgcc.a und libm.a werden gelinkt,
+tragen aber 0 Byte zum Abbild bei.
+
+7. Nicht Teil dieses Repositorys und nicht unter MIT
+-----------------------------------------------------
+
+- Chip-Firmware des BCM43362 ("43362A2_bin.c"): Herkunft und Lizenz sind nicht
+  geklaert. Die Datei ist nicht im Repository und nicht in der Historie, sie wird
+  nicht mitgeliefert (ADR-08, Entscheidung E3). Bezug und Einbindung:
+  docs/compliance/wlan-entkopplung.md.
+- NVRAM des Chips: die Herstellervorlage ist widerspruechlich lizenziert und wird
+  nicht uebernommen. Ein eigener Stand ist in Vorbereitung (ADR-08, Entscheidung E4,
+  docs/compliance/nvram-variante-b.md).
+- Referenzquellen, die nur gelesen wurden und aus denen kein Quelltext uebernommen ist
+  (Nachweis: docs/compliance/bcm43362-clean-room.md): Apache NuttX, Linux brcmfmac,
+  Infineon wifi-host-driver, Zephyr, STM32-HAL (nur Reihenfolge von Registerzugriffen).
+- Werkzeuge (Compiler, Binutils, CMake, Ninja, OpenOCD, Python): nicht Teil des
+  Abbilds; ihre Lizenzen betreffen nur eine Weitergabe der Werkzeuge selbst.
+- STM32-HAL und CMSIS: nicht im Bau, nicht im Repository.

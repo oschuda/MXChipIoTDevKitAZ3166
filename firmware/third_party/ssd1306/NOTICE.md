@@ -1,6 +1,6 @@
 # Fremder Treiber: SSD1306 (OLED 128×64), angepasst für Bare-Metal
 
-**Stand:** 2026-12-15 · **Status:** in den Projektbaum übernommen, **nicht** in den Build eingebunden (keine Änderung an `CMakeLists.txt`). Noch kein Flash.
+**Stand:** 2026-12-17 (Status aktualisiert; Herkunft, Änderungen und Messungen vom 2026-12-15) · **Status:** in den Build von `phase2.elf` eingebunden (`firmware/cmake/phase2.cmake`, Port `firmware/platform/stm32f412rg/ssd1306_port_i2c1.c`). Lizenz MIT, Hinweise für die Weitergabe in `THIRD-PARTY-NOTICES`.
 
 ## Herkunft
 
@@ -59,9 +59,12 @@ Die Neumessung weicht vom ursprünglichen Lauf um 2 B Text und +2 B bss ab. Die 
 
 Der Hash von `ssd1306.h` hat sich durch die Entfernung des I²C- und des SPI-/Pin-Blocks geändert (ursprünglich `6b2adebc…`, nach dem I²C-Schritt `e4daf68c…`). Die übrigen Hashes sind gegenüber der Übernahme unverändert.
 
-## Offen vor der Übernahme in den Build
+## Stand der Einbindung (aktualisiert 2026-12-17)
 
-- Port-Implementierung für das reale Display. Der Bus ist ungeklärt: Die MXCHIP-Quelle (`oled.h`, VGM128064) steuert das Display über GPIO-Leitungen DC, CS, SCLK und SDIN, also einen 4-Draht-Bus. Die Projektdoku (`docs/hardware.md`, Zeile 78) nennt I²C 0x3C mit Reset an PA8 als [PLAUSIBEL]. Beides ist nicht belegt. Die Pins müssen aus dem Schaltplan kommen.
-- Stack: statische Analyse für die Treiberpfade erledigt (höchstens 148 B inkl. Test-`main`, siehe `docs/phase2-vorbereitung.md`, Abschnitt 2.5). Watermark auf dem Board fehlt. Echte Bus-Callbacks sind darin nur als Stub enthalten.
-- Schreibweg: Sektor 0 (16 384 B) ist vor dem Flash zu klären (`tools/flash.sh`). Die Summe ca. 8 KB ist nur eine Rechnung [PLAUSIBEL].
-- Kein Flash auf das Board, Release-Abbild unverändert, `<dienst-A>` und `<dienst-B>` nicht berührt.
+Die früheren Punkte „nicht in den Build eingebunden“ und „Port-Implementierung fehlt“ gelten nicht mehr:
+
+- **Im Build:** `ssd1306.c` und `ssd1306_fonts.c` (nur `Font_6x8`) werden in `phase2.elf` übersetzt und gelinkt. Anteil im Netzabbild und im Board-Stand je 2 308 Byte Flash (Messung DI-01, `--gc-sections`, `-O3`). Die Zahlen oben (`-Os`, 2 506 B) stammen von der Erstmessung und sind nicht vergleichbar.
+- **Port:** `ssd1306_port_i2c1.c` implementiert die vier Funktionen aus `ssd1306_port.h` über I²C1.
+- **Nicht in diesem Schritt geprüft:** Verhalten am Display und Stack-Watermark auf dem Board. Maßgeblich sind die Messberichte in `docs/phase2-vorbereitung.md`.
+- **Herkunft der Schrift:** Die Datei `ssd1306_fonts.c` trägt keinen eigenen Herkunftsvermerk. Die Zeichenformen von `Font_6x8` sind in dieser Untersuchung nicht auf eine ältere Quelle zurückgeführt (offen, DI-02 F11). Die Lizenz der Lieferung ist MIT.
+- Das Release-Abbild und die Hintergrunddienste sind von dieser Aktualisierung nicht berührt (reine Textänderung).

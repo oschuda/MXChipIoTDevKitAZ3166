@@ -98,6 +98,12 @@ if(EDGE_NET_PORT)
         ${LWIP_DIR}/include
     )
     target_compile_definitions(phase2.elf PRIVATE EDGE_NET_PORT=1)
+    if(EDGE_BLOB_REF_HEADER)
+        if(NOT EXISTS "${EDGE_BLOB_REF_HEADER}")
+            message(FATAL_ERROR "EDGE_BLOB_REF_HEADER zeigt auf keine Datei: ${EDGE_BLOB_REF_HEADER}")
+        endif()
+        target_compile_definitions(phase2.elf PRIVATE "SYS_BLOB_REF_HEADER=\"${EDGE_BLOB_REF_HEADER}\"")
+    endif()
 endif()
 
 target_link_options(phase2.elf PRIVATE

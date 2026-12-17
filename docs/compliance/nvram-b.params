@@ -1,0 +1,127 @@
+# NVRAM Variante B: eigener NVRAM-Stand fuer den BCM43362 auf dem AZ3166 (EMW3166).
+# ADR-08 E4, docs/compliance/nvram-variante-b.md. Werkzeug: tools/nvram_b.py (check, build).
+#
+# STAND 2026-12-17: ALLE WERTE OFFEN. Das ist Absicht. Dieser Stand enthaelt keinen einzigen Wert aus den
+# widerspruechlich lizenzierten Herstellerdateien und keinen geschaetzten Wert. Ein Block wird erst belegt, wenn
+#   quelle_art  = board-doku | messung | spezifikation
+#   quelle      = Fundstelle (Dokument und Seite, Messprotokoll mit Datum, Norm und Abschnitt)
+#   begruendung = warum dieser Wert
+#   hf_geprueft = ja JJJJ-MM-TT Name   (Pruefung des hf_pruefpunkt durch den Projektinhaber)
+# gesetzt sind. Die Schluesselnamen sind die Eingabeschnittstelle des Chips (NVRAM.md, Abschnitt Gegenueberstellung);
+# weitere Schluessel (Temperatur- und Tastgradwerte u. a.) kommen nach Bedarf als eigener Block dazu.
+# Werte duerfen kein '#' enthalten. Funkbetrieb bleibt gesperrt, bis `check` ohne offene Punkte endet.
+
+[block identifikation]
+# Kennung des Moduls und der Platine (EMW3166 auf dem AZ3166). Kein Wert der Herstellerdatei ungeprueft uebernehmen.
+quelle_art    = OFFEN
+quelle        = OFFEN
+begruendung   = OFFEN
+hf_pruefpunkt = Muss zum Modul passen, nicht zum Evaluationsboard der WICED-Bibliothek (NVRAM.md, Vergleich B gegen M). Sichtpruefung der Modulbezeichnung.
+hf_geprueft   = OFFEN
+boardtype = OFFEN
+boardrev = OFFEN
+sromrev = OFFEN
+
+[block adresse]
+# MAC-Adresse. Offene Entscheidung: Der Chip meldete in Schritt D eine eigene gueltige Adresse (NVRAM.md, Abschnitt MAC-Adresse). Ob ein Schluessel noetig ist, ist [UNBEKANNT].
+quelle_art    = OFFEN
+quelle        = OFFEN
+begruendung   = OFFEN
+hf_pruefpunkt = Keine Adresse aus Platzhaltern der Herstellerdateien uebernehmen. Eindeutigkeit im Funknetz sicherstellen.
+hf_geprueft   = OFFEN
+macaddr = OFFEN
+
+[block antenne]
+# Antennenanzahl und -gewinn. Datenblatt EMW3166: ein Antennenweg, Auswahl per Widerstand (Leiterplattenantenne, Buchse oder Pin).
+quelle_art    = OFFEN
+quelle        = OFFEN
+begruendung   = OFFEN
+hf_pruefpunkt = Bestueckung per Sichtpruefung feststellen. Antennengewinn in dBi festhalten und mit der Sendeleistung zur EIRP verrechnen: 2,4 GHz bis 20 dBm EIRP (Beschluss (EU) 2019/1345, EN 300 328).
+hf_geprueft   = OFFEN
+aa2g = OFFEN
+ag0 = OFFEN
+
+[block antennenschalter]
+# Steuerleitungen fuer Senden und Empfangen. Muss zum Antennenweg des Moduls passen (eine Antenne, eine Schaltstellung).
+quelle_art    = OFFEN
+quelle        = OFFEN
+begruendung   = OFFEN
+hf_pruefpunkt = Verdrahtung im Modul ist [UNBEKANNT]. Nie ohne angeschlossene Antenne senden.
+hf_geprueft   = OFFEN
+swctrlmap_2g = OFFEN
+
+[block sendeleistung]
+# Hoechstleistung und Abstaende je Datenrate (b, g, n). Gehoert zusammen mit der Kalibrierkurve und der Hardware.
+quelle_art    = OFFEN
+quelle        = OFFEN
+begruendung   = OFFEN
+hf_pruefpunkt = Leistung je Standard (802.11b, g, n) messen: EIRP nicht ueber 20 dBm (2,4 GHz). Datenblatt EMW3166: b 16,5 dBm, g 14,5 dBm, n 13,5 dBm als Vergleich. Messung durch den Projektinhaber. Keine einzelnen Werte aus anderen Boards mischen.
+hf_geprueft   = OFFEN
+maxp2ga0 = OFFEN
+ofdm2gpo = OFFEN
+mcs2gpo0 = OFFEN
+mcs2gpo1 = OFFEN
+cckPwrOffset = OFFEN
+cckPwrIdxCorr = OFFEN
+
+[block kalibrierkurve]
+# Umrechnung des Leistungssensors in dBm. Wiegt schwerer als der Sollwert (NVRAM.md, Sendeleistung).
+quelle_art    = OFFEN
+quelle        = OFFEN
+begruendung   = OFFEN
+hf_pruefpunkt = Ausgangsleistung gegen Sollwert messen, Abweichung dokumentieren. Falsche Kurve kann die Leistung ueber die Grenze heben.
+hf_geprueft   = OFFEN
+pa0b0 = OFFEN
+pa0b1 = OFFEN
+pa0b2 = OFFEN
+
+[block empfang]
+# Korrekturen der Rauschmessung beim Empfang.
+quelle_art    = OFFEN
+quelle        = OFFEN
+begruendung   = OFFEN
+hf_pruefpunkt = Empfangsempfindlichkeit pruefen. Bedeutung einzelner Schluessel teils [UNBEKANNT]. Nur belegte Schluessel aufnehmen.
+hf_geprueft   = OFFEN
+noise_cal_po_2g = OFFEN
+noise_cal_po_2g.fab.3 = OFFEN
+noise_cal_dbg.fab.3 = OFFEN
+noise_cal_high_gain.fab.3 = OFFEN
+noise_cal_nf_substract_val.fab.3 = OFFEN
+
+[block takt]
+# Referenzfrequenz und Frequenzerzeugung.
+quelle_art    = OFFEN
+quelle        = OFFEN
+begruendung   = OFFEN
+hf_pruefpunkt = Quarzfrequenz laut Datenblatt des Moduls. Abweichung verschiebt die Sendefrequenz: Frequenzgenauigkeit und Bandgrenzen messen.
+hf_geprueft   = OFFEN
+xtalfreq = OFFEN
+logen_mode = OFFEN
+
+[block kanalbelegung]
+# Schwellen, ab denen ein Kanal als belegt oder frei gilt (adaptive Kanalnutzung).
+quelle_art    = OFFEN
+quelle        = OFFEN
+begruendung   = OFFEN
+hf_pruefpunkt = EN 300 328 V2.2.2, 4.3.2.6.1: Reaktion auf belegte Kanaele, ausser unter 10 dBm Strahlungsleistung. Ohne Schluessel ist das Verhalten der Firmware [UNBEKANNT].
+hf_geprueft   = OFFEN
+edonthd = OFFEN
+edoffthd = OFFEN
+
+[block land]
+# Laendereinstellung. Der Treiber setzt das Land vor UP und liest es zurueck; hier zusaetzlich der Standardwert.
+quelle_art    = OFFEN
+quelle        = OFFEN
+begruendung   = OFFEN
+hf_pruefpunkt = Land und zugelassene Kanaele und Leistungen fuer den Einsatzort festlegen (EU: Kanaele 1 bis 13). Ohne Land ist [UNBEKANNT], welche Kanaele die Firmware zulaesst.
+hf_geprueft   = OFFEN
+ccode = OFFEN
+
+[block platine]
+# Allgemeine Platinenmerkmale (Schalter und Flags).
+quelle_art    = OFFEN
+quelle        = OFFEN
+begruendung   = OFFEN
+hf_pruefpunkt = Bedeutung der Bits aus der Quelle belegen (nicht aus der Herstellerdatei kopieren). Fehlende Dokumentation ist ein Grund fuer OFFEN.
+hf_geprueft   = OFFEN
+boardflags = OFFEN

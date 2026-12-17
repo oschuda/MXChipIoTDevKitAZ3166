@@ -178,5 +178,7 @@ for o in "-O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all" "-O2"; 
     "$WORK/test_phase2_main"
 done
 python3 "$HERE/test_layout.py" "$ROOT"
+# Entkopplung der Herstellerdateien: lokaler Bereich und eigener NVRAM mit erfundenen Daten (ADR-08 E3, E4)
+sh "$HERE/test_blob_local.sh"
 
 echo "tests/host: beide Laeufe ohne Fehler"

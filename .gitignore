@@ -25,3 +25,10 @@ Thumbs.db
 *.pdf
 *.txt
 !CMakeLists.txt
+
+# Ausnahme: Lizenztexte fremder Komponenten gehoeren ins Repository (THIRD-PARTY-NOTICES)
+!firmware/third_party/**/LICENSE*.txt
+
+# Herstellerdateien fuer den WLAN-Chip, lokal bereitgestellt (ADR-08 Regel 5, docs/compliance/wlan-entkopplung.md)
+/extern/
+/vendor/

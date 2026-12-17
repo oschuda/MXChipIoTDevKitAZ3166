@@ -32,6 +32,9 @@ endif()
 # Netzbetrieb mit Funk-Port in phase2.elf (firmware/sys). Standard OFF: die bisherigen Abbilder bleiben gleich.
 # Auf dem Board ungemessen. Die Chipfirmware ist nie Teil des Abbilds (Gate G-B).
 option(EDGE_NET_PORT "SDIO, lwIP, Konsole, Flash und Zufall in phase2.elf einbinden. Standard OFF" OFF)
+# Lokale Soll-Werte fuer Chip-Firmware und NVRAM (Laengen, SHA-256), siehe firmware/sys/sys_blob.h und
+# docs/compliance/wlan-entkopplung.md. Leer = die eingebauten Werte. Die Dateien selbst gehoeren nie in den Build.
+set(EDGE_BLOB_REF_HEADER "" CACHE FILEPATH "Optional: Kopfdatei mit den Soll-Werten fuer Chip-Firmware und NVRAM")
 if(EDGE_NET_PORT AND NOT EDGE_NET_ENABLE)
     message(FATAL_ERROR "EDGE_NET_PORT=ON braucht EDGE_NET_ENABLE=ON")
 endif()

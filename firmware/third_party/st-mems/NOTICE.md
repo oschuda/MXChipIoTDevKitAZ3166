@@ -1,6 +1,6 @@
 # Fremde Treiberquellen: STMicroelectronics MEMS (HTS221, LSM6DSL, LIS2MDL)
 
-**Stand:** 2026-12-15 · **Status:** HTS221, LSM6DSL und LIS2MDL übernommen, **nicht** in den Build eingebunden (keine Änderung an `CMakeLists.txt`). Die Einbindung in die Phase-2-Logik ist ein eigener Schritt. LPS22HB ist geprüft, aber nicht übernommen.
+**Stand:** 2026-12-17 (Status aktualisiert; Herkunft und Messungen vom 2026-12-15) · **Status:** HTS221, LSM6DSL und LIS2MDL sind übernommen und in den Build von `phase2.elf` eingebunden (`firmware/cmake/phase2.cmake`). LPS22HB ist geprüft, aber nicht übernommen. Lizenz BSD-3-Clause, Hinweise für die Weitergabe in `THIRD-PARTY-NOTICES`.
 
 ## Herkunft
 
@@ -70,7 +70,7 @@ Die Dateien tragen den Lizenzkopf von STMicroelectronics mit der BSD-3-Clause-Kl
 | `lis2mdl_reg.h` | `30eed2bd94f28f0749c0207aaa6c8fc68cd783388e9047f1236d03f1110c4d3f` |
 | `LICENSE-ST-lis2mdl-pid.txt` | `b54f36a43cf9b8f6292c8f0f3b4c267ebd59859587e0152c94305bc81dda68bc` |
 
-- Einbindung in die Phase-2-Logik: **eigener Schritt**, nicht Teil dieser Übernahme. Kein Aufruf, kein Eintrag in `CMakeLists.txt`.
+- Einbindung: seit der Übernahme in `phase2.cmake` eingetragen und in die Phase-2-Logik eingebunden (Anteil im Abbild: HTS221, LSM6DSL, LIS2MDL zusammen 1 148 Byte Flash, Messung DI-01).
 - Kompilierung im Gesamtlink (siehe `docs/phase2-vorbereitung.md`, Abschnitt 2.6): rc=0, 0 Warnungen bei `-O3`.
 
 ## LPS22HB (Druck), geprüft, **nicht** übernommen
@@ -82,9 +82,10 @@ Die Dateien tragen den Lizenzkopf von STMicroelectronics mit der BSD-3-Clause-Kl
 
 ## Vollständiger Lizenztext für `lis2mdl_reg.c/.h` (BSD-3-Clause)
 
-Dieser Text ist hier vollständig aufgenommen, damit die Weitergabepflicht auch ohne die Datei `LICENSE-ST-lis2mdl-pid.txt` erfüllt ist. Die Datei wird nicht ins Repository übernommen (`*.txt` ist per `.gitignore` ausgeschlossen). Wortlaut unverändert aus dem Herkunftsrepository `STMicroelectronics/lis2mdl-pid`, SHA-256 `b54f36a43cf9b8f6292c8f0f3b4c267ebd59859587e0152c94305bc81dda68bc`.
+Dieser Text steht hier zusätzlich vollständig, damit er auch ohne die Datei `LICENSE-ST-lis2mdl-pid.txt` zur Hand ist. Die Datei `LICENSE-ST-lis2mdl-pid.txt` liegt seit 2026-12-17 im Repository (Ausnahmeregel in `.gitignore`). Wortlaut unverändert aus dem Herkunftsrepository `STMicroelectronics/lis2mdl-pid`, SHA-256 `b54f36a43cf9b8f6292c8f0f3b4c267ebd59859587e0152c94305bc81dda68bc`.
 
-```textBSD 3-Clause License
+```text
+BSD 3-Clause License
 
 Copyright (c) 2019, STMicroelectronics
 All rights reserved.

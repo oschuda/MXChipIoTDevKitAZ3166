@@ -13,7 +13,7 @@ Dieses Dokument ist eine reine Vorbereitung. Es enthält keinen Code, keinen Bui
 | SRAM-Budget | 128 KB Linker-Budget (131 072 B), Reserve 10 % = 12,8 KB (13 107 B) | D2, Linker `RAM` |
 | Stack-Reserve | 8 KB, im Linker per `_stack_reserve` und `ASSERT` erzwungen | `firmware/platform/stm32f412rg/` Linker |
 | Nutzbares Budget | 128 KB − 12,8 KB = **115,2 KB** (117 965 B) | Rechnung |
-| Lizenz eigener Code | proprietär, intern | D6 |
+| Lizenz eigener Code | MIT, öffentlich (seit 2026-12-17; früher proprietär, intern) | D6, ADR-08 E1 |
 | WLAN-Pfad | gesperrt, bis die Lizenz der Binärdateien geklärt ist (D7, ADR-08 Regel 5) | D7 |
 | Lizenzprüfung ST-Treiber | vor Übernahme ins Repo | D8 |
 
