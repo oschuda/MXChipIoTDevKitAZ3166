@@ -6,7 +6,7 @@
 
 | Nr. | Punkt | Stand | Dokument |
 |---|---|---|---|
-| F1 bis F3 | Nutzung, erneutes Laden und Weitergabe der Chip-Firmware (`43362A2_bin`, 213 732 Byte, `bdda2ad3…`) | **keine Lizenz belegt**; Datei nicht im Repository und nicht unter MIT. Anfrage an Hersteller ist vorbereitet, **nicht versandt** | `DI-02-Lizenzmatrix.md`, `../wlan-entkopplung.md` |
+| F1 bis F3 | Nutzung, erneutes Laden und Weitergabe der Chip-Firmware (`43362A2_bin`, 213 732 Byte, `bdda2ad3…`) | **keine Lizenz belegt**; Datei nicht im Repository und nicht unter MIT. **Es wird keine Anfrage an Hersteller gestellt** (Entscheidung 2026-12-17); die Frage bleibt damit offen | `DI-02-Lizenzmatrix.md`, `../wlan-entkopplung.md` |
 | F4, F5 | NVRAM: Einordnung (Programm oder Datei, § 69e UrhG nicht pauschal) und Widerspruch Apache gegen „proprietär“ | offen; Vorlage ersetzt durch Variante B, die **noch keinen** Wert enthält | `../nvram-variante-b.md` |
 | F6 | WICED-SDK-Vereinbarung | nicht vorhanden | `DI-02-Lizenzmatrix.md` |
 | F7 | Clean-Room des WLAN-Treibers | Textvergleich erfolgt; **kein klassischer Clean-Room**, Vorwissen nicht ausschließbar | `../bcm43362-clean-room.md` |
@@ -27,10 +27,10 @@
 | Linux-`brcmfmac`: früher gelesene Fassung | `UNBEKANNT`; Vergleich mit `v6.6` |
 | Messnachweise (`nachweise`) | aus dem Bau von `34512e4`, Abbilder bitgleich zu `f9e450c`; außerhalb des Repositorys beim Projektinhaber |
 | Funkbetrieb mit echter Firmware | **nicht erprobt und nicht freigegeben**; bisher Start und drei Abfragen am Board |
-| NVRAM Variante B | 11 Blöcke, 27 Schlüssel, **71 offene Punkte**; benötigt Datenblatt-Angaben, HF-Messungen und Herstellerdokumentation |
-| Eigener SHA-256 (`sys_sha256.c`) gegen „etablierte Bibliothek“ (DI-05) | Entscheidung offen |
-| Optimierung: Release `-O3`, Größenmessung M-3 mit `-Os` | Zahlen nicht vergleichbar |
-| `stlink-tools`, `dfu-util` | Installation und Lizenz nicht erhoben |
+| NVRAM Variante B | 11 Blöcke, 27 Schlüssel, 2 Werte entschieden (`macaddr`, `ccode`), **69 offene Punkte**; benötigt Datenblatt-Angaben, HF-Messungen und Herstellerdokumentation |
+| Eigener SHA-256 (`sys_sha256.c`) gegen „etablierte Bibliothek“ (DI-05) | **entschieden 2026-12-17 (D9): eigene Umsetzung bleibt.** Herkunftsprüfung gegen andere Umsetzungen nicht gemacht |
+| Optimierung: Release `-O3` (CMake-Standard), Größenmessung M-3 mit `-Os` | Zahlen nicht vergleichbar; Regeln und Messung bei `-O3`, `-O2`, `-Os` in `../werkzeuge-und-build.md` (D10). Verhalten der `-O2`/`-Os`-Abbilder ungeprüft |
+| `stlink-tools`, `dfu-util` | **erhoben 2026-12-17:** `stlink-tools` 1.7.0 (BSD-3-clause), `dfu-util` 0.9 (GPL-2.0+, LGPL-3), beide nur Versions- und Paketabfrage, im Projekt nicht benutzt |
 
 ## 3. KI-Beteiligung (DI-02 F16), Kurzfassung
 
@@ -54,6 +54,6 @@ Es fand kein Hardwarezugriff statt. Die Aussagen stammen aus dem Backup-Abzug (n
 
 ## 5. Entscheidungen, die beim Projektinhaber liegen
 
-- Versand der Anfrage an MXCHIP und Infineon (Empfänger, Absenderdaten, ob die Antwort veröffentlicht werden darf).
+- ~~Versand der Anfrage an MXCHIP und Infineon~~ **entschieden am 2026-12-17: keine Anfrage.** Folge: Gruppe C des NVRAM (Herstellerdokumentation) und die Lizenzklärung der Chip-Firmware bleiben ohne belegte Quelle offen.
 - Option A oder D für den Flash-Pfad; ob eine Bootloader-Analyse erlaubt wird.
 - Ob eine fachkundige Prüfung zu F4, F5, F12 (Werbeklausel), F15, F16 und zur WHD-Lizenzlage beauftragt wird.

@@ -57,8 +57,8 @@ Binutils 2.38 (GPL-3.0-or-later), CMake 3.22.1, Ninja 1.10.1, Make 4.3 und OpenO
 | cmake | 3.22.1-1ubuntu1.22.04.2 | BSD-3-Clause (aus Kenntnis) | Werkzeug | [PLAUSIBEL] |
 | ninja-build | 1.10.1-1 | Apache-2.0 (aus Kenntnis) | Werkzeug | [PLAUSIBEL] |
 | openocd | 0.11.0-1 | GPL-2.0-or-later (aus Kenntnis) | Werkzeug, nicht im Firmware-Binary | [PLAUSIBEL] |
-| stlink-tools | 1.7.0+ds-1 | [UNBEKANNT] | Werkzeug | [UNBEKANNT] |
-| dfu-util | 0.9-1 | GPL-2.0-or-later (aus Kenntnis) | Werkzeug, Fallback | [PLAUSIBEL] |
+| stlink-tools | 1.7.0+ds-1 | BSD-3-clause laut Debian-Lizenzblatt (Stand 2026-12-17, `docs/compliance/werkzeuge-und-build.md`) | Werkzeug, installiert, im Projekt nicht benutzt, nicht im Firmware-Binary | [BEWIESEN] (Lizenzblatt) |
+| dfu-util | 0.9-1 | GPL-2.0+ (11 Einträge) und LGPL-3 (2 Einträge) laut Debian-Lizenzblatt | Werkzeug, Fallback, installiert, im Projekt nicht benutzt, nicht im Firmware-Binary | [BEWIESEN] (Lizenzblatt) |
 
 ## 4. Test-Werkzeuge
 

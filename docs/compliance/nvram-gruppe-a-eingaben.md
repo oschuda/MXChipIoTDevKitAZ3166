@@ -2,18 +2,19 @@
 
 **Stand:** 2026-12-17, Basis `57ba942` · Bezug: `docs/compliance/nvram-variante-b.md`, `docs/compliance/nvram-b.params`, ADR-08 E4.
 
-## Stand der Gruppe-A-Punkte (Fortschreibung 2026-12-17)
+## Stand der Gruppe-A-Punkte (Fortschreibung 2026-12-17, zweite Entscheidungsrunde)
 
 | Schlüssel | Stand | Wert |
 |---|---|---|
-| `macaddr` | **entschieden** (Projektinhaber, Policy B, Abschnitt 2.2) | `02:ED:00:00:00:01` |
-| `ccode` | **offen** (Entscheidung steht aus, Abschnitt 2.1) | – |
+| `macaddr` | **entschieden** (Projektinhaber, Policy B, Abschnitt 2.2), **fest im NVRAM-Blob vorgesehen** | `02:ED:00:00:00:01` |
+| `ccode` | **entschieden** (Projektinhaber), Hinweis zur Schreibweise in 2.1 | `de` |
 | `aa2g` | **offen**: Die bisherigen Fotos reichen für eine sichere Aussage zur Bestückung nicht aus (Angabe des Projektinhabers); Nahaufnahme und Abgleich mit Schaltplan oder Bestückungsdoku stehen aus (Abschnitt 1.1) | – |
 | `xtalfreq` | **offen**, solange kein belegter Hardware- oder Dokumentationsnachweis vorliegt (Abschnitt 1.2) | – |
-| übrige Schlüssel von Gruppe A | **offen**, kein Raten, kein Schätzen | – |
-| Quellenfreigabe | **offen**, Ankreuzfelder in Abschnitt 3 | – |
+| übrige Schlüssel (alle Gruppen) | **offen**, kein Raten, kein Schätzen | – |
+| Quellenfreigabe | **bestätigt** für die lesenden Referenzquellen (Abschnitt 3); `wifi-host-driver` und Hersteller-NVRAM-Dateien bleiben ausgeschlossen | – |
+| Anfrage an MXCHIP oder Infineon | **wird nicht gestellt** (Entscheidung Projektinhaber 2026-12-17) | – |
 
-**In `nvram-b.params` steht weiterhin nichts eingetragen** (alle 71 Punkte offen, `nvram_b.py check` Exit 1). Der entschiedene Wert ist hier festgehalten und wird übertragen, wenn Sie es freigeben.
+**In `nvram-b.params` stehen jetzt genau zwei Werte** (`macaddr`, `ccode`). Alle **Meta-Angaben** (`quelle_art`, `quelle`, `begruendung`, `hf_geprueft`) und alle übrigen 25 Schlüssel bleiben OFFEN. `python3 tools/nvram_b.py check docs/compliance/nvram-b.params` meldet **69 offene Punkte** (vorher 71), Exit 1: Es gibt weiterhin **keinen verwendbaren eigenen NVRAM**.
 
 **Zweck:** Strukturierte Eingaben des Projektinhabers für die Gruppe-A-Punkte, sobald Board und Unterlagen vorliegen. Aus den ausgefüllten Feldern trage ich die Werte und Meta-Angaben in `nvram-b.params` ein. Bis dahin steht dort alles auf OFFEN.
 
@@ -67,21 +68,19 @@ Bis dahin bleibt `aa2g` OFFEN; die Zahl der Antennenwege (einer) allein ist nich
 
 ## 2. Entscheidungen des Projektinhabers
 
-### 2.1 Ländercode (Block `land`, Schlüssel `ccode`)
+### 2.1 Ländercode (Block `land`, Schlüssel `ccode`): entschieden
 
 Hintergrund (`BEWIESEN`): Die Hersteller-Vorlagen tragen **kein Land**. Der Treiber verlangt ein Land im normalen Betrieb, setzt es vor dem Einschalten des Funks und liest es zurück (nur auf dem Host geprüft). Ohne Land ist unbekannt, welche Kanäle und Leistungen die Firmware zulässt (`NVRAM.md`). In der EU sind die Kanäle 1 bis 13 nutzbar; EN 300 328 und Beschluss (EU) 2019/1345 begrenzen die Leistung im 2,4-GHz-Band (EIRP 20 dBm).
 
 | Feld | Entscheidung |
 |---|---|
-| Stand | **offen / noch festzulegen.** Möglichkeiten: `DE` für den lokalen Test in Deutschland, oder zunächst offen lassen bis zur Ziel- und Regulatorik-Klärung (der Treiber verlangt das Land im Betrieb ohnehin über `cfg.country`) |
-| Einsatzland des Geräts | |
-| Zweibuchstabiger Ländercode im NVRAM | ☐ `DE` ☐ anderer: ____ ☐ **kein** Eintrag im NVRAM (Land nur über den Treiber, `cfg.country`) |
-| Gleicher Wert wie im Treiber (`country`) | ☐ ja ☐ nein, weil: |
-| Gerät wird in mehreren Ländern genutzt? (dann ist ein fester Eintrag zu prüfen) | ☐ nein ☐ ja: |
-| Quelle des Wertes | `quelle_art = spezifikation`; Fundstelle (Norm, Abschnitt, Verordnung): |
-| Wichtig: Zulassungsmerkmale des Moduls (CE0700, FCC ID P53-EMW3166 laut Datenblatt) gelten für das Modul **wie von MXCHIP geliefert**; ob eigene Firmware und eigener NVRAM sie einschließen, ist `UNBEKANNT` (Anfrage in der Lizenzvorlage vorgesehen) | ☐ zur Kenntnis genommen |
+| **`ccode`** | **`de`** (Entscheidung des Projektinhabers 2026-12-17, für den lokalen Test in Deutschland) |
+| Quelle für `quelle_art` | `spezifikation` (Regulierung für Deutschland und die EU); Fundstelle (Norm, Abschnitt) von Ihnen einzutragen, **noch nicht eingetragen** |
+| Zulassung des Moduls | CE0700, FCC ID P53-EMW3166 laut Datenblatt gelten für das Modul **wie von MXCHIP geliefert**; ob eigene Firmware und eigener NVRAM sie einschließen, ist `UNBEKANNT`. Da keine Anfrage gestellt wird, bleibt das offen |
 
-→ Übertrag: `[block land]`: `quelle_art = spezifikation`, `quelle`, `begruendung`, `ccode`.
+**Auffälligkeit (bitte beachten):** Die **Kleinschreibung** `de` weicht von der Schreibweise im Treiber ab. `cfg.country` des Treibers und der Konfigurationscode verlangen **zwei Großbuchstaben** (`bcm_country_valid`, `edge_config.c`: `'A'` bis `'Z'`, also `DE`). Ob der Chip den NVRAM-Schlüssel `ccode` auch in Kleinschreibung annimmt und ob er Groß- und Kleinschreibung gleich behandelt, ist **`UNBEKANNT`** und nur mit laufender Firmware prüfbar. Im Betrieb bleibt der Wert im NVRAM ohnehin ein **Standard**: Der Treiber setzt das Land vor dem Einschalten des Funks selbst (`DE`) und liest es zurück. Ich habe `de` wie entschieden eingetragen und nichts verändert; die Gegenprüfung bleibt auf dem Prüfplan.
+
+→ Übertrag erfolgt: `ccode = de` steht in `nvram-b.params` (Block `land`), Meta-Angaben OFFEN.
 
 ### 2.2 MAC-Adresse (Block `adresse`, Schlüssel `macaddr`): entschieden
 
@@ -106,7 +105,7 @@ Hintergrund (`NVRAM.md`): In beiden Hersteller-Vorlagen steht eine **Platzhalter
 3. **Verhältnis zur Chip-Adresse:** Der Chip meldete in Schritt D eine eigene Adresse. Ob ein `macaddr`-Eintrag diese überschreibt, ist `UNBEKANNT`. Die Entscheidung gilt nur für den NVRAM-Stand; die Wirkung ist erst am laufenden Chip prüfbar.
 4. **`hf_geprueft` für diesen Block:** Es gibt keinen HF-Messpunkt; `hf_geprueft = ja <Datum> <Name>` setzen Sie selbst, wenn Sie die Eintragung bestätigen. Das ist **nicht** ausgefüllt.
 
-**Wie der Wert in `nvram-b.params` zu übertragen wäre** (noch nicht übertragen):
+**Eintrag in `nvram-b.params`** (Wert übertragen am 2026-12-17, Meta-Angaben OFFEN):
 
 ```
 [block adresse]
@@ -118,22 +117,24 @@ hf_geprueft   = OFFEN
 macaddr = 02:ED:00:00:00:01
 ```
 
-→ Übertrag erst nach Ihrer Freigabe; danach `python3 tools/nvram_b.py check docs/compliance/nvram-b.params` (weiterhin Exit 1, weil andere Blöcke offen sind).
+→ Der Wert steht in `nvram-b.params`; die Zeilen `quelle_art`, `quelle`, `begruendung` und `hf_geprueft` des Blocks sind **nicht** gesetzt. `python3 tools/nvram_b.py check docs/compliance/nvram-b.params` bleibt bei Exit 1.
 
 ## 3. Freigabe von Referenzquellen als Spezifikationshilfe
 
 **Zweck:** Quellen, aus denen **Bedeutung, Kodierung und Einheit** eines Schlüssels abgelesen werden dürfen. **Nie** aus Quellen mit Zahlenwerten für andere Platinen übernehmen. Eine Freigabe hier ist eine **technische Arbeitsfreigabe**, keine rechtliche Bewertung. Lizenz-/Rechtsfragen bleiben in DI-02.
 
-Zeile für Zeile ankreuzen. Standard ohne Kreuz: **nicht freigegeben**.
+**Freigabe bestätigt am 2026-12-17 durch den Projektinhaber:** Die folgenden Quellen dürfen **nur lesend** für **Bedeutung, Kodierung und Einheit** von Schlüsseln herangezogen werden. Zahlenwerte für andere Platinen werden nicht übernommen, nichts wird geschätzt.
 
 | Quelle | Art | Lizenz laut Prüfung | Nutzung als Spezifikationshilfe | Freigabe |
 |---|---|---|---|---|
-| Datenblatt EMW3166 `DS0047EN` und Schaltplan EVK3166MS | Herstellerdokument | Rechte beim Hersteller; **Fakten** nutzbar, nicht kopieren | Antennenweg, Takt, Leistungsangaben als Vergleich | ☐ ja ☐ nein |
-| Linux-Treiber `brcmsmac` (Schlüssel- und Formelbeschreibung) | Quelltext, nur lesen | ISC `PLAUSIBEL`, am Quelltext **noch nicht gelesen** | Bedeutung und Einheit von Schlüsseln, Formel der Sendeleistung | ☐ ja ☐ nein |
-| FreeBSD-Liste `nvram_map` | Quelltext, nur lesen | **nicht geprüft** `UNBEKANNT` | Schlüsselbeschreibung (z. B. Bitmaske von `aa2g`) | ☐ ja, nach Lizenzprüfung ☐ nein |
-| Linux `brcmfmac` `v6.6` | Quelltext, nur lesen | ISC (SPDX im Kopf) `BEWIESEN` | Bedeutung von Befehlsnamen und Einstellungen; **nicht** für Zahlenwerte einer Platine | ☐ ja ☐ nein |
-| Apache NuttX (`bcm43xxx`) | Quelltext, nur lesen | Apache-2.0 (SPDX im Kopf) `BEWIESEN` | Ablauf und Kodierung auf Protokollebene | ☐ ja ☐ nein |
-| Chip-Dokumentation des BCM43362 (NVRAM- oder SROM-Beschreibung) | Herstellerdokument | **nicht vorhanden**; per Anfrage bei Infineon/Cypress/Broadcom oder MXCHIP | Bedeutung, Einheit, Wertebereich | ☐ angefragt ☐ erhalten |
+| Datenblatt EMW3166 `DS0047EN` und Schaltplan EVK3166MS | Herstellerdokument | Rechte beim Hersteller; **Fakten** nutzbar, nicht kopieren | Antennenweg, Takt, Leistungsangaben als Vergleich | ☒ ja |
+| Linux-Treiber `brcmsmac` (Schlüssel- und Formelbeschreibung) | Quelltext, nur lesen | ISC `PLAUSIBEL`, am Quelltext **noch nicht gelesen** | Bedeutung und Einheit von Schlüsseln, Formel der Sendeleistung | ☒ ja (nur lesend) |
+| FreeBSD-Liste `nvram_map` | Quelltext, nur lesen | **nicht geprüft** `UNBEKANNT` | Schlüsselbeschreibung (z. B. Bitmaske von `aa2g`) | ☒ ja (nur lesend); Lizenz bleibt zu prüfen, bevor etwas daraus zitiert wird |
+| Linux `brcmfmac` `v6.6` | Quelltext, nur lesen | ISC (SPDX im Kopf) `BEWIESEN` | Bedeutung von Befehlsnamen und Einstellungen; **nicht** für Zahlenwerte einer Platine | ☒ ja |
+| Apache NuttX (`bcm43xxx`) | Quelltext, nur lesen | Apache-2.0 (SPDX im Kopf) `BEWIESEN` | Ablauf und Kodierung auf Protokollebene | ☒ ja |
+| Chip-Dokumentation des BCM43362 (NVRAM- oder SROM-Beschreibung) | Herstellerdokument | **nicht vorhanden** | Bedeutung, Einheit, Wertebereich | ☐ **wird nicht angefragt** (Entscheidung 2026-12-17); Gruppe C bleibt offen, solange keine andere belegte Quelle vorliegt |
+
+Die Freigabe ist eine **technische Arbeitsfreigabe**, keine rechtliche Bewertung. Zitieren oder Übernehmen von Text oder Tabellen aus diesen Quellen ist **nicht** freigegeben.
 
 **Ausdrücklich ausgeschlossen (kein Kreuz möglich):**
 
@@ -150,7 +151,7 @@ Zeile für Zeile ankreuzen. Standard ohne Kreuz: **nicht freigegeben**.
 | Blatt ausfüllen (Abschnitte 1 bis 3), Fotos und Belege ablegen (Dateien **nicht** ins Repository, solange sie Dritten gehören oder personenbezogene Daten enthalten) | Projektinhaber |
 | Werte und Meta-Angaben in `nvram-b.params` eintragen (nur belegte Felder; `hf_geprueft` setzt der Projektinhaber selbst) | Assistent nach Ihren Angaben |
 | `nvram_b.py check`: Erwartung nach Gruppe A **weiterhin offen** (Gruppen B und C) | Assistent |
-| Gruppe B (HF-Messung) und C (Herstellerdokumentation, Anfrage) | getrennte Pläne, siehe `nvram-variante-b.md` |
+| Gruppe B (HF-Messung) und C (Herstellerdokumentation; **keine Anfrage**, D12) | getrennte Pläne, siehe `nvram-variante-b.md` |
 
 ## 5. Zuordnung zu den 71 offenen Punkten
 
@@ -158,8 +159,22 @@ Zeile für Zeile ankreuzen. Standard ohne Kreuz: **nicht freigegeben**.
 |---|---|---|
 | `antenne` | 6 (4 Meta, `aa2g`, `ag0`) | 5 (4 Meta und `aa2g`); `ag0` bleibt Gruppe B |
 | `takt` | 6 (4 Meta, `xtalfreq`, `logen_mode`) | 5 (4 Meta und `xtalfreq`); `logen_mode` bleibt Gruppe C. Frequenzgenauigkeit (Messung) bleibt Gruppe B |
-| `land` | 5 | 5 (4 Meta und `ccode`) |
+| `land` | 5 | Wert **entschieden** (`de`); die 4 Meta-Angaben bleiben offen |
 | `adresse` | 5 | Wert **entschieden** (`02:ED:00:00:00:01`); die 4 Meta-Angaben bleiben offen, bis die Eintragung bestätigt ist |
-| **Summe Gruppe A** | | **bis zu 20 von 71**. Heute entschieden: 1 Wert (`macaddr`). Offen: `aa2g`, `xtalfreq`, `ccode` und alle Meta-Angaben. `hf_geprueft` je Block bleibt Ihre Prüfung |
+| **Summe Gruppe A** | | **bis zu 20 von 71**. Entschieden und eingetragen: 2 Werte (`macaddr`, `ccode`), damit 69 Punkte offen. Offen: `aa2g`, `xtalfreq` und alle Meta-Angaben. `hf_geprueft` je Block bleibt Ihre Prüfung |
 
 Die übrigen Punkte stehen in `nvram-variante-b.md` (Gruppen B und C).
+
+## 6. Länge, SHA-256 und Soll-Kopfdatei für den Blob (Vermerk, noch nicht berechenbar)
+
+`macaddr` und `ccode` sind Teil des NVRAM-Textabbilds (`Schlüssel=Wert`, je mit Nullbyte, am Ende ein weiteres Nullbyte; `tools/nvram_b.py`). Länge und SHA-256 des **vollständigen** NVRAM entstehen erst, wenn alle Blöcke belegt sind.
+
+| Punkt | Stand |
+|---|---|
+| Zeilen dieser beiden Schlüssel | `macaddr=02:ED:00:00:00:01` (25 Zeichen + Nullbyte = 26 Byte), `ccode=de` (8 Zeichen + Nullbyte = 9 Byte) |
+| Fragment aus **nur** diesen beiden Schlüsseln mit Abschluss-Nullbyte (Reihenfolge wie in der Vorlage: `macaddr`, dann `ccode`) | 36 Byte, SHA-256 `d3cdd1c9a7f03ad4101460309d99b6edaa62b0492987752733cece5337e97721`. **Kein Sollwert**, nur ein Fingerabdruck dieses Fragments zur Nachprüfung der Schreibweise |
+| Endgültige Länge und SHA-256 | **noch nicht berechenbar**: 25 Schlüssel sind offen. Sie entstehen mit `python3 tools/nvram_b.py build docs/compliance/nvram-b.params --out nvram.bin --ref-header ref.h [--fw-file fw.bin]` |
+| Soll-Kopfdatei | `ref.h` mit `SYS_BLOB_REF_NV_LEN` und `SYS_BLOB_REF_NV_HASH` (und `…_FW_…`), eingebunden über `-DEDGE_BLOB_REF_HEADER=…` (`firmware/sys/sys_blob.h`, `docs/compliance/wlan-entkopplung.md`) |
+| **Je Gerät eine eigene Datei** | Die Firmware prüft die SHA-256 des NVRAM. Jede andere `macaddr` (`…:02`, `…:03`) ergibt ein anderes Abbild und damit eine eigene Soll-Kopfdatei. Für Gerät 01 gilt `…:01` |
+| Reihenfolge der Schlüssel | folgt der Reihenfolge der Blöcke in `nvram-b.params`; eine Umordnung ändert die SHA-256 |
+

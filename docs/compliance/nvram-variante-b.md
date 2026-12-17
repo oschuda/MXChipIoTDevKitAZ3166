@@ -36,8 +36,8 @@ Die **Schlüsselnamen** sind die Eingabeschnittstelle des Chips und stehen in `t
 
 ## 3. Stand
 
-- **Alle 27 Schlüssel stehen auf OFFEN.** `python3 tools/nvram_b.py check docs/compliance/nvram-b.params` meldet **71 offene Punkte** (Exit-Code 1). Es gibt **keinen verwendbaren eigenen NVRAM**.
-- Es wurde **kein Wert** aus den Herstellerdateien oder geschätzt eingetragen. Wo ein Messwert oder eine Dokumentenstelle im Repository fehlt, steht OFFEN.
+- **Zwei von 27 Schlüsseln tragen einen entschiedenen Wert** (Projektinhaber, 2026-12-17): `macaddr = 02:ED:00:00:00:01` und `ccode = de`. Alle übrigen 25 Schlüssel und **alle Meta-Angaben** (`quelle_art`, `quelle`, `begruendung`, `hf_geprueft`) stehen auf OFFEN. `python3 tools/nvram_b.py check docs/compliance/nvram-b.params` meldet **69 offene Punkte** (Exit-Code 1). Es gibt **keinen verwendbaren eigenen NVRAM**. Eingabeblatt für die Gruppe-A-Punkte: `nvram-gruppe-a-eingaben.md`.
+- Es wurde **kein Wert** aus den Herstellerdateien oder geschätzt eingetragen; die zwei entschiedenen Werte sind Entscheidungen des Projektinhabers. Wo ein Messwert oder eine Dokumentenstelle im Repository fehlt, steht OFFEN.
 - Funkbetrieb bleibt gesperrt, bis alle Blöcke belegt sind, die Messungen durch den Projektinhaber vorliegen und die Lizenzfrage der Chip-Firmware geklärt ist (Variante B löst nur die NVRAM-Seite).
 
 ## 4. Was der Projektinhaber messen oder beschaffen muss

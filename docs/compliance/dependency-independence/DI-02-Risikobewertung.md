@@ -31,15 +31,15 @@ Stand 2026-12-17 · Basis `34512e4` · Geschrieben für: den Projektinhaber, int
 ## Reihenfolge der Klärung (Vorschlag, ohne Entscheidung)
 
 1. R3 und R4: Entscheidung des Projektinhabers (Lizenz, Sichtbarkeit, Rechteinhaber). Ohne sie ist keine Auslieferung planbar.
-2. R1, R2: Anfragen an MXCHIP und Chiphersteller, parallel zu DI-03 und DI-04.
+2. R1, R2: **Entscheidung 2026-12-17: keine Anfragen** an MXCHIP und Chiphersteller. Die Risiken bleiben ohne Klärung bestehen; ein Funkbetrieb mit der Herstellerfirmware bleibt nicht freigegeben (Erstfassung dieses Abschnitts: Anfragen parallel zu DI-03 und DI-04).
 3. R5, R6, R9: technische Arbeiten, die ohne Dritte möglich sind.
 
 ## Fortschreibung: Stand der Risiken am 2026-12-17
 
 | Nr. | Stand | Begründung |
 |---|---|---|
-| R1 | **unverändert hoch** | Chip-Firmware ohne Lizenztext; nicht im Repository; Anfrage vorbereitet, nicht versandt |
-| R2 | **unverändert hoch**, Teilminderung | Variante B angelegt, aber alle 27 Werte offen; Widerspruch der Vorlage besteht weiter |
+| R1 | **unverändert hoch** | Chip-Firmware ohne Lizenztext; nicht im Repository; **keine Anfrage an Hersteller** (Entscheidung 2026-12-17), das Risiko bleibt bestehen |
+| R2 | **unverändert hoch**, Teilminderung | Variante B angelegt, 2 von 27 Werten entschieden (`macaddr`, `ccode`), 69 Punkte offen; Widerspruch der Vorlage besteht weiter |
 | R3 | **gemindert** | MIT festgelegt, `LICENSE` vorhanden, ADR-08 einheitlich, Remote bewusst öffentlich. Rest: Rechtekette (R4) |
 | R4 | **offen, mittel bis hoch** | KI-Beteiligung 43 von 44 Commits; Faktenlage in `../ki-beteiligung.md`; Rechtsfragen offen |
 | R5 | **gemindert** | `THIRD-PARTY-NOTICES` vorhanden; Wirksamkeit für die Auslieferung ist Rechtsfrage |

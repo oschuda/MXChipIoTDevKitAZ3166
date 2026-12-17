@@ -45,7 +45,7 @@ Externe Komponenten haben unterschiedliche Lizenzen. Das Referenzprojekt enthäl
 
 - Die widersprüchlich lizenzierte Vorlage (`wifi_nvram_image.h`: Apache-2.0 im Kopf, „proprietär“ für dieselben Werte) wird **nicht übernommen** und nicht als Grundlage kopiert.
 - Ersatz: ein **eigener NVRAM-Stand**. Jeder Parameterblock hat Herkunft (Board-Dokumentation, eigene Messung oder zulässige Spezifikation), Begründung und einen HF-/Regulatorik-Prüfpunkt. Vorlage, Regeln und Werkzeug: `docs/compliance/nvram-variante-b.md`.
-- **Stand:** Die Vorlage ist angelegt, **alle Werte sind OFFEN**. Es gibt noch keinen verwendbaren eigenen NVRAM. Funkbetrieb bleibt gesperrt, bis jeder Block belegt ist und die Messung durch den Projektinhaber vorliegt.
+- **Stand:** Die Vorlage ist angelegt. Entschieden sind zwei Werte (`macaddr = 02:ED:00:00:00:01`, `ccode = de`, 2026-12-17); **alle übrigen Werte und alle Meta-Angaben sind OFFEN**. Es gibt noch keinen verwendbaren eigenen NVRAM. Es wird **keine** Lizenzanfrage an MXCHIP oder Infineon gestellt (Entscheidung 2026-12-17, `docs/adr/gate-entscheidungen.md`, D12). Funkbetrieb bleibt gesperrt, bis jeder Block belegt ist und die Messung durch den Projektinhaber vorliegt.
 
 ### E5: Zukunftspfad, Option 3a
 

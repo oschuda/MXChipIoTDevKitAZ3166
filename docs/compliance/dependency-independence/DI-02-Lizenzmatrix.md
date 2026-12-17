@@ -116,7 +116,7 @@ Projekt HomeSphere.EdgeNode · Stand 2026-12-17 · Basis: `main` `f9e450c` (Fort
 
 | Nr. | Stand | Bemerkung |
 |---|---|---|
-| F1, F2, F3 | **offen** | keine Antwort der Hersteller; Anfragevorlage liegt vor (nicht versandt) |
+| F1, F2, F3 | **offen** | **keine Anfrage an die Hersteller** (Entscheidung Projektinhaber 2026-12-17); damit bleibt die Lizenz der Chip-Firmware ungeklärt. Die Anfragevorlage liegt nur außerhalb des Repositorys vor und wird nicht versandt |
 | F4 | **offen** | Rechtsfrage |
 | F5 | **offen** | Widerspruch Apache gegen proprietär unverändert; Variante B ersetzt die Vorlage, löst die Frage nicht |
 | F6 | **offen** | SDK-Vereinbarung nicht vorhanden |

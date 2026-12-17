@@ -31,6 +31,7 @@ Teile des Codes wurden KI-gestützt erzeugt. Architektur, Spezifikation, Review,
 | `docs/compliance/laufzeit-lizenzen.md` | Lizenznachweis der `newlib`-Objekte und GCC-Startobjekte im Abbild |
 | `docs/compliance/bcm43362-clean-room.md` | Textvergleich des WLAN-Treibers gegen NuttX, Linux `brcmfmac`, `wifi-host-driver` |
 | `docs/compliance/wlan-entkopplung.md` | Einbindung der Chip-Firmware von außen, Test mit erfundenen Daten |
-| `docs/compliance/nvram-variante-b.md` | Eigener NVRAM-Stand (alle Werte offen) |
+| `docs/compliance/werkzeuge-und-build.md` | Optimierungsstufe bei Größenmessungen (`-O3`, `-O2`, `-Os`) und Bestandsaufnahme der Werkzeuge |
+| `docs/compliance/nvram-variante-b.md` | Eigener NVRAM-Stand (2 von 27 Werten entschieden, 69 Punkte offen) |
 | `docs/compliance/ki-beteiligung.md` | Faktenlage zur KI-Beteiligung (DI-02 F16) |
 | `docs/compliance/dependency-independence/` | DI-01-Bericht, DI-02-Berichte (Lizenzmatrix, Risiken, Nutzungsgrenzen, Freigabeliste), `OFFENE-PUNKTE.md`, SBOMs (CycloneDX 1.5) und Archiv der Erstfassung |

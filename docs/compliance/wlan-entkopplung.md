@@ -69,4 +69,4 @@ Voraussetzung: Ihre rechtmäßig beschaffte Herstellerdatei, **außerhalb** jede
 | Schnittstelle zum Bereitstellen | vorhanden (Flash-Bereich, `sys_blob`, Rückruf `blob`), jetzt mit lokaler Soll-Kopfdatei |
 | Host-Tests ohne Herstellerdatei | ja (Simulator, erfundene Daten, `test_blob_local.sh`) |
 | Funkbetrieb mit echter Firmware | **nicht erprobt und nicht freigegeben**. Lizenz offen (F1 bis F3) |
-| Eigener NVRAM | Vorlage vorhanden, **alle Werte offen** |
+| Eigener NVRAM | Vorlage vorhanden; **2 von 27 Werten entschieden** (`macaddr`, `ccode`), 69 Punkte offen |

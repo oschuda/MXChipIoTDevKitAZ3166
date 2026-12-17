@@ -123,3 +123,40 @@ Phase 2 darf erst starten, wenn alle folgenden Punkte erfüllt sind:
 | G-8 | Passwort `<host-user>` gewechselt (E-065) | [x] **zurückgestellt bis Projektabschluss** (Nutzerentscheidung 2026-12-14, Freigabe-Wirkung bestätigt 2026-12-15). Kennwort wird bis dahin nicht geändert. Das Risiko bleibt im Register (E-065) dokumentiert. |
 
 D7 und D8 sind keine Gate-Bedingungen für Phase 2, solange der WLAN-Pfad nicht freigegeben ist.
+
+---
+
+## 4. Nachtrag 2026-12-17: weitere Entscheidungen (Projektinhaber)
+
+Eingetragen nach den Abnahmen zu DI-01 und DI-02. Sie ändern die Gate-Bedingungen von Phase 2 nicht.
+
+### D9: Eigene SHA-256-Umsetzung beibehalten (DI-05, Befund 3 aus DI-01)
+
+- **Entscheidung:** `firmware/sys/sys_sha256.c` (und die Kopie in `tests/board/fw_upload/fw_ram.h`) bleibt die **eigene Umsetzung**. Es wird keine „etablierte Bibliothek“ eingeführt.
+- **Fakten:** SHA-256 nach FIPS 180-4; Konstanten und Ablauf sind dort festgelegt. Die Datei steht unter MIT mit dem übrigen eigenen Code. Ein Textvergleich mit anderen Umsetzungen wurde **nicht** gemacht (`UNBEKANNT`).
+- **Prüfstand:** Prüfsummen von Herstellerdateien und Backup werden mit dieser Funktion im Gerät geprüft (`sys_blob.c`); Host-Tests laufen gegen sie (`test_sys.c`). Die Rechtekette gilt wie beim übrigen eigenen Code (`docs/compliance/ki-beteiligung.md`).
+- **Folge:** Keine neue Abhängigkeit. Die Festlegung ersetzt keine Prüfung der Herkunft.
+
+### D10: Optimierungsstufe und Werkzeuge
+
+- **Entscheidung:** Größenangaben nennen immer die Optimierungsstufe. Die Regeln und die Bestandsaufnahme der Werkzeuge stehen in `docs/compliance/werkzeuge-und-build.md`.
+- **Fakten:** Das Release-Ziel baut mit `-O3 -DNDEBUG`. Das ist der **CMake-Standard** für `Release` bei GCC; das Projekt legt die Stufe nirgends selbst fest. Die Größenmessung M-3 in `docs/speicherbudget.md` und die SSD1306-Messung vom 2026-12-15 nutzten `-Os`. Beide Zahlenreihen sind **nicht vergleichbar**.
+
+### D11: NVRAM Variante B, Gruppe A
+
+- **`macaddr`:** `02:ED:00:00:00:01` (lokal verwaltete Unicast-Adresse, Policy B), fest im NVRAM-Abbild vorgesehen. Folge: je Gerät eine eigene NVRAM-Datei und eine eigene Soll-Kopfdatei (SHA-256 wird im Gerät geprüft).
+- **`ccode`:** `de` (Kleinschreibung wie entschieden). Hinweis: Der Treiber verlangt für das Land Großbuchstaben (`DE`); ob der Chip `de` annimmt, ist `UNBEKANNT`.
+- **Quellenfreigabe:** Die lesenden Referenzquellen (Datenblatt und Schaltplan, `brcmsmac`, `nvram_map`, `brcmfmac` v6.6, NuttX) dürfen nur lesend für Bedeutung, Kodierung und Einheit genutzt werden. **Ausgeschlossen** bleiben `wifi-host-driver` und alle Hersteller-NVRAM-Dateien; keine Schätzwerte.
+- **Offen:** `aa2g`, `xtalfreq`, alle übrigen Schlüssel und alle Meta-Angaben. Details: `docs/compliance/nvram-gruppe-a-eingaben.md`.
+
+### D12: Keine Lizenzanfragen an Hersteller
+
+- **Entscheidung:** Es wird **keine** Anfrage an MXCHIP oder Infineon gestellt.
+- **Folge:** Die Lizenz der Chip-Firmware (DI-02 F1 bis F3) und die Herstellerdokumentation des NVRAM (Gruppe C) bleiben ohne belegte Quelle. Ein Funkbetrieb mit der Herstellerfirmware bleibt **nicht freigegeben**.
+
+### Weiter gültig
+
+- **Option A** (Werksfirmware überschreiben) ruht, solange die Stromversorgung nicht behoben und der Restore nicht abgesichert ist (`docs/compliance/flash-restore-checkliste.md`).
+- **Sektoren 10 und 11** (Konfigurationsspeicher) bleiben ein **eigener Freigabepunkt**.
+- Kein Board-, SWD-, ST-LINK-, OpenOCD- oder Flash-Zugriff ohne ausdrückliche Freigabe mit Ziel.
+

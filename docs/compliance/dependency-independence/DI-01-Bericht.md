@@ -192,11 +192,11 @@ Für eine Auslieferung sind die Texte von lwIP, ST (drei Treiber), SSD1306 (beid
 |---|---|---|
 | 1 | Der Auftrag nennt `a1a7b66a…` / 108 360 Byte als `phase2.elf` und `0x0801A748` als Ende. Das ist das **frühere `phase2.bin`** (`d2a0c67`, `2f2ce13`). Heute: `phase2.bin` `76c63bae…`, ELF `6711a450…`, Ende `0x0801A9C4` | Referenzliste anpassen |
 | 2 | Arbeitspaket nennt STM32-HAL; im Bau ist keine | DI-02 und DI-05 entsprechend kürzen |
-| 3 | DI-05 sieht für Kryptografie eine etablierte Bibliothek vor. `sys_sha256.c` ist eine eigene SHA-256-Umsetzung (ebenso im Testprogramm `fw_ram.h`) | Entscheidung in DI-05 |
+| 3 | **Entschieden 2026-12-17 (D9): eigene Umsetzung bleibt.** DI-05 sieht für Kryptografie eine etablierte Bibliothek vor. `sys_sha256.c` ist eine eigene SHA-256-Umsetzung (ebenso im Testprogramm `fw_ram.h`) | Entscheidung in DI-05 |
 | 4 | ~~Lizenz des eigenen Codes: Kopf von ADR-08 sagt proprietär/intern, Regel 1 sagt „noch nicht festgelegt“~~ **Erledigt in `f9e450c`:** MIT, ADR-08 vereinheitlicht (E1 bis E5). Offen: Folgen der KI-Beteiligung für Schutzfähigkeit und Rechtekette (DI-02 F16, `ki-beteiligung.md`) | Rechtliche Würdigung außerhalb der technischen Doku |
 | 5 | ~~`docs/abhaengigkeiten.md` und `ssd1306/NOTICE.md` überholt~~ **Erledigt in `f9e450c`** (Build-Status, Werkzeuge, LIS2MDL-Datei aktualisiert) | – |
 | 6 | ~~`lis2mdl_reg.c` verweist auf eine LICENSE-Datei, die nicht im Repository liegt~~ **Erledigt in `f9e450c`:** Datei `st-mems/LICENSE-ST-lis2mdl-pid.txt` im Repository (SHA-256 `b54f36a4…`, byte-gleich zum Original), `.gitignore`-Ausnahme | – |
-| 7 | Release baut mit `-O3`, die Größenmessung M-3 nutzte `-Os` | Zahlen nicht vergleichbar |
+| 7 | Release baut mit `-O3` (CMake-Standard, nicht vom Projekt gesetzt), die Größenmessung M-3 nutzte `-Os` | Zahlen nicht vergleichbar. Messung bei `-O3`, `-O2`, `-Os` und Regeln in `../werkzeuge-und-build.md` (D10) |
 | 8 | Zwei Korrekturen in lwIP sind nicht an das Projekt gemeldet | Pflege bei Updates |
 | 9 | Herstellerdateien nicht vorhanden | Schritt E und jeder Netzbetrieb blockiert |
 | 10 | Flash-Layout des Boards: Frei sind nur Sektor 2 und Sektor 9 (zusammen 144 KB, nicht zusammenhängend). Das Netz-Abbild (108 996 B, bis `0x0801A9C4`) braucht Sektoren 0 bis 4, der Blob-Bereich 6 und 7, die Konfiguration 10 und 11. Auf dem Board liegen dort Herstellerdaten | Option A (Überschreiben) braucht vorher zweite Backup-Kopie, gesicherte Optionsbytes und OTP, stabile Stromversorgung und ein Teil-Restore-Skript. `--full` ist nie ausgeführt. Keine Hardware wurde angefasst (Analyse `P3`, nicht im Repository; Voraussetzungen in `OFFENE-PUNKTE.md`) |

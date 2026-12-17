@@ -1,7 +1,7 @@
 # NVRAM Variante B: eigener NVRAM-Stand fuer den BCM43362 auf dem AZ3166 (EMW3166).
 # ADR-08 E4, docs/compliance/nvram-variante-b.md. Werkzeug: tools/nvram_b.py (check, build).
 #
-# STAND 2026-12-17: ALLE WERTE OFFEN. Das ist Absicht. Dieser Stand enthaelt keinen einzigen Wert aus den
+# STAND 2026-12-17: Zwei Werte sind entschieden (Projektinhaber): macaddr und ccode. ALLE ANDEREN WERTE OFFEN. Das ist Absicht. Dieser Stand enthaelt keinen einzigen Wert aus den
 # widerspruechlich lizenzierten Herstellerdateien und keinen geschaetzten Wert. Ein Block wird erst belegt, wenn
 #   quelle_art  = board-doku | messung | spezifikation
 #   quelle      = Fundstelle (Dokument und Seite, Messprotokoll mit Datum, Norm und Abschnitt)
@@ -29,7 +29,8 @@ quelle        = OFFEN
 begruendung   = OFFEN
 hf_pruefpunkt = Keine Adresse aus Platzhaltern der Herstellerdateien uebernehmen. Eindeutigkeit im Funknetz sicherstellen.
 hf_geprueft   = OFFEN
-macaddr = OFFEN
+# Entscheidung Projektinhaber 2026-12-17 (Policy B): lokal verwaltete Unicast-Adresse. Meta-Angaben des Blocks bleiben OFFEN.
+macaddr = 02:ED:00:00:00:01
 
 [block antenne]
 # Antennenanzahl und -gewinn. Datenblatt EMW3166: ein Antennenweg, Auswahl per Widerstand (Leiterplattenantenne, Buchse oder Pin).
@@ -115,7 +116,8 @@ quelle        = OFFEN
 begruendung   = OFFEN
 hf_pruefpunkt = Land und zugelassene Kanaele und Leistungen fuer den Einsatzort festlegen (EU: Kanaele 1 bis 13). Ohne Land ist [UNBEKANNT], welche Kanaele die Firmware zulaesst.
 hf_geprueft   = OFFEN
-ccode = OFFEN
+# Entscheidung Projektinhaber 2026-12-17: Wert in Kleinschreibung wie vorgegeben. Der Treiber verlangt fuer cfg.country Grossbuchstaben (siehe nvram-gruppe-a-eingaben.md, 2.1). Meta-Angaben des Blocks bleiben OFFEN.
+ccode = de
 
 [block platine]
 # Allgemeine Platinenmerkmale (Schalter und Flags).
