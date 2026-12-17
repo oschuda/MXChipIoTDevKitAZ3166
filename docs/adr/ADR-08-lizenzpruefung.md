@@ -32,7 +32,7 @@ Externe Komponenten haben unterschiedliche Lizenzen. Das Referenzprojekt enthäl
 - Teile des Codes wurden **KI-gestützt erzeugt**. **Architektur, Spezifikation, Review, Tests und Freigabe** liegen bei Erik Denzler, Evolved Digital.
 - Die bestehenden Commits (bis `34512e4`, 43 Commits mit KI-Mitautorenzeile) bleiben **unverändert**. Die Historie wird nicht umgeschrieben.
 - Künftige Commits tragen **keine** KI-`Co-authored-by`-Zeile.
-- Offen (nicht Teil dieser Entscheidung): ob und wie die KI-Beteiligung Schutzfähigkeit und Rechtekette berührt (DI-02, F16). Die Entscheidung des Projektinhabers legt fest, wer das Ergebnis verantwortet, sie ersetzt keine juristische Auskunft.
+- Offen (nicht Teil dieser Entscheidung): ob und wie die KI-Beteiligung Schutzfähigkeit und Rechtekette berührt (DI-02, F16). Die Entscheidung des Projektinhabers legt fest, wer das Ergebnis verantwortet, sie ersetzt keine juristische Auskunft. Fakten und offene Punkte: `docs/compliance/ki-beteiligung.md`.
 
 ### E3: Chip-Firmware `43362A2_bin.c`, Option 1
 

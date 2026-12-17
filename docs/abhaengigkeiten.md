@@ -9,6 +9,9 @@ Lizenzangaben aus GitHub-Metadaten sind `[BEWIESEN]` nur für die Repository-Liz
 | Komponente | Zweck | Version | Lizenz | Status |
 |---|---|---|---|---|
 | `zephyrproject-rtos/zephyr` (Board-Dateien AZ3166) | Referenz Pins, Takt | Stand 2026-12-14 | Apache-2.0 (GitHub-Metadaten) | [BEWIESEN] |
+| `apache/nuttx` (`drivers/wireless/ieee80211/bcm43xxx`) | Referenz WLAN-Treiber, Differenztest (nicht im Repository) | Commit `baa5099495546c2a960ce028f02ab3277ed99ca7`, 23 Dateien mit SHA-256 in `tests/host/nuttx_ref/nuttx.sha256` | Apache-2.0 (SPDX im Kopf) | [BEWIESEN] |
+| Linux `brcmfmac` | Referenz WLAN-Treiber (nur gelesen) | Textvergleich mit Tag `v6.6`; früher gelesene Fassung `[UNBEKANNT]` | ISC (SPDX im Kopf) | [BEWIESEN] für `v6.6` |
+| Infineon `wifi-host-driver` | Referenz WLAN-Treiber (nur gelesen, kein Code übernommen) | Commit `bd99da7b…` | **gemischt:** Apache-2.0 in den Quelldateien, Permissive Binary License 1.0 für Ressourcen, Infineon-EULA als `LICENSE.txt` im Wurzelverzeichnis (`docs/compliance/bcm43362-clean-room.md`, Abschnitt 7) | [BEWIESEN] (Texte), Geltung [UNBEKANNT] |
 | `eclipse-threadx/iot-devkit` | Referenz WLAN-Stack, Sensoren | Stand 2026-12-14 | MIT (GitHub-Metadaten) | [BEWIESEN] |
 | `microsoft/devkit-sdk` | Referenz Audio, NAU88C10 | Stand 2026-12-14 | MIT (GitHub-Metadaten) | [BEWIESEN] |
 | `microsoft/ELL` | Referenz Keyword Spotting | Stand 2026-12-14 | MIT (Lizenzdatei vollständig gelesen) | [BEWIESEN] |
@@ -49,8 +52,8 @@ Binutils 2.38 (GPL-3.0-or-later), CMake 3.22.1, Ninja 1.10.1, Make 4.3 und OpenO
 
 | Komponente | Version (Candidate) | Lizenz | Entscheidung | Status |
 |---|---|---|---|---|
-| gcc-arm-none-eabi | 15:10.3-2021.07-4 | GPL-3.0 mit Laufzeit-Ausnahme (aus Kenntnis) | Werkzeug, nicht im Firmware-Binary. Lizenz nach Installation prüfen: `/usr/share/doc/gcc-arm-none-eabi/copyright` | [PLAUSIBEL] |
-| libnewlib-arm-none-eabi | 3.3.0-1.3 | überwiegend BSD-artig, Teile mit anderen Lizenzen (aus Kenntnis) | Nach Installation `/usr/share/doc/libnewlib-arm-none-eabi/copyright` prüfen | [UNBEKANNT] |
+| gcc-arm-none-eabi | 15:10.3-2021.07-4 | Compiler: GPL-3.0-oder-neuer; Startobjekte `crtbegin.o`, `crti.o`, `crtn.o` mit GCC Runtime Library Exception 3.1 (Quelle der Arm-Version 10.3.1 gelesen, bytegleich zu GCC 10.3.0). Das Paket-Lizenzblatt deckt nur die Paketierung | Werkzeug, nicht im Firmware-Binary, ausgenommen die Startobjekte (168 B). Einzelnachweis: `docs/compliance/laufzeit-lizenzen.md` | [BEWIESEN] für die Quellen, [PLAUSIBEL] für die kompilierten Objekte (nicht verglichen) |
+| libnewlib-arm-none-eabi | 3.3.0-1.3 | BSD-artig (9 Objekte im Abbild geprüft); `_ctype_` mit vier Bedingungen (Werbeklausel, vorsorglich erfüllt) | 9 Objekte im Abbild (2 261 B), Texte in `THIRD-PARTY-NOTICES`. Quellpaket `newlib` 3.3.0-1.3: zwei Debian-Patches, keiner berührt die 9 Quelldateien. Kompilierte Objekte nicht verglichen | [BEWIESEN] für Quelltextköpfe, [UNBEKANNT] für den Binärvergleich |
 | cmake | 3.22.1-1ubuntu1.22.04.2 | BSD-3-Clause (aus Kenntnis) | Werkzeug | [PLAUSIBEL] |
 | ninja-build | 1.10.1-1 | Apache-2.0 (aus Kenntnis) | Werkzeug | [PLAUSIBEL] |
 | openocd | 0.11.0-1 | GPL-2.0-or-later (aus Kenntnis) | Werkzeug, nicht im Firmware-Binary | [PLAUSIBEL] |

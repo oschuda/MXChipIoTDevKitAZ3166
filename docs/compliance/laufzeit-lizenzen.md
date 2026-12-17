@@ -1,6 +1,6 @@
 # Lizenznachweis der Laufzeitteile im Abbild (`newlib`, GCC-Startobjekte)
 
-**Stand:** 2026-12-17 · **Gegenstand:** `phase2.elf` mit `EDGE_NET_PORT=ON` (`phase2.bin` SHA-256 `76c63bae9165fd9625298c3fce5fd8fa77c26949096c046485883d9ff219db73`, 108 996 Byte). Der Board-Stand (14 836 Byte) enthält davon nur `memcpy`, `memset` und `__libc_init_array` (544 B `libc_nano`) sowie dieselben Startobjekte (168 B `crt*`). · **Bezug:** ADR-08 Regel 2, DI-02 Risiko R6 und F12.
+**Stand:** 2026-12-17, ergänzt am selben Tag um die Prüfung der installierten Pakete und der Arm-Quellen · **Gegenstand:** `phase2.elf` mit `EDGE_NET_PORT=ON` (`phase2.bin` SHA-256 `76c63bae9165fd9625298c3fce5fd8fa77c26949096c046485883d9ff219db73`, 108 996 Byte). Der Board-Stand (14 836 Byte) enthält davon nur `memcpy`, `memset` und `__libc_init_array` (544 B `libc_nano`) sowie dieselben Startobjekte (168 B `crt*`). · **Bezug:** ADR-08 Regel 2, DI-02 Risiko R6 und F12.
 
 Das ist eine technische Zusammenstellung der Texte in den Quelldateien, keine Rechtsberatung. Wo ein Nachweis fehlt, steht es dort.
 
@@ -8,8 +8,10 @@ Das ist eine technische Zusammenstellung der Texte in den Quelldateien, keine Re
 
 - **Welche Objekte gelinkt sind:** aus der Linker-Map des Netz-Ports (`.text`-Beiträge mit Größe, DI-01). Neun Objekte aus `libc_nano.a` tragen Code oder Daten bei, zusammen **2 261 Byte**. Weitere Objekte der Bibliothek (`atexit`, `exit`, `errno`, …) werden geladen, bleiben aber nach `--gc-sections` nicht im Abbild (Größe 0).
 - **Welche Quelldatei zu einem Objekt gehört:** aus den Quellpfaden im ELF (`nm -l`: `memcpy-armv7m.S`, `strcmp-armv7.S`, `strlen-armv7.S`, `misc/init.c`) und aus der Auswahllogik der Stub-Dateien in `libc/machine/arm`. Wo nur die Größe und die Auswahllogik vorliegen, steht `[PLAUSIBEL]`.
-- **Welche Lizenztexte gelesen wurden:** der Quelltext **`newlib` 3.3.0 aus dem Originalarchiv** (`newlib-3.3.0.tar.gz`, SHA-256 `58dd9e3eaedf519360d92d84205c3deef0b3fc286685d1c562e245914ef72c66`, von `sourceware.org`, außerhalb des Repositorys, nur gelesen). Der Prüfsummenvergleich mit einer zweiten Quelle ist nicht erfolgt.
-- **Grenze:** Das installierte Paket (`libnewlib-arm-none-eabi` 3.3.0-1.3) wurde aus dem Debian-/Ubuntu-Quellpaket gebaut, das Patches enthalten kann. Ein Vergleich der gepatchten mit den Originaldateien wurde **nicht** gemacht. Die Köpfe der hier genannten Dateien sind im Originalstand belegt `[BEWIESEN]`, für den gepatchten Stand `[PLAUSIBEL]`.
+- **Welche Lizenztexte gelesen wurden:** der Quelltext **`newlib` 3.3.0 aus dem Originalarchiv** (`newlib-3.3.0.tar.gz`, SHA-256 `58dd9e3eaedf519360d92d84205c3deef0b3fc286685d1c562e245914ef72c66`, von `sourceware.org`, außerhalb des Repositorys, nur gelesen). Die SHA-256 stimmt mit dem Eintrag in der `.dsc` des Ubuntu-Quellpakets überein (die GPG-Signatur der `.dsc` wurde nicht geprüft).
+- **Installierte Pakete (Baurechner, Ubuntu 22.04.5 LTS armhf, lesend abgefragt):** `gcc-arm-none-eabi` `15:10.3-2021.07-4`, `libnewlib-arm-none-eabi` und `libnewlib-dev` `3.3.0-1.3` (Quellpaket `newlib`), `libstdc++-arm-none-eabi-newlib` `15:10.3-2021.07-4+17`, `binutils-arm-none-eabi` `2.38-3ubuntu1+15build1`. Alle aus `jammy/universe`, Maintainer „Ubuntu Developers“. Die gelinkte Datei `/usr/lib/arm-none-eabi/newlib/thumb/v7e-m+fp/hard/libc_nano.a` (SHA-256 `21de86c3…`) ist in DI-01 dem Paket `libnewlib-arm-none-eabi` zugeordnet `[BEWIESEN]`. Die Quellpfade im ELF (`/build/newlib-pB30de/newlib-3.3.0/…`) passen zum Quellpaket `newlib` 3.3.0.
+- **Quellpaket `newlib` 3.3.0-1.3 gelesen** (Ubuntu-Archiv, `.dsc` und `debian.tar.xz`): Das Original `newlib_3.3.0.orig.tar.gz` hat laut `.dsc` dieselbe SHA-256 (`58dd9e3e…`) wie das hier gelesene Archiv `[BEWIESEN]`. Das Debian-Paket hat **nur zwei Patches** (`fix-include-paths-nano-specs.patch` an `libgloss/arm/elf-nano.specs`, `reproducible-builds-locale.patch` an `Makefile.am`/`Makefile.in`). **Keiner berührt die neun Quelldateien oder ihre Köpfe** `[BEWIESEN]`. Die Quelltextköpfe der Originaldatei gelten damit auch für das Debian-Paket.
+- **Nicht erfolgt (offen):** Die **kompilierten** Objekte in `libc_nano.a` wurden nicht aus dieser Quelle neu gebaut und nicht mit den installierten verglichen. Dass die installierte Datei genau aus diesen Quellen entstand, stützt sich auf den Quellpfad im ELF und das Debian-Quellpaket, nicht auf einen Binärvergleich `[PLAUSIBEL]`. Die Zuordnung von `memchr`, `memcmp`, `memmove` und `memset` zu einer Quelldatei bleibt abgeleitet (Tabelle 2).
 - Die Dateiköpfe und das Sammelblatt `COPYING.NEWLIB` („Jede Datei kann ihre eigene Lizenz tragen. Soweit im Quelltext nichts anderes steht, gelten die folgenden Hinweise“) bilden zusammen die Rechtsgrundlage.
 
 ## 2. Die neun Objekte aus `libc_nano.a`
@@ -39,26 +41,78 @@ Rechnung: 308 + 732 + 220 + 160 + 100 + 164 + 248 + 257 + 72 = 2 261. Das stimmt
 | Quelldatei für `memchr`, `memcmp`, `memmove`, `memset` ist abgeleitet, nicht aus dem ELF belegt | Nachprüfung: die gepatchten Quellen des Pakets (`apt source newlib`) auf dem Baurechner ansehen. Nicht Teil dieses Schritts |
 | Gepatchtes Paket gegen Originalquelle | nicht verglichen |
 
-## 4. Die Werbeklausel in `ctype_.c`
+## 4. Die Werbeklausel in `ctype_.c` (`_ctype_`)
 
-- Die Datei `ctype/ctype_.c` trägt im Kopf die ursprüngliche BSD-Lizenz **mit vier Bedingungen**: Bedingung 3 verlangt, dass **Werbematerial, das Eigenschaften oder die Benutzung der Software erwähnt**, den Satz zeigt: „This product includes software developed by the University of California, Berkeley and its contributors.“
-- Die University of California hat diese Klausel für ihre Software im Jahr 1999 zurückgenommen (Hinweis auf `README.Impt.License.Change` im Berkeley-Archiv, so im Debian-Lizenzblatt des Pakets erwähnt). `COPYING.NEWLIB` Nr. 2 führt den Berkeley-Text deshalb mit drei Bedingungen. Der Kopf der Datei selbst wurde in newlib 3.3.0 **nicht** angepasst.
-- **Behandlung im Projekt:** Die Klausel wird vorsorglich erfüllt. Der Satz steht in `THIRD-PARTY-NOTICES`; das Projekt wirbt nirgends mit der Funktionalität dieser Datei. Die Auswirkung ist damit gering. Ob die Rücknahme von 1999 diese konkrete Datei sicher erfasst, ist eine Rechtsfrage und bleibt **offen** (`[PLAUSIBEL]`).
-- Der Anteil im Abbild ist eine Tabelle von 257 Byte (`_ctype_`), verwendet von `ctype`-Makros. Wird sie durch eine eigene Tabelle ersetzt, entfällt der Punkt (DI-05).
+**Wortlaut in `newlib` 3.3.0, `newlib/libc/ctype/ctype_.c`, Zeilen 2 bis 26 (unverändert aus dem Original):**
+
+```
+Copyright (c) 1989 The Regents of the University of California.
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions
+are met:
+1. Redistributions of source code must retain the above copyright
+   notice, this list of conditions and the following disclaimer.
+2. Redistributions in binary form must reproduce the above copyright
+   notice, this list of conditions and the following disclaimer in the
+   documentation and/or other materials provided with the distribution.
+3. All advertising materials mentioning features or use of this software
+   must display the following acknowledgement:
+        This product includes software developed by the University of
+        California, Berkeley and its contributors.
+4. Neither the name of the University nor the names of its contributors
+   may be used to endorse or promote products derived from this software
+   without specific prior written permission.
+```
+
+(Es folgt der übliche Haftungsausschluss „THIS SOFTWARE IS PROVIDED BY THE REGENTS AND CONTRIBUTORS ``AS IS''…“; vollständig in `THIRD-PARTY-NOTICES`, Abschnitt 5.5.)
+
+**Fakten `[BEWIESEN]`:**
+
+- Bedingung 3 verlangt die Angabe nur in **Werbematerial, das Eigenschaften oder die Benutzung der Software erwähnt**. Bedingung 4 verbietet die Namensnutzung zur Werbung.
+- Der Anteil im Abbild ist die Tabelle `_ctype_` mit 257 Byte (Datenabschnitt `.rodata`).
+- `COPYING.NEWLIB` Nr. 2 (University of California, Berkeley, 1981–2000) führt den Berkeley-Text **mit drei Bedingungen, ohne die Werbeklausel**. Der Kopf der Datei `ctype_.c` selbst wurde in 3.3.0 nicht angepasst; nach `COPYING.NEWLIB` gilt „soweit im Quelltext nichts anderes steht“ der Text im Quelltext.
+
+**Öffentlich belegte Rücknahme der Klausel (nur Fakten):**
+
+| Quelle | Aussage | Stand der Einsicht |
+|---|---|---|
+| Free Software Foundation, „The BSD License Problem“ (`https://www.gnu.org/licenses/bsd.html`) | Die University of California hat die Werbeklausel im **Juni 1999** aus der BSD-Lizenz entfernt. Frühere Dateien tragen den Text weiter | abgerufen 2026-12-17 `[BEWIESEN]` |
+| Debian-Lizenzblatt des installierten Pakets `libnewlib-arm-none-eabi` (`/usr/share/doc/libnewlib-arm-none-eabi/copyright`, SHA-256 `0383bc85…`) | verweist unter dem Berkeley-Abschnitt auf `ftp://ftp.cs.berkeley.edu/pub/4bsd/README.Impt.License.Change` | gelesen `[BEWIESEN]` |
+| Berkeley-Schreiben `README.Impt.License.Change` selbst | – | **nicht abrufbar** (FTP-Adresse antwortete nicht), **nicht gelesen** `[UNBEKANNT]` |
+
+**Behandlung im Projekt:** Die Klausel wird **vorsorglich erfüllt**: Der Satz „This product includes software developed by the University of California, Berkeley and its contributors.“ steht in `THIRD-PARTY-NOTICES` (Abschnitt 5.5), zusammen mit dem vollständigen Text. Das Projekt wirbt nirgends mit Eigenschaften oder der Benutzung dieser Datei. Das ist die technische Behandlung, **keine rechtliche Entscheidung**.
+
+**Verbleibender Prüfpunkt für eine optionale anwaltliche Durchsicht (ein Satz):** Ob die Rücknahme von 1999 die **konkrete Datei** `ctype_.c` (Kopf von 1989 mit vier Bedingungen, in `newlib` 3.3.0 unverändert) für Dritte sicher erfasst, und ob die vorsorgliche Erfüllung in `THIRD-PARTY-NOTICES` dafür ausreicht, falls das nicht gilt. Entfällt, wenn `_ctype_` durch eine eigene Tabelle ersetzt wird (DI-05).
 
 ## 5. GCC-Startobjekte und die GCC-Laufzeitausnahme
 
 **Linker-Eingaben der Startobjekte** (aus der Map): `crti.o`, `crtbegin.o`, `crtn.o`, außerdem `crtend.o` (0 Byte). Anteile im Abbild: `crtbegin.o` 144 Byte (28 Byte RAM), `crti.o` 8 Byte, `crtn.o` 16 Byte, zusammen **168 Byte** Flash und **28 Byte** RAM. `crt0.o` aus `newlib`/libgloss wird geladen, trägt aber 0 Byte bei (eigener Startcode in `startup.c`). `libgcc.a` und `libm.a` sind gelinkt, tragen **0 Byte** bei (DI-01, über `--gc-sections` entfernt, per `nm` bestätigt).
 
-| Objekt | Quelle (GCC) | Kopf der Quelldatei | Prüfstand |
+**Quelle und installierte Pakete:**
+
+| Punkt | Befund |
+|---|---|
+| Installiertes Paket | `gcc-arm-none-eabi` `15:10.3-2021.07-4` (`dpkg -S` ordnet die drei Startobjekte diesem Paket zu `[BEWIESEN]`), GCC 10.3.1 20210621 |
+| Quellpaket (Ubuntu) | Original `gcc-arm-none-eabi_10.3-2021.07.orig.tar.bz2`, SHA-256 `6808c27a6e10aaea97a80b72500c619ff281335cd450c204b4910cb26e970e5d` (gleich der `.dsc`), Inhalt: Arm-Quelle mit `gcc/gcc/BASE-VER` = `10.3.1` `[BEWIESEN]` |
+| Debian-Patches | vier: `0003` (`include_next` in `libstdc++-v3`-Headern), `0004` (`libstdc++` stdio), `gcc-gfdl-build.patch` (`gcc/Makefile.in`), `provide-stdint-for-embedded.patch` (`gcc/config.gcc`). **Keiner berührt `libgcc/crtstuff.c`, `libgcc/config/arm/crti.S` oder `crtn.S`** `[BEWIESEN]` |
+| Lizenzblatt des Pakets | `/usr/share/doc/gcc-arm-none-eabi/copyright` (SHA-256 `ba40708b…`) sagt ausdrücklich: Es **deckt nur die Paketierung**, nicht den Compiler (GPL, Keith Packard 2013). Es belegt die Lizenz der Startobjekte **nicht** |
+
+**Quelltextköpfe in der Arm-Quelle 10.3.1** (aus dem Originalarchiv gelesen, **bytegleich** zu den Dateien aus GCC 10.3.0, Mirror `gcc-mirror/gcc`, Tag `releases/gcc-10.3.0`):
+
+| Objekt | Quelle | Kopf | SHA-256 der Quelldatei (Arm 10.3.1 = GCC 10.3.0) |
 |---|---|---|---|
-| `crtbegin.o`, `crtend.o` | `libgcc/crtstuff.c` | GPL Version 3 oder neuer, dazu: „Under Section 7 of GPL version 3, you are granted additional permissions described in the GCC Runtime Library Exception, version 3.1“ | Kopf gelesen in **GCC 10.3.0** (Original). Die installierte Version ist 10.3.1 (Arm-Zweig 10.3-2021.07); deren Quelle wurde **nicht** eingesehen `[PLAUSIBEL]` |
-| `crti.o` | `libgcc/config/arm/crti.S` | wie oben, Copyright (C) 2001-2020 Free Software Foundation, Nick Clifton | gelesen in GCC 10.3.0 |
-| `crtn.o` | `libgcc/config/arm/crtn.S` | wie oben | gelesen in GCC 10.3.0 |
+| `crtbegin.o`, `crtend.o` | `libgcc/crtstuff.c` | GPL Version 3 oder neuer; „Under Section 7 of GPL version 3, you are granted additional permissions described in the GCC Runtime Library Exception, version 3.1“ | `371ab7d8…` |
+| `crti.o` | `libgcc/config/arm/crti.S` | wie oben, Copyright 2001–2020 Free Software Foundation, Nick Clifton | `b70f7e90…` |
+| `crtn.o` | `libgcc/config/arm/crtn.S` | wie oben | `4751b33d…` |
+| Ausnahmetext | `COPYING.RUNTIME` (Version 3.1, 31. März 2009) | | `9d6b43ce…` |
 
-Prüfsummen der gelesenen Originale (GCC 10.3.0, Mirror `gcc-mirror/gcc`, Tag `releases/gcc-10.3.0`): `crtstuff.c` `371ab7d8…`, `crti.S` `b70f7e90…`, `crtn.S` `4751b33d…`, `COPYING.RUNTIME` `9d6b43ce…`.
+**Damit belegt `[BEWIESEN]`:** Die **Quellen** der drei Startobjekte stehen in der Arm-Quelle des installierten Pakets unter GPLv3 mit GCC Runtime Library Exception 3.1.
 
-**Inhalt der GCC Runtime Library Exception 3.1 (Fassung vom 31. März 2009)**, soweit hier erheblich:
+**Nicht erfolgt (offen):** Die **kompilierten** Objekte (`crtbegin.o`, `crti.o`, `crtn.o` im Paket) wurden **nicht** aus dieser Quelle neu gebaut und nicht mit den installierten verglichen. Dass die installierten Objekte aus genau diesen Quellen stammen, ist `[PLAUSIBEL]` (Paketzuordnung, Quellarchiv, gleiche Versionsnummer), nicht per Binärvergleich belegt. Binärobjekte tragen keinen Lizenzkopf.
+
+**Inhalt der GCC Runtime Library Exception 3.1**, soweit hier erheblich:
 
 - Sie ist eine zusätzliche Erlaubnis nach Abschnitt 7 der GPLv3 und gilt für Dateien, die einen Vermerk des Rechteinhabers tragen, dass sie unter GPLv3 mit dieser Ausnahme stehen. Das ist bei den drei Quelldateien der Fall.
 - Abschnitt 1: Man darf ein Werk aus **Target Code** verbreiten, das die Laufzeitbibliothek mit **Independent Modules** verbindet, auch wenn das sonst gegen die GPLv3 verstieße, **sofern aller Target Code durch zulässige Übersetzungsvorgänge (Eligible Compilation Process) entstanden ist**. Man darf diese Verbindung dann **„under terms of your choice, consistent with the licensing of the Independent Modules“** weitergeben.
@@ -72,9 +126,20 @@ Prüfsummen der gelesenen Originale (GCC 10.3.0, Mirror `gcc-mirror/gcc`, Tag `r
 | Übersetzung nur mit GCC und GPL-kompatibler Software | Aufrufe in `commands.txt` (DI-01): `arm-none-eabi-gcc`, GNU Binutils; **kein** `-flto`, **kein** Plugin, keine fremde Optimierung `[BEWIESEN]` (Treffer für `flto|fplugin|linker-plugin`: 0) |
 | Verbindung der Startobjekte mit dem Programm durch den GNU-Linker | ja |
 
-**Ergebnis:** Der eigene Code unter MIT kann mit `crtbegin.o`, `crti.o` und `crtn.o` verbunden und als Abbild unter den Bedingungen von MIT (zusammen mit den Hinweisen aus `THIRD-PARTY-NOTICES`) weitergegeben werden. Es entsteht **kein ungewolltes Copyleft** auf den eigenen Code. Das ist die Auslegung des Ausnahmetextes durch das Projekt, keine Rechtsberatung.
+**Ergebnis:** Der eigene Code unter MIT kann mit `crtbegin.o`, `crti.o` und `crtn.o` verbunden und als Abbild unter den Bedingungen von MIT (zusammen mit den Hinweisen aus `THIRD-PARTY-NOTICES`) weitergegeben werden. Es entsteht nach dem Text **kein ungewolltes Copyleft** auf den eigenen Code. Das ist die Auslegung des Ausnahmetextes durch das Projekt, **keine Rechtsberatung** und keine Freigabe durch einen Rechteinhaber.
 
-**Nicht belegt:** die Köpfe der Arm-GNU-Zweigquellen 10.3.1 und ob Arm eigene Änderungen an diesen drei Dateien vornimmt. Das Debian-Lizenzblatt des Pakets `gcc-arm-none-eabi` nennt nur „GNU General Public License“ für die Paketierung. Deshalb bleibt die Aussage für die installierten Binärobjekte `[PLAUSIBEL]`, bis der Kopf der Arm-Quelle gelesen ist.
+## 5a. Zusammenfassung: belegt und offen
+
+| Punkt | Stand |
+|---|---|
+| Quelltextköpfe der 9 `newlib`-Objekte (Originalquelle 3.3.0, Debian-Patches berühren sie nicht) | **belegt** |
+| Quelldatei von `memcpy`, `strcmp`, `strlen`, `__libc_init_array`, `_ctype_` | aus dem ELF belegt (`nm -l`) bzw. eindeutig |
+| Quelldatei von `memchr`, `memcmp`, `memmove`, `memset` | **abgeleitet** (Größe und Auswahllogik), nicht aus dem ELF belegt |
+| Lizenz von `memcmp`, `memset`, `memmove` | **kein Dateikopf**; nur Sammelhinweis `COPYING.NEWLIB`. Autor `[UNBEKANNT]` |
+| Werbeklausel in `_ctype_` | Wortlaut belegt, Rücknahme 1999 öffentlich belegt (FSF), Berkeley-Schreiben nicht gelesen, rechtliche Wirkung offen |
+| Quellen der Startobjekte | **belegt** (Arm-Quelle 10.3.1, bytegleich zu 10.3.0) |
+| **Kompilierte** Objekte gegen Quelle verglichen | **nein, nicht erfolgt** (kein Neubau, kein Binärvergleich) |
+| Rechtliche Bewertung (Werbeklausel, Ausnahmeanwendung) | nicht erfolgt, Aufgabe einer fachkundigen Prüfung |
 
 ## 6. Folgen für die Auslieferung
 

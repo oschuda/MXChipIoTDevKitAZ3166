@@ -32,3 +32,5 @@ Teile des Codes wurden KI-gestützt erzeugt. Architektur, Spezifikation, Review,
 | `docs/compliance/bcm43362-clean-room.md` | Textvergleich des WLAN-Treibers gegen NuttX, Linux `brcmfmac`, `wifi-host-driver` |
 | `docs/compliance/wlan-entkopplung.md` | Einbindung der Chip-Firmware von außen, Test mit erfundenen Daten |
 | `docs/compliance/nvram-variante-b.md` | Eigener NVRAM-Stand (alle Werte offen) |
+| `docs/compliance/ki-beteiligung.md` | Faktenlage zur KI-Beteiligung (DI-02 F16) |
+| `docs/compliance/dependency-independence/` | DI-01-Bericht, DI-02-Berichte (Lizenzmatrix, Risiken, Nutzungsgrenzen, Freigabeliste), `OFFENE-PUNKTE.md`, SBOMs (CycloneDX 1.5) und Archiv der Erstfassung |

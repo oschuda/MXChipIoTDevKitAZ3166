@@ -1,6 +1,6 @@
 # Clean-Room-Nachweis für `firmware/drivers/bcm43362`
 
-**Stand:** 2026-12-17 · **Bezug:** ADR-08 Regel 4, DI-02 R9 und F7 · **Gegenstand:** `bcm_drv.c`, `bcm_drv.h`, `bcm_frame.c`, `bcm_frame.h` (zusammen 1 855 Zeilen), Stand `34512e4`.
+**Stand:** 2026-12-17, ergänzt um Abschnitt 7 (Lizenzvergleich `wifi-host-driver`) · **Bezug:** ADR-08 Regel 4, DI-02 R9 und F7 · **Gegenstand:** `bcm_drv.c`, `bcm_drv.h`, `bcm_frame.c`, `bcm_frame.h` (zusammen 1 855 Zeilen), Stand `34512e4`.
 
 Das ist ein technischer Nachweis, keine Rechtsberatung.
 
@@ -23,8 +23,8 @@ Das ist ein technischer Nachweis, keine Rechtsberatung.
 | Referenz | Stand | Lizenz (am Quelltext gelesen) | Bemerkung |
 |---|---|---|---|
 | **Apache NuttX**, `drivers/wireless/ieee80211/bcm43xxx` | Commit `baa5099495546c2a960ce028f02ab3277ed99ca7`. Alle 23 Dateien aus `tests/host/nuttx_ref/nuttx.sha256` neu geladen: **alle 23 Prüfsummen stimmen** | Apache-2.0 (SPDX im Dateikopf) | Hauptreferenz, im Quelltext des Treibers ausdrücklich genannt (`bcm_drv.h`, `bcm_frame.h`) |
-| **Linux `brcmfmac`** | Tag `v6.6`: 21 Dateien aus `drivers/net/wireless/broadcom/brcm80211` (`sdio.c`, `sdio.h`, `bcdc.c`, `fwil.c`, `fweh.c/.h`, `cfg80211.c`, `chip.c/.h`, `core.c`, `common.c`, `firmware.c`, `fwsignal.c`, …) | ISC (SPDX im Kopf, Copyright Broadcom) | **Welche Linux-Fassung früher gelesen wurde, ist nicht dokumentiert `[UNBEKANNT]`.** Verglichen wird hier mit v6.6. Eine ältere oder neuere Fassung kann abweichen |
-| **Infineon `wifi-host-driver`** (WHD) | Commit `bd99da7b005c97500d7c697f544b36fabdaa3f5e`, Archiv SHA-256 `a121c0387b22f4baf14c2904107e66ee794efde03515ccb323378f6c739cca05`, 102 Dateien `.c/.h/.S` | Quelldateien: Apache-2.0 (SPDX im Kopf, „(c) 2026, Infineon“). **Die Datei `LICENSE.txt` im Wurzelverzeichnis dieses Stands ist ein „INFINEON END USER LICENSE AGREEMENT“** `[WIDERSPRUCH]` zur früheren Notiz „Apache 2.0“ (`tests/host/chip_sim/README.md`) | Der Treiber ist nur gelesen. Eine Verwendung, die auf dem EULA-Text beruhen könnte, fand nicht statt |
+| **Linux `brcmfmac`** | **Fassung `v6.6`** (Tag im Linux-Quellbaum, abgerufen von `git.kernel.org`/`raw.githubusercontent.com`): 21 Dateien aus `drivers/net/wireless/broadcom/brcm80211` (`sdio.c`, `sdio.h`, `bcdc.c`, `fwil.c`, `fweh.c/.h`, `cfg80211.c`, `chip.c/.h`, `core.c`, `common.c`, `firmware.c`, `fwsignal.c`, …) | ISC (SPDX `ISC` im Kopf, Copyright Broadcom) `[BEWIESEN]` | **Welche Linux-Fassung früher gelesen wurde, ist nicht dokumentiert `[UNBEKANNT]`.** Der Textvergleich gilt nur für `v6.6`. Andere Fassungen sind nicht verglichen; die Fundstellen in Abschnitt 3 beziehen sich auf `v6.6`, nicht auf die frühere Lektüre |
+| **Infineon `wifi-host-driver`** (WHD) | Commit `bd99da7b005c97500d7c697f544b36fabdaa3f5e`, Archiv SHA-256 `a121c0387b22f4baf14c2904107e66ee794efde03515ccb323378f6c739cca05`, 102 Dateien `.c/.h/.S` | **gemischt**, siehe Abschnitt 7: 93 Dateien Apache-2.0 im Kopf, 2 Dateien Permissive Binary License 1.0, 7 ohne Kopf; die `LICENSE.txt` im Wurzelverzeichnis ist ein Infineon-EULA `[WIDERSPRUCH]` zur früheren Notiz „Apache 2.0“ | **Nur lesend als Referenz eingesehen, kein Code übernommen** (Abschnitt 7.4) |
 | Zephyr, `iot-devkit` | nicht Teil dieses Vergleichs | Apache-2.0 bzw. MIT | Quelle nur für Pins, Takt und Speicherkarte (`docs/referenzen.md`), nicht für den Treiberablauf |
 | WICED-Quellen, `libwiced_sdk_bin.a`, Chip-Firmware | **nicht gelesen und nicht verglichen** | ungeklärt | ADR-08 Regel 5 |
 
@@ -112,8 +112,50 @@ bcm_frame.h normiert: laengste Stelle 24 Token, eigene Zeilen 44-56, whd WHD/COM
 
 | Punkt | Stand |
 |---|---|
-| Früher gelesene Linux-Fassung unbekannt | Vergleich mit v6.6. Bei Bedarf weitere Fassungen mit dem Werkzeug prüfen |
+| Früher gelesene Linux-Fassung unbekannt | **bleibt offen.** Vergleich mit `v6.6` (Stand der Prüfung); eine ältere oder neuere Fassung kann mit demselben Werkzeug geprüft werden |
 | Referenzen vollständig (alle Dateien) | nicht erfolgt; das Werkzeug nimmt beliebige Ordner |
-| WHD-Lizenzlage (Quelldateien Apache-2.0, Wurzel-`LICENSE.txt` ein EULA) | nur dokumentiert. Da nur gelesen und nichts übernommen wurde, entsteht keine Folge. Bei künftiger Übernahme vorher klären |
+| WHD-Lizenzlage (Apache-2.0-Köpfe, EULA im Wurzelverzeichnis, PBL für Ressourcen) | nur dokumentiert (Abschnitt 7). Welche Lizenz für welche Datei verbindlich gilt, ist eine **Rechtsfrage**. Da nur gelesen und nichts übernommen wurde, entsteht für den Treiber keine Folge. Bei künftiger Übernahme vorher klären |
 | Rechtliche Würdigung der Rahmenformate und Registerlisten | offen, DI-02 F7 |
 | Wiederholung des Laufs | bei jeder Änderung an `firmware/drivers/bcm43362` empfohlen. Die Referenzen müssen dazu lokal bereitgestellt werden (Abschnitt 2, Prüfsummen) |
+
+## 7. `wifi-host-driver`: Lizenzvergleich (nur Fakten, keine Rechtsentscheidung)
+
+Gegenstand: die drei Lizenzebenen im gelesenen Stand `bd99da7b…` (Archiv SHA-256 `a121c038…`). Ergebnis zuerst: **Die Lage ist im Repository selbst widersprüchlich.** Eine Entscheidung, welcher Text für welche Datei gilt, trifft dieses Dokument nicht.
+
+### 7.1 Was in den Dateien steht `[BEWIESEN]`
+
+| Ebene | Ort | Umfang | Text |
+|---|---|---|---|
+| **Apache-2.0-Kopf** | Quelldateien, z. B. `WHD/COMPONENT_WIFI6/src/whd_chip.c` | 93 von 102 `.c/.h/.S`-Dateien | „(c) 2026, Infineon Technologies AG, or an affiliate of Infineon Technologies AG. SPDX-License-Identifier: Apache-2.0“, danach der übliche Apache-Hinweis |
+| **Infineon-EULA** | `LICENSE.txt` im **Wurzelverzeichnis** (208 Zeilen, SHA-256 `a897bb82…`) | das ganze Repository „Software“ (Definition in Abschnitt 1 des Textes: „this software and any accompanying documentation“) | „INFINEON END USER LICENSE AGREEMENT“ |
+| **Permissive Binary License 1.0** | `WHD/COMPONENT_WIFI6/resources/wifi_nvram_image.h` und `…/firmware/resources.h` samt `LICENSE-permissive-binary-license-1.0.txt` | 2 Dateien (Firmware- und NVRAM-Ressourcen für die Chips der Verzeichnisse `COMPONENT_55500`, `55530`, `55572`, `55900`, `89530`) | „Copyright (c) 2019, Cypress Semiconductor Corporation … SPDX-License-Identifier: LicenseRef-PBL“ |
+| ohne Kopf | `docs/html/*.c` (7 Dateien, erzeugte Dokumentation) | 7 | – |
+
+Das Verzeichnis enthält keine Firmware für den BCM43362; die Ressourcen sind für Chips der 5xxxx-Reihe. Drei Quelldateien enthalten die Zahl `43362` (`whd_bus_sdio_protocol.c`, `whd_bus_spi_protocol.c`, `whd_chip.c`) `[BEWIESEN]`; was sie damit tun, wurde nicht ausgewertet.
+
+### 7.2 Gegenüberstellung der Klauseln (Wortlaut aus den Dateien, Englisch, gekürzt)
+
+| Frage | Apache-2.0-Kopf | Infineon-EULA | Permissive Binary License 1.0 |
+|---|---|---|---|
+| Was ist erlaubt? | Nutzen, vervielfältigen, ändern, verbreiten (Apache-2.0, mit Pflichthinweisen) | Abschnitt 2: nicht ausschließliche, nicht übertragbare Lizenz, Quellcode zu „copy, modify, and compile“, **um Firmware, Treiber oder Host-Anwendungen „for execution on an Infineon hardware product“** zu erzeugen; Binärverteilung nur „when installed onto an Infineon hardware product“ | Weitergabe und Nutzung in **Binärform ohne Änderung**, mit Hinweis und Haftungsausschluss |
+| Reines Lesen des Quelltextes | durch die Lizenz nicht beschränkt (kein Verbot) | Abschnitt 4: „You agree to keep the Source Code confidential.“ Der Text bindet nach seiner Einleitung, wer die Software „downloading, installing, copying, or using“. **Ob bloßes Lesen darunter fällt, ist nicht geklärt** `[UNBEKANNT]` | nicht einschlägig (Binärdateien) |
+| Quelltext in eigenen Code übernehmen | erlaubt, mit Erhalt von Urheber-, Lizenz- und `NOTICE`-Hinweisen und Kennzeichnung von Änderungen | Abschnitt 4: Reproduktion, Änderung, Ableitung außerhalb von Abschnitt 2 „is prohibited“; Abschnitt 2 gilt **nur für Infineon-Hardware** und **vertraulich** | nicht erlaubt (nur unveränderte Binärweitergabe) |
+| Weitergabe in einem öffentlichen MIT-Repository | möglich mit Hinweisen | **unvereinbar** (Vertraulichkeit, Beschränkung auf Infineon-Hardware, Weitergabe „pursuant to your standard end user license agreement used for your proprietary (closed source) software“) | nur unverändert und binär |
+| Reverse Engineering | nicht geregelt | Abschnitt 4 untersagt Dekompilieren und Disassemblieren (außer wo das Gesetz es erlaubt) | Nr. 2: untersagt, „unless to the extent explicitly permitted by law“ |
+| Verhältnis zu Drittlizenzen | – | Abschnitt 3: Teile können unter freien Lizenzen stehen (z. B. GPL); diese Teile unterliegen „the applicable license agreement and not this Agreement“ | – |
+
+**Nicht entschieden (Rechtsfrage):** Ob für Dateien mit Apache-Kopf die Apache-Lizenz oder das EULA im Wurzelverzeichnis maßgeblich ist. Der EULA-Text sagt in Abschnitt 3, dass Drittanbieter-Software unter ihrer eigenen Lizenz steht; die Apache-Dateien stammen aber von Infineon selbst („(c) 2026, Infineon“). Das Dokument bewertet das nicht.
+
+### 7.3 Folge für die weitere Arbeit
+
+- Weil das EULA mit dem Apache-Kopf **nicht vereinbar** aussieht, ist **jede künftige Übernahme von Code aus WHD verboten**, bis diese Frage vom Rechteinhaber oder fachkundig geklärt ist.
+- Referenzbetrieb: Fakten über das Chipverhalten (Registeradressen, Befehlsnamen, Reihenfolgen) sind getrennt von Ausdruck zu behandeln; ihre Fundstellen stehen in Abschnitt 3.
+- Die Firmware- und NVRAM-Ressourcen in WHD (PBL 1.0) gehören zu **anderen Chips** (5xxxx) und nicht zum BCM43362. Sie sind für DI-02 Komponente K05 (AIROC-Alternativen) als Fakt festgehalten, nicht bewertet.
+
+### 7.4 Wie WHD im Projekt benutzt wurde
+
+- **Nur lesend als Referenz.** In den Projektdokumenten steht WHD ausschließlich als gelesene Quelle (`tests/host/chip_sim/README.md`, Hinweis zur Wartezeit nach dem Setzen von Einstellungen).
+- **Kein Code übernommen:** Das Repository enthält keine Datei aus WHD. Der Textvergleich (Abschnitt 4) findet gegen WHD höchstens 11 gleiche Token in Folge, die Stellen sind Tabellen und Standardformen. Die längsten normierten Übereinstimmungen (bis 28 Token) betreffen Aufzählungen von Ereignisnummern (`join_events` in `whd_wifi_api.c` gegen `bcm_drv.c:118-129`), also Protokollfakten.
+- **Nichts von WHD wird ins Repository oder in den Build übernommen.** Das Archiv liegt nur im Arbeitsordner außerhalb des Repositorys. Es gibt keine neue Abhängigkeit.
+- **Unbekannt bleibt,** ob das bloße Lesen im Sinn des EULA eine Zustimmung auslöste (Abschnitt 7.2, Zeile „Reines Lesen“). Das ist eine Rechtsfrage.
+

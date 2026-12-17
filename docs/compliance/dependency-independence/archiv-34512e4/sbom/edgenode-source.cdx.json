@@ -1,0 +1,6821 @@
+{
+ "$schema": "http://cyclonedx.org/schema/bom-1.5.schema.json",
+ "bomFormat": "CycloneDX",
+ "specVersion": "1.5",
+ "serialNumber": "urn:uuid:61194374-39b2-5029-abf1-c34729b74b13",
+ "version": 1,
+ "metadata": {
+  "timestamp": "2026-12-16T23:06:48+01:00",
+  "component": {
+   "type": "application",
+   "bom-ref": "edgenode-source",
+   "name": "HomeSphere.EdgeNode",
+   "version": "34512e4",
+   "licenses": [
+    {
+     "license": {
+      "name": "Proprietaer/intern (ADR-08, Entscheidung D6); keine Lizenzdatei im Repository"
+     }
+    }
+   ]
+  },
+  "tools": {
+   "components": [
+    {
+     "type": "application",
+     "bom-ref": "tool:di01_sbom",
+     "name": "di01_sbom.py",
+     "version": "1",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "298e55b1e2eb21c693448905266f09f870af940523bfa9ae2ebe63034b5b65e3"
+      }
+     ]
+    }
+   ]
+  },
+  "properties": [
+   {
+    "name": "edgenode:sbom-art",
+    "value": "source"
+   },
+   {
+    "name": "edgenode:git-commit",
+    "value": "34512e4c98596cfa626904a87e7ec793399c1f6633243db60738aa19c726b0ec"
+   },
+   {
+    "name": "edgenode:git-branch",
+    "value": "main"
+   },
+   {
+    "name": "edgenode:dateien-in-HEAD",
+    "value": "339"
+   },
+   {
+    "name": "edgenode:stm32-hal",
+    "value": "nicht vorhanden"
+   },
+   {
+    "name": "edgenode:cmsis",
+    "value": "nicht vorhanden"
+   }
+  ]
+ },
+ "components": [
+  {
+   "type": "library",
+   "bom-ref": "own:app-main",
+   "name": "app-main",
+   "description": "Grundgeruest (edgenode.elf)",
+   "version": "34512e4",
+   "licenses": [
+    {
+     "license": {
+      "name": "Proprietaer/intern (ADR-08, Entscheidung D6); keine Lizenzdatei im Repository"
+     }
+    }
+   ],
+   "scope": "required",
+   "components": [
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/app/main.cpp",
+     "name": "firmware/app/main.cpp",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "14600881d24dc1613f792190777db09f16ade10260a03d065425f68cf0087188"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "3894"
+      }
+     ]
+    }
+   ],
+   "properties": [
+    {
+     "name": "edgenode:herkunft",
+     "value": "eigener Code"
+    },
+    {
+     "name": "edgenode:dateien",
+     "value": "1"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "bom-ref": "own:core",
+   "name": "core",
+   "description": "Logging-Kern",
+   "version": "34512e4",
+   "licenses": [
+    {
+     "license": {
+      "name": "Proprietaer/intern (ADR-08, Entscheidung D6); keine Lizenzdatei im Repository"
+     }
+    }
+   ],
+   "scope": "required",
+   "components": [
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/core/log.cpp",
+     "name": "firmware/core/log.cpp",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "e641a775cc76fc66f774191575f491c7167f16630a924ebc0496a520ddb3eeae"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "1142"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/core/log.h",
+     "name": "firmware/core/log.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "8a32335eaf37948e1089441a2f2bc30805c0726c40057c56b1a1bd746bd56ac1"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "873"
+      }
+     ]
+    }
+   ],
+   "properties": [
+    {
+     "name": "edgenode:herkunft",
+     "value": "eigener Code"
+    },
+    {
+     "name": "edgenode:dateien",
+     "value": "2"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "bom-ref": "own:phase2",
+   "name": "phase2",
+   "description": "Sensorik, Anzeige, Automaten, Discovery",
+   "version": "34512e4",
+   "licenses": [
+    {
+     "license": {
+      "name": "Proprietaer/intern (ADR-08, Entscheidung D6); keine Lizenzdatei im Repository"
+     }
+    }
+   ],
+   "scope": "required",
+   "components": [
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/app/phase2/app_logic.c",
+     "name": "firmware/app/phase2/app_logic.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "05ce2fa416e8e997ad9070ab2e914f589494d311bdfefe88f8f24a64817a0cf1"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "9133"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/app/phase2/app_logic.h",
+     "name": "firmware/app/phase2/app_logic.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "7588b8c876c9e369386c810970bd9cfcdfb21f2939146f90232f6905ff9dd9f1"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "5154"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/app/phase2/discovery.c",
+     "name": "firmware/app/phase2/discovery.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "60ed4a0e8725d622c3e5850f9da19c7edf4a181a9b3da0b0b05bb656e05a81ec"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "1814"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/app/phase2/discovery.h",
+     "name": "firmware/app/phase2/discovery.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "f90ede57b18376ec1ef6e3570a487c61fe21f3b8be68f27ee1e669b28a8acbd2"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "895"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/app/phase2/mqtt_step.c",
+     "name": "firmware/app/phase2/mqtt_step.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "ada81091d9811a2a8021800726b2036dfcc1862722fd7c86d3cb9a7676c9ce94"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "8291"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/app/phase2/mqtt_step.h",
+     "name": "firmware/app/phase2/mqtt_step.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "1c3ae6885367b83d1c0fe115637d1760b9071e6837471847356f8f1f8a057290"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "6624"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/app/phase2/net_step.c",
+     "name": "firmware/app/phase2/net_step.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "500bd4d19eaa650629d07afc5520cf4acc72661a46957572b9bc3ef2c62ed02c"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "4243"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/app/phase2/net_step.h",
+     "name": "firmware/app/phase2/net_step.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "53395c94d8b6af835995f0b6d38055b361621aa9ecb13110265cd93653ac0281"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "3562"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/app/phase2/phase2_main.cpp",
+     "name": "firmware/app/phase2/phase2_main.cpp",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "e6de4eb47d76c3fa7c920a981f94a57bb8cfdf3124739ec9ccf2daf99cc405e8"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "8398"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/app/phase2/phase2_slots.c",
+     "name": "firmware/app/phase2/phase2_slots.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "46313575823cce5a7dcaf4c2517ccf404b3a576b62d0276b44940a1e48d414b0"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "9419"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/app/phase2/phase2_slots.h",
+     "name": "firmware/app/phase2/phase2_slots.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "3aa3fd2a97e7b2631b095bae75437dbc79fb7454dd8138b01012c4693f709286"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "2064"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/app/phase2/wifi_step.c",
+     "name": "firmware/app/phase2/wifi_step.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "c275c4882d5cc447c15757629f301bf53c25bc6a99f4fd99c757effa5471dd05"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "4426"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/app/phase2/wifi_step.h",
+     "name": "firmware/app/phase2/wifi_step.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "efb4a25ea1a60e2ee3eaa47023f47943887d4f347f33447cf58a862c6a1e151d"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "3576"
+      }
+     ]
+    }
+   ],
+   "properties": [
+    {
+     "name": "edgenode:herkunft",
+     "value": "eigener Code"
+    },
+    {
+     "name": "edgenode:dateien",
+     "value": "13"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "bom-ref": "own:config",
+   "name": "config",
+   "description": "Konfiguration, Speicher, Konsole",
+   "version": "34512e4",
+   "licenses": [
+    {
+     "license": {
+      "name": "Proprietaer/intern (ADR-08, Entscheidung D6); keine Lizenzdatei im Repository"
+     }
+    }
+   ],
+   "scope": "required",
+   "components": [
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/app/config/config_console.c",
+     "name": "firmware/app/config/config_console.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "ef49c4ecbfaacac9375a7b94eb87dbefcb108f640bfc44c62e882a58f8eeb24c"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "6130"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/app/config/config_console.h",
+     "name": "firmware/app/config/config_console.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "70aed2ac024e76b673c2cc43858047406bfc0432f3e949e97b45e530ec05f6d8"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "1851"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/app/config/config_store.c",
+     "name": "firmware/app/config/config_store.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "d14c04a2fd5c060bb2d9bfa82d3440832c74ce8301f29033753a7426ce59d7c9"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "2505"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/app/config/config_store.h",
+     "name": "firmware/app/config/config_store.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "2e7188b22ed2c67606fd1aae30bf2d574fede1f35d7a967ef78089d141a98ec9"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "1411"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/app/config/edge_config.c",
+     "name": "firmware/app/config/edge_config.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "79cdd58058228ce9b7675072af79106a9a8f5b9c510ab8df0a58346c101bb3a3"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "8372"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/app/config/edge_config.h",
+     "name": "firmware/app/config/edge_config.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "d2a3f3c4d6c1531f3a2869d7b9dfb28f276bd0b378e78b9ebe0072b95b526919"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "2648"
+      }
+     ]
+    }
+   ],
+   "properties": [
+    {
+     "name": "edgenode:herkunft",
+     "value": "eigener Code"
+    },
+    {
+     "name": "edgenode:dateien",
+     "value": "6"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "bom-ref": "own:bcm43362",
+   "name": "bcm43362",
+   "description": "WLAN-Hosttreiber und Firmware-Lader",
+   "version": "34512e4",
+   "licenses": [
+    {
+     "license": {
+      "name": "Proprietaer/intern (ADR-08, Entscheidung D6); keine Lizenzdatei im Repository"
+     }
+    }
+   ],
+   "scope": "required",
+   "components": [
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/drivers/bcm43362/bcm_drv.c",
+     "name": "firmware/drivers/bcm43362/bcm_drv.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "d3cf9e5d5e1b4b60b139e015916a64d7f96a9d6c2b31c80ec1c6246a275b1309"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "36923"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/drivers/bcm43362/bcm_drv.h",
+     "name": "firmware/drivers/bcm43362/bcm_drv.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "3e64748a501e7372d6b7f269460687a8be7ffbe8ddbfa10e23bb50e07231e8c6"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "14725"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/drivers/bcm43362/bcm_frame.c",
+     "name": "firmware/drivers/bcm43362/bcm_frame.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "8f6d648c5fcee1dc09353586df78e3aa150d22fb34895f376780d07f217cd096"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "6928"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/drivers/bcm43362/bcm_frame.h",
+     "name": "firmware/drivers/bcm43362/bcm_frame.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "cdcd23ca86a68329ca37742c0a442f74a9ab2927ba54b97ecdec095e8d3cab63"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "4432"
+      }
+     ]
+    }
+   ],
+   "properties": [
+    {
+     "name": "edgenode:herkunft",
+     "value": "eigener Code"
+    },
+    {
+     "name": "edgenode:dateien",
+     "value": "4"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "bom-ref": "own:net",
+   "name": "net",
+   "description": "lwIP-Anbindung und Netzbetrieb",
+   "version": "34512e4",
+   "licenses": [
+    {
+     "license": {
+      "name": "Proprietaer/intern (ADR-08, Entscheidung D6); keine Lizenzdatei im Repository"
+     }
+    }
+   ],
+   "scope": "required",
+   "components": [
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/net/arch/cc.h",
+     "name": "firmware/net/arch/cc.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "b9dc9134316994644cd303b037694e781e943a44e099378252af1baa95b5f2fb"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "672"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/net/edge_net.c",
+     "name": "firmware/net/edge_net.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "db5add92d93a681a816b6b298662e0a75d099daf02f6954f7cd5aeff302f5a5b"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "2762"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/net/edge_net.h",
+     "name": "firmware/net/edge_net.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "61297785a1789a04ac5f0bd0f4e1d2e0fbe0ef66d5976b675dc66c88e5006e1a"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "1984"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/net/ip_port.c",
+     "name": "firmware/net/ip_port.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "2cece17441959cf852aee330d776c2b8a1136d7ff59f2c241571b800dc318ced"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "10888"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/net/ip_port.h",
+     "name": "firmware/net/ip_port.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "262cdc711a677b6a3b88219c23c261976d06a4dce922d9718c37d7eeea988fdd"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "2197"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/net/lwipopts.h",
+     "name": "firmware/net/lwipopts.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "a5963d10ce740e8db11d21e4593ea99b2989bb10d6b65d40babb72193be9a74d"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "2666"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/net/sources.sh",
+     "name": "firmware/net/sources.sh",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "a8e0303864d6ed567774341df4b104e22fab59c996823d98e5df647be9b27799"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "1006"
+      }
+     ]
+    }
+   ],
+   "properties": [
+    {
+     "name": "edgenode:herkunft",
+     "value": "eigener Code"
+    },
+    {
+     "name": "edgenode:dateien",
+     "value": "7"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "bom-ref": "own:sys",
+   "name": "sys",
+   "description": "SDIO-Bus, Flash, Zufall, SHA-256, Sperranzeige, Netzanwendung",
+   "version": "34512e4",
+   "licenses": [
+    {
+     "license": {
+      "name": "Proprietaer/intern (ADR-08, Entscheidung D6); keine Lizenzdatei im Repository"
+     }
+    }
+   ],
+   "scope": "required",
+   "components": [
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/sys/README.md",
+     "name": "firmware/sys/README.md",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "180da1e1493245a5100467d76cce6688e27a398384d0c9de99acb01c4d0a90e7"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "5652"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/sys/sys_blob.c",
+     "name": "firmware/sys/sys_blob.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "949a71caa659bc9c892b7e007c8ba0b92f8b5230c5c77eec450a6a2524681cfc"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "2554"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/sys/sys_blob.h",
+     "name": "firmware/sys/sys_blob.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "fbe2043b883d5c62b5c220dab88c769fff201ba5a206c8ba8585406bee2b45dd"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "1877"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/sys/sys_flash.c",
+     "name": "firmware/sys/sys_flash.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "2abc17e3fd7401e1542791503a5f97d026b56ac61b79ba982f4cfdbe4fa427be"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "2387"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/sys/sys_flash.h",
+     "name": "firmware/sys/sys_flash.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "b6d3487792b5bcd0c7e8d187a2867f10995c27ee676560454e4514f0b2c3ed8e"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "2653"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/sys/sys_lock_view.c",
+     "name": "firmware/sys/sys_lock_view.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "a6ded6f3c775b9dba464d78cd953fb075be9168e6391c84814af559e9797d8ec"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "1635"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/sys/sys_lock_view.h",
+     "name": "firmware/sys/sys_lock_view.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "9ff9897731e6ce631af4eecd1832b6cc9aec8ea496b0e7db63c7c2cb909a6186"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "1560"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/sys/sys_netapp.c",
+     "name": "firmware/sys/sys_netapp.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "e63dfcab4c7eb44b315e468a11f2002a11fe5ad6a833a4e1dee7fac4952cd5a1"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "8547"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/sys/sys_netapp.h",
+     "name": "firmware/sys/sys_netapp.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "22254728a603a41bc3a4aca03b9807b9694b4f49b1c70564c978252a38cd6349"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "4347"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/sys/sys_ring.c",
+     "name": "firmware/sys/sys_ring.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "ee1dd047e347187c84ef9f30bcbd22e3290b42266365dbf28d91dea693f9699e"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "853"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/sys/sys_ring.h",
+     "name": "firmware/sys/sys_ring.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "9bf87b8dac388a1ba00318094e2c1c36e17256900df475f9beae91e221175380"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "978"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/sys/sys_rng.c",
+     "name": "firmware/sys/sys_rng.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "acbefa6cd4596af2042c8322da9f4875ed450cc581e33c03f1e1b59ec464f7a8"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "1478"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/sys/sys_rng.h",
+     "name": "firmware/sys/sys_rng.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "f0f2a23b3c50e398f07c0722b38318919bdf41fdf7fc3aa40f970e31c830c4ba"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "1929"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/sys/sys_sdio.c",
+     "name": "firmware/sys/sys_sdio.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "5cadd081402107b22118cbfe5a96fab02181dce91f08c40c231a7acdd377a687"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "3522"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/sys/sys_sdio.h",
+     "name": "firmware/sys/sys_sdio.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "8dbd5bbc03eecbe96f2ed787fa8feff2fca9055af1fff720bb0c59b6756f5a56"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "2178"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/sys/sys_sha256.c",
+     "name": "firmware/sys/sys_sha256.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "4b7219ca46b89b63df3e11f5e58ef40d3e3f452ee02fa626a9f38f29447c74b7"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "2846"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/sys/sys_sha256.h",
+     "name": "firmware/sys/sys_sha256.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "fc4e63ed6f8e79fe9fd658262fb092fbb7cc07e0b215b283fd98d9eabb1e5e25"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "524"
+      }
+     ]
+    }
+   ],
+   "properties": [
+    {
+     "name": "edgenode:herkunft",
+     "value": "eigener Code"
+    },
+    {
+     "name": "edgenode:dateien",
+     "value": "17"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "bom-ref": "own:platform",
+   "name": "platform",
+   "description": "STM32F412-Registerschicht, Startcode, Linkerskript",
+   "version": "34512e4",
+   "licenses": [
+    {
+     "license": {
+      "name": "Proprietaer/intern (ADR-08, Entscheidung D6); keine Lizenzdatei im Repository"
+     }
+    }
+   ],
+   "scope": "required",
+   "components": [
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/platform/stm32f412rg/app_clock_port.c",
+     "name": "firmware/platform/stm32f412rg/app_clock_port.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "f54d25ed3b9984e37fc4eb3f930fdc5b5bce2dbb2d3dec3f22cd61ba67e62499"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "479"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/platform/stm32f412rg/board.h",
+     "name": "firmware/platform/stm32f412rg/board.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "1837dc511454406890360f962622a5714e33a4f567a81d73bb82384d28c16a14"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "2258"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/platform/stm32f412rg/edge_clock.h",
+     "name": "firmware/platform/stm32f412rg/edge_clock.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "43dfe56535f6178ee983bc264c4ee380e49a02b745ad3552d539b22535a33b9e"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "531"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/platform/stm32f412rg/fault.cpp",
+     "name": "firmware/platform/stm32f412rg/fault.cpp",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "1e1958591d3f0c8baba2eaf488661b1164c2fcd7cfd92a80e86befd7efa90cba"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "1644"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/platform/stm32f412rg/i2c1_poll.c",
+     "name": "firmware/platform/stm32f412rg/i2c1_poll.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "c67537d1969089938f5fe81f235a443ca13dcf4df386724d7237250b3adfcdac"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "10483"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/platform/stm32f412rg/i2c1_poll.h",
+     "name": "firmware/platform/stm32f412rg/i2c1_poll.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "98ede65edeb6243a151ee33f75c4b65bb488515898012fb5af0a9c13d592c53a"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "2260"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/platform/stm32f412rg/linker/STM32F412RGHx_FLASH.ld",
+     "name": "firmware/platform/stm32f412rg/linker/STM32F412RGHx_FLASH.ld",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "32563b9a83e3b1b3909a79b9bbf7d09f209fb115c66e00565d4eb5549fca7066"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "3640"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/platform/stm32f412rg/regs.h",
+     "name": "firmware/platform/stm32f412rg/regs.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "3cf98ee5c94c77a0dcba11d99a7ac91c9691c105aef30313139062677a454f74"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "2768"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/platform/stm32f412rg/reset_watchdog.cpp",
+     "name": "firmware/platform/stm32f412rg/reset_watchdog.cpp",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "78bb163c18834a3e6447a8418243b0cad8ebbcb5643e6eba66ab38bb57446d2f"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "2908"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/platform/stm32f412rg/sensor_port_i2c1.c",
+     "name": "firmware/platform/stm32f412rg/sensor_port_i2c1.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "e54a96e51158438adb768838afbd910614249a8c660a2a84b9f79c18b7b7831e"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "4520"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/platform/stm32f412rg/sensor_port_i2c1.h",
+     "name": "firmware/platform/stm32f412rg/sensor_port_i2c1.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "d2151ba6247e60b33f694818ce01503fa93b5c64e7af2b57bf0292c846a34314"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "1997"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/platform/stm32f412rg/ssd1306_port_i2c1.c",
+     "name": "firmware/platform/stm32f412rg/ssd1306_port_i2c1.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "a2b9906f168b00474c33bc26c9c889ef0304054674ed0e4a14ab07bceea58bcf"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "2248"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/platform/stm32f412rg/startup.c",
+     "name": "firmware/platform/stm32f412rg/startup.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "c36c07f82585e74071b648715bffdd7ec60de6cc2fb8618d6acb6a41c0e36fd7"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "16136"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/platform/stm32f412rg/sys_flash_stm32.c",
+     "name": "firmware/platform/stm32f412rg/sys_flash_stm32.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "4080f054b1cdd64c75012fbd24976a046ab843e95b121053ee31524695c0258f"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "6467"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/platform/stm32f412rg/sys_hw.h",
+     "name": "firmware/platform/stm32f412rg/sys_hw.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "1952dbb582155e07cacdf858c97fc2f6e1f8d8c3e75381b1ee957f5d01b01b3b"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "1444"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/platform/stm32f412rg/sys_led.c",
+     "name": "firmware/platform/stm32f412rg/sys_led.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "796addf0e451ba6bd06948b89cdac92cba455445471faaaaba1de99cf460b96b"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "674"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/platform/stm32f412rg/sys_rng_stm32.c",
+     "name": "firmware/platform/stm32f412rg/sys_rng_stm32.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "3eeecbe3ba1f23f7b32d0676638b9cef7c255d5112ddf17ebcf6d5d46e06d933"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "2145"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/platform/stm32f412rg/sys_sdio_stm32.c",
+     "name": "firmware/platform/stm32f412rg/sys_sdio_stm32.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "ea18f749941be79216d7329f331f5df77b7793af45391c603c66f6551a76ef0a"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "10580"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/platform/stm32f412rg/sys_uart_rx.c",
+     "name": "firmware/platform/stm32f412rg/sys_uart_rx.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "91d70ea895c51166fa223ae4278431f2ab9f09b3e7576d7d83a642b2449184ea"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "1652"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/platform/stm32f412rg/system_clock.cpp",
+     "name": "firmware/platform/stm32f412rg/system_clock.cpp",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "64ab16a150123f0382b2bab10b6cbba2b86eec4fa5ad0641d0b591c32fbd8cb6"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "1088"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/platform/stm32f412rg/uart_backend.cpp",
+     "name": "firmware/platform/stm32f412rg/uart_backend.cpp",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "d35e5573f547f06bbb2060acab0366465553b70309301786173446cdc518ab13"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "1984"
+      }
+     ]
+    }
+   ],
+   "properties": [
+    {
+     "name": "edgenode:herkunft",
+     "value": "eigener Code"
+    },
+    {
+     "name": "edgenode:dateien",
+     "value": "21"
+    }
+   ]
+  },
+  {
+   "type": "application",
+   "bom-ref": "own:build",
+   "name": "build",
+   "description": "CMake- und Toolchain-Dateien",
+   "version": "34512e4",
+   "licenses": [
+    {
+     "license": {
+      "name": "Proprietaer/intern (ADR-08, Entscheidung D6); keine Lizenzdatei im Repository"
+     }
+    }
+   ],
+   "scope": "required",
+   "components": [
+    {
+     "type": "file",
+     "bom-ref": "file:cmake/arm-none-eabi.cmake",
+     "name": "cmake/arm-none-eabi.cmake",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "13ec1f1e9f9b13dc826714a9630507b4fed6a56856288627aa4db4b1d07f4ddb"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "1545"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/CMakeLists.txt",
+     "name": "firmware/CMakeLists.txt",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "d2234aff6ce5c181286f70b4ca405bccfe322ee8795334649e544a2ea65f2ec2"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "3456"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/cmake/check_phase2_symbols.sh",
+     "name": "firmware/cmake/check_phase2_symbols.sh",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "8ad31dc73130e20fcdbbe1140bbd4eb3ca8bec63c95a35bb6642cb248e87af8c"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "895"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/cmake/phase2.cmake",
+     "name": "firmware/cmake/phase2.cmake",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "0342238848a0efadfdece11c011cb2761a1dc2bc03830177c9becda2b060843d"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "4335"
+      }
+     ]
+    }
+   ],
+   "properties": [
+    {
+     "name": "edgenode:herkunft",
+     "value": "eigener Code"
+    },
+    {
+     "name": "edgenode:dateien",
+     "value": "4"
+    }
+   ]
+  },
+  {
+   "type": "application",
+   "bom-ref": "own:tools",
+   "name": "tools",
+   "description": "Hilfsskripte",
+   "version": "34512e4",
+   "licenses": [
+    {
+     "license": {
+      "name": "Proprietaer/intern (ADR-08, Entscheidung D6); keine Lizenzdatei im Repository"
+     }
+    }
+   ],
+   "scope": "excluded",
+   "components": [
+    {
+     "type": "file",
+     "bom-ref": "file:tools/build.sh",
+     "name": "tools/build.sh",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "77c22855ed25b4c464736952118b5b5cf0ecc1f3369d08dd5694b00d5cd64e99"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "4115"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tools/flash.sh",
+     "name": "tools/flash.sh",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "739393cda44e14a4ef7d069de5c3c75e9be9214755f83f9ad8f8ed65947185d7"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "2406"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tools/lib-board-checks.sh",
+     "name": "tools/lib-board-checks.sh",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "225e0efc589767715dcfb327758e6762fc4f75840974d4fb4fd22fc88e549fa5"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "3087"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tools/probe-readonly.sh",
+     "name": "tools/probe-readonly.sh",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "9ff739eb8759dea0c9c78f39f3e8e81e3adbd35589e095e9a322d5f930d71fe1"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "1002"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tools/restore-backup.sh",
+     "name": "tools/restore-backup.sh",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "5f99a867ba748aa45ec26ac582b2b36f2db013856fd1a8484f6dc81ddb568bae"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "1657"
+      }
+     ]
+    }
+   ],
+   "properties": [
+    {
+     "name": "edgenode:herkunft",
+     "value": "eigener Code"
+    },
+    {
+     "name": "edgenode:dateien",
+     "value": "5"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "bom-ref": "own:config-record",
+   "name": "config-record",
+   "description": "Datensatz-Werkzeug",
+   "version": "34512e4",
+   "licenses": [
+    {
+     "license": {
+      "name": "Proprietaer/intern (ADR-08, Entscheidung D6); keine Lizenzdatei im Repository"
+     }
+    }
+   ],
+   "scope": "required",
+   "components": [
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/tools/config_record.py",
+     "name": "firmware/tools/config_record.py",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "1bb3aa25b75cf0a6d9f36e38b7bb5a10180b75612852b0956f785e0f057d4bee"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "5410"
+      }
+     ]
+    }
+   ],
+   "properties": [
+    {
+     "name": "edgenode:herkunft",
+     "value": "eigener Code"
+    },
+    {
+     "name": "edgenode:dateien",
+     "value": "1"
+    }
+   ]
+  },
+  {
+   "type": "application",
+   "bom-ref": "own:tests-host",
+   "name": "tests-host",
+   "description": "Host-Tests und Simulatoren",
+   "version": "34512e4",
+   "licenses": [
+    {
+     "license": {
+      "name": "Proprietaer/intern (ADR-08, Entscheidung D6); keine Lizenzdatei im Repository"
+     }
+    }
+   ],
+   "scope": "excluded",
+   "components": [
+    {
+     "type": "file",
+     "bom-ref": "file:tests/host/README.md",
+     "name": "tests/host/README.md",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "b399edb430b12dc6a7c11a04d504462bfe78645c50159c141263207eed58c9c6"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "9488"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/host/build.sh",
+     "name": "tests/host/build.sh",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "28123ab51d2c70f0088aabe572b378a49ee473b7d4c675717a36d99ef754a737"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "10323"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/host/chip_sim/README.md",
+     "name": "tests/host/chip_sim/README.md",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "ccb7ea98ad2a805546fd110923103f79215c680e5cd5da3ce7053c1ca3f540a1"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "20859"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/host/chip_sim/chip_sim.c",
+     "name": "tests/host/chip_sim/chip_sim.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "dd4af1cc01f5d05c4c674d3bf1f96d0c814262b806df5335f09aa1437baa8398"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "29007"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/host/chip_sim/chip_sim.h",
+     "name": "tests/host/chip_sim/chip_sim.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "d42cc973318587da928cd8cf099a5df1f637b27a3e6cb3f3e795e11a87480af8"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "8248"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/host/chip_sim/test_bcm_drv.c",
+     "name": "tests/host/chip_sim/test_bcm_drv.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "62c27f3f0ba9777f93e25eb0369a212f8ed8786dd25ef413c15c83f6131a6425"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "78905"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/host/gegenprobe_sys.py",
+     "name": "tests/host/gegenprobe_sys.py",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "cd1eb0b252f1f9c8ec0ff8b0fee4e901bb100b28de744493475db12ed3699932"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "14637"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/host/hw_mock/mock_hw.h",
+     "name": "tests/host/hw_mock/mock_hw.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "756b5f146d7f499138a970b9f2dc7ab118ebb57439d78774fa43c45e74d19b8c"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "691"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/host/net_sim/README.md",
+     "name": "tests/host/net_sim/README.md",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "17007492d1c666ee6e8944eeb71dce5d19bd2f59595b28c639be907ed4851424"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "3788"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/host/net_sim/net_sim.c",
+     "name": "tests/host/net_sim/net_sim.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "fc8a80bcb03d97539e47bf523b4fedf251827aa3d7c87a904e73ccfc115fc69a"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "18020"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/host/net_sim/net_sim.h",
+     "name": "tests/host/net_sim/net_sim.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "e507647178adc119fd648bd682dcb23d429bec0eaf575617efb6925e7de1c1cd"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "3824"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/host/nuttx_ref/README.md",
+     "name": "tests/host/nuttx_ref/README.md",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "dbea2089d5be56c182f3d614e909650be0a5016ff80974a25e4bc80b536dcb73"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "9434"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/host/nuttx_ref/bench.h",
+     "name": "tests/host/nuttx_ref/bench.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "d03625213099eb01e8b672396781f2d3bbe4f54c3f7aed0b9fc458c810a7457d"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "2286"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/host/nuttx_ref/bench_bus.c",
+     "name": "tests/host/nuttx_ref/bench_bus.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "330b3b1d245794f46c2eecddb0488771f7945705c60ee72f4a4620e9d3057b81"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "449"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/host/nuttx_ref/bench_main.c",
+     "name": "tests/host/nuttx_ref/bench_main.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "f3814aee8006457b9a4b635074cda8b0b812d911161760c35fb962c41b8b5cdc"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "12079"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/host/nuttx_ref/bench_own.c",
+     "name": "tests/host/nuttx_ref/bench_own.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "921cf6c90a7824ab170b6c4e5ccbcbfb3aeef90d6bd24c7068cf6ebacdc5bb38"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "3330"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/host/nuttx_ref/bench_ref.c",
+     "name": "tests/host/nuttx_ref/bench_ref.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "b48fdf2f67bcd592146072554ea05bdda1f350bb59f84324f3c5625852ea4666"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "6714"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/host/nuttx_ref/bench_summary.py",
+     "name": "tests/host/nuttx_ref/bench_summary.py",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "d15dd5726e01c785cab785feeb2e24779d987ab0dc72745d823844769072e83e"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "2212"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/host/nuttx_ref/build_bench.sh",
+     "name": "tests/host/nuttx_ref/build_bench.sh",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "d38e7f1ef38b1d6e8bbd7675942a616c83bc3ff127914d876d111f3e2e35b19e"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "2151"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/host/nuttx_ref/build_diff.sh",
+     "name": "tests/host/nuttx_ref/build_diff.sh",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "4340718223b550a829edd0668e1625698e995966014f13d7e9135e091199c8a5"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "2120"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/host/nuttx_ref/build_sim.sh",
+     "name": "tests/host/nuttx_ref/build_sim.sh",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "52810c8047e92848f17eb4ddc73377cc70c97d4b0a814a0c18bc8cc08b996d62"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "1943"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/host/nuttx_ref/nuttx.sha256",
+     "name": "tests/host/nuttx_ref/nuttx.sha256",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "95bd62a6812a26ecb774be67fc11708ecc5677199cc52f48be0cdfcf5840591f"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "2610"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/host/nuttx_ref/ref_nuttx.c",
+     "name": "tests/host/nuttx_ref/ref_nuttx.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "34ea3581230b73b649ef03efdd6a7b3f164a7f9264ad5445b9de84c9d98db686"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "8696"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/host/nuttx_ref/ref_nuttx.h",
+     "name": "tests/host/nuttx_ref/ref_nuttx.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "f50f763164aa6ba7defd8f1268a04efaf7c2f2769f4a06cd89a4ba2f6577a319"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "2123"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/host/nuttx_ref/sim_nuttx.c",
+     "name": "tests/host/nuttx_ref/sim_nuttx.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "d6f0bd69864ea47c6d65427fbea1dec4e74ee878b3f850fc537dcf7a298bea82"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "7793"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/host/nuttx_ref/sim_nuttx.h",
+     "name": "tests/host/nuttx_ref/sim_nuttx.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "575d547fe7f686c3764dd7befeb30bd081d400bf4faf2d4a8b676caa600c6836"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "631"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/host/nuttx_ref/stubs/nuttx/arch.h",
+     "name": "tests/host/nuttx_ref/stubs/nuttx/arch.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "3d36d21a05cd2a2ee098ed6313302132a8adcd98d62781130993e473afd40d0d"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "99"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/host/nuttx_ref/stubs/nuttx/compiler.h",
+     "name": "tests/host/nuttx_ref/stubs/nuttx/compiler.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "a48d996d18a8d4d6b69368913c769fecfb74d8a64f08b86330ee25391597eeb8"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "466"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/host/nuttx_ref/stubs/nuttx/config.h",
+     "name": "tests/host/nuttx_ref/stubs/nuttx/config.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "800ee19d653450811e213baaa10395982b30c533c814c6f447c02b26f1628539"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "390"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/host/nuttx_ref/stubs/nuttx/debug.h",
+     "name": "tests/host/nuttx_ref/stubs/nuttx/debug.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "15b1a4995b196d9a4968faf7c983946f1fd860474c4795ece65489fa585f63f7"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "355"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/host/nuttx_ref/stubs/nuttx/irq.h",
+     "name": "tests/host/nuttx_ref/stubs/nuttx/irq.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "782df7b01534806342a9a45f5cdd54877c250edf7ba91ab13d81fdff67d5bfb1"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "204"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/host/nuttx_ref/stubs/nuttx/kmalloc.h",
+     "name": "tests/host/nuttx_ref/stubs/nuttx/kmalloc.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "17ae744db7284dc9bac3c4d06b89bac90aebdd8dc454203f772a69bdb52e21a8"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "167"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/host/nuttx_ref/stubs/nuttx/mutex.h",
+     "name": "tests/host/nuttx_ref/stubs/nuttx/mutex.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "057580f18d51516a94aee615a8c0202c7dcc9aa3eb2e5634b613c0e7d024969c"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "275"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/host/nuttx_ref/stubs/nuttx/net/netdev.h",
+     "name": "tests/host/nuttx_ref/stubs/nuttx/net/netdev.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "bf6bb750fc562bb29bda1163b77b113299d8aae4cfa703831d98f5919f6e805b"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "136"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/host/nuttx_ref/stubs/nuttx/nuttx.h",
+     "name": "tests/host/nuttx_ref/stubs/nuttx/nuttx.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "85a29a1bcf6a67b4687b0fbfdc8ead14f92312b240d0c25ecd1abd1bb59ba746"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "155"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/host/nuttx_ref/stubs/nuttx/sdio.h",
+     "name": "tests/host/nuttx_ref/stubs/nuttx/sdio.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "03560396202266ae056b103556a36b2e68cdf121192c0466265f9488d12df798"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "146"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/host/nuttx_ref/stubs/nuttx/semaphore.h",
+     "name": "tests/host/nuttx_ref/stubs/nuttx/semaphore.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "610970101e628232c0c8de838d28aa249bbf174d6552d6a9439b23319df045a0"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "414"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/host/nuttx_ref/stubs/nuttx/signal.h",
+     "name": "tests/host/nuttx_ref/stubs/nuttx/signal.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "26cc5c9903e18b5901739565d9c1d5832430ef4d32aa83e5bb6df2696d1bc5d1"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "228"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/host/nuttx_ref/stubs/nuttx/wdog.h",
+     "name": "tests/host/nuttx_ref/stubs/nuttx/wdog.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "2cb3132f27def975e75e811ee353e12d1dc072c37cfdcd286f19f27f4e95562c"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "130"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/host/nuttx_ref/stubs/nuttx/wqueue.h",
+     "name": "tests/host/nuttx_ref/stubs/nuttx/wqueue.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "e7f1207cdce97e9c9587874b31cc168bd96d530740df727e55be3ec77733f646"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "130"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/host/nuttx_ref/stubs_sim/netinet/arp.h",
+     "name": "tests/host/nuttx_ref/stubs_sim/netinet/arp.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "3c676cc22803ffa5c165420e33cff6cd4608e032b7e031c7b994c81c7d52b963"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "133"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/host/nuttx_ref/stubs_sim/nuttx/arch.h",
+     "name": "tests/host/nuttx_ref/stubs_sim/nuttx/arch.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "0d9dc3a6da2aaf0f635fcd16632e4a4ba9e75ab1a08e3b651d85eafe9b35b5f6"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "217"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/host/nuttx_ref/stubs_sim/nuttx/kthread.h",
+     "name": "tests/host/nuttx_ref/stubs_sim/nuttx/kthread.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "78a3ac1e1058e9cea91892ec7023ecdb73169725f509c68ab73fa7d4dcc53eff"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "273"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/host/nuttx_ref/stubs_sim/nuttx/net/netdev.h",
+     "name": "tests/host/nuttx_ref/stubs_sim/nuttx/net/netdev.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "0c16ca4c2bec7e5b27bc192b1c292a3ce7584414c452d4979fc1a9041a7d989d"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "580"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/host/nuttx_ref/stubs_sim/nuttx/sdio.h",
+     "name": "tests/host/nuttx_ref/stubs_sim/nuttx/sdio.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "1e8379d5bb06da27b7ce02f5360fa1097352e5993cee85b53eab2fc635b1b4b8"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "909"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/host/nuttx_ref/stubs_sim/nuttx/semaphore.h",
+     "name": "tests/host/nuttx_ref/stubs_sim/nuttx/semaphore.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "3d57513fa2fe3d8ad77ac06238cd6c1cbbd485f72ef03a480f85e7f7c1041463"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "280"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/host/nuttx_ref/stubs_sim/nuttx/signal.h",
+     "name": "tests/host/nuttx_ref/stubs_sim/nuttx/signal.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "727bbd5f41a2f2e3828a7b8aa521f6372ffebb82c440ff2c1c86ed0415e53c48"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "171"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/host/nuttx_ref/stubs_sim/nuttx/wdog.h",
+     "name": "tests/host/nuttx_ref/stubs_sim/nuttx/wdog.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "020994aab1bf45f71b76ac374917483bcc281a40577237894e483696e202a68f"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "416"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/host/nuttx_ref/stubs_sim/nuttx/wireless/ieee80211/bcmf_board.h",
+     "name": "tests/host/nuttx_ref/stubs_sim/nuttx/wireless/ieee80211/bcmf_board.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "7c76611fe21c18b009705ebf635b5f04cfb8ca9060c9c1418634d21b01f9435d"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "338"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/host/nuttx_ref/stubs_sim/nuttx/wireless/ieee80211/bcmf_sdio.h",
+     "name": "tests/host/nuttx_ref/stubs_sim/nuttx/wireless/ieee80211/bcmf_sdio.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "3c676cc22803ffa5c165420e33cff6cd4608e032b7e031c7b994c81c7d52b963"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "133"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/host/nuttx_ref/stubs_sim/nuttx/wireless/ieee80211/ieee80211.h",
+     "name": "tests/host/nuttx_ref/stubs_sim/nuttx/wireless/ieee80211/ieee80211.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "1f5267a7a50f2b5c173bb292dca38784ac37f3236bfa0919dac29c2953088398"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "448"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/host/nuttx_ref/test_diff_nuttx.c",
+     "name": "tests/host/nuttx_ref/test_diff_nuttx.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "f44d6fa0f47a4b387f3803b03030dbd382433a5b21f11e3404edd24cb5eae417"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "14631"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/host/nuttx_ref/test_sim_nuttx.c",
+     "name": "tests/host/nuttx_ref/test_sim_nuttx.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "9a9c693980de52815280888b54b2e0c4df9acf61549bcdff173afb5276c4aaf8"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "7850"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/host/phase2_stub/ssd1306.h",
+     "name": "tests/host/phase2_stub/ssd1306.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "194138d5e4e4905946f6433dd9c86c272bbb7ae0653a3f87da98ee50bec421f5"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "190"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/host/port_contract/README.md",
+     "name": "tests/host/port_contract/README.md",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "88047fa01ba7e3f303158ae1d4ed163a37aeb1f7364a5ceef1ac84f9cc64f8bf"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "14463"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/host/port_contract/port_adapter.c",
+     "name": "tests/host/port_contract/port_adapter.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "8e51688a3701e26f38b04cc3a3aec223c1516e906f7c008f0d946dd675209626"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "3467"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/host/port_contract/port_adapter.h",
+     "name": "tests/host/port_contract/port_adapter.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "11974407f1078ef6f3e52741bea79b634f4495ab9665ef29d5ad419767f2a2eb"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "1270"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/host/port_contract/test_port_contract.c",
+     "name": "tests/host/port_contract/test_port_contract.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "45eb4b856b0c90fc010a420721401e9c2825f596968282fa4697d3b9274cd880"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "19369"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/host/port_contract/wlan_shim.h",
+     "name": "tests/host/port_contract/wlan_shim.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "181804dea687d87d73edd05178e102e18212d1cfedcaa93f7968120a3490d139"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "1356"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/host/schritt_a_host.h",
+     "name": "tests/host/schritt_a_host.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "1ecfc94e7b313f2842371d3b653c557a91cbc13e46a24c0940edaa8e4bf92b2e"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "4479"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/host/test_app_logic.c",
+     "name": "tests/host/test_app_logic.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "8da44f144b498d7191e331bbac3955814ae9e4ed4b4c3c71c8434ae8d1b8332e"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "19891"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/host/test_bcm_frame.c",
+     "name": "tests/host/test_bcm_frame.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "b865305717878228b08f7c3f3a1adce99a05ecbd7103c059fc486e9176e661c5"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "10604"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/host/test_config_record.sh",
+     "name": "tests/host/test_config_record.sh",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "532f1b95ce335b3729f3107d00d952ba3afb678a368decdfd819933087ef5047"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "2899"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/host/test_discovery.c",
+     "name": "tests/host/test_discovery.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "c88ce2bbf252edaf1975603f335056f6b127d4d494349759e90a0a25070ab981"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "6218"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/host/test_edge_config.c",
+     "name": "tests/host/test_edge_config.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "227f23f1419532e0afe21a88b001c18f067656621887f33384415fd6958ef958"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "21295"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/host/test_edge_net.c",
+     "name": "tests/host/test_edge_net.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "0c7f4f3bf8bca73f05a8546f8d0887f9801b74e48b56f1f9b8e0df1abc703392"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "27024"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/host/test_hw.c",
+     "name": "tests/host/test_hw.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "fa61229dd3086cbce56140bf65d9e32420fbb80ff5e9a087013dfc2ab586b8de"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "23439"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/host/test_layout.py",
+     "name": "tests/host/test_layout.py",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "14e281268adbdf51179bc7e29dd61beb10a92c4448593a36dcc52d9ee5768172"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "4495"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/host/test_mqtt_step.c",
+     "name": "tests/host/test_mqtt_step.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "4e39df838cc0890bb8c1ee00fc5541187d5202de0a30ac93eb12ca4d02009807"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "23284"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/host/test_net_step.c",
+     "name": "tests/host/test_net_step.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "343e17e0abffe725413eb12f6236d03fc8e17d6ec7711a893017324998dfc871"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "11059"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/host/test_phase2_main.cpp",
+     "name": "tests/host/test_phase2_main.cpp",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "9690eeadff30f05be06308b584b88d7f25b37d471011c1d4467b30b7a6fcb165"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "6188"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/host/test_schritt_a.c",
+     "name": "tests/host/test_schritt_a.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "980cc77faf156c427c806151d305bdd5a45d0b48782205960f861e621c689270"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "4082"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/host/test_schritt_b.c",
+     "name": "tests/host/test_schritt_b.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "f8fa1c89c9dd3e3b7e9b5819637493a6acfc7186adcf25d6020328ad6982808f"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "5622"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/host/test_schritt_c.c",
+     "name": "tests/host/test_schritt_c.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "56e9eea61335129ce8e4bc8da6ca5c322a796e2dfd979e90b64c740f143c9257"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "6434"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/host/test_schritt_d.c",
+     "name": "tests/host/test_schritt_d.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "25cf8c8e4e0b7d81cdae863abbd002228525d9dcefbb9808c1b76072b4db7711"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "12411"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/host/test_schritt_e.c",
+     "name": "tests/host/test_schritt_e.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "1d8c6c87d918adbeb81d546709539e3f3a919932836f2461b59974256afb6330"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "16237"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/host/test_schritt_f.c",
+     "name": "tests/host/test_schritt_f.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "4715b90b15b287c0bebf7ce19499b6fe3ca85d6e37ddfa971741ca75c9024c84"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "16971"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/host/test_sys.c",
+     "name": "tests/host/test_sys.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "637472d0109ca92152081754d5da2b0df7358ae925854c10ea3808f035db0ff4"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "41367"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/host/test_wifi_step.c",
+     "name": "tests/host/test_wifi_step.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "55d783e46275f6d31b21a67bc6306221ed9e17981af912eac20734d0c1eb5d03"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "12839"
+      }
+     ]
+    }
+   ],
+   "properties": [
+    {
+     "name": "edgenode:herkunft",
+     "value": "eigener Code"
+    },
+    {
+     "name": "edgenode:dateien",
+     "value": "79"
+    }
+   ]
+  },
+  {
+   "type": "application",
+   "bom-ref": "own:tests-board",
+   "name": "tests-board",
+   "description": "RAM-Testprogramme fuer das Board",
+   "version": "34512e4",
+   "licenses": [
+    {
+     "license": {
+      "name": "Proprietaer/intern (ADR-08, Entscheidung D6); keine Lizenzdatei im Repository"
+     }
+    }
+   ],
+   "scope": "excluded",
+   "components": [
+    {
+     "type": "file",
+     "bom-ref": "file:tests/board/common/build.sh",
+     "name": "tests/board/common/build.sh",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "087f04e393c320107ff6eded146c08262c2d3d4e2c45909f1d230f2de6599102"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "1291"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/board/common/ram.ld",
+     "name": "tests/board/common/ram.ld",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "bbaf56564b07844e3ea1fd69bcaedce9e50f7f4c91d83c067bcd23c574431b83"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "646"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/board/common/run.sh",
+     "name": "tests/board/common/run.sh",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "32e85a1e80dd968df09d5babe9ff503589d2732cfc81d0ec35ccc694a2af8766"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "8718"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/board/common/sdio_card.h",
+     "name": "tests/board/common/sdio_card.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "f4c42755d2fb37bca047834313547a724ef97efe6b462e271ee0cdebe77b29ad"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "2863"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/board/common/sdio_hw.h",
+     "name": "tests/board/common/sdio_hw.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "387b5aecb66f8b4fe3ea1714bee2bd452f397307164c105e852c46f673e22ff6"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "9197"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/board/common/sdio_start.h",
+     "name": "tests/board/common/sdio_start.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "b3de4cc2f78c21095692d5127688d18129482c2e12a17b8d2750164ae914e2ed"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "1688"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/board/fw_upload/NVRAM.md",
+     "name": "tests/board/fw_upload/NVRAM.md",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "12735053a36f15f47df3276f05b2de0f5c6d8c7cfa6f6f7a3bdf9a709b4bcde8"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "11045"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/board/fw_upload/PLAN.md",
+     "name": "tests/board/fw_upload/PLAN.md",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "a38b84a023c599b549b99275c62af40e85d6b9f179023ce5350f5d4d1f50a8e3"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "26973"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/board/fw_upload/SCHRITT_A.md",
+     "name": "tests/board/fw_upload/SCHRITT_A.md",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "92ad520f75d0c2685644dd89f845c9965559a34b48c71a9ac155ec533923db91"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "6829"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/board/fw_upload/SCHRITT_B.md",
+     "name": "tests/board/fw_upload/SCHRITT_B.md",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "c191c47d94905e938c35bb30bc367e278fbb495aba29a42bdb0959483e55313b"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "8887"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/board/fw_upload/SCHRITT_C.md",
+     "name": "tests/board/fw_upload/SCHRITT_C.md",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "0bd0aa66b13a4cacaad7637a438f5bbe6a02249445073db7eda3437585630a53"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "14537"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/board/fw_upload/SCHRITT_D.md",
+     "name": "tests/board/fw_upload/SCHRITT_D.md",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "a46526776d7367a0b9efb1cf36067472789b7142d1104b7a7995422225697521"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "15838"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/board/fw_upload/SCHRITT_E.md",
+     "name": "tests/board/fw_upload/SCHRITT_E.md",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "876854298151f0379941b0c32f1182e9a32e2cab00d501c9991db5ca3ecaa2f0"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "21177"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/board/fw_upload/SCHRITT_F.md",
+     "name": "tests/board/fw_upload/SCHRITT_F.md",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "b26608dfd177108bd943a75a5b630566342b161812740756a1a0b20a3a938914"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "8396"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/board/fw_upload/ablauf.h",
+     "name": "tests/board/fw_upload/ablauf.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "ac28535aabdb6ef5dd443682888d64a47f0c77a133fa4235a6299770fe4de7e7"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "1226"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/board/fw_upload/blob_vorbereiten.py",
+     "name": "tests/board/fw_upload/blob_vorbereiten.py",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "79e8d496329c787aa7ca89ade6dc4306267792b86c556162f0007c107c133d88"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "2273"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/board/fw_upload/funk.h",
+     "name": "tests/board/fw_upload/funk.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "589e019676832cf7f73e3a7150460da17cab82865e258dd074934479c1ab7668"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "5514"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/board/fw_upload/funk_bus.h",
+     "name": "tests/board/fw_upload/funk_bus.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "ac7ac3c8150cbec475178fa8950b113d980fc945b5022335a34ca9521d4ce7ab"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "8352"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/board/fw_upload/fw_ram.h",
+     "name": "tests/board/fw_upload/fw_ram.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "c043a668613faa53e46e769e7c64f9e30a8fbbef3e87c269817331a198207404"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "6898"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/board/fw_upload/fw_start.h",
+     "name": "tests/board/fw_upload/fw_start.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "bba7aa32745e621c02657cbecd90f1c84dec6bba84d70c9d0abc86a47122e7bc"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "5125"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/board/fw_upload/schritt_a.c",
+     "name": "tests/board/fw_upload/schritt_a.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "60f2ccfe79449c17791e35e444896ba2aaa918dcbeb5f4b72f6d654325bf1064"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "9120"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/board/fw_upload/schritt_b.c",
+     "name": "tests/board/fw_upload/schritt_b.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "03474f3a2b6c9c6530f55366447426b5d7802a0d77ee64af4ec5f606554f376e"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "3869"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/board/fw_upload/schritt_b.ld",
+     "name": "tests/board/fw_upload/schritt_b.ld",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "58e74fe9a33bf9a3d434891d57e32fb7954eb283a75367f55f356a3ff7014aff"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "1156"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/board/fw_upload/schritt_c.c",
+     "name": "tests/board/fw_upload/schritt_c.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "e53a01752086c188b1563e5931a95071b649d7f9dd0debdb5301e3618db464cd"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "5251"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/board/fw_upload/schritt_c.ld",
+     "name": "tests/board/fw_upload/schritt_c.ld",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "8a17e89bc3ce1e1d627b3ca4e726d05f370b5c4f34f8980e4407c5f51cdf0d0e"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "1336"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/board/fw_upload/schritt_d.c",
+     "name": "tests/board/fw_upload/schritt_d.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "6816012b7b7631e4febaa3bdbe6ac54a2ad267af7ac177e4b462dc5cb3612d4b"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "11142"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/board/fw_upload/schritt_d.ld",
+     "name": "tests/board/fw_upload/schritt_d.ld",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "31ca79521569e05c6a43293e6de21339e2f62219021cb9343102d10aef537362"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "1336"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/board/fw_upload/schritt_e.c",
+     "name": "tests/board/fw_upload/schritt_e.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "5dfc1865aca77279d28af132defe6c4690335c87043af5e6bb91a1786d7e359f"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "10362"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/board/fw_upload/schritt_e.ld",
+     "name": "tests/board/fw_upload/schritt_e.ld",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "28b4f0de46ba88f91bd9b7fa5f6d9aa02d3aa1e375f87614bcf0efc54c4242d3"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "1351"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/board/fw_upload/schritt_f.c",
+     "name": "tests/board/fw_upload/schritt_f.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "47fce3891f2b35196ed77a37c141c9c7e41e327c3bd3af84796072dcd2fe487d"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "14445"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/board/fw_upload/schritt_f.ld",
+     "name": "tests/board/fw_upload/schritt_f.ld",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "c9c847698de92db9b3cdfe7e7d42212fb60cc0bb34df0682462dff48d2949762"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "1532"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/board/sdio_basis/README.md",
+     "name": "tests/board/sdio_basis/README.md",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "6a1aae214161b57bb1d630423f3979fa755a38e7de64e642ea55e2ff8aa48d6c"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "6790"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/board/sdio_basis/sdio_basis.c",
+     "name": "tests/board/sdio_basis/sdio_basis.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "5707ec9efdb8c646af2942e6f3e57fb36ae6980001ef844ed89ed6579d5476f7"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "13041"
+      }
+     ]
+    }
+   ],
+   "properties": [
+    {
+     "name": "edgenode:herkunft",
+     "value": "eigener Code"
+    },
+    {
+     "name": "edgenode:dateien",
+     "value": "33"
+    }
+   ]
+  },
+  {
+   "type": "application",
+   "bom-ref": "own:tests-misc",
+   "name": "tests-misc",
+   "description": "Messstubs und fruehere Versuchsprogramme",
+   "version": "34512e4",
+   "licenses": [
+    {
+     "license": {
+      "name": "Proprietaer/intern (ADR-08, Entscheidung D6); keine Lizenzdatei im Repository"
+     }
+    }
+   ],
+   "scope": "excluded",
+   "components": [
+    {
+     "type": "file",
+     "bom-ref": "file:tests/measure/README.md",
+     "name": "tests/measure/README.md",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "628b5e3c4e6495b4ba1d13d35d6a4764ecabb6b761f3b1ca0e72dc78a9c77919"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "1322"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/measure/drivers_ref.c",
+     "name": "tests/measure/drivers_ref.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "07901920aff5d5bdb17c7e77bcd4956e812ff01030d5138296a929e4ff693e42"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "1255"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/measure/i2c1_reg_meas.c",
+     "name": "tests/measure/i2c1_reg_meas.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "b5798bc085cbe9f56caf3318d80105575ee66ace216a9ae4590e91af366e516c"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "6547"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/measure/i2c1_reg_meas.h",
+     "name": "tests/measure/i2c1_reg_meas.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "f091936d21197bc9318248a0abf4664c24a7f4f61670adedf7271b0772b58dba"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "861"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/measure/sensor_bus_i2c1_meas.c",
+     "name": "tests/measure/sensor_bus_i2c1_meas.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "410bb4e6e2656ba87a05caf25b69b78fd60ef87e3a19488b50057ff3f42c85a1"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "1890"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/measure/sensor_bus_stub.c",
+     "name": "tests/measure/sensor_bus_stub.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "30b465068a6c18c66f7dba2f0785d7809f1b204e00fc03a80b0b5e882bab9226"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "2376"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/measure/ssd1306_port_mstub.c",
+     "name": "tests/measure/ssd1306_port_mstub.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "d0db016ea11829f451c79997ff9a962b13f8b3d776bf720759dcec59f144fe97"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "491"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/oled_sensor/oled_sensor_main.cpp",
+     "name": "tests/oled_sensor/oled_sensor_main.cpp",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "ed95c89446605ffb4a56b7f47c0d9d48a3fc0493a8eb3980713ae116d2d174f6"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "9041"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/whoami/whoami_main.cpp",
+     "name": "tests/whoami/whoami_main.cpp",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "3b21f167ea63b15190de6229fd739b141afcf5a3adb85f7aac5e8d14271324b1"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "3018"
+      }
+     ]
+    }
+   ],
+   "properties": [
+    {
+     "name": "edgenode:herkunft",
+     "value": "eigener Code"
+    },
+    {
+     "name": "edgenode:dateien",
+     "value": "9"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "bom-ref": "lwip",
+   "name": "lwIP",
+   "version": "2.2.1",
+   "licenses": [
+    {
+     "license": {
+      "id": "BSD-3-Clause"
+     }
+    }
+   ],
+   "copyright": "Copyright (c) 2001, 2002 Swedish Institute of Computer Science und weitere laut Dateikoepfen",
+   "purl": "pkg:github/lwip-tcpip/lwip@STABLE-2_2_1_RELEASE",
+   "externalReferences": [
+    {
+     "type": "vcs",
+     "url": "https://github.com/lwip-tcpip/lwip",
+     "comment": "Commit 77dcd25a72509eb83f72b033d219b1d40cd8eb95 laut NOTICE.md"
+    }
+   ],
+   "pedigree": {
+    "notes": "Zwei eigene Fehlerkorrekturen in src/apps/mqtt/mqtt.c, Funktion mqtt_parse_incoming (NOTICE.md). Original-SHA-256 f0049a7c8736fe51eb02667efe065599df8647b6aef8132a89e9abcad41f038a. Nicht an das lwIP-Projekt gemeldet."
+   },
+   "components": [
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/.gitattributes",
+     "name": "firmware/third_party/lwip/.gitattributes",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "b48212869d03a9d69c99f3c800d2b011f4f480a6930e2e3190dec6b3288d1d35"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "94"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "False"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/COPYING",
+     "name": "firmware/third_party/lwip/COPYING",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "ef4aac92e05e87cd1cdc140870ed52206ba03d4a7fe46c1e11d7ffa6c87d252b"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "1425"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "False"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/NOTICE.md",
+     "name": "firmware/third_party/lwip/NOTICE.md",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "84deb30f4530ef6f9b41aced2507b7be1a665f73a0d66210b7af9e90ac4a7955"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "3339"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "False"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/SHA256SUMS",
+     "name": "firmware/third_party/lwip/SHA256SUMS",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "f0c559e170a74a39544af65d6fd19a34d393aae479380a316ee3f1153eca7d81"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "8648"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "False"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/apps/mqtt/mqtt.c",
+     "name": "firmware/third_party/lwip/src/apps/mqtt/mqtt.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "efda69f9f825d5383f242061e4be14a2b68dfb795bf1ed7fce70b44241463349"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "49987"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "True"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/core/def.c",
+     "name": "firmware/third_party/lwip/src/core/def.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "a12f3ef6c087efb6d4ec524cf332ff438d2504c17d60c263d0bb1b82b79eb2cd"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "7998"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "True"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/core/dns.c",
+     "name": "firmware/third_party/lwip/src/core/dns.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "fe35ede9919974da54598630cc08d654ccc30b668c45b09668c3ba572686b26c"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "54073"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "True"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/core/inet_chksum.c",
+     "name": "firmware/third_party/lwip/src/core/inet_chksum.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "fc82b44fc866704a51c0aacd6037b10802b88e8576e1b691917cd2b863878b1b"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "19399"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "True"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/core/init.c",
+     "name": "firmware/third_party/lwip/src/core/init.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "e79eface962c17e082bc6d2f9bc0eef16be4cbef1deca3e8248fc7b171b0a49f"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "16781"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "True"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/core/ip.c",
+     "name": "firmware/third_party/lwip/src/core/ip.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "82d0fc6b45c6d1af88bdece3229fc9821274263c261369de4f81b8d6c80751e7"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "4709"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "True"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/core/ipv4/dhcp.c",
+     "name": "firmware/third_party/lwip/src/core/ipv4/dhcp.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "f89cf1aacbd9a04dcb47a03c81a1a231331f4edb323d2e0cf26e640ca78c3453"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "76624"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "True"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/core/ipv4/etharp.c",
+     "name": "firmware/third_party/lwip/src/core/ipv4/etharp.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "8ee2c65e26eacf265ef34798aefd39aa9678296a64154d3d049b10f32e658f5d"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "47542"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "True"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/core/ipv4/icmp.c",
+     "name": "firmware/third_party/lwip/src/core/ipv4/icmp.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "d53c96e7ce02514d6c88b41df7c2e37d8e0212a297466f50590305c5e3504285"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "14604"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "True"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/core/ipv4/ip4.c",
+     "name": "firmware/third_party/lwip/src/core/ipv4/ip4.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "d4973142adede3b868036d5404df9a258ed632788d98969539dc21470b748ae6"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "42031"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "True"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/core/ipv4/ip4_addr.c",
+     "name": "firmware/third_party/lwip/src/core/ipv4/ip4_addr.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "b440b85c9e49e60510cfa61d40e24b0e2ad480e23a821a94017e42df09dcf8be"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "8689"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "True"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/core/mem.c",
+     "name": "firmware/third_party/lwip/src/core/mem.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "b5316284f3f42782d8b55a750f3f0557d3031edd0c280e653f2fb6dec3f74ed3"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "34752"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "True"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/core/memp.c",
+     "name": "firmware/third_party/lwip/src/core/memp.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "91ca3a00487d61849324ae571ac9ede550a879365c557aba38667ace122b6c00"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "11744"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "True"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/core/netif.c",
+     "name": "firmware/third_party/lwip/src/core/netif.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "62e386985e3f2c9b943466ef01d3dcda798ee0167d56fd59c057e928f979cbc2"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "53662"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "True"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/core/pbuf.c",
+     "name": "firmware/third_party/lwip/src/core/pbuf.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "2f953eb2bc5b696b2eea156386cc4f99c793859bbf65cee967653bdf3374db61"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "51720"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "True"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/core/stats.c",
+     "name": "firmware/third_party/lwip/src/core/stats.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "a18b76cde437213ca9f00137bdb61adb00f6f931fe28c40c81f811a5e674caea"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "6110"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "True"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/core/tcp.c",
+     "name": "firmware/third_party/lwip/src/core/tcp.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "76d701944a20dae435fb09a37046fea046ba1d996038362e37eae57157ba586f"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "86758"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "True"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/core/tcp_in.c",
+     "name": "firmware/third_party/lwip/src/core/tcp_in.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "f79b20e6b123af2ed2cfc2b470fe982d0c88d1357fc5a11537bab9cd20d4b639"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "83868"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "True"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/core/tcp_out.c",
+     "name": "firmware/third_party/lwip/src/core/tcp_out.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "d8d8d5a54097114904f89f8c5602c937ef3b086933f2132a557698fc65d7e4af"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "79318"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "True"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/core/timeouts.c",
+     "name": "firmware/third_party/lwip/src/core/timeouts.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "930bcfaf5b12b97f975fca7b8c2f7ab999cffa37f7c840ea91b340aa4ef62115"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "12853"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "True"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/core/udp.c",
+     "name": "firmware/third_party/lwip/src/core/udp.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "6454ba858cf8a2c71e4a27e0da4b1569160f923c2adce19842dbb6f90da61af7"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "44284"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "True"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/include/lwip/acd.h",
+     "name": "firmware/third_party/lwip/src/include/lwip/acd.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "ac7477d81a56bedf62e3db9e502a6d9a46ddf6f8705fd420df91e9f8a2398275"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "3944"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "False"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/include/lwip/altcp.h",
+     "name": "firmware/third_party/lwip/src/include/lwip/altcp.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "9140dba340b590f329b0d8653c71104d0509d1e7dbb6c184a99afe980474c958"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "7381"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "False"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/include/lwip/altcp_tcp.h",
+     "name": "firmware/third_party/lwip/src/include/lwip/altcp_tcp.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "e6b325b516d9e2af49b3187e01cd324066ef2c6508a2d9c06016fc0570148d43"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "2651"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "False"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/include/lwip/altcp_tls.h",
+     "name": "firmware/third_party/lwip/src/include/lwip/altcp_tls.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "cf34454f5e63c8f766b0653ffe492bebf763ee767cacfa7277ee84336a9ac55d"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "7207"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "False"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/include/lwip/api.h",
+     "name": "firmware/third_party/lwip/src/include/lwip/api.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "39a93870e9151ab0a4a70c007c931cf3b642b0704eee43aa662aba9cb9d14f4a"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "18207"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "False"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/include/lwip/apps/mqtt.h",
+     "name": "firmware/third_party/lwip/src/include/lwip/apps/mqtt.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "f7732e962845c1870905d6c6e2cf589cf646b86f82ab3e88bf0bbe31e2de55ee"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "7410"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "False"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/include/lwip/apps/mqtt_opts.h",
+     "name": "firmware/third_party/lwip/src/include/lwip/apps/mqtt_opts.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "b8bb920a04472488f3fa1371cbb9c934bfead7cc8ba7f06316da4bdb2e354feb"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "2942"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "False"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/include/lwip/apps/mqtt_priv.h",
+     "name": "firmware/third_party/lwip/src/include/lwip/apps/mqtt_priv.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "e4903b34c12c941650045977e2629d41b1ca8407e48dc28d9ba36382825bb2d9"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "3233"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "False"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/include/lwip/arch.h",
+     "name": "firmware/third_party/lwip/src/include/lwip/arch.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "9801c4638064a3f7f27a90ed4b01867fa65128c67303d40536867dad1ad03f78"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "14283"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "False"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/include/lwip/autoip.h",
+     "name": "firmware/third_party/lwip/src/include/lwip/autoip.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "d7b0a366fc1442033df3e7247fff0cf28851c1ef7ad6539ac2728fb5f483f707"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "3051"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "False"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/include/lwip/debug.h",
+     "name": "firmware/third_party/lwip/src/include/lwip/debug.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "1f3545fc48dec531f2dff50fffa1094bd4bdd0fca5bb96e32f82c559e33a4fce"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "5148"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "False"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/include/lwip/def.h",
+     "name": "firmware/third_party/lwip/src/include/lwip/def.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "224152c2266e14b418ee0e7e1704df9c103011630240548221a91cf6aff64d90"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "5903"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "False"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/include/lwip/dhcp.h",
+     "name": "firmware/third_party/lwip/src/include/lwip/dhcp.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "babfa093330aa0b8039badc8c373f11dda5dd8f0e94c55e4440a6643b9996f7e"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "6043"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "False"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/include/lwip/dhcp6.h",
+     "name": "firmware/third_party/lwip/src/include/lwip/dhcp6.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "dbac3f610e3e76547691af73a667bd5fd6564a7fbfa5ac382ef77604938d4afa"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "3753"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "False"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/include/lwip/dns.h",
+     "name": "firmware/third_party/lwip/src/include/lwip/dns.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "962c462c90afd41ed010b961f539c11b2baba3e8a6bfe584f331a5e4d43c1b05"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "4873"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "False"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/include/lwip/err.h",
+     "name": "firmware/third_party/lwip/src/include/lwip/err.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "af26b573fc5c6a31877fdcde35e15382ac0c8b01f35af3f5a4429f9cf5dd323d"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "3337"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "False"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/include/lwip/etharp.h",
+     "name": "firmware/third_party/lwip/src/include/lwip/etharp.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "bd50bec728d92dbd790a1504e52f42e4e1bdd018380c2b116f0dd8d3ed44e3f9"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "4215"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "False"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/include/lwip/icmp.h",
+     "name": "firmware/third_party/lwip/src/include/lwip/icmp.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "84f63c9fbc6f6d66ef437f834279c25c20bfa78834eb0ee347c70377f7f8d8c8"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "3793"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "False"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/include/lwip/icmp6.h",
+     "name": "firmware/third_party/lwip/src/include/lwip/icmp6.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "f790cd444ecbe2e605b2f1a1deab3e6e9662ba6e87fd47b401912c5a118ee836"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "2596"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "False"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/include/lwip/igmp.h",
+     "name": "firmware/third_party/lwip/src/include/lwip/igmp.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "abf5ff1e19ec61690b6e8d55c8ee11afd1556b77c8b0fc452d5eb490810cc27f"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "4354"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "False"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/include/lwip/inet_chksum.h",
+     "name": "firmware/third_party/lwip/src/include/lwip/inet_chksum.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "df6720f78e47afde2315d6a9dee1bb5b26f76692ce3e040c574409493435c933"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "3918"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "False"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/include/lwip/init.h",
+     "name": "firmware/third_party/lwip/src/include/lwip/init.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "b5ab1373f83c2ead8413d681351d1275ce6c6375c25e2bc555c4098d2d9a5307"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "3642"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "False"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/include/lwip/ip.h",
+     "name": "firmware/third_party/lwip/src/include/lwip/ip.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "dc040fd513b7fff5de699e235e2a09623f2a80d813c09ae91f9c6af067f756e8"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "14612"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "False"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/include/lwip/ip4.h",
+     "name": "firmware/third_party/lwip/src/include/lwip/ip4.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "188a62765c765fb07cda26a695f17c9c1674c0da7539c71e4d8f79b3f6f6ba21"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "3998"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "False"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/include/lwip/ip4_addr.h",
+     "name": "firmware/third_party/lwip/src/include/lwip/ip4_addr.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "58f6c9a179e8719fb91f2b76b489be45e05365c3958dbba55f00a4d134adf535"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "9713"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "False"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/include/lwip/ip4_frag.h",
+     "name": "firmware/third_party/lwip/src/include/lwip/ip4_frag.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "8b0bb67655cba6da8cddc360e655c711553ad35e6306dbae618637e80be9911c"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "3090"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "False"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/include/lwip/ip6.h",
+     "name": "firmware/third_party/lwip/src/include/lwip/ip6.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "7681c2948f700aa565c387ca20654f7322991ca15de7fd4e8f342a8ce44abe57"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "3433"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "False"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/include/lwip/ip6_addr.h",
+     "name": "firmware/third_party/lwip/src/include/lwip/ip6_addr.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "9dea395e61fdcc6676afdfd322838c185cb87d8b38c39b0ad0b83b206f300c00"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "19774"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "False"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/include/lwip/ip6_frag.h",
+     "name": "firmware/third_party/lwip/src/include/lwip/ip6_frag.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "3ab1bdb9220a3c87c8187fb26b1150cd03c4401b0a0c6db2ea4a22674141dd3b"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "5637"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "False"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/include/lwip/ip_addr.h",
+     "name": "firmware/third_party/lwip/src/include/lwip/ip_addr.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "90e9886f4fc5e96058d19d3504415d52ee37d8ebd7d29aeede3435f247cb4146"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "21395"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "False"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/include/lwip/mem.h",
+     "name": "firmware/third_party/lwip/src/include/lwip/mem.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "6a3403dd83cc564cdb1b2f712baf925b522fe2755ccebef3dc17ffd3c19319c6"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "2441"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "False"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/include/lwip/memp.h",
+     "name": "firmware/third_party/lwip/src/include/lwip/memp.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "79dfd019219330cf08deb1360483eb7d1da7a1a7a304034ef65ad52feefba1ef"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "5166"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "False"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/include/lwip/mld6.h",
+     "name": "firmware/third_party/lwip/src/include/lwip/mld6.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "026348d23012aa1c2210ae53f2a5ddf3a273cf004ef597a1861266a01d4ca86e"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "3546"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "False"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/include/lwip/nd6.h",
+     "name": "firmware/third_party/lwip/src/include/lwip/nd6.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "79fa57b4bded6763d38f5e4fa56aa2fac8117bf76ffc69869e05357af88951d6"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "3170"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "False"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/include/lwip/netbuf.h",
+     "name": "firmware/third_party/lwip/src/include/lwip/netbuf.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "1aa92014d8919c5073b5123c92881e00b0c507ca485667ccdebbf31afa214ff3"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "4546"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "False"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/include/lwip/netdb.h",
+     "name": "firmware/third_party/lwip/src/include/lwip/netdb.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "582518497fefd57cd1d227947965c71b1dc16846add471af0fddfbb461c7aca0"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "5314"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "False"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/include/lwip/netif.h",
+     "name": "firmware/third_party/lwip/src/include/lwip/netif.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "6e958aa1bd23b7381c09a873f7af919323f87ec50a2d3055a46f75275c2a121b"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "26947"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "False"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/include/lwip/opt.h",
+     "name": "firmware/third_party/lwip/src/include/lwip/opt.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "d750b825d4e399eca387bdeb98a78dc96267095eb8f15cdb39e4e88d23c14360"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "114988"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "False"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/include/lwip/pbuf.h",
+     "name": "firmware/third_party/lwip/src/include/lwip/pbuf.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "0b84e49877d81241874c101d24aa6fd815e6e78407f0894f88af371e04437196"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "14493"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "False"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/include/lwip/priv/api_msg.h",
+     "name": "firmware/third_party/lwip/src/include/lwip/priv/api_msg.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "e2458063868f0813bc26f41709bbf78d994760e72667b646b88f15e16e235f48"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "8950"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "False"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/include/lwip/priv/mem_priv.h",
+     "name": "firmware/third_party/lwip/src/include/lwip/priv/mem_priv.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "c90c9b64c8ea95c05d5b8b10d706acb53b6cc124166e8dd85b397698679f7920"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "3279"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "False"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/include/lwip/priv/memp_priv.h",
+     "name": "firmware/third_party/lwip/src/include/lwip/priv/memp_priv.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "37aff2894bbe25f1888e43b96be80f4c1a43a24867c0fc9aceb4093328682937"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "5339"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "False"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/include/lwip/priv/memp_std.h",
+     "name": "firmware/third_party/lwip/src/include/lwip/priv/memp_std.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "86cdf1d80f2716a07011dc763e5fa614cd2b555382cb7d6750176116def67a0f"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "6772"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "False"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/include/lwip/priv/nd6_priv.h",
+     "name": "firmware/third_party/lwip/src/include/lwip/priv/nd6_priv.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "0f8b44f4163523c10c2085a8b9393b87e81d054c9a40cf0887be2885d8b2fa35"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "4266"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "False"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/include/lwip/priv/raw_priv.h",
+     "name": "firmware/third_party/lwip/src/include/lwip/priv/raw_priv.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "0b2b019a55fab8eed89d668f13402778835117fe472464046472cd04b93c2bb2"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "2495"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "False"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/include/lwip/priv/sockets_priv.h",
+     "name": "firmware/third_party/lwip/src/include/lwip/priv/sockets_priv.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "2efcf39c42b1a7055628461915d42521a4df3cb285b6f5635a5c6a961aff4f93"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "5739"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "False"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/include/lwip/priv/tcp_priv.h",
+     "name": "firmware/third_party/lwip/src/include/lwip/priv/tcp_priv.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "07df02da365d83e5a488b4cf9e61d8319132d11b6830a7fe6b04c2912fd3d4c9"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "22506"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "False"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/include/lwip/priv/tcpip_priv.h",
+     "name": "firmware/third_party/lwip/src/include/lwip/priv/tcpip_priv.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "13fb2e7159ebcafc4ddda4961a9d70b2f8182f9e201aa990cb9148d8897bf598"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "5962"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "False"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/include/lwip/prot/dhcp.h",
+     "name": "firmware/third_party/lwip/src/include/lwip/prot/dhcp.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "bc74edb6abff7b5182e04e2e588292401ecba3875bb6673156b026a5c391dbc4"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "6383"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "False"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/include/lwip/prot/dns.h",
+     "name": "firmware/third_party/lwip/src/include/lwip/prot/dns.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "34049c0f7f489aaec12d0589dc51ecfb24408dba422f605d8deb207c44d02b8f"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "5367"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "False"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/include/lwip/prot/etharp.h",
+     "name": "firmware/third_party/lwip/src/include/lwip/prot/etharp.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "55164c0d047f1279982fef9681491c8811f8482976aff7fab9b63a9a589ded76"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "3878"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "False"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/include/lwip/prot/ethernet.h",
+     "name": "firmware/third_party/lwip/src/include/lwip/prot/ethernet.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "0d8dab96e78a88835525ef03299666e7007434874a6b63c0206aee499c7e3ad9"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "3950"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "False"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/include/lwip/prot/iana.h",
+     "name": "firmware/third_party/lwip/src/include/lwip/prot/iana.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "745c2d70a5d4839e3df5a34f7e37b83bcc7fe58f39eba1d2f5e238242d74c878"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "2894"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "False"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/include/lwip/prot/icmp.h",
+     "name": "firmware/third_party/lwip/src/include/lwip/prot/icmp.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "5acac93c34363f3ca07f3f14c8861f09cf822096e6654941a307f1c78914cf5c"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "3565"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "False"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/include/lwip/prot/icmp6.h",
+     "name": "firmware/third_party/lwip/src/include/lwip/prot/icmp6.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "a3fdc254460b9e2c45cbfb1ad2402c055b34b907a09fb5337a0f26e068302074"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "4982"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "False"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/include/lwip/prot/ieee.h",
+     "name": "firmware/third_party/lwip/src/include/lwip/prot/ieee.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "ec85a505aba178178743b34429f463a41ac43d3750d63901c7e1273dcd0a2ba6"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "3006"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "False"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/include/lwip/prot/ip.h",
+     "name": "firmware/third_party/lwip/src/include/lwip/prot/ip.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "eb5371e5ac58467253d813bc58726e317f91abadb10336497de0d64645ec01cd"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "2074"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "False"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/include/lwip/prot/ip4.h",
+     "name": "firmware/third_party/lwip/src/include/lwip/prot/ip4.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "033570c0b7657f5475959f7b74d9e23c6f8e81498495d5b23d8c2eeb0640d7a7"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "4470"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "False"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/include/lwip/prot/tcp.h",
+     "name": "firmware/third_party/lwip/src/include/lwip/prot/tcp.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "db67bb5ea0517a8cd9e30ebf655743f69ce05e77ca6e4a113e8c60e69bd7c48a"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "3639"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "False"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/include/lwip/prot/udp.h",
+     "name": "firmware/third_party/lwip/src/include/lwip/prot/udp.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "b56daa8ff1e8e52cdd4f720297f07af2a96feea254db86768e20e157d7ce2784"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "2263"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "False"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/include/lwip/raw.h",
+     "name": "firmware/third_party/lwip/src/include/lwip/raw.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "e9efc60e31f2ff39a98b1367968ac724fc91ecdc115a74fc44813b761f02caf7"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "5383"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "False"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/include/lwip/snmp.h",
+     "name": "firmware/third_party/lwip/src/include/lwip/snmp.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "6cdfd8137209605ed6623ba081d37cc291840d85b40fb5120eaa6d93b83dd1a7"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "7580"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "False"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/include/lwip/sockets.h",
+     "name": "firmware/third_party/lwip/src/include/lwip/sockets.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "cd8af60d7acd3158103cd2b141884cecea79d4011daaa6c9e3f987bb21f8ad84"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "25886"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "False"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/include/lwip/stats.h",
+     "name": "firmware/third_party/lwip/src/include/lwip/stats.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "02d5512b59cce1c006388c6535134dd7f84e866ecca5f72bc632fb0718634b9f"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "14930"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "False"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/include/lwip/sys.h",
+     "name": "firmware/third_party/lwip/src/include/lwip/sys.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "3455bc027fd97de759f962f664c6084242f08dd80e5c65834cc05aa0a0802e8e"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "20774"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "False"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/include/lwip/tcp.h",
+     "name": "firmware/third_party/lwip/src/include/lwip/tcp.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "eb514477b21ed78dd4d527f4aea3bed5585200e285b85c666689b9c43b77a89a"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "18988"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "False"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/include/lwip/tcpbase.h",
+     "name": "firmware/third_party/lwip/src/include/lwip/tcpbase.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "cf4b048f3bc228ab364cde15eb6be5eca961fab09036c699c2c4b1437ab90aff"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "2656"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "False"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/include/lwip/timeouts.h",
+     "name": "firmware/third_party/lwip/src/include/lwip/timeouts.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "a383b43e3ba021d06ff3791d223db46cb3385e8dcdfcec0221ef2a006243c022"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "4114"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "False"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/include/lwip/udp.h",
+     "name": "firmware/third_party/lwip/src/include/lwip/udp.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "f9783bca6b68b10c229185559e0ae7e79bb793e1d6c244c7b26408516187f1f8"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "7861"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "False"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/include/netif/ethernet.h",
+     "name": "firmware/third_party/lwip/src/include/netif/ethernet.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "1dd88263e583593e47f7c891680d67838287160551b8c06562c9feca1ddee443"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "2889"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "False"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/include/netif/ppp/ppp_impl.h",
+     "name": "firmware/third_party/lwip/src/include/netif/ppp/ppp_impl.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "6470c520bf42767fdb850ce6028e494ea67ed12258499c3f7c4eb86d58d2998e"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "25981"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "False"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/include/netif/ppp/ppp_opts.h",
+     "name": "firmware/third_party/lwip/src/include/netif/ppp/ppp_opts.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "4a3507a0cc400a05592d15252ac6513044f1e514be26ba6502fe0b055daa2bc8"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "15493"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "False"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/netif/ethernet.c",
+     "name": "firmware/third_party/lwip/src/netif/ethernet.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "7c493427956150ca9e97decd87784df0d2adb0f1504fa262b7e732bee1892eaf"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "11930"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "True"
+      }
+     ]
+    }
+   ],
+   "properties": [
+    {
+     "name": "edgenode:lizenztext",
+     "value": "firmware/third_party/lwip/COPYING"
+    },
+    {
+     "name": "edgenode:ausnahme",
+     "value": "src/include/netif/ppp/ppp_impl.h mit eigenem freizuegigem Text (NOTICE.md), erzeugt keinen Code"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "bom-ref": "hts221",
+   "name": "ST HTS221 driver",
+   "licenses": [
+    {
+     "license": {
+      "id": "BSD-3-Clause"
+     }
+    }
+   ],
+   "components": [
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/st-mems/HTS221_driver.c",
+     "name": "firmware/third_party/st-mems/HTS221_driver.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "bfacef808c36bdb22ad3ecafdbb28a676cee735402679bf913549adbaa33374c"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "28851"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/st-mems/HTS221_driver.h",
+     "name": "firmware/third_party/st-mems/HTS221_driver.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "ec5cee97349d31f072fbaf4dd4d5cc3726da889ebe9adc0d07089bd55450090e"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "18043"
+      }
+     ]
+    }
+   ],
+   "version": "1.1",
+   "copyright": "Copyright (c) 2016 STMicroelectronics",
+   "externalReferences": [
+    {
+     "type": "vcs",
+     "url": "https://github.com/microsoft/devkit-sdk",
+     "comment": "Commit a02676631eb7... laut NOTICE.md / docs/abhaengigkeiten.md"
+    }
+   ],
+   "properties": [
+    {
+     "name": "edgenode:geaendert",
+     "value": "HTS221_driver.h (Variante B, NOTICE.md)"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "bom-ref": "lsm6dsl",
+   "name": "ST LSM6DSL driver",
+   "licenses": [
+    {
+     "license": {
+      "id": "BSD-3-Clause"
+     }
+    }
+   ],
+   "components": [
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/st-mems/LSM6DSL_acc_gyro_driver.c",
+     "name": "firmware/third_party/st-mems/LSM6DSL_acc_gyro_driver.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "63aa48612cf9be87a3ff80e9a7d9184a2b33182b94a987adea13a87a6e6c88c2"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "240537"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/st-mems/LSM6DSL_acc_gyro_driver.h",
+     "name": "firmware/third_party/st-mems/LSM6DSL_acc_gyro_driver.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "e28bfc097a374aedb7ecbb2ff2bfc793ba9e6e2e1162f9f86624b1e52750a6f4"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "121193"
+      }
+     ]
+    }
+   ],
+   "version": "UNBEKANNT",
+   "copyright": "Copyright (c) 2016 STMicroelectronics",
+   "externalReferences": [
+    {
+     "type": "vcs",
+     "url": "https://github.com/microsoft/devkit-sdk",
+     "comment": "Commit a02676631eb7... laut NOTICE.md / docs/abhaengigkeiten.md"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "bom-ref": "lis2mdl",
+   "name": "ST lis2mdl-pid",
+   "licenses": [
+    {
+     "license": {
+      "id": "BSD-3-Clause"
+     }
+    }
+   ],
+   "components": [
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/st-mems/lis2mdl_reg.c",
+     "name": "firmware/third_party/st-mems/lis2mdl_reg.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "46e519167bd587d9d651df9f00f460a36ad6d7cb08a35938dfd401602462b4ee"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "35670"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/st-mems/lis2mdl_reg.h",
+     "name": "firmware/third_party/st-mems/lis2mdl_reg.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "e3191f253c9980f17e9c126235a42b52bd948e140a8ceec216d2f12952e9b1fe"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "16750"
+      }
+     ]
+    }
+   ],
+   "version": "UNBEKANNT",
+   "copyright": "Copyright (c) 2019/2021 STMicroelectronics",
+   "purl": "pkg:github/STMicroelectronics/lis2mdl-pid",
+   "properties": [
+    {
+     "name": "edgenode:lizenztext",
+     "value": "vollstaendig in st-mems/NOTICE.md; die Datei LICENSE-ST-lis2mdl-pid.txt ist durch .gitignore nicht im Repository"
+    },
+    {
+     "name": "edgenode:upstream-commit",
+     "value": "UNBEKANNT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "bom-ref": "ssd1306",
+   "name": "stm32-ssd1306 (afiskon, Ursprung 4ilo)",
+   "licenses": [
+    {
+     "license": {
+      "id": "MIT"
+     }
+    }
+   ],
+   "components": [
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/ssd1306/LICENSE",
+     "name": "firmware/third_party/ssd1306/LICENSE",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "11bc96d007fc60c60997a1f79e680647d6f29d5cee583d241e4e72b114658c57"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "1076"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/ssd1306/LICENSE-4ilo.md",
+     "name": "firmware/third_party/ssd1306/LICENSE-4ilo.md",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "c2d241de784326ad14e64fbe233b16248178152ddaab76cc1cd139e8e9adc6ec"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "1091"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/ssd1306/NOTICE.md",
+     "name": "firmware/third_party/ssd1306/NOTICE.md",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "d84ac37c81a269cfca409d23f9a72038b636463c469f0879494fba29648f323c"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "6574"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/ssd1306/ssd1306.c",
+     "name": "firmware/third_party/ssd1306/ssd1306.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "cd41a8a869d025bc50c2349f248f4ea14f3779d07d114c7bef894b118c727bd1"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "16214"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/ssd1306/ssd1306.h",
+     "name": "firmware/third_party/ssd1306/ssd1306.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "cef67090667a61e2c72870719f473123d9b71ee63cd0024fa5ed65a42447b950"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "4190"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/ssd1306/ssd1306_conf.h",
+     "name": "firmware/third_party/ssd1306/ssd1306_conf.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "05b7edf714a14e572fc4d33d8c3c6853465afab8ce9963923a907e023956a100"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "226"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/ssd1306/ssd1306_fonts.c",
+     "name": "firmware/third_party/ssd1306/ssd1306_fonts.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "e74730177ce7c373d91a2b7b05d7262d076ca8dc08036d078ceac5a845cd71fd"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "81784"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/ssd1306/ssd1306_fonts.h",
+     "name": "firmware/third_party/ssd1306/ssd1306_fonts.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "89fde64168b009a69304bf6d5c57569cdba6dd8462bec84e4e86fbb5f848cac6"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "755"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/ssd1306/ssd1306_port.h",
+     "name": "firmware/third_party/ssd1306/ssd1306_port.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "89795b4d307d3d99632c10c3a793b5f92cbd7a5276f14e6554e000e417689fb0"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "651"
+      }
+     ]
+    }
+   ],
+   "version": "5499db3a7d6b0101bf8dd096347e6bd541c2ae5d",
+   "copyright": "Copyright (c) 2018 Aleksander Alekseev; Copyright (c) 2016 Olivier Van den Eede",
+   "purl": "pkg:github/afiskon/stm32-ssd1306@5499db3a7d6b0101bf8dd096347e6bd541c2ae5d",
+   "pedigree": {
+    "notes": "HAL entfernt, Port-Schnittstelle eingefuehrt, Schriften auf Font_6x8 reduziert (NOTICE.md)."
+   }
+  },
+  {
+   "type": "library",
+   "bom-ref": "nuttx-ref",
+   "name": "Apache NuttX (Vergleichsreferenz, nicht im Repository)",
+   "version": "baa5099495546c2a960ce028f02ab3277ed99ca7",
+   "scope": "excluded",
+   "licenses": [
+    {
+     "license": {
+      "name": "Apache-2.0 laut NuttX-Projekt; im Repository nicht belegt"
+     }
+    }
+   ],
+   "externalReferences": [
+    {
+     "type": "vcs",
+     "url": "https://github.com/apache/nuttx"
+    }
+   ],
+   "properties": [
+    {
+     "name": "edgenode:verwendung",
+     "value": "nur fuer Differenztests, wird bei Bedarf geholt; 23 Dateien mit SHA-256 in tests/host/nuttx_ref/nuttx.sha256"
+    }
+   ]
+  },
+  {
+   "type": "data",
+   "bom-ref": "docs-und-sonstiges",
+   "name": "Dokumentation und uebrige Dateien",
+   "version": "34512e4",
+   "scope": "excluded",
+   "components": [
+    {
+     "type": "file",
+     "bom-ref": "file:.gitignore",
+     "name": ".gitignore",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "066bb4a4b8bffdb3c3898130b2e1f3c6766748b11eabebaa6a59ed6032644442"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "390"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:HOST_ABSCHLUSS.md",
+     "name": "HOST_ABSCHLUSS.md",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "ff167c42a155807017ddd09503e50ffa65dd39eef669bfc2cedbac27a7396adf"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "9265"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:PROJEKTPLAN.md",
+     "name": "PROJEKTPLAN.md",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "23ccb0fd01b5b34a2584024e0125d1efac386d082faf92c046170c3134da743a"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "23862"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:docs/abhaengigkeiten.md",
+     "name": "docs/abhaengigkeiten.md",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "566f238077716342a271869c37b812e6064f6ae82befc6cacecc14e873ab3073"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "9041"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:docs/adr/ADR-01-laufzeitmodell.md",
+     "name": "docs/adr/ADR-01-laufzeitmodell.md",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "c499f8c507678b35aeb4bfd1fbdd1a2e937ddb83f82aa75b59b1e0292bea7e63"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "3735"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:docs/adr/ADR-02-wlan-anbindung.md",
+     "name": "docs/adr/ADR-02-wlan-anbindung.md",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "2634cf062e73d42fdc37ccd0a578711a2b12d5e4c4167b72b08585d5c1455a7e"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "2114"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:docs/adr/ADR-03-mqtt-client.md",
+     "name": "docs/adr/ADR-03-mqtt-client.md",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "19b9dcaca56697ab339a4a0987010e15e97898d4a017b9d4276069d293ad9e65"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "3536"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:docs/adr/ADR-04-keyword-spotting.md",
+     "name": "docs/adr/ADR-04-keyword-spotting.md",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "2b7e5d401bd70c77eb7b5343e80b1d9b546d845b8839561ecf83fb87e3775386"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "2509"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:docs/adr/ADR-05-build-toolchain.md",
+     "name": "docs/adr/ADR-05-build-toolchain.md",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "0346766cd39b0c30a15b3be4591938666952520f47fc5d34efcdb4b9c083de9c"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "1994"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:docs/adr/ADR-06-flashweg.md",
+     "name": "docs/adr/ADR-06-flashweg.md",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "4dd6808573328561c2e79b4f9430085931705e757270f4fcae545d3ba99d8e8f"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "14817"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:docs/adr/ADR-07-konfigurationsspeicher.md",
+     "name": "docs/adr/ADR-07-konfigurationsspeicher.md",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "792360685458b8281d4aae34a966b857265ecd00787a7a0dcffafc0b07e86d60"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "2747"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:docs/adr/ADR-08-lizenzpruefung.md",
+     "name": "docs/adr/ADR-08-lizenzpruefung.md",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "ef36290131384773154b675ab5be6e65341aac25acf17118efa2444d53971ba8"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "3735"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:docs/adr/gate-entscheidungen.md",
+     "name": "docs/adr/gate-entscheidungen.md",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "983ec8322dc499d4c33ca482920089e157ee01a58f90baa0a917185f695c73d1"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "9314"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:docs/evidenz.md",
+     "name": "docs/evidenz.md",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "5bbcb2b98f6da669951a9c2bbf48005824eafee527530586c38e63473a231796"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "29614"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:docs/hardware.md",
+     "name": "docs/hardware.md",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "0ce8869350b832e5ffeb5c23db5632281179210a6ef7b5e0b86e83044ee959bb"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "15220"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:docs/phase0-abnahme.md",
+     "name": "docs/phase0-abnahme.md",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "9a1be4e035f20db3542613bb10da769bf31e8f561801b5ec67ee2821e1ea69c3"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "4469"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:docs/phase1-grundgeruest.md",
+     "name": "docs/phase1-grundgeruest.md",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "83dcc88f3a2704671fe14c0eabe42e3869e0eab2e65cc4ad13029ccfda3530ea"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "5595"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:docs/phase2-vorbereitung.md",
+     "name": "docs/phase2-vorbereitung.md",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "128412401575ec7b19567692acb14aea08d37a894cd925cf642f8860da361089"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "303966"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:docs/referenzen.md",
+     "name": "docs/referenzen.md",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "0eef9c076455b7c7a2445354c6d194f040650d8c07e540325213e41a6e621685"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "11526"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:docs/schaltplan-fragen.md",
+     "name": "docs/schaltplan-fragen.md",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "bb4c51f0dcbf9d8856038d4080ef7f73d4ee4d37ca257c6a123e63788f91af0f"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "18553"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:docs/speicherbudget.md",
+     "name": "docs/speicherbudget.md",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "ddb12b53ff712eb86a38da73d93fa8a5fcb79cccc5c974c23bcb7d4e3c3b3b53"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "8318"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/README.md",
+     "name": "firmware/README.md",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "b30181b3039c0482cff07bb5a2c2c4788e52b07e532eb9cb480809e3c5844fe3"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "1528"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/st-mems/NOTICE.md",
+     "name": "firmware/third_party/st-mems/NOTICE.md",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "cf88aa8d208bf91cf175d80882c25f9d5163c67078d359646ba60405a83b1e93"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "9175"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/README.md",
+     "name": "tests/README.md",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "34f890b1ca4ca6bd0802df11d55695028ac93a93c6d99500de4915772e58dc31"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "338"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "dependencies": [
+  {
+   "ref": "edgenode-source",
+   "dependsOn": [
+    "hts221",
+    "lis2mdl",
+    "lsm6dsl",
+    "lwip",
+    "own:app-main",
+    "own:bcm43362",
+    "own:build",
+    "own:config",
+    "own:config-record",
+    "own:core",
+    "own:net",
+    "own:phase2",
+    "own:platform",
+    "own:sys",
+    "ssd1306"
+   ]
+  },
+  {
+   "ref": "own:phase2",
+   "dependsOn": [
+    "hts221",
+    "lis2mdl",
+    "lsm6dsl",
+    "own:core",
+    "own:platform",
+    "ssd1306"
+   ]
+  },
+  {
+   "ref": "own:net",
+   "dependsOn": [
+    "lwip",
+    "own:bcm43362",
+    "own:config",
+    "own:phase2"
+   ]
+  },
+  {
+   "ref": "own:sys",
+   "dependsOn": [
+    "own:bcm43362",
+    "own:config",
+    "own:net"
+   ]
+  }
+ ]
+}
