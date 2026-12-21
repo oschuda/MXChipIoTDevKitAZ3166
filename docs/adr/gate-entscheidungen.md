@@ -159,4 +159,5 @@ Eingetragen nach den Abnahmen zu DI-01 und DI-02. Sie ändern die Gate-Bedingung
 - **Option A** (Werksfirmware überschreiben) ruht, solange die Stromversorgung nicht behoben und der Restore nicht abgesichert ist (`docs/compliance/flash-restore-checkliste.md`).
 - **Sektoren 10 und 11** (Konfigurationsspeicher) bleiben ein **eigener Freigabepunkt**.
 - Kein Board-, SWD-, ST-LINK-, OpenOCD- oder Flash-Zugriff ohne ausdrückliche Freigabe mit Ziel.
+- **Stand 2026-12-21 (Stromversorgung):** Der Rechner am Board hat eine bessere Versorgung erhalten; die lesende Abfrage zeigt weiter Unterspannung (`0x50005`, einmal `0x50000`). Selbst ein Wert `0x0` gibt Option A, Board-/SWD-/Flash-Zugriff und Funkbetrieb nicht frei (Backup/Restore, Optionsbytes/OTP, Schreibskripte, `43362A2`-Lizenz/D12 und NVRAM-Punkte bleiben offen).
 
