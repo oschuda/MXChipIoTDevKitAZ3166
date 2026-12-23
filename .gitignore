@@ -32,3 +32,12 @@ Thumbs.db
 # Herstellerdateien fuer den WLAN-Chip, lokal bereitgestellt (ADR-08 Regel 5, docs/compliance/wlan-entkopplung.md)
 /extern/
 /vendor/
+
+# Lokaler Testaufbau: Zugangsdaten, Zertifikate und Konfigurationssaetze nie ins Repository
+/local/
+*.cfg
+*.pem
+*.key
+*.crt
+*.pw
+*.local
