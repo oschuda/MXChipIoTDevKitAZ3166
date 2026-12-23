@@ -60,7 +60,7 @@ typedef struct {
     uint8_t            halt;                  /* 1 = Abschalten verlangt, gilt bis zum Neustart */
     uint8_t            halt_phase;
     uint8_t            halt_sent;
-    uint8_t            gas;                   /* 1 = Gassensor in der gueltigen Konfiguration zugeschaltet */
+    uint8_t            options;               /* CFG_OPT_* der gueltigen Konfiguration, sonst 0 */
     uint32_t           t_halt, t_phase;
     char               oled_last[3][SYS_LV_LINE];
 } sys_netapp_t;
@@ -70,10 +70,19 @@ void sys_netapp_char(sys_netapp_t *a, char c);                        /* ein Zei
 void sys_netapp_step(sys_netapp_t *a, uint32_t now_ms);               /* in jedem Durchlauf */
 /* Messwerte fuer Home Assistant ({"t":21.5,"h":45.0}), in Zehnteln. 0 = gemerkt, -1 = Netz ist aus. */
 int  sys_netapp_measure(sys_netapp_t *a, int32_t temp_tenth_c, uint32_t hum_tenth_pct);
-/* Wie sys_netapp_measure, mit eCO2 (ppm) und TVOC (ppb): {"v":1,"t":21.5,"h":45.0,"c":612,"o":35}. */
-int  sys_netapp_measure_gas(sys_netapp_t *a, int32_t temp_tenth_c, uint32_t hum_tenth_pct, uint32_t eco2_ppm, uint32_t tvoc_ppb);
-/* 1, wenn die gespeicherte Konfiguration gueltig ist und den Gassensor zuschaltet (auch bei ausgeschaltetem Netz). */
-int  sys_netapp_gas(const sys_netapp_t *a);
+/* Messwerte der Gassensoren. has_* = 1: Felder gueltig und in der Telemetrie. */
+typedef struct {
+    uint8_t  has_sgp30;
+    uint16_t eco2_ppm, tvoc_ppb;
+    uint8_t  has_mgas;
+    uint32_t no2, eth, voc, co;                /* Rohwerte des Wandlers (ADC) */
+} sys_gas_t;
+
+/* Wie sys_netapp_measure, mit den Gaswerten: {"v":1,"t":21.5,"h":45.0,"c":612,"o":35,"no2":310,"eth":420,"voc":388,"co":251}.
+ * Was nicht gueltig ist, fehlt. g darf NULL sein. */
+int  sys_netapp_measure_gases(sys_netapp_t *a, int32_t temp_tenth_c, uint32_t hum_tenth_pct, const sys_gas_t *g);
+/* CFG_OPT_*-Bits der gespeicherten, gueltigen Konfiguration (auch bei ausgeschaltetem Netz), sonst 0. */
+unsigned sys_netapp_options(const sys_netapp_t *a);
 const char *sys_netapp_state_name(sys_na_state_t s);
 
 /* Netz geordnet beenden und WLAN-Chip ausschalten. Darf in jedem Durchlauf gerufen werden. */

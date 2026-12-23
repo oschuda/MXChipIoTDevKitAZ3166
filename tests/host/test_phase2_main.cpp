@@ -119,8 +119,8 @@ void sys_netapp_init(sys_netapp_t *, const sys_netapp_ports_t *) { g_init++; }
 void sys_netapp_char(sys_netapp_t *, char c) { if (g_chars < sizeof g_text - 1u) g_text[g_chars] = c; g_chars++; }
 void sys_netapp_step(sys_netapp_t *, uint32_t) { g_steps++; }
 int  sys_netapp_measure(sys_netapp_t *, int32_t t, uint32_t) { g_measures++; g_temp = t; return 0; }
-int  sys_netapp_measure_gas(sys_netapp_t *, int32_t t, uint32_t, uint32_t, uint32_t) { g_measures++; g_temp = t; return 0; }
-int  sys_netapp_gas(const sys_netapp_t *) { return g_gas; }
+int  sys_netapp_measure_gases(sys_netapp_t *, int32_t t, uint32_t, const sys_gas_t *) { g_measures++; g_temp = t; return 0; }
+unsigned sys_netapp_options(const sys_netapp_t *) { return g_gas; }
 int  i2c1_poll_write(uint8_t, const uint8_t *, size_t, const uint8_t *, size_t) { g_gas_writes++; return I2C1_POLL_ERR_NACK; }
 int  i2c1_poll_read(uint8_t, uint8_t *, size_t) { g_gas_reads++; return I2C1_POLL_ERR_NACK; }
 }

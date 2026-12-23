@@ -1,5 +1,7 @@
 # Gassensor SGP30 (optional)
 
+Eine zweite, unabhängige Option ist der Multichannel-Gassensor: [multigas.md](multigas.md).
+
 Stand: Firmware 0.2.0. **Auf dem Board noch nicht geprüft** `[UNBEKANNT]`. Geprüft ist der Ablauf gegen einen simulierten Sensor auf dem Host (`tests/host/test_sgp30.c`, 163 Prüfungen) `[BEWIESEN]` für die Logik, nicht für den Sensor.
 
 ## Was es ist

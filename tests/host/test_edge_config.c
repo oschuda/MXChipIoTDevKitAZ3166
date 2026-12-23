@@ -181,7 +181,7 @@ static uint32_t crc(const uint8_t *r)       /* eigene Fassung, damit sich ein Fe
 static void t_forged(void)
 {
     static const struct { uint32_t at; uint8_t v; cfg_err_t e; } t[] = {
-        { 4, 1, CFG_E_RECORD }, { 4, 3, CFG_E_RECORD }, { 5, 1, CFG_E_RECORD }, { 6, 45, CFG_E_RECORD }, { 22, 2, CFG_E_RECORD }, { 22, 0x80, CFG_E_RECORD }, { 22, 3, CFG_E_RECORD },   /* unbekanntes Optionsbit: der Leser lehnt den Satz als ungueltig ab */ { 23, 1, CFG_E_RECORD },
+        { 4, 1, CFG_E_RECORD }, { 4, 3, CFG_E_RECORD }, { 5, 1, CFG_E_RECORD }, { 6, 45, CFG_E_RECORD }, { 22, 4, CFG_E_RECORD }, { 22, 0x80, CFG_E_RECORD }, { 22, 7, CFG_E_RECORD },   /* unbekanntes Optionsbit: der Leser lehnt den Satz als ungueltig ab */ { 23, 1, CFG_E_RECORD },
         { 18, 0x80, CFG_E_POWER }, { 18, 0, CFG_E_POWER }, { 17, 'e', CFG_E_COUNTRY }, { 40 + 20, 'x', CFG_E_RECORD },
         { 72 + 63, 'x', CFG_E_RECORD }, { 136 + 63, 'x', CFG_E_RECORD }, { 200 + 35, 'x', CFG_E_RECORD }, { 236 + 20, 'x', CFG_E_RECORD },
         { 24, 1, CFG_E_IP }, { 19, 9, CFG_E_IP }, { 300, 'E', CFG_E_NODE }, { 300 + 15, 'x', CFG_E_RECORD }, { 300 + 3, '/', CFG_E_NODE }, { 300, 0, CFG_E_RECORD }
@@ -391,7 +391,11 @@ static void t_options(void)
     c.options = CFG_OPT_GAS;
     CHECK("Option: Gas im Satz", cfg_check(&c) == CFG_OK && cfg_encode(&c, 2u, r) == CFG_OK && r[22] == 1u && r[23] == 0u);
     CHECK("Option: Rundlauf", cfg_decode(r, &d, NULL) == CFG_OK && d.options == CFG_OPT_GAS && same(&c, &d));
-    c.options = 2u;
+    c.options = CFG_OPT_ALL;
+    CHECK("Option: beide Bits im Satz", cfg_check(&c) == CFG_OK && cfg_encode(&c, 2u, r) == CFG_OK && r[22] == 3u && cfg_decode(r, &d, NULL) == CFG_OK && d.options == 3u && same(&c, &d));
+    c.options = CFG_OPT_MGAS;
+    CHECK("Option: nur Multigas", cfg_encode(&c, 2u, r) == CFG_OK && r[22] == 2u && cfg_decode(r, &d, NULL) == CFG_OK && d.options == 2u);
+    c.options = 4u;
     CHECK("Option: unbekanntes Bit", cfg_check(&c) == CFG_E_OPTION && cfg_encode(&c, 2u, r) == CFG_E_OPTION && zero(r, sizeof r));
     CHECK("Option: Name", strcmp(cfg_err_name(CFG_E_OPTION), "Option") == 0);
     /* Satz mit gesetztem Bit und gueltiger Pruefsumme, dann Byte 22 auf 0: Pruefsumme muss Byte 22 erfassen */
@@ -411,6 +415,11 @@ static void t_options(void)
     CHECK("Konsole: Vorgabe aus", strstr(type("zeigen"), "Gassensor: aus") != NULL);
     OK("gassensor ein");
     CHECK("Konsole: ein im Entwurf", strstr(type("zeigen"), "Gassensor: ein") != NULL && g_k.edit.options == CFG_OPT_GAS);
+    OK("multigas ein");
+    CHECK("Konsole: Multigas als zweites Bit, beide zugleich", strstr(type("zeigen"), "Multigas: ein") != NULL && g_k.edit.options == (CFG_OPT_GAS | CFG_OPT_MGAS));
+    BAD("multigas"); BAD("multigas an"); BAD("multigas ein aus");
+    OK("multigas aus");
+    CHECK("Konsole: Multigas aus laesst SGP30", g_k.edit.options == CFG_OPT_GAS && strstr(type("zeigen"), "Multigas: aus") != NULL);
     BAD("gassensor"); BAD("gassensor an"); BAD("gassensor EIN"); BAD("gassensor ein aus");
     CHECK("Konsole: Abgelehntes aendert nichts", g_k.edit.options == CFG_OPT_GAS);
     CHECK("Konsole: gespeichert mit Option", strcmp(type("speichern"), "gespeichert\r\n") == 0 && cfg_load(&k_flash, &d) == CFG_OK && d.options == CFG_OPT_GAS);
@@ -422,7 +431,7 @@ static void t_options(void)
     CHECK("Konsole: aus gespeichert", strcmp(type("speichern"), "gespeichert\r\n") == 0 && cfg_load(&k_flash, &d) == CFG_OK && d.options == 0u);
     /* version */
     CHECK("version: Kennung", strstr(type("version"), "Firmware: " EDGE_VERSION_TAG "\r\n") != NULL);
-    CHECK("version: Datensatz und Funktionen", strstr(g_out, "Datensatz: Fassung 2\r\n") != NULL && strstr(g_out, "Funktionen: gassensor") != NULL);
+    CHECK("version: Datensatz und Funktionen", strstr(g_out, "Datensatz: Fassung 2\r\n") != NULL && strstr(g_out, "Funktionen: gassensor multigas") != NULL);
     CHECK("version: Form", strcmp(EDGE_VERSION_TAG, "EDGENODE-FW/" EDGE_VERSION_STRING) == 0);
     CHECK("version: Zahlen passen zum Text", EDGE_VERSION_STRING[0] == (char)('0' + EDGE_VERSION_MAJOR));
     CHECK("version: nur ein Befehl ohne Argument", strstr(type("version x"), "Firmware:") != NULL);   /* Argumente werden ignoriert */

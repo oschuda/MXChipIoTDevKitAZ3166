@@ -65,11 +65,11 @@ static void try_start(sys_netapp_t *a)
     cfg_err_t     e;
 
     stop_net(a);
-    a->gas = 0u;
+    a->options = 0u;
     if (a->halt) { a->st = NA_HALTED; return; }         /* nach einem Sensorabbruch startet nichts mehr */
     e = cfg_load(a->p.flash, &cfg);
     if (e != CFG_OK || cfg_check(&cfg) != CFG_OK) { a->st = NA_OFF_NOCONFIG; goto out; }
-    a->gas = (cfg.options & CFG_OPT_GAS) != 0u ? 1u : 0u;
+    a->options = (uint8_t)(cfg.options & CFG_OPT_ALL);
     a->blob_err = (sys_blob_err_t)a->p.blob(a->p.ctx, &fw, &fl, &nv, &nl);
     if (a->blob_err != SYS_BLOB_OK) { a->st = NA_OFF_NOBLOB; goto out; }
     if (!sys_rng_ok(a->p.rng)) { a->st = NA_OFF_NORNG; goto out; }
@@ -173,22 +173,41 @@ int sys_netapp_measure(sys_netapp_t *a, int32_t temp_tenth_c, uint32_t hum_tenth
     return edge_net_state(&a->net, (const uint8_t *)j, n);
 }
 
-int sys_netapp_measure_gas(sys_netapp_t *a, int32_t temp_tenth_c, uint32_t hum_tenth_pct, uint32_t eco2_ppm, uint32_t tvoc_ppb)
+/* ,"<key>":<Zahl> anhaengen */
+static uint32_t put_field(char *j, uint32_t n, const char *key, uint32_t v)
 {
-    char     j[80];
+    uint32_t l = (uint32_t)strlen(key);
+
+    j[n++] = ',';
+    j[n++] = '"';
+    memcpy(j + n, key, l); n += l;
+    j[n++] = '"';
+    j[n++] = ':';
+    return put_uint(j, n, v);
+}
+
+int sys_netapp_measure_gases(sys_netapp_t *a, int32_t temp_tenth_c, uint32_t hum_tenth_pct, const sys_gas_t *g)
+{
+    char     j[160];
     uint32_t n;
 
     if (a->st != NA_ON) return -1;
     n = put_climate(j, temp_tenth_c, hum_tenth_pct);
-    memcpy(j + n, ",\"c\":", 5u); n += 5u;
-    n = put_uint(j, n, eco2_ppm);
-    memcpy(j + n, ",\"o\":", 5u); n += 5u;
-    n = put_uint(j, n, tvoc_ppb);
+    if (g != 0 && g->has_sgp30) {
+        n = put_field(j, n, "c", g->eco2_ppm);
+        n = put_field(j, n, "o", g->tvoc_ppb);
+    }
+    if (g != 0 && g->has_mgas) {
+        n = put_field(j, n, "no2", g->no2);
+        n = put_field(j, n, "eth", g->eth);
+        n = put_field(j, n, "voc", g->voc);
+        n = put_field(j, n, "co", g->co);
+    }
     j[n++] = '}';
     return edge_net_state(&a->net, (const uint8_t *)j, n);
 }
 
-int sys_netapp_gas(const sys_netapp_t *a) { return a->gas != 0u; }
+unsigned sys_netapp_options(const sys_netapp_t *a) { return a->options; }
 
 void sys_netapp_char(sys_netapp_t *a, char c) { cfg_console_char(&a->con, c); }
 

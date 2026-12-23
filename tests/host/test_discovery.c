@@ -211,9 +211,9 @@ static void d7_gas(void)
     uint32_t    seen = 0u, k;
     const net_msg_t *m;
 
-    CHECK("D7 ohne Gas zwei", discovery_build_ex(&d, TEST_NODE, 0) == 0 && d.count == DISCOVERY_BASE);
+    CHECK("D7 ohne Gas zwei", discovery_build_ex(&d, TEST_NODE, 0u) == 0 && d.count == DISCOVERY_BASE);
     CHECK("D7 ohne Gas gleich discovery_build", discovery_build(&g_d, TEST_NODE) == 0 && g_d.count == DISCOVERY_BASE);
-    CHECK("D7 mit Gas vier", discovery_build_ex(&d, TEST_NODE, 1) == 0 && d.count == DISCOVERY_COUNT);
+    CHECK("D7 mit Gas vier", discovery_build_ex(&d, TEST_NODE, DISC_OPT_SGP30) == 0 && d.count == DISCOVERY_BASE + DISCOVERY_SGP30);
     m = discovery_messages(&d);
     CHECK("D7 Topic eCO2", strcmp(m[2].topic, "homeassistant/sensor/" TEST_NODE "/sgp30_eco2/config") == 0);
     CHECK("D7 Topic TVOC", strcmp(m[3].topic, "homeassistant/sensor/" TEST_NODE "/sgp30_tvoc/config") == 0);
@@ -225,13 +225,21 @@ static void d7_gas(void)
         const char *s = (const char *)m[k].payload;
         CHECK("D7 Ende", m[k].len == strlen(s) && s[m[k].len - 1u] == '}' && m[k].len <= MQTT_PAYLOAD_MAX && m[k].retain == 1);
     }
-    CHECK("D7 laengste Kennung", discovery_build_ex(&d, "0123456789abcdef", 1) == 0 && d.count == DISCOVERY_COUNT);
+    CHECK("D7 laengste Kennung", discovery_build_ex(&d, "0123456789abcdef", DISC_OPT_SGP30 | DISC_OPT_MGAS) == 0 && d.count == DISCOVERY_COUNT);
     m = discovery_messages(&d);
     for (k = 0u; k < d.count; k++) {
         printf("discovery: laengste Kennung mit Gas, %s = %u Byte (Grenze %u)\n", m[k].topic, (unsigned)m[k].len, (unsigned)MQTT_PAYLOAD_MAX);
         CHECK("D7 Grenze", m[k].len <= MQTT_PAYLOAD_MAX && strlen(m[k].topic) <= MQTT_TOPIC_MAX);
     }
-    /* FIFO: online (vom Verbindungsaufbau) plus vier Configs muessen zusammen hineinpassen */
+    /* Multichannel allein: zwei Basis plus vier Rohwerte, ohne Geraeteklasse */
+    CHECK("D7 nur Multigas sechs", discovery_build_ex(&d, TEST_NODE, DISC_OPT_MGAS) == 0 && d.count == DISCOVERY_BASE + DISCOVERY_MGAS);
+    m = discovery_messages(&d);
+    CHECK("D7 Multigas Topics", strstr(m[2].topic, "/mgas_no2/") != NULL && strstr(m[3].topic, "/mgas_eth/") != NULL &&
+          strstr(m[4].topic, "/mgas_voc/") != NULL && strstr(m[5].topic, "/mgas_co/") != NULL);
+    CHECK("D7 Multigas Schluessel", strstr((const char *)m[2].payload, "value_json.no2}}") != NULL && strstr((const char *)m[5].payload, "value_json.co}}") != NULL);
+    CHECK("D7 Multigas ohne Geraeteklasse", strstr((const char *)m[2].payload, "dev_cla") == NULL && strstr((const char *)m[2].payload, "\"unit_of_meas\":\"ADC\"") != NULL);
+    CHECK("D7 beide: acht", discovery_build_ex(&d, TEST_NODE, DISC_OPT_SGP30 | DISC_OPT_MGAS) == 0 && d.count == 8u && DISCOVERY_COUNT == 8u);
+    /* FIFO: online (vom Verbindungsaufbau) plus alle Configs muessen zusammen hineinpassen */
     net_init(&n);
     CHECK("D7 FIFO gross genug", MQTT_OUTBOX_N >= 1u + DISCOVERY_COUNT);
     (void)seen;

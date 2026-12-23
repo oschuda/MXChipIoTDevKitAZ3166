@@ -2,6 +2,22 @@
 
 Schema: Semantic Versioning, siehe [docs/versionierung.md](docs/versionierung.md). Neueste Version oben.
 
+## 0.3.0
+
+Neu
+- Zweite Gassensor-Option: **Grove Multichannel Gas Sensor V2** (I2C `0x08`, NO2, Ethanol, VOC, CO als **Rohwerte**, keine ppm). Vorgabe: aus. Siehe [docs/multigas.md](docs/multigas.md).
+- Konfigurationssatz: Byte 22, Bit 1 = Multichannel. Beide Optionen dürfen zugleich gesetzt sein. Fassung (2) und Länge (316) bleiben.
+- Konsolenbefehl `multigas ein|aus`, `zeigen` nennt `Multigas:`, `version` nennt `Funktionen: gassensor multigas`.
+- Telemetrie zusätzlich `"no2"`, `"eth"`, `"voc"`, `"co"`; Home-Assistant-Anmeldungen `mgas_no2`, `mgas_eth`, `mgas_voc`, `mgas_co`.
+
+Geändert
+- MQTT-Ausgangswarteschlange: 10 statt 6 Einträge. Discovery fasst bis zu acht Entitäten.
+- `sys_netapp_measure_gas()`/`sys_netapp_gas()` ersetzt durch `sys_netapp_measure_gases()`/`sys_netapp_options()`.
+
+Hinweis
+- Firmware 0.2.x lehnt eine Konfiguration mit gesetztem Multigas-Bit als ungültig ab.
+- Aufheizzeit des Moduls unbekannt (Annahme 30 s). **Nicht am Board geprüft.**
+
 ## 0.2.0
 
 Neu

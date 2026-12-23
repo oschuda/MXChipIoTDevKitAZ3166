@@ -716,6 +716,25 @@ static void t_app(void)
     CHECK(sys_netapp_measure(&g_app, -5, 1000u) == 0);
     app_run(3000);
     CHECK(sent_state("{\"v\":1,\"t\":-0.5,\"h\":100.0}"));
+    {
+        sys_gas_t gv;
+        memset(&gv, 0, sizeof gv);
+        gv.has_sgp30 = 1u; gv.eco2_ppm = 612u; gv.tvoc_ppb = 35u;
+        CHECK(sys_netapp_measure_gases(&g_app, 215, 450u, &gv) == 0);
+        app_run(3000);
+        CHECK(sent_state("{\"v\":1,\"t\":21.5,\"h\":45.0,\"c\":612,\"o\":35}"));
+        gv.has_sgp30 = 0u; gv.has_mgas = 1u; gv.no2 = 310u; gv.eth = 420u; gv.voc = 388u; gv.co = 1023u;
+        CHECK(sys_netapp_measure_gases(&g_app, 215, 450u, &gv) == 0);
+        app_run(3000);
+        CHECK(sent_state("{\"v\":1,\"t\":21.5,\"h\":45.0,\"no2\":310,\"eth\":420,\"voc\":388,\"co\":1023}"));
+        gv.has_sgp30 = 1u;
+        CHECK(sys_netapp_measure_gases(&g_app, 215, 450u, &gv) == 0);
+        app_run(3000);
+        CHECK(sent_state("{\"v\":1,\"t\":21.5,\"h\":45.0,\"c\":612,\"o\":35,\"no2\":310,\"eth\":420,\"voc\":388,\"co\":1023}"));
+        CHECK(sys_netapp_measure_gases(&g_app, 215, 450u, NULL) == 0);
+        app_run(3000);
+        CHECK(sent_state("{\"v\":1,\"t\":21.5,\"h\":45.0}"));
+    }
     typ("loeschen ja");
     CHECK(sys_netapp_measure(&g_app, 215, 450u) == -1);
 }

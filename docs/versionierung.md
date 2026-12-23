@@ -27,7 +27,7 @@ Die Fassung des Konfigurationssatzes ist **unabhängig** von der Firmwareversion
 
 - Die Nummer wird **von Hand** erhöht, nie aus Datum, Commit oder Uhrzeit gebildet. So ist ein Abbild bei gleichem Quelltext **bytegleich** (die Prüfsummen in den Flash-Skripten und in MXFlash bleiben nachvollziehbar).
 - Jede Änderung der Nummer steht im [CHANGELOG.md](../CHANGELOG.md).
-- Neue Funktionen melden sich in `EDGE_FEATURES`. MXFlash richtet sich danach, nicht nach dem Vergleich von Nummern (`Funktionen: gassensor` → Gassensor einstellbar).
+- Neue Funktionen melden sich in `EDGE_FEATURES`. MXFlash richtet sich danach, nicht nach dem Vergleich von Nummern (`Funktionen: gassensor multigas` → Gassensor und Multichannel einstellbar).
 - MXFlash trägt die Prüfsumme und die Versionskennung der eingebetteten `phase2.bin` in `FirmwareCopy.Phase2Sha256` ein; ein Test prüft, dass beides zusammenpasst.
 
 ## Ablauf bei einer neuen Firmwareversion

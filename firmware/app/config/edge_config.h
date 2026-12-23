@@ -36,8 +36,9 @@ typedef struct {
 } edge_config_t;
 
 /* Optionen (Byte 22 des Datensatzes, bis Fassung 2 immer 0). Unbekannte Bits machen den Datensatz ungueltig. */
-#define CFG_OPT_GAS 0x01u            /* Gassensor SGP30 an I2C1 zuschalten */
-#define CFG_OPT_ALL (CFG_OPT_GAS)
+#define CFG_OPT_GAS  0x01u           /* Gassensor SGP30 an I2C1 zuschalten */
+#define CFG_OPT_MGAS 0x02u           /* Grove Multichannel Gas Sensor V2 (Adresse 0x08) an I2C1 zuschalten */
+#define CFG_OPT_ALL  (CFG_OPT_GAS | CFG_OPT_MGAS)
 
 #define CFG_IP_DHCP   1u
 #define CFG_IP_STATIC 2u

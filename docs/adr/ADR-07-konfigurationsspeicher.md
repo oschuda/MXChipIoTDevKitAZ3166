@@ -42,3 +42,5 @@ Ein fehlerhafter Schreibvorgang darf die Konfiguration nicht unbrauchbar machen 
 **Stand Flashzugriff (2026-12-16, nur Host):** `firmware/sys/sys_flash.c` und `platform/stm32f412rg/sys_flash_stm32.c`. Löschen und Programmieren laufen aus dem RAM mit gesperrten Interrupts und treten den Watchdog (2 000 ms) in der Warteschleife. Geprüft wird: höchstens 1 000 ms zwischen zwei Tritten, höchstens 10 s je Vorgang. Gegen simulierten Flash bestanden, auf dem Board ungemessen. **G-F bleibt offen.**
 
 **Bleibende Schwäche:** Die Werte stehen **unverschlüsselt** im Flash. Wer das Board hat und SWD benutzen kann, liest sie aus. Abhilfe wären der Leseschutz des STM32 oder der Sicherheitschip (`STSAFE-A100`, bisher nicht angefasst). Beides ist nicht entschieden.
+
+**Nachtrag Optionen (Firmware 0.2.0/0.3.0):** Byte 22 trägt Optionsbits: Bit 0 = Gassensor SGP30, Bit 1 = Multichannel-Gassensor (beide zugleich erlaubt); Byte 23 bleibt 0, ein unbekanntes Bit macht den Satz ungültig. Fassung 2 und Länge 316 bleiben.

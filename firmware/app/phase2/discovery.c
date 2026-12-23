@@ -23,15 +23,21 @@ static void put(sb_t *b, const char *s)
 }
 
 typedef struct {
-    const char *name, *entity, *key, *unit, *dev_class;
+    const char *name, *entity, *key, *unit, *dev_class;   /* dev_class leer: keine Geraeteklasse */
+    unsigned    option;                                   /* 0 = immer, sonst DISC_OPT_* */
 } entity_t;
 
 /* Gradzeichen als UTF-8 (2 Byte). Home Assistant verlangt fuer "temperature" eine gueltige Einheit. */
 static const entity_t kEnt[DISCOVERY_COUNT] = {
-    { "Temperatur", "hts_temp", "t", "\xC2\xB0" "C", "temperature" },
-    { "Luftfeuchte", "hts_hum", "h", "%", "humidity" },
-    { "eCO2", "sgp30_eco2", "c", "ppm", "carbon_dioxide" },
-    { "TVOC", "sgp30_tvoc", "o", "ppb", "volatile_organic_compounds_parts" }
+    { "Temperatur", "hts_temp", "t", "\xC2\xB0" "C", "temperature", 0u },
+    { "Luftfeuchte", "hts_hum", "h", "%", "humidity", 0u },
+    { "eCO2", "sgp30_eco2", "c", "ppm", "carbon_dioxide", DISC_OPT_SGP30 },
+    { "TVOC", "sgp30_tvoc", "o", "ppb", "volatile_organic_compounds_parts", DISC_OPT_SGP30 },
+    /* Multichannel: nur Rohwerte des Wandlers (die Bibliothek des Herstellers rechnet nicht in ppm um), daher "ADC" ohne Geraeteklasse */
+    { "Gas NO2 (Rohwert)", "mgas_no2", "no2", "ADC", "", DISC_OPT_MGAS },
+    { "Gas Ethanol (Rohwert)", "mgas_eth", "eth", "ADC", "", DISC_OPT_MGAS },
+    { "Gas VOC (Rohwert)", "mgas_voc", "voc", "ADC", "", DISC_OPT_MGAS },
+    { "Gas CO (Rohwert)", "mgas_co", "co", "ADC", "", DISC_OPT_MGAS }
 };
 
 static int node_ok(const char *s)
@@ -57,9 +63,8 @@ static int topic(char *dst, const char *a, const char *node, const char *b, cons
     return s.bad ? -1 : 0;
 }
 
-static int config(discovery_t *d, uint32_t i)
+static int config(discovery_t *d, uint32_t i, const entity_t *e)
 {
-    const entity_t *e = &kEnt[i];
     char           *p = (char *)d->cfg_json[i];
     sb_t            s = { p, 0u, MQTT_PAYLOAD_MAX, 0 };
 
@@ -68,7 +73,9 @@ static int config(discovery_t *d, uint32_t i)
     put(&s, "\",\"stat_t\":\""); put(&s, d->state_topic);
     put(&s, "\",\"val_tpl\":\"{{value_json."); put(&s, e->key);
     put(&s, "}}\",\"unit_of_meas\":\""); put(&s, e->unit);
-    put(&s, "\",\"dev_cla\":\""); put(&s, e->dev_class);
+    if (e->dev_class[0] != '\0') {
+        put(&s, "\",\"dev_cla\":\""); put(&s, e->dev_class);
+    }
     put(&s, "\",\"stat_cla\":\"measurement\",\"avty_t\":\""); put(&s, d->avail_topic);
     put(&s, "\",\"dev\":{\"ids\":\""); put(&s, d->node);
     put(&s, "\",\"name\":\"EdgeNode "); put(&s, d->node);
@@ -87,12 +94,12 @@ static int config(discovery_t *d, uint32_t i)
 
 int discovery_build(discovery_t *d, const char *node)
 {
-    return discovery_build_ex(d, node, 0);
+    return discovery_build_ex(d, node, 0u);
 }
 
-int discovery_build_ex(discovery_t *d, const char *node, int gas)
+int discovery_build_ex(discovery_t *d, const char *node, unsigned options)
 {
-    uint32_t i;
+    uint32_t i, n = 0u;
 
     memset(d, 0, sizeof *d);
     if (node == NULL || !node_ok(node)) {
@@ -104,13 +111,17 @@ int discovery_build_ex(discovery_t *d, const char *node, int gas)
         memset(d, 0, sizeof *d);
         return -1;
     }
-    d->count = gas != 0 ? DISCOVERY_COUNT : DISCOVERY_BASE;
-    for (i = 0u; i < d->count; i++) {
-        if (config(d, i) != 0) {
+    for (i = 0u; i < DISCOVERY_COUNT; i++) {
+        if (kEnt[i].option != 0u && (options & kEnt[i].option) == 0u) {
+            continue;
+        }
+        if (config(d, n, &kEnt[i]) != 0) {
             memset(d, 0, sizeof *d);
             return -1;
         }
+        n++;
     }
+    d->count = n;
     return 0;
 }
 

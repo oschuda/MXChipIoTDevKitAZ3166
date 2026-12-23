@@ -24,6 +24,7 @@ static int send_eth(void *ctx, const uint8_t *eth, uint16_t len)
 }
 
 typedef char node_len_matches[(DISCOVERY_NODE_MAX == CFG_NODE_MAX) ? 1 : -1];
+typedef char opt_bits_match[(DISC_OPT_SGP30 == CFG_OPT_GAS && DISC_OPT_MGAS == CFG_OPT_MGAS) ? 1 : -1];
 
 int edge_net_start(edge_net_t *n, const bcm_bus_t *bus, const edge_blob_t *blob, const edge_config_t *c)
 {
@@ -33,7 +34,7 @@ int edge_net_start(edge_net_t *n, const bcm_bus_t *bus, const edge_blob_t *blob,
     if (cfg_check(c) != CFG_OK) {
         return EDGE_NET_CONFIG;
     }
-    if (discovery_build_ex(&n->disc, c->node, (c->options & CFG_OPT_GAS) != 0u) != 0) {
+    if (discovery_build_ex(&n->disc, c->node, c->options) != 0) {
         return EDGE_NET_CONFIG;                 /* Knotenkennung unbrauchbar fuer Topics */
     }
     memset(&d, 0, sizeof d);

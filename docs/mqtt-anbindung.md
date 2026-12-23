@@ -15,6 +15,7 @@ Stand 2026-12-23. Für alle, die das Board an einen MQTT-Broker anbinden, ohne d
 | `homeassistant/sensor/<id>/hts_temp/config` | Home-Assistant-Anmeldung der Temperatur (JSON, höchstens 384 Byte) | 1 | ja |
 | `homeassistant/sensor/<id>/hts_hum/config` | Home-Assistant-Anmeldung der Luftfeuchte | 1 | ja |
 | `homeassistant/sensor/<id>/sgp30_eco2/config`, `…/sgp30_tvoc/config` | nur mit zugeschaltetem Gassensor SGP30 (Firmware ab 0.2.0): eCO2 (ppm) und TVOC (ppb). Die Telemetrie enthält dann zusätzlich `"c"` und `"o"`. Siehe [gassensor.md](gassensor.md) | 1 | ja |
+| `homeassistant/sensor/<id>/mgas_no2/config`, `…/mgas_eth/config`, `…/mgas_voc/config`, `…/mgas_co/config` | nur mit zugeschaltetem Multichannel-Gassensor (Firmware ab 0.3.0): Rohwerte des Wandlers (Einheit `ADC`, keine Geräteklasse, keine ppm). Die Telemetrie enthält dann zusätzlich `"no2"`, `"eth"`, `"voc"`, `"co"`. Siehe [multigas.md](multigas.md) | 1 | ja |
 
 `[BEWIESEN]` am Host gegen einen Testbroker (17 von 17 Prüfungen). `[UNBEKANNT]`: Ob Home Assistant die Anmeldungen annimmt, und wie sich das Board am echten Funk verhält.
 

@@ -15,6 +15,7 @@
 
 extern "C" {
 #include "app_logic.h"
+#include "edge_config.h"
 #include "i2c1_poll.h"
 #include "phase2_slots.h"
 #if EDGE_NET_ENABLE
@@ -22,6 +23,7 @@ extern "C" {
 #endif
 #include "sensor_port_i2c1.h"
 #include "sgp30.h"
+#include "mgas.h"
 #include "ssd1306.h"
 #if EDGE_NET_PORT
 #include "sys_hw.h"
@@ -119,6 +121,8 @@ void port_status(void *, void (*puts)(void *, const char *), void *ctx)
 /* Gassensor SGP30: nur mit zugeschalteter Option (Konfiguration), Bus I2C1 wie die anderen Sensoren. */
 sgp30_t g_gas;
 bool    g_gas_on = false;
+mgas_t  g_mg;
+bool    g_mg_on = false;
 
 int gas_write(void *, uint8_t addr, const uint8_t *b, size_t n)
 {
@@ -139,6 +143,18 @@ void port_status_gas(void (*puts)(void *, const char *), void *ctx)
     }
     if (g_gas_on) {
         port_u32(puts, ctx, " Fehler ", g_gas.errors);
+    }
+    puts(ctx, "\r\n");
+    puts(ctx, "Multigas: ");
+    puts(ctx, g_mg_on ? mgas_state_name(&g_mg) : "aus");
+    if (g_mg_on && mgas_ready(&g_mg)) {
+        port_u32(puts, ctx, " NO2 ", g_mg.raw[0]);
+        port_u32(puts, ctx, " Ethanol ", g_mg.raw[1]);
+        port_u32(puts, ctx, " VOC ", g_mg.raw[2]);
+        port_u32(puts, ctx, " CO ", g_mg.raw[3]);
+    }
+    if (g_mg_on) {
+        port_u32(puts, ctx, " Fehler ", g_mg.errors);
     }
     puts(ctx, "\r\n");
 }
@@ -174,6 +190,8 @@ void net_port_start()
     }
     sgp30_io_t io = {gas_write, gas_read, nullptr};
     sgp30_init(&g_gas, &io);
+    mgas_io_t mio = {gas_write, gas_read, nullptr};
+    mgas_init(&g_mg, &mio);
     sys_netapp_init(&g_app, &ports);
 }
 #endif
@@ -247,7 +265,10 @@ int main()
 #if EDGE_NET_PORT
         /* Gassensor: nur wenn die Konfiguration ihn zuschaltet und kein Abbruch vorliegt. Ohne Option kein Buszugriff. */
         {
-            const bool want = g_p.app.abort_code == APP_ABORT_NONE && sys_netapp_gas(&g_app) != 0;
+            const bool run = g_p.app.abort_code == APP_ABORT_NONE;
+            const unsigned opt = sys_netapp_options(&g_app);
+            const bool want = run && (opt & CFG_OPT_GAS) != 0u;
+            const bool want_mg = run && (opt & CFG_OPT_MGAS) != 0u;
 
             if (want != g_gas_on) {
                 g_gas_on = want;
@@ -255,6 +276,13 @@ int main()
             }
             if (g_gas_on) {
                 (void)sgp30_step(&g_gas, board::millis());
+            }
+            if (want_mg != g_mg_on) {
+                g_mg_on = want_mg;
+                mgas_enable(&g_mg, want_mg ? 1 : 0, board::millis());
+            }
+            if (g_mg_on) {
+                (void)mgas_step(&g_mg, board::millis());
             }
         }
 #endif
@@ -300,11 +328,20 @@ int main()
                     if (g_gas_on) {
                         sgp30_set_climate(&g_gas, g_p.temp_tenth_c, g_p.hum_tenth_pct);
                     }
+                    sys_gas_t gv = {};
                     if (g_gas_on && sgp30_ready(&g_gas)) {
-                        (void)sys_netapp_measure_gas(&g_app, g_p.temp_tenth_c, g_p.hum_tenth_pct, g_gas.eco2, g_gas.tvoc);
-                    } else {
-                        (void)sys_netapp_measure(&g_app, g_p.temp_tenth_c, g_p.hum_tenth_pct);
+                        gv.has_sgp30 = 1u;
+                        gv.eco2_ppm = g_gas.eco2;
+                        gv.tvoc_ppb = g_gas.tvoc;
                     }
+                    if (g_mg_on && mgas_ready(&g_mg)) {
+                        gv.has_mgas = 1u;
+                        gv.no2 = g_mg.raw[0];
+                        gv.eth = g_mg.raw[1];
+                        gv.voc = g_mg.raw[2];
+                        gv.co = g_mg.raw[3];
+                    }
+                    (void)sys_netapp_measure_gases(&g_app, g_p.temp_tenth_c, g_p.hum_tenth_pct, &gv);
                 }
 #endif
             }

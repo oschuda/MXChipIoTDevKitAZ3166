@@ -106,6 +106,7 @@ static void show(cfg_console_t *k)
     state(k, "Anmeldung", c->user[0] != '\0');
     say(k, c->ip_mode == CFG_IP_DHCP ? "IP: dhcp\r\n" : c->ip_mode == CFG_IP_STATIC ? "IP: fest\r\n" : "IP: fehlt\r\n");
     say(k, (c->options & CFG_OPT_GAS) != 0u ? "Gassensor: ein\r\n" : "Gassensor: aus\r\n");
+    say(k, (c->options & CFG_OPT_MGAS) != 0u ? "Multigas: ein\r\n" : "Multigas: aus\r\n");
     if (e == CFG_OK) {
         say(k, "vollstaendig\r\n");
     } else {
@@ -195,6 +196,17 @@ static int command(cfg_console_t *k, char *s)
         }
         if (strcmp(a, "aus") == 0) {
             c->options = (uint8_t)(c->options & ~CFG_OPT_GAS);
+            return 1;
+        }
+        return 0;
+    }
+    if (strcmp(s, "multigas") == 0) {
+        if (strcmp(a, "ein") == 0) {
+            c->options |= CFG_OPT_MGAS;
+            return 1;
+        }
+        if (strcmp(a, "aus") == 0) {
+            c->options = (uint8_t)(c->options & ~CFG_OPT_MGAS);
             return 1;
         }
         return 0;

@@ -122,6 +122,12 @@ for o in "-O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all" "-O2"; 
     "$WORK/sgp30"
 done
 
+# Multichannel-Gassensor: Zustandsautomat gegen einen simulierten Sensor
+for o in "-O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all" "-O2"; do
+    "$CC_BIN" -std=c99 -pedantic -Wall -Wextra -Werror $o -I"$WIFI_DIR" "$WIFI_DIR/mgas.c" "$HERE/test_mgas.c" -o "$WORK/mgas"
+    "$WORK/mgas"
+done
+
 # Konfiguration (Pruefung, Datensatz, Speicher, Konsole) und das Werkzeug, das den Datensatz fuer Schritt F baut
 CFG_DIR="$HERE/../../firmware/app/config"
 CFG_SRC="$CFG_DIR/edge_config.c $CFG_DIR/config_store.c $CFG_DIR/config_console.c $DRV_DIR/bcm_drv.c $DRV_DIR/bcm_frame.c $HERE/test_edge_config.c"
@@ -180,6 +186,7 @@ for o in "-O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all" "-O2"; 
     "$CXX_BIN" -std=gnu++17 -Wall $o $P2_DEF $P2_INC -Dmain=phase2_entry -c "$P2_DIR/phase2_main.cpp" -o "$WORK/p2/phase2_main.o"
     "$CXX_BIN" -std=gnu++17 -Wall $o $P2_DEF $P2_INC -c "$HERE/test_phase2_main.cpp" -o "$WORK/p2/test_phase2_main.o"
     "$CC_BIN" -std=c99 -Wall -Wextra -Werror $o $P2_DEF $P2_INC -c "$P2_DIR/sgp30.c" -o "$WORK/p2/sgp30.o"
+    "$CC_BIN" -std=c99 -Wall -Wextra -Werror $o $P2_DEF $P2_INC -c "$P2_DIR/mgas.c" -o "$WORK/p2/mgas.o"
     "$CXX_BIN" -std=gnu++17 $o $P2_DEF $P2_INC -c "$ROOT/firmware/core/log.cpp" -o "$WORK/p2/log.o"
     "$CXX_BIN" $o "$WORK"/p2/*.o -o "$WORK/test_phase2_main"
     "$WORK/test_phase2_main"
