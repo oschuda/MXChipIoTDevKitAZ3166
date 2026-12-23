@@ -2,20 +2,31 @@
 
 **Stand:** 2026-12-17 auf Basis `f9e450c` · Sammelstelle für alles, was nach DI-01 und DI-02 noch **nicht belegt oder nicht entschieden** ist. Technische Nutzbarkeit und rechtlicher Status stehen getrennt. Keine Rechtsberatung. Kennzeichnung: `BEWIESEN`, `PLAUSIBEL`, `UNBEKANNT`.
 
-## 0. Für den privaten Einsatz zurückgestellt (Vermerk 2026-12-23, Projektinhaber)
+## 0. Für privaten Lab- und Heimbetrieb zurückgestellt (Vermerk 2026-12-23, Projektinhaber)
 
-Das Projekt wird zunächst **nur privat** betrieben. Zurückgestellt heißt: **nicht bearbeitet und nicht geklärt**, nicht „erledigt“. Keine Rechtsberatung; die Aussagen unten sind keine Rechtsbewertung.
+Das Projekt wird zunächst **nur im privaten Lab- und Heimbetrieb** betrieben. **Nicht freigegeben** sind Weitergabe an Dritte, Inverkehrbringen und jede Funkzulassung. Alle früheren Nachweise und Einträge in den Abschnitten 1 bis 5 bleiben unverändert stehen. Zurückgestellt heißt: **nicht bearbeitet und nicht geklärt**, nicht „erledigt“. Keine Rechtsberatung; die Aussagen unten sind keine Rechtsbewertung.
 
 | Punkt | Inhalt | Stand für den privaten Einsatz |
 |---|---|---|
-| **Punkt 3: Lizenz, Rechtekette, CE/FCC** | Lizenz der Chip-Firmware (F1 bis F3, D12: keine Anfrage), NVRAM-Einordnung (F4, F5), WICED-Vereinbarung (F6), Rechtekette der MIT-Erteilung und KI-Beteiligung (F15, F16), CE-/FCC-Bezug eigener Firmware und eigenes NVRAM | **zurückgestellt**, keine Anfrage, keine Prüfung; alle Zeilen in Abschnitt 1 bleiben offen |
-| **NVRAM Gruppe B** (HF-Messung) | Ausgangsleistung je Standard (`sendeleistung`, `kalibrierkurve`), Frequenzgenauigkeit (`takt`), Antennengewinn `ag0`, Reaktion auf belegte Kanäle (`kanalbelegung`), HF-Prüfungen `hf_geprueft` | **nicht verfügbar / zurückgestellt**: Messmittel (Leistungsmessung, Spektrumanalysator) und Labor stehen privat nicht zur Verfügung. **Es werden keine HF-Werte eingetragen, geschätzt oder aus Herstellerdateien übernommen** |
+| **Punkt 3: Lizenz/D12, Rechtekette, CE/FCC** | Lizenz der Chip-Firmware (F1 bis F3, D12: keine Anfrage), NVRAM-Einordnung (F4, F5), WICED-Vereinbarung (F6), Rechtekette der MIT-Erteilung und KI-Beteiligung (F15, F16), CE-/FCC-Bezug eigener Firmware und eigenes NVRAM | **für privaten Lab-/Heimbetrieb zurückgestellt**, keine Anfrage, keine Prüfung; nicht freigegeben für Dritte und Funkzulassung; alle Zeilen in Abschnitt 1 bleiben offen |
+| **NVRAM Gruppe B** (HF-Messung) | Ausgangsleistung je Standard (`sendeleistung`, `kalibrierkurve`), Frequenzgenauigkeit (`takt`), Antennengewinn `ag0`, Reaktion auf belegte Kanäle (`kanalbelegung`), HF-Prüfungen `hf_geprueft` | **für privaten Lab-/Heimbetrieb zurückgestellt, nicht verfügbar**: Messmittel (Leistungsmessung, Spektrumanalysator) und Labor stehen privat nicht zur Verfügung. **Es werden keine HF-Werte eingetragen, geschätzt oder aus Herstellerdateien übernommen** |
 
 Was die Zurückstellung **nicht** ändert:
 - Der Funkbetrieb mit der Herstellerfirmware bleibt **nicht freigegeben** (Gate G-B, D12). Eine Freigabe braucht eine eigene, ausdrückliche Entscheidung mit Ziel.
 - Ohne Gruppe B gibt es **keinen verwendbaren eigenen NVRAM** (`nvram_b.py build` bricht ab, siehe `../nvram-variante-b.md` Abschnitt 3). Das ist eine Sperre des NVRAM-Wegs, nicht des Host-Builds (Prüfung 2026-12-23).
 - Die Grenze unter 10 dBm Strahlungsleistung (EN 300 328, `tests/board/fw_upload/NVRAM.md` Punkt 2) bleibt eine Auflage für jeden späteren Funkversuch.
 - Gruppe C (Herstellerdokumentation) bleibt wegen D12 ohne belegte Quelle.
+
+## 0a. Stand nach Host-Prüfung auf dem neuen Rechner (2026-12-23, Basis `1ad1a4e` und `de0c1d7`)
+
+| Punkt | Stand |
+|---|---|
+| Konfiguration Fassung 2 | `knoten` als Pflichtfeld, Datensatz 316 Byte (`722e798`); Ablauf und Voraussetzungen für den Board-Lauf: `../board-lauf-voraussetzungen.md` (`1ad1a4e`) |
+| MQTT/Home Assistant | Schema `homesphere/edge/<id>/…` (`f1d9448`); 19 von 19 Prüfungen gegen den Testbroker bestanden; **HA-Gegenprüfung von `val_tpl`, `stat_cla`, `avty_t` offen** `UNBEKANNT`; Einbindung eines zweiten Brokers offen. Siehe `../../mqtt-homeassistant.md` |
+| **`ccode`-Widerspruch** | `nvram-b.params` hat `ccode = de` (D11), Treiber und Konfiguration verlangen `DE` (`bcm_country_valid`, `edge_config.c`, `config_record.py`). Ob der Chip `de` annimmt: `UNBEKANNT`, nur mit laufender Firmware prüfbar. Der Treiber setzt das Land selbst per `country`. **Ungelöst**, nichts geändert; Entscheidung über `DE` im NVRAM liegt beim Projektinhaber |
+| Abbild-Prüfsumme | Netz-Port `phase2.bin` jetzt `6ec952cb72cba01435cdf2c4ad24b7f2ffac95fdddd201f91e19d96570d065f9` (105 268 Byte, GCC 14.2.1); die frühere `76c63bae…` (GCC 10.3.1) ist nicht mehr gültig. Toolchain-Vergleich und GCC-Ausgaben (9 Compiler-Warnungen, 4 Linker-Hinweise über 2 ELF-Dateien): `../werkzeuge-und-build.md` Abschnitt 4 |
+| Stromversorgung | CM4 (Entwicklungsrechner): `get_throttled` 360 von 360 Mal `0x0`, zuletzt `0x0`. **Rechner am Board:** `0x50005`, seitdem nicht abgefragt, ungeprüft. Option A und Board-Zugriffe bleiben gesperrt |
+| NVRAM | `nvram_b.py check`: 69 offene Punkte, Exit 1; blockiert nur ein NVRAM-Abbild, nicht den Firmware-Bau (`../nvram-variante-b.md` Abschnitt 3) |
 
 ## 1. Rechtlich offen
 
@@ -42,7 +53,7 @@ Was die Zurückstellung **nicht** ändert:
 | Linux-`brcmfmac`: früher gelesene Fassung | `UNBEKANNT`; Vergleich mit `v6.6` |
 | Messnachweise (`nachweise`) | aus dem Bau von `34512e4`, Abbilder bitgleich zu `f9e450c`; außerhalb des Repositorys beim Projektinhaber |
 | Funkbetrieb mit echter Firmware | **nicht erprobt und nicht freigegeben**; bisher Start und drei Abfragen am Board |
-| NVRAM Variante B | 11 Blöcke, 27 Schlüssel, 2 Werte entschieden (`macaddr`, `ccode`), **69 offene Punkte**; benötigt Datenblatt-Angaben, HF-Messungen und Herstellerdokumentation |
+| NVRAM Variante B | 11 Blöcke, 27 Schlüssel, 2 Werte entschieden (`macaddr`, `ccode`), **69 offene Punkte**; benötigt Datenblatt-Angaben, HF-Messungen (Gruppe B, **für privaten Lab-/Heimbetrieb zurückgestellt**, Abschnitt 0) und Herstellerdokumentation |
 | Eigener SHA-256 (`sys_sha256.c`) gegen „etablierte Bibliothek“ (DI-05) | **entschieden 2026-12-17 (D9): eigene Umsetzung bleibt.** Herkunftsprüfung gegen andere Umsetzungen nicht gemacht |
 | Optimierung: Release `-O3` (CMake-Standard), Größenmessung M-3 mit `-Os` | Zahlen nicht vergleichbar; Regeln und Messung bei `-O3`, `-O2`, `-Os` in `../werkzeuge-und-build.md` (D10). Verhalten der `-O2`/`-Os`-Abbilder ungeprüft |
 | `stlink-tools`, `dfu-util` | **erhoben 2026-12-17:** `stlink-tools` 1.7.0 (BSD-3-clause), `dfu-util` 0.9 (GPL-2.0+, LGPL-3), beide nur Versions- und Paketabfrage, im Projekt nicht benutzt |
