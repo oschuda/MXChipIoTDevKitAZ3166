@@ -161,7 +161,7 @@ Der CM4 ist jetzt der Rechner am Board (der frühere Ubuntu-Rechner scheidet weg
 |---|---|
 | Datei | `zustandsabzug-flash-0x08000000-1M-20261223-1653.bin`, 1 048 576 Byte, Rechte 600, **nicht im Repository** |
 | SHA-256 | `64e0ce957266c1b4c0ac734bc1dda75e57188ec8d9e61b69ad687bfd5cef9527` |
-| Ablage | CM4 (`~/zustandsabzug/`) und eine Spiegelkopie außerhalb des Repos auf dem Windows-Rechner, SHA-256 nach dem Kopieren geprüft |
+| Ablage | CM4 (`~/zustandsabzug/`) eine Spiegelkopie außerhalb des Repos auf dem Windows-Rechner und eine dritte Kopie auf dem NAS (Netzlaufwerk, nicht im Repo); SHA-256 bei allen drei Kopien gleich und nach dem Kopieren geprüft |
 | Einordnung | **Zustandsabzug, kein Backup.** Er ersetzt das Original `495b6cf9…` nicht |
 
 **Belegt durch den Abzug `BEWIESEN`:**
