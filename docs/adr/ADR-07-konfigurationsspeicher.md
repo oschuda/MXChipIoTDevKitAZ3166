@@ -29,8 +29,8 @@ Ein fehlerhafter Schreibvorgang darf die Konfiguration nicht unbrauchbar machen 
 | Punkt | Festlegung |
 |---|---|
 | Ort | internes Flash, Sektoren 10 (`0x080C0000`) und 11 (`0x080E0000`), je eine Kopie (`docs/phase2-vorbereitung.md`, 2.62 A) |
-| Datensatz | 300 Byte: Kennung `EDGC`, Fassung 1, Zähler, Felder, CRC-32 (`firmware/app/config/edge_config.h`) |
-| Pflichtfelder | Land, Sendeleistung, Netzname, Kennwort, Broker, Port, IP-Art. **Keine Vorgaben.** Fehlt etwas, gibt es keine Konfiguration, und der Funk bleibt aus |
+| Datensatz | 316 Byte: Kennung `EDGC`, Fassung 2, Zähler, Felder, CRC-32 (`firmware/app/config/edge_config.h`). Nachtrag 2026-12-23: Fassung 1 hatte 300 Byte; die Knotenkennung (16 Byte bei Offset 300) hat Länge und Fassung geändert, Sätze der Fassung 1 werden abgelehnt (nie geschrieben) |
+| Pflichtfelder | Knotenkennung (seit Fassung 2), Land, Sendeleistung, Netzname, Kennwort, Broker, Port, IP-Art. **Keine Vorgaben.** Fehlt etwas, gibt es keine Konfiguration, und der Funk bleibt aus |
 | Speichern | in die andere Kopie schreiben, Kennung zuletzt, zurücklesen, **dann** die alte Kopie löschen. Bei Stromausfall gilt der alte oder der neue Stand, nie ein halber |
 | Löschen | beide Kopien, mit Prüfung. Ein ersetztes Kennwort bleibt nicht in der alten Kopie stehen |
 | Eingabe | lokale Konsole ohne Echo (`config_console.h`). Ausgaben nennen Felder, nie Werte |

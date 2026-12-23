@@ -47,3 +47,22 @@ mosquitto_pub ... -r -n -t homeassistant/sensor/<alte-id>/hts_hum/config
 mosquitto_pub ... -r -n -t homesphere/edge/<alte-id>/availability
 ```
 (Die Firmware hat dafür keinen Pfad.) Kennwörter nie in Dateien im Repository oder in Berichten ablegen.
+
+## 6. Prüfliste: HA-Gegenprüfung mit dem Testbroker (ohne Board)
+Ziel: `val_tpl`, `stat_cla` und `avty_t` sowie die Entitäten `hts_temp` und `hts_hum` in einer **Test-HA-Instanz** prüfen. Voraussetzung: Testbroker läuft (`ss -ltn | grep 18883` auf dem CM4). Bis das erledigt ist, bleibt der Punkt `[UNBEKANNT]`.
+
+1. **Test-HA bereitstellen**, nicht die produktive Instanz (siehe Abschnitt 4, Weg 1). HA erreicht `192.168.178.32:18883` im Heimnetz.
+2. **MQTT-Integration anlegen:** Einstellungen → Geräte & Dienste → Integration hinzufügen → MQTT. Broker `192.168.178.32`, Port `18883`, Benutzer `monitor` und dessen Kennwort aus `~/mqtt-test/mon.pw` (nur lesen, nie in Chat, Repo oder Berichte schreiben). Discovery aktiviert, Präfix `homeassistant`.
+3. **Testdaten einspielen** (auf dem CM4, Benutzer `edgedev`, Kennwort aus `~/mqtt-test/dev.pw`; Client-ID muss `edge-test1` sein, sonst lehnt die ACL ab):
+   `mosquitto_pub -i edge-test1 -h 192.168.178.32 -p 18883 -u edgedev -P "$(cat ~/mqtt-test/dev.pw)" -q 1 -r -t homesphere/edge/edge-test1/availability -m online`
+   dann `-q 1 -r -t homeassistant/sensor/edge-test1/hts_temp/config -f ~/mqtt-test/cfg0.json` und `… hts_hum/config -f ~/mqtt-test/cfg1.json`, danach `-q 0 -t homesphere/edge/edge-test1/telemetry -m '{"v":1,"t":23.4,"h":45.6}'`.
+   (Die Dateien `cfg0.json`, `cfg1.json` erzeugt `~/mqtt-test/gen edge-test1` aus `discovery.c`.)
+4. **Erwartung und Prüfpunkte:**
+   - Ein Gerät „EdgeNode edge-test1“ mit zwei Entitäten: Temperatur (`sensor`, °C, Geräteklasse temperature) und Luftfeuchte (%, humidity). Prüft `dev.ids`, `dev.name`, `uniq_id`.
+   - `val_tpl`: Werte `23.4` und `45.6` erscheinen (nicht „unknown“, kein Template-Fehler im HA-Protokoll). Danach `h` ändern, Anzeige folgt.
+   - `stat_cla`: Entität hat `state_class: measurement` (Entwicklerwerkzeuge → Zustände → Attribute); Langzeitstatistik wird angelegt.
+   - `avty_t`: Solange `online` steht, sind die Entitäten verfügbar. `offline` retained senden (`-m offline`): beide wechseln zu „nicht verfügbar“. Last Will gesondert: Verbindung ohne DISCONNECT trennen (z. B. `~/mqtt-test/check.py`), HA muss „nicht verfügbar“ zeigen. Wieder `online`: Werte kehren zurück.
+   - Einheit/Klasse: Temperatur ohne Warnung zu unpassender Einheit.
+5. **Ergebnis festhalten** (Datum, HA-Version, je Punkt bestanden/nicht) in diesem Dokument und in `OFFENE-PUNKTE.md` Abschnitt 0a.
+6. **Aufräumen** (leere retained Nachrichten, Benutzer `edgedev`):
+   `mosquitto_pub … -r -n -t homeassistant/sensor/edge-test1/hts_temp/config`, dasselbe für `hts_hum/config` und `homesphere/edge/edge-test1/availability`. Danach in HA die Entitäten prüfen (verschwinden) und die Test-Integration entfernen. Testbroker bei Bedarf stoppen: `kill $(cat ~/mqtt-test/mosq.pid)`.

@@ -50,6 +50,10 @@ static const uint8_t g_want_nv[32] = {
 #include "../../../firmware/drivers/bcm43362/bcm_drv.c"
 #include "../../../firmware/app/config/edge_config.c"
 
+#ifdef SCHRITT_F_HOST      /* der Puffer muss genau ein Datensatz sein (Fassung 2: 316 Byte); auf dem Board gibt der Linkerskript 2 KB vor */
+typedef char rec_len_matches[(sizeof g_rec == CFG_RECORD_LEN) ? 1 : -1];
+#endif
+
 #define RADIO_MAX_MS 30000u
 #define JOIN_MS      15000u      /* wie WIFI_JOIN_TIMEOUT_MS */
 #define HOLD_MS      5000u

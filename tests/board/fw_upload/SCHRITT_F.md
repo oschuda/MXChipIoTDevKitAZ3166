@@ -23,7 +23,7 @@ Stand: 2026-12-16, **auf dem Host abgeschlossen. Auf dem Board nicht ausgeführt
 
 ## Zugangsdaten
 
-Der Datensatz ist derselbe, den Konsole und Flash-Speicher der Firmware verwenden (`firmware/app/config/edge_config.h`): 300 Byte mit Kennung, Fassung, Zähler und Prüfsumme.
+Der Datensatz ist derselbe, den Konsole und Flash-Speicher der Firmware verwenden (`firmware/app/config/edge_config.h`): 316 Byte (Fassung 2, seit der Knotenkennung `knoten` bei Offset 300) mit Kennung, Fassung, Zähler und Prüfsumme.
 
 1. Auf dem Rechner, an dem das Board hängt, **außerhalb jedes Git-Repositorys**: `python3 firmware/tools/config_record.py <Ziel>`. Das Werkzeug fragt die Werte ab, Kennwörter unsichtbar. Es nimmt keine Werte als Argument an, gibt keine aus und setzt die Rechte auf 600.
 2. `run.sh` bekommt die Datei über `CONFIG=<Ziel>`. Es prüft Ort, Länge, Rechte und Kennung und lädt sie nach `0x2003F800`. Eine Prüfsumme gibt es nicht aus, weil sie ein Merkmal des Kennworts wäre.

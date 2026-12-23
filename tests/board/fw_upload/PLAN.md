@@ -238,7 +238,7 @@ Stand 2026-12-16. Kein Meilenstein brauchte das Board, Herstellerdateien im Repo
 | `0x08000000` bis `0x0803FFFF`, Abbild | 0 bis 5 | 108 360 Byte bis `0x0801A748` (Sektoren 0 bis 4). Frei bis `0x08040000`: 153 784 Byte |
 | `0x08040000` bis `0x0807FFFF`, Chipfirmware und NVRAM | 6, 7 | 214 816 Byte mit Kopf, bis `0x08074720`. Nicht beschrieben |
 | `0x08080000` bis `0x080BFFFF` | 8, 9 | ungenutzt (Lücke) |
-| `0x080C0000`, `0x080E0000`, Konfiguration | 10, 11 | je eine Kopie zu 300 Byte |
+| `0x080C0000`, `0x080E0000`, Konfiguration | 10, 11 | je eine Kopie zu 316 Byte (Fassung 2) |
 
 - **Watchdog (G-F):** erlaubte Lücke 1 000 ms. Kürzeste Frist des IWDG bei 2 000 Zählschritten und 47 kHz LSI: 1 362 ms (LSI-Grenze nach Datenblatt, `[PLAUSIBEL]`). Die Löschzeit bleibt ungemessen, **G-F bleibt offen**.
 - **Auf dem Board** stehen in den Sektoren 1 bis 11 noch Reste der Herstellerfirmware, soweit nicht überschrieben. Ein Schreiben ab `0x08040000` bräuchte das Löschen der Sektoren 6 und 7 und damit eine Freigabe.
