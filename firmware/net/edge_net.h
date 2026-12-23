@@ -9,6 +9,7 @@
 #define EDGE_NET_H
 
 #include "bcm_drv.h"
+#include "discovery.h"
 #include "edge_config.h"
 #include "ip_port.h"
 #include "net_step.h"
@@ -27,6 +28,7 @@ typedef struct {
     net_t       net;
     wifi_port_t wifi;
     uint32_t    announced;
+    discovery_t disc;               /* Topics und Discovery-Configs aus der Knotenkennung der Konfiguration */
 } edge_net_t;
 
 #define EDGE_NET_CONFIG (-1)        /* Konfiguration fehlt oder ist ungueltig: Der Chip bleibt aus */

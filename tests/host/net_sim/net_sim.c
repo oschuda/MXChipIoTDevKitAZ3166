@@ -35,6 +35,7 @@ void net_sim_init(net_sim_t *s, ns_send_t send, void *ctx, const uint8_t *mac)
     s->send = send;
     s->ctx = ctx;
     s->mac = mac;
+    s->client_id = "edge-test1";
     s->dns_addr = NS_BROKER;
     s->lease_s = 3600u;
     s->rnd = 0x1234567u;
@@ -152,7 +153,7 @@ static void mqtt_connect(net_sim_t *s, const uint8_t *p, const uint8_t *end)
     if (g16(p + 8) == 0u) bad(s, "MQTT: ohne Keep-Alive", 0u);
     p += 10;
     d = field(s, &p, end, &n);
-    if (!is(d, n, "edge1")) bad(s, "MQTT: Client-Kennung", n);
+    if (!is(d, n, s->client_id)) bad(s, "MQTT: Client-Kennung", n);
     d = field(s, &p, end, &n);
     (void)snprintf(s->will_topic, sizeof s->will_topic, "%.*s", (int)n, (const char *)d);
     d = field(s, &p, end, &n);
@@ -185,7 +186,7 @@ static void mqtt_publish(net_sim_t *s, uint32_t head, const uint8_t *p, const ui
         p += 2;
     }
     n = (uint32_t)(end - p);
-    if (n > 256u) { bad(s, "MQTT: Nachricht zu lang", n); return; }
+    if (n > 384u) { bad(s, "MQTT: Nachricht zu lang", n); return; }
     memcpy(s->msg[k].data, p, n);
     s->msg[k].len = n;
     s->pubs++;

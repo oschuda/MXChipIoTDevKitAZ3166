@@ -144,7 +144,7 @@ int sys_netapp_measure(sys_netapp_t *a, int32_t temp_tenth_c, uint32_t hum_tenth
     uint32_t n = 0u;
 
     if (a->st != NA_ON) return -1;
-    memcpy(j, "{\"t\":", 5u); n = 5u;
+    memcpy(j, "{\"v\":1,\"t\":", 11u); n = 11u;
     n = put_tenth(j, n, temp_tenth_c);
     memcpy(j + n, ",\"h\":", 5u); n += 5u;
     n = put_tenth(j, n, (int32_t)hum_tenth_pct);
@@ -191,7 +191,7 @@ static void halt_step(sys_netapp_t *a, uint32_t now_ms)
     if (a->halt_phase == 1u) {                          /* "offline", solange die Verbindung steht */
         if (net_mqtt_state(&a->net.net) == MQTT_ST_CONNECTED) {
             if (a->halt_sent == 0u) {
-                if (net_enqueue(&a->net.net, DISCOVERY_AVAIL_TOPIC, off, (uint32_t)sizeof off - 1u, 1) == 0) a->halt_sent = 1u;
+                if (net_enqueue(&a->net.net, a->net.disc.avail_topic, off, (uint32_t)sizeof off - 1u, 1) == 0) a->halt_sent = 1u;
             } else if (a->net.net.mqtt.ob_count == 0u) {
                 if (a->halt_sent == 1u) { a->halt_sent = 2u; a->t_phase = now_ms; }
                 else if (now_ms - a->t_phase >= SYS_HALT_SEND_MS) a->halt_phase = 2u;

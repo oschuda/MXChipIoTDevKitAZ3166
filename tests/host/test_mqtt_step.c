@@ -475,15 +475,16 @@ static void t17_fifo_capacity(void)
 static void t18_discovery_sizes(void)
 {
     mqtt_t m;
-    uint8_t pl[300];
+    uint8_t pl[500];
     memset(pl, 'x', sizeof pl);
     mqtt_init(&m);
+    CHECK("T18 Grenze 384 Byte", MQTT_PAYLOAD_MAX == 384u);
     CHECK("T18 232 Byte angenommen", mqtt_enqueue(&m, "homeassistant/sensor/edge1/hts_temp/config", pl, 232u, 1) == 0);
-    CHECK("T18 256 Byte angenommen", mqtt_enqueue(&m, "homeassistant/sensor/edge1/hts_hum/config", pl, 256u, 1) == 0);
-    CHECK("T18 257 Byte abgelehnt", mqtt_enqueue(&m, "t/x", pl, 257u, 1) == -1);
-    CHECK("T18 282 Byte (Standardform) abgelehnt", mqtt_enqueue(&m, "t/x", pl, 282u, 1) == -1);
-    CHECK("T18 State 256 Byte angenommen", mqtt_queue(&m, "edge/edge1/state", pl, 256u) == 0);
-    CHECK("T18 State 257 Byte abgelehnt", mqtt_queue(&m, "edge/edge1/state", pl, 257u) == -1);
+    CHECK("T18 384 Byte angenommen", mqtt_enqueue(&m, "homeassistant/sensor/edge1/hts_hum/config", pl, 384u, 1) == 0);
+    CHECK("T18 385 Byte abgelehnt", mqtt_enqueue(&m, "t/x", pl, 385u, 1) == -1);
+    CHECK("T18 500 Byte abgelehnt", mqtt_enqueue(&m, "t/x", pl, 500u, 1) == -1);
+    CHECK("T18 State 384 Byte angenommen", mqtt_queue(&m, "homesphere/edge/edge1/telemetry", pl, 384u) == 0);
+    CHECK("T18 State 385 Byte abgelehnt", mqtt_queue(&m, "homesphere/edge/edge1/telemetry", pl, 385u) == -1);
 }
 
 /* Reihenfolge nach dem Verbinden: "online" (retained), dann FIFO, dann State (nicht retained). */

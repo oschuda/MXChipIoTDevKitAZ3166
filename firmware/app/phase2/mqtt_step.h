@@ -31,7 +31,7 @@
 
 #define MQTT_HOST_MAX         63u     /* ohne Abschluss-Nullbyte */
 #define MQTT_TOPIC_MAX        64u     /* ohne Abschluss-Nullbyte */
-#define MQTT_PAYLOAD_MAX      256u    /* Bytes je Nachricht; Discovery kompakt 232 Byte (2.59) */
+#define MQTT_PAYLOAD_MAX      384u    /* Bytes je Nachricht; Discovery mit Knotenkennung bis 16 Zeichen (vorher 256) */
 #define MQTT_OUTBOX_N         4u      /* FIFO-Eintraege: online + zwei Discovery + Reserve */
 #define MQTT_CONNECT_TIMEOUT_MS 10000u
 #define MQTT_LINK_CHECK_MS    1000u   /* Mindestabstand zwischen zwei is_connected()-Abfragen */

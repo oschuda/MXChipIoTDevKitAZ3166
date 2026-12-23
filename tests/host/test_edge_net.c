@@ -65,6 +65,7 @@ static edge_config_t conf(void)
     edge_config_t c;
 
     memset(&c, 0, sizeof c);
+    strcpy(c.node, "edge-test1");
     memcpy(c.country, "DE", 3u);
     c.tx_dbm = 20;
     strcpy(c.ssid, SSID); strcpy(c.psk, PSK); strcpy(c.host, "broker.example"); strcpy(c.user, "edge"); strcpy(c.pass, BPW);
@@ -116,7 +117,7 @@ static void run(uint32_t ms)        /* 1 ms je Durchlauf, solange etwas unterweg
         chip_sim_time(&g_s, g_now);
         net_sim_time(&g_l, g_now);
         if (g_state_ms != 0u && (g_now - g_t0) % g_state_ms == 0u) {
-            (void)snprintf(j, sizeof j, "{\"t\":21.5,\"h\":%lu}", (unsigned long)++g_states);
+            (void)snprintf(j, sizeof j, "{\"v\":1,\"t\":21.5,\"h\":%lu}", (unsigned long)++g_states);
             (void)edge_net_state(&g_n, (const uint8_t *)j, (uint32_t)strlen(j));
         }
         for (i = 0; i < (g_n.drv.state < BCM_ST_UP ? 4u : 2u); i++) edge_net_step(&g_n, g_now);
@@ -141,7 +142,7 @@ static int last_is(const char *topic, const char *text, int retain)
 /* Alles da, was Home Assistant braucht: "online" und beide Configs, retained mit QoS 1 */
 static int announced(void)
 {
-    const net_msg_t *m = discovery_messages();
+    const net_msg_t *m = discovery_messages(&g_n.disc);
     uint32_t         i, n;
     uint8_t          r, q;
     const uint8_t   *d;
@@ -150,7 +151,7 @@ static int announced(void)
         d = net_sim_last(&g_l, m[i].topic, &n, &r, &q);
         if (d == NULL || n != m[i].len || memcmp(d, m[i].payload, n) != 0 || r != 1u || q != 1u) return 0;
     }
-    return last_is(DISCOVERY_AVAIL_TOPIC, "online", 1);
+    return last_is("homesphere/edge/edge-test1/availability", "online", 1);
 }
 static int state_fresh(void)        /* der neueste gesendete Messwert ist hoechstens einen Stand alt */
 {
@@ -158,8 +159,8 @@ static int state_fresh(void)        /* der neueste gesendete Messwert ist hoechs
     uint32_t i;
 
     for (i = 0; i < 2u && g_states > i; i++) {
-        (void)snprintf(j, sizeof j, "{\"t\":21.5,\"h\":%lu}", (unsigned long)(g_states - i));
-        if (last_is(DISCOVERY_STATE_TOPIC, j, 0)) return 1;
+        (void)snprintf(j, sizeof j, "{\"v\":1,\"t\":21.5,\"h\":%lu}", (unsigned long)(g_states - i));
+        if (last_is("homesphere/edge/edge-test1/telemetry", j, 0)) return 1;
     }
     return 0;
 }
@@ -228,7 +229,7 @@ static void n01_start(void)
     printf("  Einschalten bis MQTT verbunden, mit DHCP und DNS: %lu ms simuliert\n", (unsigned long)t);
     CHECK(t < 6000u && g_l.dhcp_acks == 1u && g_l.dns_asks == 1u && g_l.syns == 1u && g_l.connects == 1u);
     CHECK(g_s.qtxpower == 54u && strcmp(g_s.country, "DE") == 0);       /* Wunsch 20 dBm, gekuerzt auf 13,5 */
-    CHECK(strcmp(g_l.will_topic, DISCOVERY_AVAIL_TOPIC) == 0 && strcmp(g_l.will_msg, "offline") == 0);
+    CHECK(strcmp(g_l.will_topic, "homesphere/edge/edge-test1/availability") == 0 && strcmp(g_l.will_msg, "offline") == 0);
     good();
     run(120000);
     CHECK(online() && g_l.connects == 1u && state_fresh() && g_l.pubs >= 27u && g_l.wills == 0u);

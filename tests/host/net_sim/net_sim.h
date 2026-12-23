@@ -26,6 +26,7 @@ typedef struct {
     void       *ctx;
     const uint8_t *mac;                 /* Adresse des Geraets */
     const char *user, *pass;            /* was der Broker erwartet, NULL = ohne */
+    const char *client_id;              /* erwartete MQTT-Client-Kennung; net_sim_init setzt "edge-test1" */
 
     /* --- Stoerungen (0 = aus) --- */
     int      arp_silent, dhcp_silent, dhcp_nak, dns_silent, dns_fail;
@@ -46,7 +47,7 @@ typedef struct {
     char     what[96];
     uint32_t dhcp_acks, dns_asks, arp_asks, syns, connects, rejects, pings, wills, discs, pubs, dups;
     uint32_t frames_in, frames_out;
-    struct { char topic[65]; uint8_t data[257]; uint32_t len; uint8_t retain, qos; } msg[NS_MSGS];      /* Ringpuffer, pubs zaehlt */
+    struct { char topic[65]; uint8_t data[385]; uint32_t len; uint8_t retain, qos; } msg[NS_MSGS];      /* Ringpuffer, pubs zaehlt */
     char     will_topic[65], will_msg[17];
     int      raw;                       /* Broker hat beliebige Byte gesendet: Das Geraet darf darauf antworten */
     int      online;                    /* eine angenommene MQTT-Verbindung steht */

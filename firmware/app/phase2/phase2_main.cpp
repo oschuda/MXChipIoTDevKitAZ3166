@@ -226,8 +226,7 @@ int main()
         /* Verbindungsschicht: im ABBRUCH pausiert (2.57 A, D). Ohne freigegebenen Funk-Port bleiben die Ports NULL. */
         if (g_p.app.abort_code == APP_ABORT_NONE) {
             net_tick(&g_p.net, clk.now_ms(clk.clk), nullptr, nullptr);
-            /* Discovery nach jedem MQTT-Verbindungsaufbau neu einreihen. -1 (FIFO voll): naechster Durchlauf. */
-            (void)net_announce_pending(&g_p.net, &g_p.disc_seen, discovery_messages(), DISCOVERY_COUNT);
+            /* Keine Discovery: Ohne Funk-Port und ohne Konfiguration gibt es weder Broker noch Knotenkennung. */
         }
 #endif
 

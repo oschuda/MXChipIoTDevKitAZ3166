@@ -23,6 +23,8 @@ static int send_eth(void *ctx, const uint8_t *eth, uint16_t len)
     return rc == 0 ? 0 : rc == BCM_E_CREDIT ? 1 : -1;
 }
 
+typedef char node_len_matches[(DISCOVERY_NODE_MAX == CFG_NODE_MAX) ? 1 : -1];
+
 int edge_net_start(edge_net_t *n, const bcm_bus_t *bus, const edge_blob_t *blob, const edge_config_t *c)
 {
     bcm_config_t d;
@@ -30,6 +32,9 @@ int edge_net_start(edge_net_t *n, const bcm_bus_t *bus, const edge_blob_t *blob,
     edge_net_stop(n);
     if (cfg_check(c) != CFG_OK) {
         return EDGE_NET_CONFIG;
+    }
+    if (discovery_build(&n->disc, c->node) != 0) {
+        return EDGE_NET_CONFIG;                 /* Knotenkennung unbrauchbar fuer Topics */
     }
     memset(&d, 0, sizeof d);
     d.fw = blob->fw;
@@ -52,8 +57,8 @@ int edge_net_start(edge_net_t *n, const bcm_bus_t *bus, const edge_blob_t *blob,
     n->wifi.leave = w_leave;
     net_init(&n->net);
     (void)net_set_wifi_credentials(&n->net, c->ssid, c->psk);                       /* beides ist schon geprueft */
-    (void)net_set_mqtt_broker(&n->net, c->host, c->port, DISCOVERY_AVAIL_TOPIC);
-    ip_port_start(c, DISCOVERY_NODE, send_eth, &n->drv);
+    (void)net_set_mqtt_broker(&n->net, c->host, c->port, n->disc.avail_topic);
+    ip_port_start(c, n->disc.node, send_eth, &n->drv);
     net_enable(&n->net);
     n->running = 1u;
     return 0;
@@ -67,12 +72,12 @@ void edge_net_step(edge_net_t *n, uint32_t now_ms)
     bcm_drv_step(&n->drv, now_ms);
     ip_port_step(now_ms, bcm_drv_is_up(&n->drv), n->drv.mac);
     net_tick(&n->net, now_ms, &n->wifi, &ip_port_mqtt);
-    (void)net_announce_pending(&n->net, &n->announced, discovery_messages(), DISCOVERY_COUNT);
+    (void)net_announce_pending(&n->net, &n->announced, discovery_messages(&n->disc), DISCOVERY_COUNT);
 }
 
 int edge_net_state(edge_net_t *n, const uint8_t *json, uint32_t len)
 {
-    return n->running ? net_queue(&n->net, DISCOVERY_STATE_TOPIC, json, len) : -1;
+    return n->running ? net_queue(&n->net, n->disc.state_topic, json, len) : -1;
 }
 
 void edge_net_stop(edge_net_t *n)

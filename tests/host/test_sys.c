@@ -224,6 +224,7 @@ static edge_config_t good_cfg(void)
     edge_config_t c;
 
     memset(&c, 0, sizeof c);
+    strcpy(c.node, "edge-test1");
     memcpy(c.country, "DE", 3u);
     c.tx_dbm = 20;
     strcpy(c.ssid, SSID); strcpy(c.psk, PSK); strcpy(c.host, "broker.example"); strcpy(c.user, "edge"); strcpy(c.pass, BPW);
@@ -543,7 +544,7 @@ static int sent_state(const char *text)
 {
     uint32_t       n = 0;
     uint8_t        r = 0, q = 0;
-    const uint8_t *d = net_sim_last(&g_l, DISCOVERY_STATE_TOPIC, &n, &r, &q);
+    const uint8_t *d = net_sim_last(&g_l, "homesphere/edge/edge-test1/telemetry", &n, &r, &q);
 
     return d != NULL && n == strlen(text) && memcmp(d, text, n) == 0;
 }
@@ -552,7 +553,7 @@ static int avail_is(const char *text)
 {
     uint32_t       n = 0;
     uint8_t        r = 0, q = 0;
-    const uint8_t *d = net_sim_last(&g_l, DISCOVERY_AVAIL_TOPIC, &n, &r, &q);
+    const uint8_t *d = net_sim_last(&g_l, "homesphere/edge/edge-test1/availability", &n, &r, &q);
 
     return d != NULL && n == strlen(text) && memcmp(d, text, n) == 0 && r == 1u && q == 1u;
 }
@@ -561,7 +562,7 @@ static void configure(const char *land, const char *leistung)
     typ("verwerfen");
     if (land) { char l[16]; strcpy(l, "land "); strcat(l, land); typ(l); }
     if (leistung) { char l[24]; strcpy(l, "leistung "); strcat(l, leistung); typ(l); }
-    typ("ssid " SSID); typ("kennwort " PSK); typ("broker broker.example 1883"); typ("benutzer edge"); typ("brokerkennwort " BPW); typ("ip dhcp");
+    typ("knoten edge-test1"); typ("ssid " SSID); typ("kennwort " PSK); typ("broker broker.example 1883"); typ("benutzer edge"); typ("brokerkennwort " BPW); typ("ip dhcp");
 }
 
 static void t_app(void)
@@ -711,10 +712,10 @@ static void t_app(void)
     g_case = "App Messwerte";
     CHECK(sys_netapp_measure(&g_app, 215, 450u) == 0);
     app_run(3000);
-    CHECK(sent_state("{\"t\":21.5,\"h\":45.0}"));
+    CHECK(sent_state("{\"v\":1,\"t\":21.5,\"h\":45.0}"));
     CHECK(sys_netapp_measure(&g_app, -5, 1000u) == 0);
     app_run(3000);
-    CHECK(sent_state("{\"t\":-0.5,\"h\":100.0}"));
+    CHECK(sent_state("{\"v\":1,\"t\":-0.5,\"h\":100.0}"));
     typ("loeschen ja");
     CHECK(sys_netapp_measure(&g_app, 215, 450u) == -1);
 }

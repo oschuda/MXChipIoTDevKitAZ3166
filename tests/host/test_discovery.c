@@ -7,6 +7,9 @@
 #include <string.h>
 #include "discovery.h"
 
+#define TEST_NODE "edge-test1"
+static discovery_t g_d;
+
 static int g_fail = 0;
 static int g_pass = 0;
 
@@ -59,7 +62,7 @@ static void setup(net_t *n)
     g_fail_at = -1;
     net_init(n);
     CHECK("setup cred", net_set_wifi_credentials(n, "TESTNETZ", "testpass123") == 0);
-    CHECK("setup broker", net_set_mqtt_broker(n, "broker.test", 1883u, DISCOVERY_AVAIL_TOPIC) == 0);
+    CHECK("setup broker", net_set_mqtt_broker(n, "broker.test", 1883u, g_d.avail_topic) == 0);
     net_enable(n);
 }
 
@@ -68,7 +71,7 @@ static void run(net_t *n, uint32_t *seen, uint32_t *t, uint32_t ticks)
     uint32_t i;
     for (i = 0u; i < ticks; i++) {
         net_tick(n, *t, &WP, &MP);
-        (void)net_announce_pending(n, seen, discovery_messages(), DISCOVERY_COUNT);
+        (void)net_announce_pending(n, seen, discovery_messages(&g_d), DISCOVERY_COUNT);
         *t += NET_TICK_MS;
     }
 }
@@ -76,9 +79,9 @@ static void run(net_t *n, uint32_t *seen, uint32_t *t, uint32_t ticks)
 /* online, Temperatur, Luftfeuchte in dieser Reihenfolge, alle retained, ab Eintrag from */
 static void check_series(const char *name, uint32_t from)
 {
-    const net_msg_t *m = discovery_messages();
+    const net_msg_t *m = discovery_messages(&g_d);
     CHECK(name, g_n == from + 3u);
-    CHECK(name, strcmp(g_topic[from], DISCOVERY_AVAIL_TOPIC) == 0 && strcmp(g_pl[from], "online") == 0);
+    CHECK(name, strcmp(g_topic[from], "homesphere/edge/" TEST_NODE "/availability") == 0 && strcmp(g_pl[from], "online") == 0);
     CHECK(name, strcmp(g_topic[from + 1u], m[0].topic) == 0);
     CHECK(name, strcmp(g_topic[from + 2u], m[1].topic) == 0);
     CHECK(name, g_retain[from] == 1 && g_retain[from + 1u] == 1 && g_retain[from + 2u] == 1);
@@ -88,11 +91,12 @@ static void check_series(const char *name, uint32_t from)
 static void d1_content(void)
 {
     static const char *const keys[] = {
-        "\"name\":", "\"uniq_id\":", "\"stat_t\":\"" DISCOVERY_STATE_TOPIC "\"", "\"val_tpl\":",
-        "\"unit_of_meas\":", "\"dev_cla\":", "\"stat_cla\":", "\"avty_t\":\"" DISCOVERY_AVAIL_TOPIC "\"",
-        "\"dev\":{\"ids\":"
+        "\"name\":", "\"uniq_id\":", "\"stat_t\":\"homesphere/edge/" TEST_NODE "/telemetry\"", "\"val_tpl\":",
+        "\"unit_of_meas\":", "\"dev_cla\":", "\"stat_cla\":", "\"avty_t\":\"homesphere/edge/" TEST_NODE "/availability\"",
+        "\"dev\":{\"ids\":\"" TEST_NODE "\",\"name\":\"EdgeNode " TEST_NODE "\"}",
+        "\"uniq_id\":\"" TEST_NODE "_"
     };
-    const net_msg_t *m = discovery_messages();
+    const net_msg_t *m = discovery_messages(&g_d);
     uint32_t i;
     size_t k;
 
@@ -114,6 +118,8 @@ static void d1_content(void)
         }
         CHECK("D1 Klammern und Anfuehrungszeichen", depth == 0 && (quotes % 2u) == 0u);
     }
+    CHECK("D1 Topic Temperatur", strcmp(m[0].topic, "homeassistant/sensor/" TEST_NODE "/hts_temp/config") == 0);
+    CHECK("D1 Topic Feuchte", strcmp(m[1].topic, "homeassistant/sensor/" TEST_NODE "/hts_hum/config") == 0);
     CHECK("D1 eindeutige Topics", strcmp(m[0].topic, m[1].topic) != 0);
     CHECK("D1 Temperatur-Einheit", strstr((const char *)m[0].payload, "\xC2\xB0" "C") != NULL);
 }
@@ -162,18 +168,50 @@ static void d5_no_port(void)
     setup(&n);
     for (i = 0u; i < 50u; i++) {
         net_tick(&n, i * NET_TICK_MS, NULL, NULL);
-        CHECK("D5 ohne Wirkung", net_announce_pending(&n, &seen, discovery_messages(), DISCOVERY_COUNT) == 0);
+        CHECK("D5 ohne Wirkung", net_announce_pending(&n, &seen, discovery_messages(&g_d), DISCOVERY_COUNT) == 0);
     }
     CHECK("D5 FIFO leer", mqtt_outbox_count(&n.mqtt) == 0u && seen == 0u);
 }
 
+/* D6: Knotenkennung pruefen, laengste Kennung passt in alle Grenzen, nichts bleibt nach einem Fehler stehen */
+static void d6_node(void)
+{
+    static const char *const bad[] = { "", "Edge", "a b", "a/b", "a+b", "a#b", "ae\xC3\xA4", "abcdefghijklmnopq", "a\"b", "a\\b", "." };
+    static const char *const good[] = { "a", "edge1", "edge-test1", "a_b-9", "0123456789abcdef", "----------------" };
+    discovery_t d;
+    uint32_t    i, k;
+
+    for (i = 0u; i < sizeof bad / sizeof bad[0]; i++) {
+        memset(&d, 0x55, sizeof d);
+        CHECK("D6 abgelehnt", discovery_build(&d, bad[i]) == -1);
+        CHECK("D6 genullt", d.node[0] == '\0' && d.state_topic[0] == '\0' && d.avail_topic[0] == '\0' && d.msgs[0].topic == NULL);
+    }
+    CHECK("D6 NULL", discovery_build(&d, NULL) == -1);
+    for (i = 0u; i < sizeof good / sizeof good[0]; i++) {
+        CHECK("D6 angenommen", discovery_build(&d, good[i]) == 0 && strcmp(d.node, good[i]) == 0);
+        CHECK("D6 Topics", strlen(d.state_topic) <= MQTT_TOPIC_MAX && strlen(d.avail_topic) <= MQTT_TOPIC_MAX);
+        CHECK("D6 Schema", strncmp(d.state_topic, "homesphere/edge/", 16u) == 0 && strstr(d.state_topic, good[i]) != NULL);
+        for (k = 0u; k < DISCOVERY_COUNT; k++) {
+            const net_msg_t *m = &discovery_messages(&d)[k];
+            CHECK("D6 Config", m->len > 0u && m->len <= MQTT_PAYLOAD_MAX && strlen(m->topic) <= MQTT_TOPIC_MAX && m->retain == 1);
+            CHECK("D6 Ende", m->payload[m->len - 1u] == '}' && m->payload[m->len] == 0u);
+            CHECK("D6 Kennung", strstr((const char *)m->payload, good[i]) != NULL && strstr(m->topic, good[i]) != NULL);
+            if (i == 4u) printf("discovery: laengste Kennung, %s = %u Byte\n", m->topic, (unsigned)m->len);
+        }
+    }
+    CHECK("D6 andere Kennung, andere Topics", discovery_build(&d, "zweiter") == 0 && strstr(d.state_topic, "zweiter") != NULL &&
+          strstr(d.state_topic, TEST_NODE) == NULL);
+}
+
 int main(void)
 {
+    CHECK("Aufbau", discovery_build(&g_d, TEST_NODE) == 0);
     d1_content();
     d2_once();
     d3_reconnect();
     d4_publish_fail();
     d5_no_port();
+    d6_node();
     printf("discovery: %d bestanden, %d fehlgeschlagen\n", g_pass, g_fail);
     return g_fail == 0 ? 0 : 1;
 }
