@@ -43,7 +43,8 @@ Abbild, Protokoll und Repository enthalten keine Zugangsdaten. Das Protokoll nen
 | Quelle, Linkerskript | `schritt_f.c`, `schritt_f.ld`. Gemeinsame Teile mit E: `funk.h`, `funk_bus.h` |
 | Größe | 23 284 Byte |
 | Abbildsumme | `0x1772D930` |
-| **SHA-256 `schritt_f.bin`** | `3975b07e302db1b7b123376291e65dd7b4796d377cc55b6a5ed24bf3517e8a93` |
+| ~~**SHA-256 `schritt_f.bin`** (Freigabestand)~~ | **VERALTET seit Fassung 2 (316 Byte, `722e798`):** `3975b07e302db1b7b123376291e65dd7b4796d377cc55b6a5ed24bf3517e8a93` (23 284 Byte, Abbildsumme `0x1772D930`). Nicht mehr gültig, nicht gelöscht |
+| SHA-256 `schritt_f.bin`, Arbeitswert GCC 14.2.1 (CM4, 2026-12-23) | `1d65f62af91e8943296e3e1419a96891caf66ac6ee87f9e4d212443373da2c48` (23 336 Byte, Abbildsumme `0xF71F33D8`). **Ungeprüft, nicht freigegeben:** gebaut nur auf dem Host mit einer anderen Toolchain als der des früheren Freigabestands; kein Lauf am Board. Eine Freigabe braucht einen neuen Bau mit der freigegebenen Toolchain und eine neue Eintragung |
 
 Bau: `sh tests/board/common/build.sh tests/board/fw_upload/schritt_f.c <Ordner> tests/board/fw_upload/schritt_f.ld`. Jede Änderung am Treiber oder an `edge_config.c` ändert die Prüfsumme und macht eine Freigabe ungültig.
 
