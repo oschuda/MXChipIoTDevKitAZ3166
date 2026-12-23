@@ -53,6 +53,13 @@ Meldungen nennen nur den Feldnamen, nie den Inhalt. Fehlt etwas, gibt es keine K
 - `[UNBEKANNT]` Ob Groß- und Kleinschreibung gleich behandelt werden.
 - Der Konflikt betrifft nur die Doku/NVRAM-Vorlage; im Code ist nichts zu ändern, solange `DE` in der Konfiguration steht. Eine Anpassung des NVRAM-Werts auf `DE` ist eine Entscheidung des Projektinhabers (D11) und ist **nicht** vorgenommen. Gegenprobe erst mit laufender Firmware (nach Funkfreigabe).
 
+### 2.1 Umschaltpunkt `ccode` (Entscheidung D11 offen, Stand: Option (b) gilt)
+| Option | Was zu ändern wäre (nur nach Ihrer Entscheidung) | Prüfung danach |
+|---|---|---|
+| (a) NVRAM auf `DE` | `docs/compliance/nvram-b.params` (`ccode = DE`), Texte in `nvram-gruppe-a-eingaben.md` (2.1, Fragment-Prüfsumme in Abschnitt 6 ändert sich), `nvram-variante-b.md`, `gate-entscheidungen.md` D11 | `python3 tools/nvram_b.py check`; Code bleibt unverändert |
+| (b) `de` belassen (heutiger Stand) | nichts | Verhalten des Chips erst mit laufender Firmware prüfen (nach Funkfreigabe) |
+| (c) Treiber/Konfiguration akzeptieren Kleinbuchstaben | `bcm_country_valid()` (`bcm_drv.c`), `cfg_check` (`edge_config.c`), `config_record.py`, Tests `no_land` (`test_edge_config.c`), S26 (`test_bcm_drv.c`), Abbild-Prüfsumme ändert sich | **nicht empfohlen**: würde die Ländertabelle (`bcm_tx_qdbm`, Großbuchstaben) und die Leistungsbegrenzung berühren |
+
 ## 3. Beispielkonfiguration (nur Platzhalter)
 Quelle für `config_record.py` (außerhalb des Repos ablegen, Zugangsdaten **nie** im Chat):
 ```
@@ -95,6 +102,13 @@ Geprüft auf dem Host: Werkzeug schreibt 316 Byte (Rechte 600), `cfg_decode` mel
 | Nachweis Kopien / Versorgung | ☐ / ☐ |
 | Rückweg | Backup `495b6cf96140ca1e2c033a4b0e159ff9737612dcaa71b54b765d8c8d0caeeb8f`, Stufe und Skript offen |
 | Abbruchkriterien | Unterspannung, ST-LINK-Abbruch, abweichende Prüfsumme, unerwartete Ausgabe |
+
+### Trockenprüfung der Schreibwerkzeuge für `phase2.bin` (2026-12-23, Host, ohne Gerätezugriff)
+`phase2.bin` (Netz-Port, GCC 14.2.1): 105 268 Byte, SHA-256 `6ec952cb72cba01435cdf2c4ad24b7f2ffac95fdddd201f91e19d96570d065f9`, Stack-Startwert `0x20020000`, Reset-Vektor `0x08000B55`.
+- **Belegung:** `0x08000000` bis `0x08019B34` = **Sektoren 0 bis 4** (4 × 16 KB + 64 KB), 25 804 Byte frei im Sektor 4. Sektor 5 bleibt unberührt, Sektor 6/7 (Blob ab `0x08040000`) und Sektoren 10/11 (`0x080C0000`/`0x080E0000`, Abstand 681 164 Byte) werden nicht berührt.
+- **`tools/flash.sh`:** bricht planmäßig mit `ABBRUCH: Abbild 105268 B liegt nicht zwischen 8 und 16384 B (Sektor 0)` ab, **vor** Backup-, Root- und Holder-Prüfung (kein Gerätezugriff; als `kiroot` ohne `EDGE_FLASH_EXECUTE` aufgerufen). Das Skript kann also dieses Abbild nicht schreiben; ein neues Skript oder eine eigene Freigabe ist nötig (siehe `OFFENE-PUNKTE.md` Abschnitt 4).
+- **`tools/restore-backup.sh`:** Standardmodus stellt nur Sektor 0 (16 KB) wieder her. Nach einem Abbild über Sektoren 0 bis 4 reicht das **nicht**: Sektoren 1 bis 4 blieben auf dem Projektstand. Der Weg ist `--full` (nie erprobt) oder ein Teil-Restore-Skript für Sektoren 0 bis 4 (existiert nicht). Beides gehört zu Punkt 4 und 6 der Tabelle oben.
+- Sektor 10/11 werden vom Abbild nie geschrieben; sie werden erst beim Speichern der Konfiguration durch die Firmware gelöscht (Freigabepunkt F-10/11).
 
 ## 5. Compilerausgaben (GCC 14.2.1, frischer Bau Netz-Port, 17 Zeilen `warning:`)
 | Art | Anzahl | Stelle |
