@@ -17,6 +17,7 @@
 #define CFG_USER_MAX   32u
 #define CFG_PASS_MAX   64u
 #define CFG_NODE_MAX   16u           /* Knotenkennung: a-z, 0-9, '-' und '_' (Topic- und Entitaetsname) */
+#define CFG_FORMAT     2u            /* Fassung des Datensatzes (Byte 4) */
 #define CFG_RECORD_LEN 316u          /* Laenge des Datensatzes in Byte, durch 4 teilbar */
 
 typedef struct {
@@ -31,7 +32,12 @@ typedef struct {
     char     pass[CFG_PASS_MAX + 1u];
     uint8_t  ip_mode;                     /* CFG_IP_*; 0 = nicht eingestellt */
     uint8_t  ip[4], mask[4], gw[4], dns[4];       /* nur bei CFG_IP_STATIC */
+    uint8_t  options;                     /* CFG_OPT_*; 0 = keine Option (Vorgabe, auch bei aelteren Datensaetzen) */
 } edge_config_t;
+
+/* Optionen (Byte 22 des Datensatzes, bis Fassung 2 immer 0). Unbekannte Bits machen den Datensatz ungueltig. */
+#define CFG_OPT_GAS 0x01u            /* Gassensor SGP30 an I2C1 zuschalten */
+#define CFG_OPT_ALL (CFG_OPT_GAS)
 
 #define CFG_IP_DHCP   1u
 #define CFG_IP_STATIC 2u
@@ -47,7 +53,8 @@ typedef enum {
     CFG_E_PORT,
     CFG_E_LOGIN,                          /* Broker-Anmeldung: Kennwort ohne Benutzer oder unzulaessige Zeichen */
     CFG_E_IP,
-    CFG_E_NODE                            /* Knotenkennung fehlt oder enthaelt unzulaessige Zeichen */
+    CFG_E_NODE,                           /* Knotenkennung fehlt oder enthaelt unzulaessige Zeichen */
+    CFG_E_OPTION                          /* unbekanntes Optionsbit */
 } cfg_err_t;
 
 /* Prueft alle Felder. CFG_OK oder der erste Mangel. */

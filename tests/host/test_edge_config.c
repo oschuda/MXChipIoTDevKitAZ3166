@@ -6,6 +6,7 @@
 #include <string.h>
 #include "bcm_drv.h"
 #include "config_console.h"
+#include "edge_version.h"
 
 static int t_fail, t_pass;
 #define CHECK(n, c) do { if (c) t_pass++; else { t_fail++; printf("FAIL %s: %s (Zeile %d)\n", n, #c, __LINE__); } } while (0)
@@ -180,7 +181,7 @@ static uint32_t crc(const uint8_t *r)       /* eigene Fassung, damit sich ein Fe
 static void t_forged(void)
 {
     static const struct { uint32_t at; uint8_t v; cfg_err_t e; } t[] = {
-        { 4, 1, CFG_E_RECORD }, { 4, 3, CFG_E_RECORD }, { 5, 1, CFG_E_RECORD }, { 6, 45, CFG_E_RECORD }, { 22, 1, CFG_E_RECORD }, { 23, 1, CFG_E_RECORD },
+        { 4, 1, CFG_E_RECORD }, { 4, 3, CFG_E_RECORD }, { 5, 1, CFG_E_RECORD }, { 6, 45, CFG_E_RECORD }, { 22, 2, CFG_E_RECORD }, { 22, 0x80, CFG_E_RECORD }, { 22, 3, CFG_E_RECORD },   /* unbekanntes Optionsbit: der Leser lehnt den Satz als ungueltig ab */ { 23, 1, CFG_E_RECORD },
         { 18, 0x80, CFG_E_POWER }, { 18, 0, CFG_E_POWER }, { 17, 'e', CFG_E_COUNTRY }, { 40 + 20, 'x', CFG_E_RECORD },
         { 72 + 63, 'x', CFG_E_RECORD }, { 136 + 63, 'x', CFG_E_RECORD }, { 200 + 35, 'x', CFG_E_RECORD }, { 236 + 20, 'x', CFG_E_RECORD },
         { 24, 1, CFG_E_IP }, { 19, 9, CFG_E_IP }, { 300, 'E', CFG_E_NODE }, { 300 + 15, 'x', CFG_E_RECORD }, { 300 + 3, '/', CFG_E_NODE }, { 300, 0, CFG_E_RECORD }
@@ -378,6 +379,56 @@ static void t_console(void)
     CHECK("Flash", g_misuse == 0u);
 }
 
+/* Optionen (Byte 22): Vorgabe aus, alte Saetze unveraendert, unbekannte Bits ungueltig, Konsole und Flash-Rundlauf */
+static void t_options(void)
+{
+    uint8_t       r[CFG_RECORD_LEN];
+    edge_config_t c = good(), d;
+    uint32_t      v, k;
+
+    CHECK("Option: Vorgabe aus", c.options == 0u && cfg_encode(&c, 1u, r) == CFG_OK && r[22] == 0u && r[23] == 0u);
+    CHECK("Option: alter Satz bleibt lesbar", cfg_decode(r, &d, NULL) == CFG_OK && d.options == 0u);
+    c.options = CFG_OPT_GAS;
+    CHECK("Option: Gas im Satz", cfg_check(&c) == CFG_OK && cfg_encode(&c, 2u, r) == CFG_OK && r[22] == 1u && r[23] == 0u);
+    CHECK("Option: Rundlauf", cfg_decode(r, &d, NULL) == CFG_OK && d.options == CFG_OPT_GAS && same(&c, &d));
+    c.options = 2u;
+    CHECK("Option: unbekanntes Bit", cfg_check(&c) == CFG_E_OPTION && cfg_encode(&c, 2u, r) == CFG_E_OPTION && zero(r, sizeof r));
+    CHECK("Option: Name", strcmp(cfg_err_name(CFG_E_OPTION), "Option") == 0);
+    /* Satz mit gesetztem Bit und gueltiger Pruefsumme, dann Byte 22 auf 0: Pruefsumme muss Byte 22 erfassen */
+    c = good(); c.options = CFG_OPT_GAS;
+    CHECK("Option: Satz", cfg_encode(&c, 3u, r) == CFG_OK);
+    r[22] = 0u;
+    CHECK("Option: Pruefsumme deckt Byte 22", cfg_decode(r, &d, NULL) == CFG_E_RECORD && zero(&d, sizeof d));
+    (void)v; (void)k;
+
+    /* Konsole */
+    g_left = ALWAYS;
+    (void)cfg_erase(&k_flash);
+    cfg_console_init(&g_k, &k_flash, c_puts, NULL);
+    g_k.saved = c_saved;
+    OK("land DE"); OK("leistung 10"); OK("ssid " SSID); OK("kennwort " PSK); OK("broker broker.example 1883"); OK("benutzer edge");
+    OK("brokerkennwort " BPW); OK("knoten edge-test1"); OK("ip dhcp");
+    CHECK("Konsole: Vorgabe aus", strstr(type("zeigen"), "Gassensor: aus") != NULL);
+    OK("gassensor ein");
+    CHECK("Konsole: ein im Entwurf", strstr(type("zeigen"), "Gassensor: ein") != NULL && g_k.edit.options == CFG_OPT_GAS);
+    BAD("gassensor"); BAD("gassensor an"); BAD("gassensor EIN"); BAD("gassensor ein aus");
+    CHECK("Konsole: Abgelehntes aendert nichts", g_k.edit.options == CFG_OPT_GAS);
+    CHECK("Konsole: gespeichert mit Option", strcmp(type("speichern"), "gespeichert\r\n") == 0 && cfg_load(&k_flash, &d) == CFG_OK && d.options == CFG_OPT_GAS);
+    OK("gassensor aus");
+    CHECK("Konsole: erst nach speichern wirksam", cfg_load(&k_flash, &d) == CFG_OK && d.options == CFG_OPT_GAS);
+    OK("verwerfen");
+    CHECK("Konsole: verwerfen stellt wieder her", g_k.edit.options == CFG_OPT_GAS);
+    OK("gassensor aus");
+    CHECK("Konsole: aus gespeichert", strcmp(type("speichern"), "gespeichert\r\n") == 0 && cfg_load(&k_flash, &d) == CFG_OK && d.options == 0u);
+    /* version */
+    CHECK("version: Kennung", strstr(type("version"), "Firmware: " EDGE_VERSION_TAG "\r\n") != NULL);
+    CHECK("version: Datensatz und Funktionen", strstr(g_out, "Datensatz: Fassung 2\r\n") != NULL && strstr(g_out, "Funktionen: gassensor") != NULL);
+    CHECK("version: Form", strcmp(EDGE_VERSION_TAG, "EDGENODE-FW/" EDGE_VERSION_STRING) == 0);
+    CHECK("version: Zahlen passen zum Text", EDGE_VERSION_STRING[0] == (char)('0' + EDGE_VERSION_MAJOR));
+    CHECK("version: nur ein Befehl ohne Argument", strstr(type("version x"), "Firmware:") != NULL);   /* Argumente werden ignoriert */
+    CHECK("Option: Flash", g_misuse == 0u);
+}
+
 static int load(const char *path, edge_config_t *c)
 {
     uint8_t r[CFG_RECORD_LEN + 1u];
@@ -398,12 +449,17 @@ int main(int argc, char **argv)
     t_forged();
     t_store();
     t_console();
-    if (argc == 3) {                                            /* Datensaetze aus dem Werkzeug: DHCP und feste Adresse */
+    t_options();
+    if (argc >= 3) {                                            /* Datensaetze aus dem Werkzeug: DHCP und feste Adresse */
         CHECK("Werkzeug", load(argv[1], &c) && same(&c, &want));
         fixed(&want, "192.0.2.50", "255.255.255.0", "192.0.2.1", "192.0.2.1");
         want.user[0] = '\0'; memset(want.user, 0, sizeof want.user); memset(want.pass, 0, sizeof want.pass);
         CHECK("Werkzeug", load(argv[2], &c) && same(&c, &want));
+        if (argc == 4) {                                        /* dritter Satz: wie der erste, mit gassensor = ein */
+            want = good(); want.options = CFG_OPT_GAS;
+            CHECK("Werkzeug: Gassensor", load(argv[3], &c) && same(&c, &want));
+        }
     }
-    printf("edge_config: %d bestanden, %d fehlgeschlagen%s\n", t_pass, t_fail, argc == 3 ? "" : " (ohne Werkzeug)");
+    printf("edge_config: %d bestanden, %d fehlgeschlagen%s\n", t_pass, t_fail, argc >= 3 ? "" : " (ohne Werkzeug)");
     return t_fail != 0;
 }

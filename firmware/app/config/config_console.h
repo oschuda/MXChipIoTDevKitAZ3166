@@ -7,7 +7,8 @@
  *   land DE               leistung 10           ssid <Netzname>       kennwort <Kennwort>
  *   broker <Name> <Port>  benutzer [Name]       brokerkennwort [Kennwort]
  *   ip dhcp               ip <Adresse> <Maske> <Gateway> <DNS>        (Gateway oder DNS ohne Wert: 0.0.0.0)
- *   zeigen   speichern    verwerfen             loeschen ja           entsperren   status
+ *   gassensor ein|aus     (SGP30 zuschalten, Vorgabe aus)
+ *   zeigen   speichern    verwerfen             loeschen ja           entsperren   status   version
  */
 #ifndef CONFIG_CONSOLE_H
 #define CONFIG_CONSOLE_H

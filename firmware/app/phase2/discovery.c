@@ -29,7 +29,9 @@ typedef struct {
 /* Gradzeichen als UTF-8 (2 Byte). Home Assistant verlangt fuer "temperature" eine gueltige Einheit. */
 static const entity_t kEnt[DISCOVERY_COUNT] = {
     { "Temperatur", "hts_temp", "t", "\xC2\xB0" "C", "temperature" },
-    { "Luftfeuchte", "hts_hum", "h", "%", "humidity" }
+    { "Luftfeuchte", "hts_hum", "h", "%", "humidity" },
+    { "eCO2", "sgp30_eco2", "c", "ppm", "carbon_dioxide" },
+    { "TVOC", "sgp30_tvoc", "o", "ppb", "volatile_organic_compounds_parts" }
 };
 
 static int node_ok(const char *s)
@@ -85,6 +87,11 @@ static int config(discovery_t *d, uint32_t i)
 
 int discovery_build(discovery_t *d, const char *node)
 {
+    return discovery_build_ex(d, node, 0);
+}
+
+int discovery_build_ex(discovery_t *d, const char *node, int gas)
+{
     uint32_t i;
 
     memset(d, 0, sizeof *d);
@@ -97,7 +104,8 @@ int discovery_build(discovery_t *d, const char *node)
         memset(d, 0, sizeof *d);
         return -1;
     }
-    for (i = 0u; i < DISCOVERY_COUNT; i++) {
+    d->count = gas != 0 ? DISCOVERY_COUNT : DISCOVERY_BASE;
+    for (i = 0u; i < d->count; i++) {
         if (config(d, i) != 0) {
             memset(d, 0, sizeof *d);
             return -1;

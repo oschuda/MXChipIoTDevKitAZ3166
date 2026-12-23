@@ -24,6 +24,7 @@ add_executable(phase2.elf
     ${PHASE2_DIR}/app_logic.c
     ${PHASE2_DIR}/phase2_slots.c
     ${PHASE2_DIR}/phase2_main.cpp
+    ${PHASE2_DIR}/sgp30.c
     # Fremdtreiber (ST, SSD1306), siehe firmware/third_party/*/NOTICE.md
     ${THIRD_PARTY_DIR}/st-mems/HTS221_driver.c
     ${THIRD_PARTY_DIR}/st-mems/LSM6DSL_acc_gyro_driver.c

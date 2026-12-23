@@ -71,7 +71,7 @@ static void run(net_t *n, uint32_t *seen, uint32_t *t, uint32_t ticks)
     uint32_t i;
     for (i = 0u; i < ticks; i++) {
         net_tick(n, *t, &WP, &MP);
-        (void)net_announce_pending(n, seen, discovery_messages(&g_d), DISCOVERY_COUNT);
+        (void)net_announce_pending(n, seen, discovery_messages(&g_d), DISCOVERY_BASE);
         *t += NET_TICK_MS;
     }
 }
@@ -100,7 +100,7 @@ static void d1_content(void)
     uint32_t i;
     size_t k;
 
-    for (i = 0u; i < DISCOVERY_COUNT; i++) {
+    for (i = 0u; i < DISCOVERY_BASE; i++) {
         const char *s = (const char *)m[i].payload;
         uint32_t quotes = 0u;
         int depth = 0;
@@ -168,7 +168,7 @@ static void d5_no_port(void)
     setup(&n);
     for (i = 0u; i < 50u; i++) {
         net_tick(&n, i * NET_TICK_MS, NULL, NULL);
-        CHECK("D5 ohne Wirkung", net_announce_pending(&n, &seen, discovery_messages(&g_d), DISCOVERY_COUNT) == 0);
+        CHECK("D5 ohne Wirkung", net_announce_pending(&n, &seen, discovery_messages(&g_d), DISCOVERY_BASE) == 0);
     }
     CHECK("D5 FIFO leer", mqtt_outbox_count(&n.mqtt) == 0u && seen == 0u);
 }
@@ -191,7 +191,7 @@ static void d6_node(void)
         CHECK("D6 angenommen", discovery_build(&d, good[i]) == 0 && strcmp(d.node, good[i]) == 0);
         CHECK("D6 Topics", strlen(d.state_topic) <= MQTT_TOPIC_MAX && strlen(d.avail_topic) <= MQTT_TOPIC_MAX);
         CHECK("D6 Schema", strncmp(d.state_topic, "homesphere/edge/", 16u) == 0 && strstr(d.state_topic, good[i]) != NULL);
-        for (k = 0u; k < DISCOVERY_COUNT; k++) {
+        for (k = 0u; k < DISCOVERY_BASE; k++) {
             const net_msg_t *m = &discovery_messages(&d)[k];
             CHECK("D6 Config", m->len > 0u && m->len <= MQTT_PAYLOAD_MAX && strlen(m->topic) <= MQTT_TOPIC_MAX && m->retain == 1);
             CHECK("D6 Ende", m->payload[m->len - 1u] == '}' && m->payload[m->len] == 0u);
@@ -203,6 +203,40 @@ static void d6_node(void)
           strstr(d.state_topic, TEST_NODE) == NULL);
 }
 
+/* D7: mit Gassensor vier Entitaeten, laengste Kennung passt, FIFO fasst online plus alle vier; ohne Gassensor unveraendert zwei */
+static void d7_gas(void)
+{
+    discovery_t d;
+    net_t       n;
+    uint32_t    seen = 0u, k;
+    const net_msg_t *m;
+
+    CHECK("D7 ohne Gas zwei", discovery_build_ex(&d, TEST_NODE, 0) == 0 && d.count == DISCOVERY_BASE);
+    CHECK("D7 ohne Gas gleich discovery_build", discovery_build(&g_d, TEST_NODE) == 0 && g_d.count == DISCOVERY_BASE);
+    CHECK("D7 mit Gas vier", discovery_build_ex(&d, TEST_NODE, 1) == 0 && d.count == DISCOVERY_COUNT);
+    m = discovery_messages(&d);
+    CHECK("D7 Topic eCO2", strcmp(m[2].topic, "homeassistant/sensor/" TEST_NODE "/sgp30_eco2/config") == 0);
+    CHECK("D7 Topic TVOC", strcmp(m[3].topic, "homeassistant/sensor/" TEST_NODE "/sgp30_tvoc/config") == 0);
+    CHECK("D7 eCO2 Schluessel und Einheit", strstr((const char *)m[2].payload, "value_json.c}}") != NULL &&
+          strstr((const char *)m[2].payload, "\"unit_of_meas\":\"ppm\"") != NULL && strstr((const char *)m[2].payload, "carbon_dioxide") != NULL);
+    CHECK("D7 TVOC Schluessel und Einheit", strstr((const char *)m[3].payload, "value_json.o}}") != NULL &&
+          strstr((const char *)m[3].payload, "\"unit_of_meas\":\"ppb\"") != NULL);
+    for (k = 0u; k < d.count; k++) {
+        const char *s = (const char *)m[k].payload;
+        CHECK("D7 Ende", m[k].len == strlen(s) && s[m[k].len - 1u] == '}' && m[k].len <= MQTT_PAYLOAD_MAX && m[k].retain == 1);
+    }
+    CHECK("D7 laengste Kennung", discovery_build_ex(&d, "0123456789abcdef", 1) == 0 && d.count == DISCOVERY_COUNT);
+    m = discovery_messages(&d);
+    for (k = 0u; k < d.count; k++) {
+        printf("discovery: laengste Kennung mit Gas, %s = %u Byte (Grenze %u)\n", m[k].topic, (unsigned)m[k].len, (unsigned)MQTT_PAYLOAD_MAX);
+        CHECK("D7 Grenze", m[k].len <= MQTT_PAYLOAD_MAX && strlen(m[k].topic) <= MQTT_TOPIC_MAX);
+    }
+    /* FIFO: online (vom Verbindungsaufbau) plus vier Configs muessen zusammen hineinpassen */
+    net_init(&n);
+    CHECK("D7 FIFO gross genug", MQTT_OUTBOX_N >= 1u + DISCOVERY_COUNT);
+    (void)seen;
+}
+
 int main(void)
 {
     CHECK("Aufbau", discovery_build(&g_d, TEST_NODE) == 0);
@@ -212,6 +246,7 @@ int main(void)
     d4_publish_fail();
     d5_no_port();
     d6_node();
+    d7_gas();
     printf("discovery: %d bestanden, %d fehlgeschlagen\n", g_pass, g_fail);
     return g_fail == 0 ? 0 : 1;
 }

@@ -1,6 +1,7 @@
 #include "sys_netapp.h"
 #include <string.h>
 #include "discovery.h"
+#include "edge_version.h"
 
 static sys_rng_t *g_rng;
 static uint32_t   g_fallback;
@@ -64,9 +65,11 @@ static void try_start(sys_netapp_t *a)
     cfg_err_t     e;
 
     stop_net(a);
+    a->gas = 0u;
     if (a->halt) { a->st = NA_HALTED; return; }         /* nach einem Sensorabbruch startet nichts mehr */
     e = cfg_load(a->p.flash, &cfg);
     if (e != CFG_OK || cfg_check(&cfg) != CFG_OK) { a->st = NA_OFF_NOCONFIG; goto out; }
+    a->gas = (cfg.options & CFG_OPT_GAS) != 0u ? 1u : 0u;
     a->blob_err = (sys_blob_err_t)a->p.blob(a->p.ctx, &fw, &fl, &nv, &nl);
     if (a->blob_err != SYS_BLOB_OK) { a->st = NA_OFF_NOBLOB; goto out; }
     if (!sys_rng_ok(a->p.rng)) { a->st = NA_OFF_NORNG; goto out; }
@@ -96,6 +99,7 @@ static void on_status(void *ctx)
 {
     sys_netapp_t *a = (sys_netapp_t *)ctx;
 
+    say(a, "Firmware: " EDGE_VERSION_TAG "\r\n");
     say(a, "Netz: "); say(a, sys_netapp_state_name(a->st)); say(a, "\r\n");
     if (a->net.running) {
         say(a, "Treiber: "); say(a, bcm_state_name(a->net.drv.state));
@@ -138,19 +142,53 @@ static uint32_t put_tenth(char *b, uint32_t pos, int32_t v)
     return pos;
 }
 
-int sys_netapp_measure(sys_netapp_t *a, int32_t temp_tenth_c, uint32_t hum_tenth_pct)
+static uint32_t put_uint(char *b, uint32_t pos, uint32_t v)
 {
-    char     j[40];
-    uint32_t n = 0u;
+    char d[10];
+    int  n = 0;
 
-    if (a->st != NA_ON) return -1;
+    do { d[n++] = (char)('0' + v % 10u); v /= 10u; } while (v != 0u);
+    while (n > 0) b[pos++] = d[--n];
+    return pos;
+}
+
+static uint32_t put_climate(char *j, int32_t temp_tenth_c, uint32_t hum_tenth_pct)
+{
+    uint32_t n;
+
     memcpy(j, "{\"v\":1,\"t\":", 11u); n = 11u;
     n = put_tenth(j, n, temp_tenth_c);
     memcpy(j + n, ",\"h\":", 5u); n += 5u;
-    n = put_tenth(j, n, (int32_t)hum_tenth_pct);
+    return put_tenth(j, n, (int32_t)hum_tenth_pct);
+}
+
+int sys_netapp_measure(sys_netapp_t *a, int32_t temp_tenth_c, uint32_t hum_tenth_pct)
+{
+    char     j[40];
+    uint32_t n;
+
+    if (a->st != NA_ON) return -1;
+    n = put_climate(j, temp_tenth_c, hum_tenth_pct);
     j[n++] = '}';
     return edge_net_state(&a->net, (const uint8_t *)j, n);
 }
+
+int sys_netapp_measure_gas(sys_netapp_t *a, int32_t temp_tenth_c, uint32_t hum_tenth_pct, uint32_t eco2_ppm, uint32_t tvoc_ppb)
+{
+    char     j[80];
+    uint32_t n;
+
+    if (a->st != NA_ON) return -1;
+    n = put_climate(j, temp_tenth_c, hum_tenth_pct);
+    memcpy(j + n, ",\"c\":", 5u); n += 5u;
+    n = put_uint(j, n, eco2_ppm);
+    memcpy(j + n, ",\"o\":", 5u); n += 5u;
+    n = put_uint(j, n, tvoc_ppb);
+    j[n++] = '}';
+    return edge_net_state(&a->net, (const uint8_t *)j, n);
+}
+
+int sys_netapp_gas(const sys_netapp_t *a) { return a->gas != 0u; }
 
 void sys_netapp_char(sys_netapp_t *a, char c) { cfg_console_char(&a->con, c); }
 

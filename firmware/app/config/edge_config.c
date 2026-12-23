@@ -3,7 +3,7 @@
  *
  * Datensatz (Zahlen mit dem niederwertigen Byte zuerst):
  *   0 "EDGC"   4 Fassung 2 (2)   6 Laenge 316 (2)   8 laufende Nummer (4)   12 CRC-32 ueber Byte 4-11 und 16-299 (4)
- *  16 Land (2)  18 Leistung dBm (1)  19 IP-Art (1)  20 Broker-Port (2)  22 reserviert, 0 (2)
+ *  16 Land (2)  18 Leistung dBm (1)  19 IP-Art (1)  20 Broker-Port (2)  22 Optionen (1, Bit 0 = Gassensor)  23 reserviert, 0 (1)
  *  24 IP  28 Maske  32 Gateway  36 DNS (je 4)
  *  40 SSID (32)  72 Kennwort (64)  136 Broker (64)  200 Benutzer (36)  236 Broker-Kennwort (64)  300 Knotenkennung (16)
  * Texte sind mit Nullen aufgefuellt. Jedes Byte hinter einem Text muss 0 sein.
@@ -12,7 +12,7 @@
 #include <string.h>
 #include "edge_config.h"
 
-#define CFG_VERSION 2u
+#define CFG_VERSION CFG_FORMAT
 
 void cfg_wipe(void *p, uint32_t len)
 {
@@ -25,7 +25,7 @@ void cfg_wipe(void *p, uint32_t len)
 
 const char *cfg_err_name(cfg_err_t e)
 {
-    static const char *const k[] = { "ok", "Datensatz", "Land", "Leistung", "SSID", "Kennwort", "Broker", "Port", "Anmeldung", "IP", "Knoten" };
+    static const char *const k[] = { "ok", "Datensatz", "Land", "Leistung", "SSID", "Kennwort", "Broker", "Port", "Anmeldung", "IP", "Knoten", "Option" };
 
     return (uint32_t)e < sizeof k / sizeof k[0] ? k[e] : "unbekannt";
 }
@@ -184,6 +184,9 @@ cfg_err_t cfg_check(const edge_config_t *c)
     if (!ip_ok(c, host_is_ip)) {
         return CFG_E_IP;
     }
+    if ((c->options & ~CFG_OPT_ALL) != 0u) {
+        return CFG_E_OPTION;
+    }
     return node_ok(c->node) ? CFG_OK : CFG_E_NODE;
 }
 
@@ -233,6 +236,7 @@ cfg_err_t cfg_encode(const edge_config_t *c, uint32_t seq, uint8_t out[CFG_RECOR
     out[19] = c->ip_mode;
     out[20] = (uint8_t)c->port;
     out[21] = (uint8_t)(c->port >> 8);
+    out[22] = c->options;
     memcpy(out + 24, c->ip, 4u);
     memcpy(out + 28, c->mask, 4u);
     memcpy(out + 32, c->gw, 4u);
@@ -274,11 +278,12 @@ cfg_err_t cfg_decode(const uint8_t in[CFG_RECORD_LEN], edge_config_t *c, uint32_
     memset(c, 0, sizeof *c);
     if (in != NULL && memcmp(in, "EDGC", 4u) == 0 && in[4] == CFG_VERSION && in[5] == 0u &&
         ((uint32_t)in[6] | (uint32_t)in[7] << 8) == CFG_RECORD_LEN && rec_get(in + 12) == record_crc(in) &&
-        in[22] == 0u && in[23] == 0u) {
+        (in[22] & ~CFG_OPT_ALL) == 0u && in[23] == 0u) {
         memcpy(c->country, in + 16, 2u);
         c->tx_dbm = (int8_t)(in[18] < 128u ? in[18] : 0u);
         c->ip_mode = in[19];
         c->port = (uint16_t)(in[20] | (uint32_t)in[21] << 8);
+        c->options = in[22];
         memcpy(c->ip, in + 24, 4u);
         memcpy(c->mask, in + 28, 4u);
         memcpy(c->gw, in + 32, 4u);

@@ -19,6 +19,7 @@ extern "C" {
 #include "ssd1306.h"
 #include "sys_hw.h"
 #include "sys_netapp.h"
+#include "sgp30.h"
 }
 
 int phase2_entry();
@@ -36,6 +37,8 @@ static uint32_t     g_mark_steps, g_mark_chars, g_mark_measures;
 static uint32_t     g_halts, g_first_halt, g_bus_off, g_bus_off_at;
 static int          g_quiet = 1;            /* 0 = Netz laeuft noch */
 static char         g_text[64];
+static int          g_gas;                 /* Konfiguration schaltet den Gassensor zu */
+static uint32_t     g_gas_writes, g_gas_reads;
 
 static void type(const char *s) { while (*s) (void)sys_ring_put(g_ring, static_cast<uint8_t>(*s++)); }
 
@@ -44,12 +47,14 @@ static void scenario()
 {
     ++g_loop;
     g_ms += 10u;
-    if (g_loop == 2u) type("status\r");
+    if (g_loop == 2u) { type("status\r"); CHECK(g_gas_writes == 0u && g_gas_reads == 0u); }   /* ohne Option kein Buszugriff */
+    if (g_loop == 3u) g_gas = 1;                                                 /* Option an: Suche, Sensor antwortet nicht */
     if (g_loop == 5u) { g_p->hts_ok = 1; g_p->temp_tenth_c = 215; g_p->hum_tenth_pct = 450u; g_p->app.frames++; }
     if (g_loop == 8u) { g_p->hts_ok = 0; g_p->app.frames++; }                   /* Rahmen ohne gueltige Messung */
     if (g_loop == 10u) {
         CHECK(g_steps == 10u && g_chars == 7u && g_measures == 1u && g_temp == 215);
         CHECK(g_halts == 0u && g_bus_off == 0u);
+        CHECK(g_gas_writes == 1u && g_gas_reads == 0u);                         /* genau eine Suche, dann Wartezeit */
         g_quiet = 0;                                                            /* das Netz ist an */
         g_p->app.abort_code = APP_ABORT_PLAUS;                                  /* ab hier ABBRUCH E6 */
         g_p->hts_ok = 1;
@@ -67,6 +72,7 @@ static void scenario()
         CHECK(g_steps == g_mark_steps + 10u);                                   /* der Netzschritt treibt das Abschalten */
         CHECK(g_chars == g_mark_chars + 11u);                                   /* die Konsole weiter */
         CHECK(g_measures == g_mark_measures);                                   /* keine Messwerte mehr */
+        CHECK(g_gas_writes == 1u && g_gas_reads == 0u);                         /* auch am Gassensor keine Busaktivitaet */
         std::longjmp(g_end, 1);
     }
 }
@@ -113,6 +119,10 @@ void sys_netapp_init(sys_netapp_t *, const sys_netapp_ports_t *) { g_init++; }
 void sys_netapp_char(sys_netapp_t *, char c) { if (g_chars < sizeof g_text - 1u) g_text[g_chars] = c; g_chars++; }
 void sys_netapp_step(sys_netapp_t *, uint32_t) { g_steps++; }
 int  sys_netapp_measure(sys_netapp_t *, int32_t t, uint32_t) { g_measures++; g_temp = t; return 0; }
+int  sys_netapp_measure_gas(sys_netapp_t *, int32_t t, uint32_t, uint32_t, uint32_t) { g_measures++; g_temp = t; return 0; }
+int  sys_netapp_gas(const sys_netapp_t *) { return g_gas; }
+int  i2c1_poll_write(uint8_t, const uint8_t *, size_t, const uint8_t *, size_t) { g_gas_writes++; return I2C1_POLL_ERR_NACK; }
+int  i2c1_poll_read(uint8_t, uint8_t *, size_t) { g_gas_reads++; return I2C1_POLL_ERR_NACK; }
 }
 
 int main()

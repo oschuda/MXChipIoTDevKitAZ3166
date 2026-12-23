@@ -316,6 +316,41 @@ fail:
     return rc;
 }
 
+/* Lesen ohne Registeradresse: START, Adresse + R, len Bytes, STOP (fuer Geraete mit Kommandos statt Registern). */
+int i2c1_poll_read(uint8_t addr7, uint8_t *buf, size_t len)
+{
+    int rc;
+
+    if (!g_i2c1_poll_ready) {
+        return I2C1_POLL_ERR_ARG;
+    }
+    if (addr7 > 0x7Fu || buf == 0 || len == 0u) {
+        return I2C1_POLL_ERR_ARG;
+    }
+
+    rc = bus_idle();
+    if (rc != I2C1_POLL_OK) {
+        return rc;
+    }
+
+    I2C1_CR1 |= I2C_CR1_START;
+    rc = wait_sr1(I2C_SR1_SB);
+    if (rc != I2C1_POLL_OK) goto fail;
+    I2C1_DR = (uint32_t)(((addr7 << 1) & 0xFEu) | 0x01u);
+    rc = receive(buf, len);
+    if (rc != I2C1_POLL_OK) goto fail;
+
+    rc = wait_stop_done();
+    I2C1_CR1 |= I2C_CR1_ACK;
+    return rc;
+
+fail:
+    (void)send_stop();
+    I2C1_CR1 &= ~I2C_CR1_POS;
+    I2C1_CR1 |= I2C_CR1_ACK;
+    return rc;
+}
+
 /* Adressprobe ohne Datenbyte: START, Adresse + W, auf ACK (ADDR) oder NACK (AF) warten, STOP.
  * Rückgabe: OK = Gerät hat mit ACK geantwortet, NACK = keine Antwort unter dieser Adresse. */
 int i2c1_poll_probe(uint8_t addr7)

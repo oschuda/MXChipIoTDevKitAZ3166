@@ -374,15 +374,15 @@ static void t9_announce_edges(void)
     CHECK("T9 ungueltiger Eingang reiht nichts ein", mqtt_outbox_count(&n.mqtt) == 0u);
     seen = 0u;
 
-    /* FIFO voll: vier Eintraege, dann ein neuer Verbindungsaufbau gemeldet -> -1, seen bleibt. */
-    for (k = 0u; k < 4u; k++) {
+    /* FIFO voll: MQTT_OUTBOX_N Eintraege, dann ein neuer Verbindungsaufbau gemeldet -> -1, seen bleibt. */
+    for (k = 0u; k < MQTT_OUTBOX_N; k++) {
         CHECK("T9 FIFO fuellen", mqtt_enqueue(&n.mqtt, T_DISC, p, 1u, 0) == 0);
     }
     seen = 99u;                       /* != Verbindungszaehler (0): neuer Aufbau gemeldet */
     rc = net_announce_pending(&n, &seen, ok, 1u);
     CHECK("T9 FIFO voll -> -1", rc == -1);
     CHECK("T9 seen bleibt bei -1", seen == 99u);
-    CHECK("T9 nichts eingereiht bei -1", mqtt_outbox_count(&n.mqtt) == 4u);
+    CHECK("T9 nichts eingereiht bei -1", mqtt_outbox_count(&n.mqtt) == MQTT_OUTBOX_N);
 }
 
 /* T10: WLAN bricht im verbundenen Zustand ab. MQTT geht ueber net_up = 0 in BACKOFF, leert die

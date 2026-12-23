@@ -2,6 +2,7 @@
 #include <stddef.h>
 #include <string.h>
 #include "config_console.h"
+#include "edge_version.h"
 
 static void say(cfg_console_t *k, const char *s) { k->puts(k->ctx, s); }
 
@@ -104,6 +105,7 @@ static void show(cfg_console_t *k)
     state(k, "Broker", c->host[0] != '\0');
     state(k, "Anmeldung", c->user[0] != '\0');
     say(k, c->ip_mode == CFG_IP_DHCP ? "IP: dhcp\r\n" : c->ip_mode == CFG_IP_STATIC ? "IP: fest\r\n" : "IP: fehlt\r\n");
+    say(k, (c->options & CFG_OPT_GAS) != 0u ? "Gassensor: ein\r\n" : "Gassensor: aus\r\n");
     if (e == CFG_OK) {
         say(k, "vollstaendig\r\n");
     } else {
@@ -185,6 +187,23 @@ static int command(cfg_console_t *k, char *s)
     }
     if (strcmp(s, "ip") == 0) {
         return set_ip(c, a);
+    }
+    if (strcmp(s, "gassensor") == 0) {
+        if (strcmp(a, "ein") == 0) {
+            c->options |= CFG_OPT_GAS;
+            return 1;
+        }
+        if (strcmp(a, "aus") == 0) {
+            c->options = (uint8_t)(c->options & ~CFG_OPT_GAS);
+            return 1;
+        }
+        return 0;
+    }
+    if (strcmp(s, "version") == 0) {
+        say(k, "Firmware: " EDGE_VERSION_TAG "\r\n");
+        say(k, "Datensatz: Fassung 2\r\n");
+        say(k, "Funktionen: " EDGE_FEATURES "\r\n");
+        return 2;
     }
     if (strcmp(s, "zeigen") == 0) {
         show(k);

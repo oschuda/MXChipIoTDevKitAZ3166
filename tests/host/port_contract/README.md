@@ -65,7 +65,7 @@ Regel: Jede Funktion kehrt sofort zurück. Es gibt keine Warteschleife im Shim.
 | MQTT-Verbindungs-Timeout | 10 s | `MQTT_CONNECT_TIMEOUT_MS` |
 | MQTT-Linkprüfung | mindestens 1 s zwischen zwei `mq_is_connected()` | `MQTT_LINK_CHECK_MS` |
 | Backoff | 1 s, dann verdoppelt, Deckel 60 s | `*_BACKOFF_MIN_MS`, `*_BACKOFF_MAX_MS` |
-| MQTT-FIFO | 4 Einträge, je 256 Byte | `MQTT_OUTBOX_N`, `MQTT_PAYLOAD_MAX` |
+| MQTT-FIFO | 6 Einträge, je 384 Byte (online + vier Discovery mit Gassensor + Reserve) | `MQTT_OUTBOX_N`, `MQTT_PAYLOAD_MAX` |
 | SSID | 1 bis 32 Zeichen | `WIFI_SSID_MAX` |
 | PSK | 8 bis 63 Zeichen | `WIFI_PSK_MIN`, `WIFI_PSK_MAX` |
 

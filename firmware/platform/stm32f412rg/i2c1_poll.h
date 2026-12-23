@@ -41,6 +41,10 @@ int i2c1_poll_init(i2c1_poll_speed_t speed);
 int i2c1_poll_write(uint8_t addr7, const uint8_t *head, size_t head_len,
                     const uint8_t *body, size_t body_len);
 
+/* Lesen ohne Registeradresse: START, Adresse + R, len Bytes, STOP. len >= 1. Fuer Geraete mit Kommandos
+ * statt Registern (SGP30). Gleiche Empfangsfolge wie i2c1_poll_read_reg. */
+int i2c1_poll_read(uint8_t addr7, uint8_t *buf, size_t len);
+
 /* Adressprobe ohne Datenbyte. OK = ACK, I2C1_POLL_ERR_NACK = keine Antwort. */
 int i2c1_poll_probe(uint8_t addr7);
 

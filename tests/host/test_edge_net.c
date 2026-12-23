@@ -147,7 +147,7 @@ static int announced(void)
     uint8_t          r, q;
     const uint8_t   *d;
 
-    for (i = 0; i < DISCOVERY_COUNT; i++) {
+    for (i = 0; i < DISCOVERY_BASE; i++) {
         d = net_sim_last(&g_l, m[i].topic, &n, &r, &q);
         if (d == NULL || n != m[i].len || memcmp(d, m[i].payload, n) != 0 || r != 1u || q != 1u) return 0;
     }

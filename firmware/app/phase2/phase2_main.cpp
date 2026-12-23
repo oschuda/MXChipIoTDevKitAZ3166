@@ -21,6 +21,7 @@ extern "C" {
 #include "discovery.h"
 #endif
 #include "sensor_port_i2c1.h"
+#include "sgp30.h"
 #include "ssd1306.h"
 #if EDGE_NET_PORT
 #include "sys_hw.h"
@@ -101,6 +102,8 @@ void port_u32(void (*puts)(void *, const char *), void *ctx, const char *name, u
     puts(ctx, name);
     puts(ctx, &b[i]);
 }
+void port_status_gas(void (*puts)(void *, const char *), void *ctx);
+
 void port_status(void *, void (*puts)(void *, const char *), void *ctx)
 {
     port_u32(puts, ctx, "Flash: Loeschen zuletzt us ", g_flash.last_erase_us);
@@ -109,6 +112,34 @@ void port_status(void *, void (*puts)(void *, const char *), void *ctx)
     puts(ctx, g_flash.budget_ok ? " Budget ok\r\n" : " Budget VERLETZT\r\n");
     port_u32(puts, ctx, "Konsole: verlorene Zeichen ", g_rx.overrun);
     port_u32(puts, ctx, "  SDIO: Fehler ", g_sdio.errors);
+    puts(ctx, "\r\n");
+    port_status_gas(puts, ctx);
+}
+
+/* Gassensor SGP30: nur mit zugeschalteter Option (Konfiguration), Bus I2C1 wie die anderen Sensoren. */
+sgp30_t g_gas;
+bool    g_gas_on = false;
+
+int gas_write(void *, uint8_t addr, const uint8_t *b, size_t n)
+{
+    return i2c1_poll_write(addr, b, n, nullptr, 0u) == I2C1_POLL_OK ? 0 : -1;
+}
+int gas_read(void *, uint8_t addr, uint8_t *b, size_t n)
+{
+    return i2c1_poll_read(addr, b, n) == I2C1_POLL_OK ? 0 : -1;
+}
+
+void port_status_gas(void (*puts)(void *, const char *), void *ctx)
+{
+    puts(ctx, "Gassensor: ");
+    puts(ctx, g_gas_on ? sgp30_state_name(&g_gas) : "aus");
+    if (g_gas_on && sgp30_ready(&g_gas)) {
+        port_u32(puts, ctx, " eCO2 ppm ", g_gas.eco2);
+        port_u32(puts, ctx, " TVOC ppb ", g_gas.tvoc);
+    }
+    if (g_gas_on) {
+        port_u32(puts, ctx, " Fehler ", g_gas.errors);
+    }
     puts(ctx, "\r\n");
 }
 
@@ -141,6 +172,8 @@ void net_port_start()
     for (uint32_t i = 0u; i < 3u; ++i) {
         g_p.overlay[i] = g_lock_lines[i];
     }
+    sgp30_io_t io = {gas_write, gas_read, nullptr};
+    sgp30_init(&g_gas, &io);
     sys_netapp_init(&g_app, &ports);
 }
 #endif
@@ -212,6 +245,21 @@ int main()
         (void)app_step(&g_p.app);    /* hoechstens ein Slot, kehrt sofort zurueck */
 
 #if EDGE_NET_PORT
+        /* Gassensor: nur wenn die Konfiguration ihn zuschaltet und kein Abbruch vorliegt. Ohne Option kein Buszugriff. */
+        {
+            const bool want = g_p.app.abort_code == APP_ABORT_NONE && sys_netapp_gas(&g_app) != 0;
+
+            if (want != g_gas_on) {
+                g_gas_on = want;
+                sgp30_enable(&g_gas, want ? 1 : 0, board::millis());
+            }
+            if (g_gas_on) {
+                (void)sgp30_step(&g_gas, board::millis());
+            }
+        }
+#endif
+
+#if EDGE_NET_PORT
         /* Konsole immer. Im ABBRUCH wird das Netz geordnet beendet und der WLAN-Chip ausgeschaltet, sonst liefe er
          * unueberwacht weiter. Discovery reiht edge_net selbst ein. */
         if (g_p.app.abort_code != APP_ABORT_NONE) {
@@ -249,7 +297,14 @@ int main()
                 log_frame(g_p);
 #if EDGE_NET_PORT
                 if (g_p.hts_ok) {
-                    (void)sys_netapp_measure(&g_app, g_p.temp_tenth_c, g_p.hum_tenth_pct);
+                    if (g_gas_on) {
+                        sgp30_set_climate(&g_gas, g_p.temp_tenth_c, g_p.hum_tenth_pct);
+                    }
+                    if (g_gas_on && sgp30_ready(&g_gas)) {
+                        (void)sys_netapp_measure_gas(&g_app, g_p.temp_tenth_c, g_p.hum_tenth_pct, g_gas.eco2, g_gas.tvoc);
+                    } else {
+                        (void)sys_netapp_measure(&g_app, g_p.temp_tenth_c, g_p.hum_tenth_pct);
+                    }
                 }
 #endif
             }

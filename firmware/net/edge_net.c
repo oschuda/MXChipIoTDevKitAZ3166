@@ -33,7 +33,7 @@ int edge_net_start(edge_net_t *n, const bcm_bus_t *bus, const edge_blob_t *blob,
     if (cfg_check(c) != CFG_OK) {
         return EDGE_NET_CONFIG;
     }
-    if (discovery_build(&n->disc, c->node) != 0) {
+    if (discovery_build_ex(&n->disc, c->node, (c->options & CFG_OPT_GAS) != 0u) != 0) {
         return EDGE_NET_CONFIG;                 /* Knotenkennung unbrauchbar fuer Topics */
     }
     memset(&d, 0, sizeof d);
@@ -72,7 +72,7 @@ void edge_net_step(edge_net_t *n, uint32_t now_ms)
     bcm_drv_step(&n->drv, now_ms);
     ip_port_step(now_ms, bcm_drv_is_up(&n->drv), n->drv.mac);
     net_tick(&n->net, now_ms, &n->wifi, &ip_port_mqtt);
-    (void)net_announce_pending(&n->net, &n->announced, discovery_messages(&n->disc), DISCOVERY_COUNT);
+    (void)net_announce_pending(&n->net, &n->announced, discovery_messages(&n->disc), n->disc.count);
 }
 
 int edge_net_state(edge_net_t *n, const uint8_t *json, uint32_t len)
