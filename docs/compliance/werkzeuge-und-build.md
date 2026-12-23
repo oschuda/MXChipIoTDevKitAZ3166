@@ -76,3 +76,19 @@ Keines dieser Werkzeuge gelangt in das Firmware-Abbild (ADR-08 Regel 3). `stlink
 - `docs/abhaengigkeiten.md`: Zeilen zu `stlink-tools` und `dfu-util` mit Lizenz ergänzt.
 - DI-01 Befund 7 (`-O3` gegen `-Os`) bleibt als Hinweis bestehen; die Messung dazu steht in 1.2.
 - Offen: Entscheidung über die Optimierungsstufe des Release-Ziels und die dazugehörige Prüfung am Board (nicht begonnen).
+
+## 4. Stand neuer Rechner (Entwicklungsrechner CM4, 2026-12-23)
+
+Reine Host-Arbeit, **kein Board-, SWD-, ST-LINK-, OpenOCD-, USB- oder Flash-Zugriff und kein Funkbetrieb**.
+
+| Punkt | Stand |
+|---|---|
+| Rechner | Raspberry Pi Compute Module 4 Rev 1.0, aarch64, Ubuntu 25.04, Kernel 6.14.0-1019-raspi, 7,8 GB RAM (kein Swap), 29 GB Platte; Dienste anderer Projekte laufen weiter und wurden nicht angefasst |
+| Werkzeuge | `arm-none-eabi-gcc` **14.2.1** (Paket `15:14.2.rel1-1`), newlib 4.5.0, cmake 3.31.6, ninja 1.12.1, Host-gcc 14.2.0, Python 3.13.3, Mosquitto 2.0.21. Installiert mit Zustimmung: `gcc-arm-none-eabi`, `libnewlib-arm-none-eabi`, `libstdc++-arm-none-eabi-newlib`, `cmake`, `ninja-build` |
+| Host-Prüfung | `sh tests/host/build.sh` Exit 0 (ASan/UBSan und `-O2`), `tests/host/test_blob_local.sh` Exit 0, `tests/host/gegenprobe_sys.py` 74 von 74 Fehlern erkannt |
+| Netz-Port-Abbild (`-DEDGE_PHASE2=ON -DEDGE_NET_ENABLE=ON -DEDGE_NET_PORT=ON -DEDGE_IWDG_ENABLE=ON`, Release) | Basisstand `86d6c91`: 103 656 Byte, SHA-256 `6aa276e22db1447f6355a1d1a82cf749d5949bcf2f759f4af60bbf9e42dbd973`. Nach Fassung 2 und Schema-Wechsel (`f1d9448`): **105 268 Byte, `6ec952cb72cba01435cdf2c4ad24b7f2ffac95fdddd201f91e19d96570d065f9`**, zweimal frisch gebaut, gleiche Prüfsumme |
+| Abweichung zur früheren Freigabe | Frühere Messung: 108 996 Byte, `76c63bae9165fd9625298c3fce5fd8fa77c26949096c046485883d9ff219db73` (Toolchain Arm 10.3.1). Der Unterschied kommt `[PLAUSIBEL]` von GCC 14 statt 10.3.1; GCC 10.3.1 ist nicht beschafft. Bitgleiche Abbilder sind nur mit derselben Toolchain zu erwarten. Frühere Freigaben gelten wegen der Codeänderung ohnehin nicht mehr |
+| GCC-14-Ausgaben (frischer Bau, 17 Zeilen `warning:`) | **9 Compiler-Warnungen:** 1× `-Wmaybe-uninitialized` in `firmware/platform/stm32f412rg/sys_flash_stm32.c:153` (schon vor Fassung 2 vorhanden) und 8× `-Wstringop-overflow=` in `firmware/third_party/lwip/src/core/ipv4/dhcp.c:1453` (eine Zeile, 8 Inlining-Stellen). **4 Linker-Hinweise** (`_close`, `_lseek`, `_read`, `_write` nicht implementiert, newlib-nano), je einmal für `edgenode.elf` und `phase2.elf`, also 8 Zeilen. Ursachen der Compiler-Warnungen nicht untersucht `[UNBEKANNT]`, nichts geändert. `check_phase2_symbols`: keine verbotenen Libc-Symbole |
+| Stromversorgung dieses Rechners (CM4) | `get_throttled`: 30-Minuten-Messung alle 5 s, **360 von 360 Messungen `0x0`** (bis 13:36 Uhr), erneute Abfrage um 14:51 Uhr `0x0`, jeweils bei geringer Last. **Nicht** der Rechner am Board: dessen letzter Wert war `0x50005` (Unterspannung) und ist **ungeprüft** auf Stand heute; er wurde nicht abgefragt |
+| Testbroker | Mosquitto-Kopie in `~/mqtt-test` auf `192.168.178.32:18883`, nicht anonym; Systembroker auf Port 1883 unberührt, siehe `docs/mqtt-homeassistant.md` |
+| Git | lokale Commits auf dem CM4-Klon (`722e798`, `f1d9448`, `1ad1a4e`, `de0c1d7` und folgende), kein Push, keine Mitautorenzeile. Die Windows-Arbeitskopie ist nicht nachgezogen |
