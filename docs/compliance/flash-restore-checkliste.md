@@ -51,7 +51,7 @@ Alles in diesem Abschnitt braucht eine eigene Freigabe mit Ziel. Es sind **lesen
 | 4.2 | **OTP** (`0x1FFF7800`, 512 Byte) | lesend lesen, Datei mit Prüfsumme | Inhalt `UNBEKANNT`; OTP ist einmal beschreibbar, daher **nie** schreiben |
 | 4.3 | **2-MB-SPI-Flash des Moduls** (laut Datenblatt auf SPI1, Modulpins 4 bis 7) | Auslesen nicht über ST-LINK möglich; bräuchte ein Programm auf dem Mikrocontroller (SPI-Treiber, Chip-Typ unbekannt) oder ein externes Gerät | Chip-Typ, Befehlssatz und ob die Herstellerfirmware davon abhängt: `UNBEKANNT`. Solange das Projekt ihn nicht beschreibt, bleibt der Inhalt unverändert. Entscheidung, ob ein Sicherungsversuch den Aufwand wert ist, liegt beim Projektinhaber |
 | 4.4 | **Rücklesen** des Flash-Zustands vor dem ersten Mehrsektor-Schreiben (alle 12 Sektoren, Vergleich mit Backup) | `read_bank`, nur lesend, Prüfsummen je Sektor | bestätigt, dass Sektoren 1 bis 11 dem Backup entsprechen |
-| 4.5 | **Sektorraster am Board** (`flash probe` und `flash info`, nur lesend) | Ausgabe ablegen | Raster 16/16/16/16/64/128×7 KB ist `PLAUSIBEL`, noch nicht gegen RM0402 bestätigt |
+| 4.5 | **Sektorraster am Board** (`flash probe` und `flash info`, nur lesend) | Ausgabe ablegen | Raster 16/16/16/16/64/128×7 KB: am 2026-12-23 gegen einen Spiegel des RM0402 (nicht gegen das ST-PDF) abgeglichen, Treffer; Sektor 4 `0x08010000`–`0x0801FFFF`, Sektor 5 ab `0x08020000` (`PLAUSIBEL`, siehe `board-lauf-voraussetzungen.md` Abschnitt 6). Die Ausgabe am Board fehlt weiter |
 
 ## 5. Eigener Freigabepunkt: Sektoren 10 und 11 (Konfigurationsspeicher)
 

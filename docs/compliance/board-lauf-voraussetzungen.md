@@ -119,3 +119,35 @@ Geprüft auf dem Host: Werkzeug schreibt 316 Byte (Rechte 600), `cfg_decode` mel
 | Linker (newlib-nano) | 4 Hinweise (`_close`, `_lseek`, `_read`, `_write`), je einmal für `edgenode.elf` und `phase2.elf` = 8 Zeilen | erwartet ohne Betriebssystem |
 
 Also **9 Compiler-Warnungen** (1 + 8) und **4 Linker-Hinweise** (jeweils doppelt: zwei ELF-Dateien). Im inkrementellen Bau erschienen davon nur 1 + 4. Ursachen der Compiler-Warnungen sind nicht untersucht `[UNBEKANNT]`; es wurde nichts geändert.
+
+## 6. RM0402-Rasterabgleich und Sicherungslücken (2026-12-23)
+
+### 6.1 Sektorraster STM32F412RG (Host-Abgleich, kein Gerätezugriff)
+Quellen: Spiegel des RM0402 (`manualslib.com/manual/2660726/St-Stm32f412.html`, Tabelle „Flash module organization“; `stm32.dirba.io/rm0402-stm32f412/03-embedded-flash-memory-interface/`), dazu `tests/host/test_layout.py` (im Host-Lauf grün). **Das offizielle ST-PDF wurde nicht gelesen**; der Stand ist daher `PLAUSIBEL`, nicht `BEWIESEN`. Für die Schwesterfamilie F410 ist ein Adressfehler der Sektor-4-Zeile im ST-Dokument bekannt; das ist ein Grund, die F412-Tabelle am Original oder am Board (`flash info`) zu bestätigen.
+
+| Sektor | Adressen | Größe | Annahme in den Skripten / Projekt | Befund |
+|---|---|---|---|---|
+| 0 bis 3 | `0x08000000` bis `0x0800FFFF` | 4 × 16 KB | Raster in `flash-phase2.sh` (`0x08000000`, `…4000`, `…8000`, `…C000`) | Treffer |
+| 4 | `0x08010000` bis `0x0801FFFF` | 64 KB | Obergrenze von `restore-sectors-0-4.sh` (`0x0801FFFF`, 128 KB) und Ende von `phase2.bin` (`0x08019B33`, 25 804 Byte frei) | Treffer |
+| 5 | `0x08020000` bis `0x0803FFFF` | 128 KB | erste verbotene Adresse in beiden Skripten | Treffer |
+| 6, 7 | `0x08040000` bis `0x0807FFFF` | 2 × 128 KB | Blob-Bereich (`WBLB`, 262 144 Byte, `test_layout.py`) | Treffer |
+| 8, 9 | `0x08080000` bis `0x080BFFFF` | 2 × 128 KB | ungenutzt | – |
+| 10, 11 | `0x080C0000` bis `0x080FFFFF` | 2 × 128 KB | Konfiguration (`k_base` in `sys_flash_stm32.c`: `0x080C0000`, `0x080E0000`) | Treffer |
+
+**Abweichungen: keine.** Beide Skripte bleiben unverändert. Offen: Bestätigung am ST-PDF und am Board (`flash probe`/`flash info`, Zeile 4.5 der Checkliste, braucht eine Freigabe).
+
+**Befund zu den Skripten (keine Änderung vorgenommen):** Weder `flash-phase2.sh` noch `restore-sectors-0-4.sh` setzt die Abbruchregel 3.6 der Checkliste um (kein Schreiben bei `get_throttled` ≠ `0x0`). Vorschlag: vor dem Gerätezugriff den Wert lesen und bei ≠ `0x0` oder bei nicht lesbarem Wert abbrechen. Das ist eine Änderung an den Entwürfen und wartet auf Ihre Entscheidung.
+
+### 6.2 Rechner am Board: Prüfstand 2026-12-23
+- **Nicht erreichbar:** Für diesen Rechner gibt es auf dem Entwicklungsrechner weder Adresse noch Zugangsdaten (die vorhandene SSH-Konfiguration nennt nur einen anderen Host, der nicht benutzt wurde). `get_throttled` am Board-Rechner wurde **nicht** abgefragt; letzter bekannter Wert `0x50005`, **ungeprüft** auf heute.
+- **Backup `495b6cf9…`:** auf dem Entwicklungsrechner und auf dem Windows-Arbeitsplatz **nicht vorhanden** (Suche nach `flash-0x08000000*` und `after-write-1M*` im Benutzerprofil ohne Treffer, CM4 nur mit Testsicherung). Der Dry-Run von `restore-sectors-0-4.sh` gegen die echte Datei steht aus. Befehl für den Board-Rechner, **ohne Gerätezugriff**: `EDGE_BACKUP=<Pfad> bash tools/restore-sectors-0-4.sh --dry-run`.
+
+### 6.3 Sicherungslücken: was konkret fehlt (nichts davon ausgeführt)
+| Lücke | Fehlender Schritt | Befehlsskizze / Hinweis |
+|---|---|---|
+| 2. und 3. Backup-Kopie (Checkliste 2.1 bis 2.5) | Kopie auf Arbeitsplatz und weiteren Datenträger, Prüfsumme je Kopie, Schreibschutz | `sha256sum flash-0x08000000-1M.bin` (muss `495b6cf96140ca1e2c033a4b0e159ff9737612dcaa71b54b765d8c8d0caeeb8f` ergeben), Kopie per `scp`/Datenträger, Prüfsumme der Kopie, `chmod a-w`; Ablage außerhalb des Repos; `after-write-1M.bin` als „Zustandsdatei, kein Backup“ beschriften. Braucht Zugang zum Board-Rechner |
+| Option Bytes (4.1) | lesender Abzug als Datei mit Prüfsumme | `probe-readonly.sh` liest nur ein Wort (`0x1FFFC000`). Entwurf: `openocd … -c init -c "mdw 0x40023C14 2" -c "dump_image optbytes.bin 0x1FFFC000 16" -c shutdown` (Registeradressen und Bereich `PLAUSIBEL`, gegen RM0402 klären). Schreibt Debug-Bits (E-061), danach Kaltstart. Zugriff am Board: Freigabe nötig |
+| OTP (4.2) | lesender Abzug | Entwurf: `dump_image otp.bin 0x1FFF7800 528` (512 Byte OTP plus 16 Sperrbytes, `PLAUSIBEL`). **Nie schreiben.** Zugriff am Board: Freigabe nötig |
+| 2-MB-SPI-Flash des Moduls (4.3) | kein Weg über ST-LINK | braucht ein RAM-Programm mit SPI-Treiber auf dem Mikrocontroller oder ein externes Lesegerät; Chip-Typ und Befehlssatz `UNBEKANNT`. Entscheidung über Sicherung oder Verzicht offen |
+| Rücklesen aller 12 Sektoren (4.4) | Vergleich mit dem Backup vor dem ersten Mehrsektor-Schreiben | `read_bank`, Prüfsummen je Sektor; nur lesend, Freigabe nötig |
+| Stromversorgung (3.2, 3.6) | 30 Minuten `get_throttled` am Board-Rechner, Abbruchregel in den Skripten | siehe 6.1 Befund; Abfrage am Board-Rechner steht aus |
