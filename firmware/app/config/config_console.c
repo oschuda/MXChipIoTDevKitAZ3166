@@ -98,6 +98,7 @@ static void show(cfg_console_t *k)
     say(k, c->country[0] != '\0' ? c->country : "fehlt");
     say(k, "\r\n");
     state(k, "Leistung", c->tx_dbm > 0);
+    state(k, "Knoten", c->node[0] != '\0');
     state(k, "SSID", c->ssid[0] != '\0');
     state(k, "Kennwort", c->psk[0] != '\0');
     state(k, "Broker", c->host[0] != '\0');
@@ -157,6 +158,9 @@ static int command(cfg_console_t *k, char *s)
         }
         c->tx_dbm = (int8_t)v;
         return 1;
+    }
+    if (strcmp(s, "knoten") == 0) {
+        return *a != '\0' && set_text(c->node, CFG_NODE_MAX, a);
     }
     if (strcmp(s, "ssid") == 0) {
         return *a != '\0' && set_text(c->ssid, CFG_SSID_MAX, a);

@@ -52,7 +52,7 @@ config_file() {     # Zugangsdaten: nur Ort, Groesse und Rechte pruefen. Keine P
     [[ "$f" =~ ^[A-Za-z0-9/._-]+$ ]] || fail "CONFIG-Pfad enthaelt Sonderzeichen"
     g=$f
     while [ "$g" != / ]; do g=$(dirname "$g"); [ ! -e "${g%/}/.git" ] || fail "CONFIG liegt in einem Git-Repository"; done
-    [ "$(stat -c '%F %s %a' "$f")" = "regular file 300 600" ] || fail "CONFIG: 300 Byte und Rechte 600 erwartet"
+    [ "$(stat -c '%F %s %a' "$f")" = "regular file 316 600" ] || fail "CONFIG: 316 Byte und Rechte 600 erwartet"
     [ "$(head -c 4 "$f" | tr -d '\0')" = EDGC ] || fail "CONFIG ist kein Datensatz"
     LOAD+=(-c "load_image $f $1 bin")
 }

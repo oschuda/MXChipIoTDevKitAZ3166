@@ -19,6 +19,7 @@ static edge_config_t good(void)
     edge_config_t c;
 
     memset(&c, 0, sizeof c);
+    strcpy(c.node, "edge-test1");
     memcpy(c.country, "DE", 3u);
     c.tx_dbm = 10;
     strcpy(c.ssid, SSID);
@@ -91,6 +92,21 @@ static void t_check(void)
     c = good(); c.ip_mode = 0u;     CHECK("IP", cfg_check(&c) == CFG_E_IP);
     c.ip_mode = 3u;                 CHECK("IP", cfg_check(&c) == CFG_E_IP);
     c = good(); c.dns[0] = 1u;      CHECK("IP", cfg_check(&c) == CFG_E_IP);
+    {
+        static const char *const no_node[] = { "", "Edge1", "a b", "a/b", "a+b", "a#b", "ae\xC3\xA4", "abcdefghijklmnopq" };
+        static const char *const ok_node[] = { "a", "edge1", "edge-test1", "a_b-9", "0123456789abcdef" };
+
+        for (i = 0; i < sizeof no_node / sizeof no_node[0]; i++) {
+            c = good(); memset(c.node, 0, sizeof c.node); memcpy(c.node, no_node[i], strlen(no_node[i]) < sizeof c.node ? strlen(no_node[i]) : sizeof c.node);
+            CHECK("Knoten", cfg_check(&c) == CFG_E_NODE);
+        }
+        for (i = 0; i < sizeof ok_node / sizeof ok_node[0]; i++) {
+            c = good(); memset(c.node, 0, sizeof c.node); strcpy(c.node, ok_node[i]);
+            CHECK("Knoten", cfg_check(&c) == CFG_OK);
+        }
+        c = good(); memset(c.node, 'a', sizeof c.node);     /* ohne Ende */
+        CHECK("Knoten", cfg_check(&c) == CFG_E_NODE);
+    }
     c = good(); fixed(&c, "192.0.2.50", "255.255.255.0", "192.0.2.1", "192.0.2.1");     CHECK("IP", cfg_check(&c) == CFG_OK);
     c = good(); fixed(&c, "192.0.2.50", "255.255.255.0", "192.0.2.1", "0.0.0.0");       CHECK("IP", cfg_check(&c) == CFG_E_IP);
     strcpy(c.host, "192.0.2.7");    CHECK("IP", cfg_check(&c) == CFG_OK);
@@ -131,7 +147,7 @@ static void t_record(void)
 
     CHECK("Satz", cfg_encode(&c, 0x01020304u, r) == CFG_OK && cfg_decode(r, &d, &seq) == CFG_OK && seq == 0x01020304u && same(&c, &d));
     fixed(&c, "192.0.2.50", "255.255.255.0", "192.0.2.1", "192.0.2.1");
-    memset(c.ssid, 's', 32u); memset(c.psk, 'p', 63u); memset(c.host, 'h', 63u); memset(c.user, 'u', 32u); memset(c.pass, 'w', 64u);
+    memset(c.ssid, 's', 32u); memset(c.psk, 'p', 63u); memset(c.host, 'h', 63u); memset(c.user, 'u', 32u); memset(c.pass, 'w', 64u); memset(c.node, 'n', CFG_NODE_MAX);
     CHECK("Satz", cfg_encode(&c, 7u, r) == CFG_OK && cfg_decode(r, &d, NULL) == CFG_OK && same(&c, &d));
     for (i = 0; i < CFG_RECORD_LEN; i++) {                      /* jedes gekippte Bit faellt auf, und nichts bleibt stehen */
         for (b = 0; b < 8u; b++) {
@@ -164,10 +180,10 @@ static uint32_t crc(const uint8_t *r)       /* eigene Fassung, damit sich ein Fe
 static void t_forged(void)
 {
     static const struct { uint32_t at; uint8_t v; cfg_err_t e; } t[] = {
-        { 4, 2, CFG_E_RECORD }, { 5, 1, CFG_E_RECORD }, { 6, 45, CFG_E_RECORD }, { 22, 1, CFG_E_RECORD }, { 23, 1, CFG_E_RECORD },
+        { 4, 1, CFG_E_RECORD }, { 4, 3, CFG_E_RECORD }, { 5, 1, CFG_E_RECORD }, { 6, 45, CFG_E_RECORD }, { 22, 1, CFG_E_RECORD }, { 23, 1, CFG_E_RECORD },
         { 18, 0x80, CFG_E_POWER }, { 18, 0, CFG_E_POWER }, { 17, 'e', CFG_E_COUNTRY }, { 40 + 20, 'x', CFG_E_RECORD },
         { 72 + 63, 'x', CFG_E_RECORD }, { 136 + 63, 'x', CFG_E_RECORD }, { 200 + 35, 'x', CFG_E_RECORD }, { 236 + 20, 'x', CFG_E_RECORD },
-        { 24, 1, CFG_E_IP }, { 19, 9, CFG_E_IP }
+        { 24, 1, CFG_E_IP }, { 19, 9, CFG_E_IP }, { 300, 'E', CFG_E_NODE }, { 300 + 15, 'x', CFG_E_RECORD }, { 300 + 3, '/', CFG_E_NODE }, { 300, 0, CFG_E_RECORD }
     };
     uint8_t       r[CFG_RECORD_LEN];
     edge_config_t c, d;
@@ -308,7 +324,7 @@ static const char *type(const char *s)
 static void t_console(void)
 {
     static const char *const bad[] = {
-        "land", "land D", "land DEU", "leistung", "leistung 0", "leistung 128", "leistung 4294967297", "leistung -3", "leistung 3x", "ssid", "kennwort",
+        "knoten", "knoten abcdefghijklmnopq", "land", "land D", "land DEU", "leistung", "leistung 0", "leistung 128", "leistung 4294967297", "leistung -3", "leistung 3x", "ssid", "kennwort",
         "kennwort 1234567", "broker", "broker broker.example", "broker broker.example 0", "broker broker.example 65536", "broker  1883", "ip", "ip 192.0.2.5",
         "ip 192.0.2.5 255.255.255.0 192.0.2.1", "ip 192.0.2.5 255.255.255.0 192.0.2.1 x", "loeschen", "loeschen nein", "LAND DE", "hilfe", " land DE"
     };
@@ -329,12 +345,15 @@ static void t_console(void)
     CHECK("leer", zero(&g_k.edit, sizeof g_k.edit));           /* keine abgelehnte Zeile hinterlaesst etwas */
     OK("land DE"); OK("leistung 10"); OK("ssid " SSID); OK("kennwort " PSK); OK("broker broker.example 1883"); OK("benutzer edge"); OK("brokerkennwort " BPW);
     CHECK("fast", strstr(type("zeigen"), "IP: fehlt") && strstr(g_out, "Kennwort: gesetzt") && strstr(g_out, "unvollstaendig: IP"));
+    OK("knoten edge-test1");
     OK("ip dhcp");
     CHECK("voll", strstr(type("zeigen"), "\nvollstaendig") != NULL && cfg_load(&k_flash, &c) == CFG_E_RECORD);
     CHECK("voll", strcmp(type("speichern"), "gespeichert\r\n") == 0 && g_saved == 1u && cfg_load(&k_flash, &c) == CFG_OK && same(&c, &want));
     OK("ip 192.0.2.50 255.255.255.0 192.0.2.1 192.0.2.1"); OK("ssid zwei Worte "); OK("broker 192.0.2.7 1884");
     CHECK("Worte", strcmp(g_k.edit.ssid, "zwei Worte ") == 0 && strstr(type("zeigen"), "IP: fest"));
     OK("verwerfen"); CHECK("verwerfen", same(&g_k.edit, &want));
+    OK("knoten Edge1"); CHECK("Knoten", strcmp(type("speichern"), "nicht gespeichert: Knoten\r\n") == 0);
+    OK("verwerfen");
     OK("benutzer"); CHECK("Anmeldung", strcmp(type("speichern"), "nicht gespeichert: Anmeldung\r\n") == 0);
     OK("brokerkennwort"); CHECK("Anmeldung", strcmp(type("speichern"), "gespeichert\r\n") == 0 && cfg_load(&k_flash, &c) == CFG_OK && c.user[0] == '\0');
     OK("ssid kurz"); CHECK("Rest", contains(g_k.edit.ssid, sizeof g_k.edit.ssid, "kurz") && zero(g_k.edit.ssid + 4, sizeof g_k.edit.ssid - 4u));

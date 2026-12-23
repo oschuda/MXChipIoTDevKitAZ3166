@@ -6,7 +6,7 @@ TOOL="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)/../../firmware/tools/config_r
 CHK=$1; N=0
 W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
 die() { echo "FAIL config_record: $*"; exit 1; }
-base() { printf 'land = DE\nleistung = 10\nssid = TESTNETZ\nkennwort = testpass123\nbroker = broker.example\nport = 1883\n'; }
+base() { printf 'knoten = edge-test1\nland = DE\nleistung = 10\nssid = TESTNETZ\nkennwort = testpass123\nbroker = broker.example\nport = 1883\n'; }
 no() {      # <Beschreibung> <erwartetes Wort>: Aufruf muss scheitern, ohne Ziel und ohne Werte in der Ausgabe
     rm -f "$W/x.cfg"
     if python3 "$TOOL" "$W/x.cfg" "$W/q" > "$W/o" 2>&1; then die "angenommen: $1"; fi
@@ -18,20 +18,20 @@ no() {      # <Beschreibung> <erwartetes Wort>: Aufruf muss scheitern, ohne Ziel
 { base; printf 'benutzer = edge\nbrokerkennwort = brokerpass456\nip = dhcp\n'; } > "$W/q"
 python3 "$TOOL" "$W/a.cfg" "$W/q" > "$W/o"
 ! grep -q "testpass\|TESTNETZ" "$W/o" || die "Wert in der Ausgabe"
-[ "$(stat -c '%a %s' "$W/a.cfg")" = "600 300" ] || die "Rechte oder Laenge"
+[ "$(stat -c '%a %s' "$W/a.cfg")" = "600 316" ] || die "Rechte oder Laenge"
 if python3 "$TOOL" "$W/a.cfg" "$W/q" > /dev/null 2>&1; then die "ueberschreibt"; fi
 { base; printf '# Kommentar\n\nip = 192.0.2.50\nmaske = 255.255.255.0\ngateway = 192.0.2.1\ndns = 192.0.2.1\n'; } > "$W/q"
 python3 "$TOOL" "$W/b.cfg" "$W/q" > /dev/null
 "$CHK" "$W/a.cfg" "$W/b.cfg"
-for k in land leistung ssid kennwort broker port; do { base | grep -v "^$k "; echo 'ip = dhcp'; } > "$W/q"; no "ohne $k" "$k fehlt"; done
+for k in knoten land leistung ssid kennwort broker port; do { base | grep -v "^$k "; echo 'ip = dhcp'; } > "$W/q"; no "ohne $k" "$k fehlt"; done
 base > "$W/q"; no "ohne ip" "ip fehlt"
 set_to() { { base | grep -v "^$1 "; [ "$1" = ip ] || echo 'ip = dhcp'; printf '%s\n' "$1 = $2"; } > "$W/q"; no "$1" "$1"; }
-set_to land XX; set_to land de; set_to leistung 0; set_to leistung 128; set_to kennwort kurz; set_to port 0; set_to port 65536
+set_to knoten Edge1; set_to knoten a/b; set_to knoten abcdefghijklmnopq; set_to land XX; set_to land de; set_to leistung 0; set_to leistung 128; set_to kennwort kurz; set_to port 0; set_to port 65536
 set_to broker 300.1.1.1; set_to broker a..b; set_to brokerkennwort brokerpass456; set_to ssid 123456789012345678901234567890123
 set_to gateway 192.0.2.1; set_to ip 192.0.2.300
 { base; printf 'ip = 192.0.2.50\nmaske = 255.255.255.0\n'; } > "$W/q"; no "Name ohne DNS" "dns"
-{ base; printf 'ip = dhcp\nland = DE\n'; } > "$W/q"; no "doppelt" "Zeile 8"
-{ base; printf 'ip = dhcp\nunbekannt = 1\n'; } > "$W/q"; no "unbekannt" "Zeile 8"
+{ base; printf 'ip = dhcp\nland = DE\n'; } > "$W/q"; no "doppelt" "Zeile 9"
+{ base; printf 'ip = dhcp\nunbekannt = 1\n'; } > "$W/q"; no "unbekannt" "Zeile 9"
 { base; echo 'ip = dhcp'; } > "$W/q"
 mkdir -p "$W/repo/.git" "$W/repo/tief"; ln -s "$W/repo/tief" "$W/link"
 for d in repo repo/tief link; do

@@ -2,17 +2,17 @@
  * edge_config.c - siehe edge_config.h.
  *
  * Datensatz (Zahlen mit dem niederwertigen Byte zuerst):
- *   0 "EDGC"   4 Fassung 1 (2)   6 Laenge 300 (2)   8 laufende Nummer (4)   12 CRC-32 ueber Byte 4-11 und 16-299 (4)
+ *   0 "EDGC"   4 Fassung 2 (2)   6 Laenge 316 (2)   8 laufende Nummer (4)   12 CRC-32 ueber Byte 4-11 und 16-299 (4)
  *  16 Land (2)  18 Leistung dBm (1)  19 IP-Art (1)  20 Broker-Port (2)  22 reserviert, 0 (2)
  *  24 IP  28 Maske  32 Gateway  36 DNS (je 4)
- *  40 SSID (32)  72 Kennwort (64)  136 Broker (64)  200 Benutzer (36)  236 Broker-Kennwort (64)
+ *  40 SSID (32)  72 Kennwort (64)  136 Broker (64)  200 Benutzer (36)  236 Broker-Kennwort (64)  300 Knotenkennung (16)
  * Texte sind mit Nullen aufgefuellt. Jedes Byte hinter einem Text muss 0 sein.
  */
 #include <stddef.h>
 #include <string.h>
 #include "edge_config.h"
 
-#define CFG_VERSION 1u
+#define CFG_VERSION 2u
 
 void cfg_wipe(void *p, uint32_t len)
 {
@@ -25,7 +25,7 @@ void cfg_wipe(void *p, uint32_t len)
 
 const char *cfg_err_name(cfg_err_t e)
 {
-    static const char *const k[] = { "ok", "Datensatz", "Land", "Leistung", "SSID", "Kennwort", "Broker", "Port", "Anmeldung", "IP" };
+    static const char *const k[] = { "ok", "Datensatz", "Land", "Leistung", "SSID", "Kennwort", "Broker", "Port", "Anmeldung", "IP", "Knoten" };
 
     return (uint32_t)e < sizeof k / sizeof k[0] ? k[e] : "unbekannt";
 }
@@ -129,6 +129,24 @@ static int ip_ok(const edge_config_t *c, int host_is_ip)
     return host_is_ip || dns != 0u;             /* ein Name braucht einen DNS-Server */
 }
 
+/* Knotenkennung: 1 bis CFG_NODE_MAX Zeichen aus a-z, 0-9, '-', '_' */
+static int node_ok(const char *s)
+{
+    uint32_t n = len_of(s, CFG_NODE_MAX + 1u), i;
+
+    if (n == 0u || n > CFG_NODE_MAX) {
+        return 0;
+    }
+    for (i = 0u; i < n; i++) {
+        char ch = s[i];
+
+        if (!(ch >= 'a' && ch <= 'z') && !(ch >= '0' && ch <= '9') && ch != '-' && ch != '_') {
+            return 0;
+        }
+    }
+    return 1;
+}
+
 cfg_err_t cfg_check(const edge_config_t *c)
 {
     uint32_t n, u;
@@ -163,7 +181,10 @@ cfg_err_t cfg_check(const edge_config_t *c)
     if (u > CFG_USER_MAX || n > CFG_PASS_MAX || (u == 0u && n != 0u) || !printable(c->user, u) || !printable(c->pass, n)) {
         return CFG_E_LOGIN;
     }
-    return ip_ok(c, host_is_ip) ? CFG_OK : CFG_E_IP;
+    if (!ip_ok(c, host_is_ip)) {
+        return CFG_E_IP;
+    }
+    return node_ok(c->node) ? CFG_OK : CFG_E_NODE;
 }
 
 static uint32_t crc_add(uint32_t crc, const uint8_t *p, uint32_t len)
@@ -221,6 +242,7 @@ cfg_err_t cfg_encode(const edge_config_t *c, uint32_t seq, uint8_t out[CFG_RECOR
     memcpy(out + 136, c->host, strlen(c->host));
     memcpy(out + 200, c->user, strlen(c->user));
     memcpy(out + 236, c->pass, strlen(c->pass));
+    memcpy(out + 300, c->node, strlen(c->node));
     rec_put(out + 12, record_crc(out));
     return CFG_OK;
 }
@@ -263,7 +285,8 @@ cfg_err_t cfg_decode(const uint8_t in[CFG_RECORD_LEN], edge_config_t *c, uint32_
         memcpy(c->dns, in + 36, 4u);
         if (take(c->ssid, CFG_SSID_MAX, in + 40, 32u) && take(c->psk, CFG_PSK_MAX, in + 72, 64u) &&
             take(c->host, CFG_HOST_MAX, in + 136, 64u) && take(c->user, CFG_USER_MAX, in + 200, 36u) &&
-            take(c->pass, CFG_PASS_MAX, in + 236, 64u)) {
+            take(c->pass, CFG_PASS_MAX, in + 236, 64u) &&
+            take(c->node, CFG_NODE_MAX, in + 300, 16u)) {
             e = cfg_check(c);
         }
     }

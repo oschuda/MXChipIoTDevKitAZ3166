@@ -20,7 +20,7 @@
 #include "schritt_a_host.h"
 static uint32_t g_blob[FW_LEN / 4u];
 static uint32_t g_nv[(NV_LEN + 3u) / 4u];
-static uint8_t  g_rec[300];
+static uint8_t  g_rec[316];
 static uint8_t  g_want[32], g_want_nv[32];
 #else
 #define FAULT_CHIP_OFF

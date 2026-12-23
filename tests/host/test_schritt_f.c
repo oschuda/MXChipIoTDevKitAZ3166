@@ -43,6 +43,7 @@ static void want(const void *p, uint32_t len, uint8_t *out)
 static void conf_reset(void)
 {
     memset(&g_conf, 0, sizeof g_conf);
+    strcpy(g_conf.node, "edge-test1");
     memcpy(g_conf.country, "DE", 3u);
     g_conf.tx_dbm = 3;
     strcpy(g_conf.ssid, SSID);

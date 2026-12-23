@@ -6,7 +6,7 @@
 
 Ziel und Quelle muessen ausserhalb jedes Git-Repositorys liegen. Das Ziel ist nur fuer den Besitzer lesbar.
 Werte werden nie ausgegeben und nie als Argument angenommen (sie stuenden sonst in der Prozessliste).
-Namen: land leistung ssid kennwort broker port benutzer brokerkennwort ip maske gateway dns
+Namen: knoten land leistung ssid kennwort broker port benutzer brokerkennwort ip maske gateway dns
 ip = dhcp oder eine Adresse. Keine Vorgaben: Was fehlt, fuehrt zum Abbruch.
 """
 import getpass
@@ -17,7 +17,7 @@ import struct
 import sys
 import zlib
 
-NAMES = ["land", "leistung", "ssid", "kennwort", "broker", "port", "benutzer", "brokerkennwort", "ip", "maske", "gateway", "dns"]
+NAMES = ["knoten", "land", "leistung", "ssid", "kennwort", "broker", "port", "benutzer", "brokerkennwort", "ip", "maske", "gateway", "dns"]
 OPTIONAL = {"benutzer", "brokerkennwort", "maske", "gateway", "dns"}
 SECRET = {"kennwort", "brokerkennwort"}
 
@@ -90,6 +90,8 @@ def build(v):
     for name in NAMES:
         if name not in v and name not in OPTIONAL:
             stop(name + " fehlt")
+    if not re.fullmatch(r"[a-z0-9_-]{1,16}", v["knoten"]):
+        stop("knoten ungueltig")
     land = v["land"]
     if not re.fullmatch(r"[A-Z]{2}", land) or land == "XX":
         stop("land ungueltig")
@@ -122,9 +124,10 @@ def build(v):
     body = land.encode() + bytes([number(v, "leistung", 127), mode]) + struct.pack("<HH", number(v, "port", 65535), 0) + addr
     body += text(v, "ssid", 1, 32, 32, False) + text(v, "kennwort", 8, 63, 64) + text(v, "broker", 1, 63, 64)
     body += text(v, "benutzer", 0, 32, 36) + text(v, "brokerkennwort", 0, 64, 64)
-    head = struct.pack("<HHI", 1, 300, 1)
+    body += text(v, "knoten", 1, 16, 16)
+    head = struct.pack("<HHI", 2, 316, 1)
     rec = b"EDGC" + head + struct.pack("<I", zlib.crc32(head + body)) + body
-    assert len(rec) == 300
+    assert len(rec) == 316
     return rec
 
 
@@ -142,7 +145,7 @@ def main():
     fd = os.open(dst, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)      # nichts ueberschreiben
     with os.fdopen(fd, "wb") as f:
         f.write(rec)
-    print("Datensatz geschrieben, 300 Byte. Nach Gebrauch loeschen.")
+    print("Datensatz geschrieben, 316 Byte. Nach Gebrauch loeschen.")
 
 
 if __name__ == "__main__":

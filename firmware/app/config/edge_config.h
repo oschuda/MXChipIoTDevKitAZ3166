@@ -16,9 +16,11 @@
 #define CFG_HOST_MAX   63u
 #define CFG_USER_MAX   32u
 #define CFG_PASS_MAX   64u
-#define CFG_RECORD_LEN 300u          /* Laenge des Datensatzes in Byte, durch 4 teilbar */
+#define CFG_NODE_MAX   16u           /* Knotenkennung: a-z, 0-9, '-' und '_' (Topic- und Entitaetsname) */
+#define CFG_RECORD_LEN 316u          /* Laenge des Datensatzes in Byte, durch 4 teilbar */
 
 typedef struct {
+    char     node[CFG_NODE_MAX + 1u];     /* Knotenkennung fuer Topics und Discovery, keine Vorgabe */
     char     country[3];                  /* zwei Grossbuchstaben */
     int8_t   tx_dbm;                      /* Wunsch in dBm, ab 1. Der Treiber kuerzt: hoechstens 13,5 (EU) oder 10 (andere) */
     char     ssid[CFG_SSID_MAX + 1u];
@@ -44,7 +46,8 @@ typedef enum {
     CFG_E_HOST,
     CFG_E_PORT,
     CFG_E_LOGIN,                          /* Broker-Anmeldung: Kennwort ohne Benutzer oder unzulaessige Zeichen */
-    CFG_E_IP
+    CFG_E_IP,
+    CFG_E_NODE                            /* Knotenkennung fehlt oder enthaelt unzulaessige Zeichen */
 } cfg_err_t;
 
 /* Prueft alle Felder. CFG_OK oder der erste Mangel. */

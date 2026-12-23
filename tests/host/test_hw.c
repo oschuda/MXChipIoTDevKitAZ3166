@@ -286,7 +286,7 @@ static void t_flash(void)
     for (i = 0; i <= 12u; i++) if (i != 10u && i != 11u) { CHECK(h->erase(h->ctx, i, &me) == -1); CHECK(h->program(h->ctx, i, 0u, b, 4u, &me) == -1); CHECK(h->read(h->ctx, i, 0u, r, 4u) == -1); }
     CHECK(h->program(h->ctx, 10u, 2u, b, 4u, &me) == -1 && h->program(h->ctx, 10u, 0u, b, 6u, &me) == -1);
     CHECK(h->program(h->ctx, 10u, 0x20000u - 4u, b, 8u, &me) == -1 && h->read(h->ctx, 10u, 0x20000u - 4u, r, 8u) == -1);
-    CHECK(h->program(h->ctx, 10u, 0u, b, 304u, &me) == -1);                      /* laenger als ein Datensatz */
+    CHECK(h->program(h->ctx, 10u, 0u, b, 320u, &me) == -1);                      /* laenger als ein Datensatz (316 Byte) */
     settle();
     CHECK(m.viol == 0u && V(A_FL_KEYR) == 0u && (V(A_FL_CR) & (1u << 31)) != 0u);
 
@@ -321,7 +321,7 @@ static void t_flash(void)
         edge_config_t      c, d;
 
         memset(&c, 0, sizeof c);
-        memcpy(c.country, "DE", 3u); c.tx_dbm = 3; strcpy(c.ssid, "TESTNETZ"); strcpy(c.psk, "testpass123");
+        strcpy(c.node, "edge-test1"); memcpy(c.country, "DE", 3u); c.tx_dbm = 3; strcpy(c.ssid, "TESTNETZ"); strcpy(c.psk, "testpass123");
         strcpy(c.host, "broker.example"); c.port = 1883u; c.ip_mode = CFG_IP_DHCP;
         mock_reset(); m.step = 1600u; m.erase_cycles = cyc_ms(1800u); m.prog_cycles = 1600u;
         sys_hw_cycles_init();
