@@ -10,6 +10,7 @@
 #   sudo bash tools/restore-sectors-0-4.sh           Prüfung samt root und Holder-Prüfung, zeigt den Befehl
 #   sudo EDGE_RESTORE_EXECUTE=1 bash tools/restore-sectors-0-4.sh   schreibt
 #
+# Regel 3.6 (Checkliste): Im echten Lauf muss get_throttled genau 0x0 sein, sonst Abbruch (vor der Holder-Prüfung); im --dry-run wird das nur ausgewiesen.
 # Backup-Pfad über EDGE_BACKUP (siehe lib-board-checks.sh).
 
 set -euo pipefail
@@ -47,11 +48,13 @@ CMD=("${OPENOCD[@]}" -c "init" -c "reset halt"
      -c "reset run" -c "shutdown")
 if [ "${DRY}" -eq 1 ]; then
     echo "Geplanter Befehl: ${CMD[*]}"
+    echo "ÜBERSPRUNGEN (Trockenlauf, NICHT ausgeführt): get_throttled-Prüfung (Regel 3.6). Der echte Lauf liest den Wert und bricht bei != 0x0 oder nicht lesbar ab."
     echo "Trockenlauf beendet. Kein Gerätezugriff, nichts geschrieben."
     exit 0
 fi
 
 require_root
+check_throttled
 check_holders
 echo "Geplanter Befehl: ${CMD[*]}"
 if [ "${EDGE_RESTORE_EXECUTE:-0}" != "1" ]; then

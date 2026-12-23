@@ -5,6 +5,8 @@
 # tools/flash.sh (höchstens 16 KB, Sektor 0) bleibt unverändert und ist für dieses Abbild nicht benutzbar.
 # Bisher NICHT auf dem Board erprobt.
 #
+# Regel 3.6 (Checkliste): Im echten Lauf muss get_throttled genau 0x0 sein, sonst Abbruch (vor der Holder-Prüfung); im --dry-run wird das nur ausgewiesen.
+#
 # Festwerte unten gelten für genau EIN Abbild. Ein neuer Bau (andere Toolchain, anderer Code) ändert Größe und
 # Prüfsumme: Dann diese Werte bewusst und sichtbar im Commit ändern, nicht per Argument umgehen.
 #
@@ -56,12 +58,14 @@ echo "Ausgeschlossen: Sektor 5 (ab 0x08020000), Sektoren 6/7 (Blob ab 0x08040000
 CMD=("${OPENOCD[@]}" -c "init" -c "program ${BIN} 0x08000000 verify reset exit")
 if [ "${DRY}" -eq 1 ]; then
     echo "Geplanter Befehl: ${CMD[*]}"
+    echo "ÜBERSPRUNGEN (Trockenlauf, NICHT ausgeführt): get_throttled-Prüfung (Regel 3.6). Der echte Lauf liest den Wert und bricht bei != 0x0 oder nicht lesbar ab."
     echo "Trockenlauf beendet. Kein Gerätezugriff, nichts geschrieben (Backup-, root- und Holder-Prüfung folgen im echten Lauf)."
     exit 0
 fi
 
 check_backup
 require_root
+check_throttled
 check_holders
 echo "Geplanter Befehl: ${CMD[*]}"
 if [ "${EDGE_FLASH_EXECUTE:-0}" != "1" ]; then

@@ -39,7 +39,7 @@ Kennzeichnung: `BEWIESEN` (aus Backup, Linker, Code, Doku gemessen oder gelesen)
 | 3.3 | Versorgung des Boards an seinem Anschluss messen (Spannung unter Last) | Messwert, Datum | ☐ |
 | 3.4 | Kein Betrieb über instabile Hubs, Verlängerungen oder Ladekabel mit hohem Widerstand; ST-LINK-Verbindung ohne Abbrüche über die Prüfdauer | Protokoll | ☐ |
 | 3.5 | Optional: unterbrechungsfreie Versorgung (USV) für den Rechner am Board und das Board, damit ein Netzausfall nicht in einen Löschvorgang fällt | Entscheidung dokumentiert | ☐ |
-| 3.6 | **Abbruchregel:** Beim Auftreten von Unterspannung (`get_throttled` ≠ `0x0`) vor oder während eines Vorgangs wird **nicht** geschrieben. Das gehört in jedes künftige Skript (vergleichbar mit dem Schritt-E-Skript) | Skript prüft und bricht ab | ☐ |
+| 3.6 | **Abbruchregel (Stand 2026-12-23: in `tools/flash-phase2.sh` und `tools/restore-sectors-0-4.sh` als Entwurf umgesetzt, nur am Host geprüft, nicht am Board):** Beim Auftreten von Unterspannung (`get_throttled` ≠ `0x0`) vor oder während eines Vorgangs wird **nicht** geschrieben. Das gehört in jedes künftige Skript (vergleichbar mit dem Schritt-E-Skript) | Skript prüft und bricht ab | ☐ |
 
 ## 4. Auslese- und Sicherungswünsche (nur mit ausdrücklicher Freigabe)
 

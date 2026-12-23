@@ -57,6 +57,31 @@ stlink_usb_node() {
     echo "/dev/bus/usb/${bus}/${dev}"
 }
 
+# Stromversorgung des Rechners am Board (Regel 3.6 der Flash-/Restore-Checkliste): Es wird nur geschrieben, wenn
+# get_throttled genau 0x0 ist. Quelle zuerst vcgencmd, sonst Sysfs. Nicht lesbar zählt wie "nicht 0x0".
+# Wird nur von flash-phase2.sh und restore-sectors-0-4.sh aufgerufen (flash.sh und restore-backup.sh bleiben unverändert).
+THROTTLED_SYSFS="/sys/devices/platform/soc/soc:firmware/get_throttled"
+read_throttled() {      # gibt den Wert als Hex ohne 0x aus; Rückgabe 1, wenn nicht lesbar
+    local raw="" v=""
+    if command -v vcgencmd >/dev/null 2>&1; then
+        raw="$(vcgencmd get_throttled 2>/dev/null || true)"
+        raw="${raw#throttled=}"
+        v="${raw#0x}"
+    fi
+    if ! [[ "${v}" =~ ^[0-9a-fA-F]{1,8}$ ]] && [ -r "${THROTTLED_SYSFS}" ]; then
+        v="$(tr -d '[:space:]' < "${THROTTLED_SYSFS}" 2>/dev/null || true)"
+        v="${v#0x}"
+    fi
+    [[ "${v}" =~ ^[0-9a-fA-F]{1,8}$ ]] || return 1
+    echo "${v}"
+}
+check_throttled() {
+    local v
+    v="$(read_throttled)" || fail "get_throttled nicht lesbar: kein Schreiben (Regel 3.6)"
+    [ $((16#${v})) -eq 0 ] || fail "get_throttled = 0x${v}, nicht 0x0 (Unterspannung oder Drosselung): kein Schreiben (Regel 3.6)"
+    echo "OK get_throttled 0x0"
+}
+
 # Serielles Gerät und ST-LINK-USB-Knoten dürfen von keinem Prozess gehalten werden.
 # Unmittelbar vor dem OpenOCD-Aufruf ausführen.
 check_holders() {
