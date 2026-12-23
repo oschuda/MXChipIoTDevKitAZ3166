@@ -16,6 +16,9 @@
 #include "ssd1306_fonts.h"
 #include "HTS221_driver.h"
 #include "LSM6DSL_acc_gyro_driver.h"
+#if EDGE_NET_PORT
+#include "ip_port.h"
+#endif
 
 #define P2_OFF_HTS      0u
 #define P2_OFF_LSM    250u
@@ -195,30 +198,59 @@ static int run_render(void *ctx)
         }
 
 #if EDGE_NET_ENABLE
-        /* Netzstatus in Zeile 3: "H0A0M0 W:V M:V #12345" = 21 Zeichen. Ohne Funk-Port: W:A M:A (aus). */
+        /* Zeile 3, 21 Zeichen: mit Adresse "192.168.178.123 #1234" (Heartbeat 4 Stellen), ohne Adresse
+         * "IP --- W:V M:V #12345" (WLAN- und MQTT-Zustand, solange das Board noch verbindet). */
+#if EDGE_NET_PORT
+        {
+            uint8_t ip[4];
+            uint32_t i;
+
+            if (ip_port_has_addr()) {
+                ip_port_addr(ip);
+                pos = 0u;
+                for (i = 0u; i < 4u; ++i) {
+                    pos = put_int(l3, sizeof l3, pos, (int32_t)ip[i]);
+                    if (i < 3u) {
+                        pos = put_str(l3, sizeof l3, pos, ".");
+                    }
+                }
+                pos = put_str(l3, sizeof l3, pos, " #");
+                (void)put_int(l3, sizeof l3, pos, (int32_t)(p->app.frames % 10000u));
+            } else {
+                char wc[2];
+                char mc[2];
+                net_t *seen = p->view != 0 ? p->view : &p->net;
+
+                wc[0] = net_wifi_code(net_wifi_state(seen));
+                wc[1] = '\0';
+                mc[0] = net_mqtt_code(net_mqtt_state(seen));
+                mc[1] = '\0';
+                pos = put_str(l3, sizeof l3, 0u, "IP --- W:");
+                pos = put_str(l3, sizeof l3, pos, wc);
+                pos = put_str(l3, sizeof l3, pos, " M:");
+                pos = put_str(l3, sizeof l3, pos, mc);
+                pos = put_str(l3, sizeof l3, pos, " #");
+                (void)put_int(l3, sizeof l3, pos, (int32_t)(p->app.frames % 100000u));
+            }
+        }
+#else
         {
             char wc[2];
             char mc[2];
-#if EDGE_NET_PORT
-            net_t *seen = p->view != 0 ? p->view : &p->net;
-#else
             net_t *seen = &p->net;
-#endif
 
             wc[0] = net_wifi_code(net_wifi_state(seen));
             wc[1] = '\0';
             mc[0] = net_mqtt_code(net_mqtt_state(seen));
             mc[1] = '\0';
-            pos = put_str(l3, sizeof l3, 0u, p->hts_ok ? "H0" : "HE");
-            pos = put_str(l3, sizeof l3, pos, p->lsm_ok ? "A0" : "AE");
-            pos = put_str(l3, sizeof l3, pos, p->lis_ok ? "M0" : "ME");
-            pos = put_str(l3, sizeof l3, pos, " W:");
+            pos = put_str(l3, sizeof l3, 0u, "W:");
             pos = put_str(l3, sizeof l3, pos, wc);
             pos = put_str(l3, sizeof l3, pos, " M:");
             pos = put_str(l3, sizeof l3, pos, mc);
             pos = put_str(l3, sizeof l3, pos, " #");
             (void)put_int(l3, sizeof l3, pos, (int32_t)(p->app.frames % 100000u));
         }
+#endif
 #else
         pos = put_str(l3, sizeof l3, 0u, p->hts_ok ? "H0" : "HE");
         pos = put_str(l3, sizeof l3, pos, p->lsm_ok ? " A0" : " AE");
