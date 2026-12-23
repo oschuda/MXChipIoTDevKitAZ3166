@@ -63,7 +63,11 @@ if [ "${DRY}" -eq 1 ]; then
     exit 0
 fi
 
-check_backup
+if [ "${EDGE_A2_ACCEPTED:-0}" = "1" ]; then
+    echo "WARNUNG: Original-Backup (495b6cf9...) NICHT geprüft. Restrisiko A2 vom Auftraggeber ausdrücklich akzeptiert (EDGE_A2_ACCEPTED=1)."
+else
+    check_backup
+fi
 require_root
 check_throttled
 check_holders
