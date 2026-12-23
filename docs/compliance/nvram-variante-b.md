@@ -40,6 +40,10 @@ Die **Schlüsselnamen** sind die Eingabeschnittstelle des Chips und stehen in `t
 - Es wurde **kein Wert** aus den Herstellerdateien oder geschätzt eingetragen; die zwei entschiedenen Werte sind Entscheidungen des Projektinhabers. Wo ein Messwert oder eine Dokumentenstelle im Repository fehlt, steht OFFEN.
 - Funkbetrieb bleibt gesperrt, bis alle Blöcke belegt sind, die Messungen durch den Projektinhaber vorliegen und die Lizenzfrage der Chip-Firmware geklärt ist (Variante B löst nur die NVRAM-Seite).
 
+**Prüfung `tools/nvram_b.py` (2026-12-23, nur lokal, ohne Hardware):** Das Werkzeug kennt keine Gruppen. `check` zählt jeden Schlüssel und jede Meta-Angabe, die OFFEN ist (69 Punkte in 11 Blöcken, Exit-Code 1); `build` bricht bei jedem offenen Punkt ab. Gruppe-B-Punkte (`sendeleistung` 10, `kalibrierkurve` 7, `kanalbelegung` 6 und der Messanteil von `takt`, `antenne`, `empfang`) blockieren daher **die Erzeugung eines NVRAM-Abbilds**, nicht den Bau der Firmware: `firmware/CMakeLists.txt` nimmt die Soll-Kopfdatei nur optional (`EDGE_BLOB_REF_HEADER`, Standard leer), Host-Tests und Netz-Port-Bau laufen ohne sie.
+
+**Zurückgestellt für den privaten Einsatz (2026-12-23):** Gruppe B (HF-Messungen, Messmittel, Labor) ist privat nicht verfügbar. Die Punkte bleiben OFFEN; es werden keine Werte erfunden. Lizenz, Rechtekette und CE/FCC (Punkt 3) sind ebenfalls zurückgestellt, siehe `dependency-independence/OFFENE-PUNKTE.md` Abschnitt 0.
+
 ## 4. Was der Projektinhaber messen oder beschaffen muss
 
 | Punkt | Warum | Womit |

@@ -154,6 +154,11 @@ Eingetragen nach den Abnahmen zu DI-01 und DI-02. Sie ändern die Gate-Bedingung
 - **Entscheidung:** Es wird **keine** Anfrage an MXCHIP oder Infineon gestellt.
 - **Folge:** Die Lizenz der Chip-Firmware (DI-02 F1 bis F3) und die Herstellerdokumentation des NVRAM (Gruppe C) bleiben ohne belegte Quelle. Ein Funkbetrieb mit der Herstellerfirmware bleibt **nicht freigegeben**.
 
+### D13: Punkt 3 und NVRAM-Gruppe B für den privaten Einsatz zurückgestellt (2026-12-23)
+
+- **Entscheidung:** Punkt 3 (Lizenz/D12, Rechtekette, CE/FCC) und NVRAM-Gruppe B (HF-Messungen, Messmittel, Labor) werden für den privaten Einsatz **zurückgestellt**. Gruppe B ist privat nicht verfügbar.
+- **Folge:** Beides bleibt OFFEN und ungeklärt; es werden keine HF-Werte eingetragen. Der Funkbetrieb bleibt **nicht freigegeben**, ein eigener NVRAM ist nicht verwendbar. Stand und Prüfung: `docs/compliance/dependency-independence/OFFENE-PUNKTE.md` Abschnitt 0, `docs/compliance/nvram-variante-b.md` Abschnitt 3.
+
 ### Weiter gültig
 
 - **Option A** (Werksfirmware überschreiben) ruht, solange die Stromversorgung nicht behoben und der Restore nicht abgesichert ist (`docs/compliance/flash-restore-checkliste.md`).

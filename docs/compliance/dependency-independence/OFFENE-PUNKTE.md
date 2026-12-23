@@ -2,6 +2,21 @@
 
 **Stand:** 2026-12-17 auf Basis `f9e450c` · Sammelstelle für alles, was nach DI-01 und DI-02 noch **nicht belegt oder nicht entschieden** ist. Technische Nutzbarkeit und rechtlicher Status stehen getrennt. Keine Rechtsberatung. Kennzeichnung: `BEWIESEN`, `PLAUSIBEL`, `UNBEKANNT`.
 
+## 0. Für den privaten Einsatz zurückgestellt (Vermerk 2026-12-23, Projektinhaber)
+
+Das Projekt wird zunächst **nur privat** betrieben. Zurückgestellt heißt: **nicht bearbeitet und nicht geklärt**, nicht „erledigt“. Keine Rechtsberatung; die Aussagen unten sind keine Rechtsbewertung.
+
+| Punkt | Inhalt | Stand für den privaten Einsatz |
+|---|---|---|
+| **Punkt 3: Lizenz, Rechtekette, CE/FCC** | Lizenz der Chip-Firmware (F1 bis F3, D12: keine Anfrage), NVRAM-Einordnung (F4, F5), WICED-Vereinbarung (F6), Rechtekette der MIT-Erteilung und KI-Beteiligung (F15, F16), CE-/FCC-Bezug eigener Firmware und eigenes NVRAM | **zurückgestellt**, keine Anfrage, keine Prüfung; alle Zeilen in Abschnitt 1 bleiben offen |
+| **NVRAM Gruppe B** (HF-Messung) | Ausgangsleistung je Standard (`sendeleistung`, `kalibrierkurve`), Frequenzgenauigkeit (`takt`), Antennengewinn `ag0`, Reaktion auf belegte Kanäle (`kanalbelegung`), HF-Prüfungen `hf_geprueft` | **nicht verfügbar / zurückgestellt**: Messmittel (Leistungsmessung, Spektrumanalysator) und Labor stehen privat nicht zur Verfügung. **Es werden keine HF-Werte eingetragen, geschätzt oder aus Herstellerdateien übernommen** |
+
+Was die Zurückstellung **nicht** ändert:
+- Der Funkbetrieb mit der Herstellerfirmware bleibt **nicht freigegeben** (Gate G-B, D12). Eine Freigabe braucht eine eigene, ausdrückliche Entscheidung mit Ziel.
+- Ohne Gruppe B gibt es **keinen verwendbaren eigenen NVRAM** (`nvram_b.py build` bricht ab, siehe `../nvram-variante-b.md` Abschnitt 3). Das ist eine Sperre des NVRAM-Wegs, nicht des Host-Builds (Prüfung 2026-12-23).
+- Die Grenze unter 10 dBm Strahlungsleistung (EN 300 328, `tests/board/fw_upload/NVRAM.md` Punkt 2) bleibt eine Auflage für jeden späteren Funkversuch.
+- Gruppe C (Herstellerdokumentation) bleibt wegen D12 ohne belegte Quelle.
+
 ## 1. Rechtlich offen
 
 | Nr. | Punkt | Stand | Dokument |

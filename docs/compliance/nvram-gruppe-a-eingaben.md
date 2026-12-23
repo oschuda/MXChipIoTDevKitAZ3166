@@ -165,6 +165,8 @@ Die Freigabe ist eine **technische Arbeitsfreigabe**, keine rechtliche Bewertung
 
 Die übrigen Punkte stehen in `nvram-variante-b.md` (Gruppen B und C).
 
+**Vermerk 2026-12-23:** Gruppe B (HF-Messung, Messmittel, Labor) ist für den privaten Einsatz **nicht verfügbar und zurückgestellt**, ebenso Punkt 3 (Lizenz, Rechtekette, CE/FCC). Die Gruppe-B-Punkte (u. a. `ag0`, Frequenzgenauigkeit, Sendeleistung, Kalibrierkurve, Kanalbelegung) bleiben OFFEN, ohne erfundene Werte. `nvram_b.py check` bleibt damit bei Exit-Code 1; das blockiert nur ein NVRAM-Abbild, nicht den Firmware-Bau.
+
 ## 6. Länge, SHA-256 und Soll-Kopfdatei für den Blob (Vermerk, noch nicht berechenbar)
 
 `macaddr` und `ccode` sind Teil des NVRAM-Textabbilds (`Schlüssel=Wert`, je mit Nullbyte, am Ende ein weiteres Nullbyte; `tools/nvram_b.py`). Länge und SHA-256 des **vollständigen** NVRAM entstehen erst, wenn alle Blöcke belegt sind.
