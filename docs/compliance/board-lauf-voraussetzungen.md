@@ -152,3 +152,25 @@ Quellen: Spiegel des RM0402 (`manualslib.com/manual/2660726/St-Stm32f412.html`, 
 | 2-MB-SPI-Flash des Moduls (4.3) | kein Weg über ST-LINK | braucht ein RAM-Programm mit SPI-Treiber auf dem Mikrocontroller oder ein externes Lesegerät; Chip-Typ und Befehlssatz `UNBEKANNT`. Entscheidung über Sicherung oder Verzicht offen |
 | Rücklesen aller 12 Sektoren (4.4) | Vergleich mit dem Backup vor dem ersten Mehrsektor-Schreiben | `read_bank`, Prüfsummen je Sektor; nur lesend, Freigabe nötig |
 | Stromversorgung (3.2, 3.6) | 30 Minuten `get_throttled` am Board-Rechner, Abbruchregel in den Skripten | siehe 6.1 Befund; Abfrage am Board-Rechner steht aus |
+
+### 6.4 Zustandsabzug des Boards über den CM4 (2026-12-23, lesend)
+
+Der CM4 ist jetzt der Rechner am Board (der frühere Ubuntu-Rechner scheidet wegen Unterspannung aus). Auf Freigabe des Auftraggebers wurde einmal der gesamte interne Flash gelesen: Vorprüfung `get_throttled` `0x0` und kein Halter von ttyACM oder ST-LINK, dann `init` und `dump_image 0x08000000 0x100000`, ohne Erase, Write oder Reset und ohne das Target anzuhalten. OpenOCD 0.12.0 wurde dafür per `apt` auf dem CM4 installiert. Die Debug-Bits (DBGMCU) bleiben bis zum nächsten Power-on-Reset gesetzt.
+
+| Angabe | Wert |
+|---|---|
+| Datei | `zustandsabzug-flash-0x08000000-1M-20261223-1653.bin`, 1 048 576 Byte, Rechte 600, **nicht im Repository** |
+| SHA-256 | `64e0ce957266c1b4c0ac734bc1dda75e57188ec8d9e61b69ad687bfd5cef9527` |
+| Ablage | CM4 (`~/zustandsabzug/`) und eine Spiegelkopie außerhalb des Repos auf dem Windows-Rechner, SHA-256 nach dem Kopieren geprüft |
+| Einordnung | **Zustandsabzug, kein Backup.** Er ersetzt das Original `495b6cf9…` nicht |
+
+**Belegt durch den Abzug `BEWIESEN`:**
+- Sektor 0 trägt das Projektabbild (`5b1c0705…` über die ersten 14 836 Byte, Rest 0xFF).
+- Sektor 1 ist zu 48 % 0xFF, Sektor 2 ganz 0xFF, Sektor 9 bis auf die ersten 512 Byte leer.
+- Sektoren 3 bis 8 sind voll belegt.
+- Sektor 10 (`71c7489d`) ist voll belegt, Sektor 11 (`4a2e12ed`) zu rund 81 %: beide tragen Daten und sind **nicht frei**. Der Freigabepunkt F-10/11 bleibt gesperrt.
+
+**Offen `UNBEKANNT`:**
+- Gegenprüfung der Sektoren 1 bis 11 gegen das Original `495b6cf9…` (es liegt nicht auf dem CM4).
+- Ob zwischen dem Original und dem Abzug Laufzeitänderungen stattgefunden haben.
+- Eine zweite Kopie des Originals; der Hersteller-Bootloader in Sektor 0 steckt nur im Original.
