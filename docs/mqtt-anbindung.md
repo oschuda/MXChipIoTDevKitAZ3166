@@ -1,0 +1,78 @@
+# MQTT-Anbindung des Boards (AZ3166): Anleitung
+
+Stand 2026-12-23. Für alle, die das Board an einen MQTT-Broker anbinden, ohne den Firmware-Code zu kennen. Marken: `[BEWIESEN]` (am Host oder im Code geprüft), `[UNBEKANNT]` (noch nicht am Board gesehen).
+
+**Kurz:** Das Board ist ein MQTT-**Client**. Es verbindet sich über WLAN mit einem Broker, den Sie betreiben, und schickt dorthin Temperatur und Luftfeuchte. Einen Broker auf dem Board gibt es nicht und kann es nicht geben (kein Platz, keine Implementierung). Befehle an das Board gibt es heute nicht.
+
+## 1. Was das Board schickt
+
+`<id>` ist die Knotenkennung (1 bis 16 Zeichen aus `a-z`, `0-9`, `-`, `_`). Sie ist zugleich die **Client-ID**.
+
+| Topic | Inhalt | QoS | retained |
+|---|---|---|---|
+| `homesphere/edge/<id>/telemetry` | `{"v":1,"t":23.4,"h":45.6}` (°C, % relative Feuchte), etwa alle 3 s | 0 | nein |
+| `homesphere/edge/<id>/availability` | `online` nach jedem Verbindungsaufbau, bei Ausfall vom Broker als „Last Will“ `offline` | 1 | ja |
+| `homeassistant/sensor/<id>/hts_temp/config` | Home-Assistant-Anmeldung der Temperatur (JSON, höchstens 384 Byte) | 1 | ja |
+| `homeassistant/sensor/<id>/hts_hum/config` | Home-Assistant-Anmeldung der Luftfeuchte | 1 | ja |
+
+`[BEWIESEN]` am Host gegen einen Testbroker (17 von 17 Prüfungen). `[UNBEKANNT]`: Ob Home Assistant die Anmeldungen annimmt, und wie sich das Board am echten Funk verhält.
+
+## 2. Was der Broker bieten muss
+
+1. **Eine Verbindung ohne TLS** (einfaches TCP, MQTT 3.1.1). Verschlüsselung kann das Board nicht. Benutzer und Kennwort gehen daher unverschlüsselt durch Ihr Netz. Nur im eigenen, vertrauenswürdigen Netz verwenden.
+2. **Ein eigenes Konto** für das Board. Es braucht Schreibrecht nur auf die Topics oben. Beispiel für Mosquitto (`acl_file`):
+   ```
+   user <benutzer>
+   pattern write homesphere/edge/%c/#
+   pattern write homeassistant/sensor/%c/#
+   ```
+   `%c` ist die Client-ID, also die Knotenkennung. Ein Konto, das das Board nur unter seiner eigenen Kennung schreiben lässt, schützt vor Verwechslungen.
+3. **Erreichbar aus dem WLAN**, in dem das Board hängt (Adresse und Port, keine Namensauflösung nötig).
+4. Der Broker sollte retained Nachrichten behalten. Nach einem Neustart eines Brokers ohne Speicher fehlt die Anmeldung für Home Assistant, bis das Board neu verbindet.
+
+## 3. Was im Board eingestellt wird (Konfigurationssatz)
+
+Der Satz liegt im Flash (Sektor 10) und enthält: Knotenkennung, Land (`DE`), Sendeleistung, WLAN-Name und -Kennwort, Broker (Adresse oder Name) und Port, Benutzer und Kennwort des Brokers, DHCP oder feste IP. Gebaut wird er mit `firmware/tools/config_record.py` **außerhalb des Repos** (Rechte 600). Zugangsdaten gehören nie in Chat, Doku oder Commits. Beispiel mit Platzhaltern:
+```
+knoten = <kennung>
+land = DE
+leistung = 3
+ssid = <WLAN-NAME>
+kennwort = <WLAN-KENNWORT>
+broker = <BROKER-ADRESSE>
+port = <PORT>
+benutzer = <BROKER-BENUTZER>
+brokerkennwort = <BROKER-KENNWORT>
+ip = dhcp
+```
+Das Board kann nur **2,4 GHz mit WPA2** und kein 5 GHz und kein WPA3. Die Sendeleistung ist auf höchstens 13,5 dBm begrenzt (Land `DE`). 3 dBm ist ein vorsichtiger Testwert.
+
+## 4. Anbindung prüfen
+
+Auf einem Rechner im selben Netz wie der Broker, mit einem Konto, das lesen darf:
+```
+mosquitto_sub -h <BROKER-ADRESSE> -p <PORT> -u <LESE-BENUTZER> -P <KENNWORT> -t 'homesphere/edge/<id>/#' -v
+```
+Dann sollten nach dem Einschalten des Boards erscheinen:
+1. `homesphere/edge/<id>/availability online`
+2. alle etwa 3 s `homesphere/edge/<id>/telemetry {"v":1,"t":…,"h":…}`
+
+Zum Prüfen des Last Will: Board vom Strom trennen. Nach etwa 45 s (1,5 × Keepalive von 30 s) meldet der Broker `offline`.
+
+## 5. Wenn nichts ankommt
+
+Ohne angeschlossene Konsole sieht man vom Board nichts. Der Broker-Log hilft:
+
+| Befund im Broker-Log | Bedeutung |
+|---|---|
+| keinerlei Verbindung mit der Kennung | Das Board kommt nicht ins WLAN oder nicht zum Broker: Empfang, 5-GHz-Netz, falsche WLAN-Daten, Adresse/Port, Firewall |
+| Verbindung, aber „not authorised“ oder Abbruch | Benutzer oder Kennwort falsch, oder ACL verbietet das Topic |
+| Verbindung, dann sofort getrennt | Client-ID passt nicht zur ACL (`%c`) |
+| `online`, aber keine Telemetrie | Schreibrecht auf `telemetry` fehlt |
+| Telemetrie, aber keine Entität in Home Assistant | Anmeldungen (`config`) fehlen oder sind zu groß |
+
+Das Board versucht den WLAN-Verbindungsaufbau alle 15 s neu (Wartezeit bis 60 s) und den MQTT-Aufbau mit Wartezeit von 1 bis 60 s.
+
+## 6. Grenzen (heute)
+
+Kein TLS. Keine Befehle an das Board (kein Abonnieren). Kein automatisches Ablaufen alter Werte in Home Assistant (`expire_after`, nicht entschieden). Mehr Hintergrund und die Host-Prüfung: `docs/mqtt-homeassistant.md`.
