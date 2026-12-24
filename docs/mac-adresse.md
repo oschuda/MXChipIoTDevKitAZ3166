@@ -18,8 +18,12 @@ Ohne MAC-Adresse bleibt der Datensatz **Fassung 2, 316 Byte**, bytegleich wie bi
 
 Nach den Grundeinstellungen und **vor** dem Einschalten des Funks: `cur_etheraddr` setzen, zurücklesen und vergleichen; stimmt es nicht, gilt das als Fehler `BCM_ERR_MAC` und der Start scheitert (kein Funk mit falscher Adresse). Nach dem Start prüft der Netzbetrieb die gemeldete Adresse noch einmal gegen die verlangte.
 
+## Am Board geprüft `[BEWIESEN]` (2026-12-24)
+
+Mit `mac 02:ED:00:00:00:01`, `speichern` und anschließendem Kaltstart (stromlos) meldet `status` `Treiber: UP`, und `ping` mit `arp -a` am Netz zeigt die gesetzte Adresse. Der BCM43362 nimmt `cur_etheraddr` also vor dem Einschalten des Funks an. Gemessen am selben Board: Löschen eines 128-KB-Sektors 0,89 bis 0,90 s, größte Lücke zwischen zwei Watchdog-Tritten 6 µs, Budget eingehalten.
+
 ## Grenzen `[UNBEKANNT]`
 
-- **Am Chip nicht geprüft.** Ob der BCM43362 das Setzen von `cur_etheraddr` vor `UP` annimmt, ist nur gegen den Simulator (`tests/host/chip_sim`) belegt. Lehnt der echte Chip es ab, startet das Netz nicht; Abhilfe: `mac chip`, `speichern`.
+- Lehnt ein anderer Chip oder eine andere Chipfirmware das Setzen ab, startet das Netz nicht; Abhilfe: `mac chip`, `speichern`.
 - Das Setzen ändert die Adresse im laufenden Chip, nicht im NVRAM. Ein Eintrag `macaddr` im NVRAM-Abbild (siehe `docs/compliance/nvram-gruppe-a-eingaben.md`) bleibt unabhängig davon möglich; der Konfigurationssatz hat Vorrang, weil er später gesetzt wird.
 - Eindeutigkeit prüft die Firmware nicht; sie liegt beim Werkzeug (MXFlash führt einen Verlauf).

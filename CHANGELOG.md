@@ -16,7 +16,7 @@ Geändert
 
 Hinweis
 - Firmware vor 0.4.0 lehnt Fassung 3 als ungültig ab.
-- Das Setzen der MAC-Adresse ist **nur gegen den Simulator geprüft**, nicht am echten Chip.
+- Das Setzen der MAC-Adresse ist am Board **bewiesen** (Kaltstart, `ping` und `arp -a` zeigen die gesetzte Adresse). Löschen eines Sektors dort 0,89 bis 0,90 s, Watchdog-Budget eingehalten.
 
 ## 0.3.0
 
