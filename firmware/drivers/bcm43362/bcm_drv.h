@@ -86,6 +86,9 @@ typedef struct {
 #if BCM_NET
     uint8_t        net;                       /* 1 = Netzbetrieb: liest nach dem Einschalten die MAC-Adresse und fragt bei
                                                * stiller Verbindung nach, ob der Chip noch antwortet. 0 = ohne beides */
+    uint8_t        mac_set;                   /* 1 = eigene MAC-Adresse (mac) vor dem Einschalten des Funks setzen und
+                                               * zuruecklesen; nur mit net. 0 = die Adresse des Chips bleibt */
+    uint8_t        mac[6];
 #endif
 } bcm_config_t;
 

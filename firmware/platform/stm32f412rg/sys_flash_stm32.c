@@ -144,10 +144,10 @@ static int h_erase(void *ctx, uint32_t sector, sys_flash_meas_t *m)
 }
 static int h_program(void *ctx, uint32_t sector, uint32_t off, const uint8_t *buf, uint32_t len, sys_flash_meas_t *m)
 {
-    uint32_t w[79], n = len / 4u, i, total = 0u, gap = 0u, ab;                    /* Datensatz: 316 Byte = 79 Worte */
+    uint32_t w[81], n = len / 4u, i, total = 0u, gap = 0u, ab;                    /* Datensatz: 316 Byte = 79 Worte, mit MAC-Adresse 324 Byte = 81 Worte */
 
     (void)ctx;
-    if (sector < 10u || sector > 11u || (off & 3u) || (len & 3u) || n > 79u || off > 0x20000u || len > 0x20000u - off) return -1;
+    if (sector < 10u || sector > 11u || (off & 3u) || (len & 3u) || n > 81u || off > 0x20000u || len > 0x20000u - off) return -1;
     for (i = 0; i < n; i++) w[i] = (uint32_t)buf[4u*i] | (uint32_t)buf[4u*i+1u] << 8 | (uint32_t)buf[4u*i+2u] << 16 | (uint32_t)buf[4u*i+3u] << 24;
     unlock();
     ab = ram_program(k_base[sector - 10u] + off, w, n, &total, &gap, SYS_FLASH_ABORT_MS * 1000u * SYS_HW_CPU_MHZ);

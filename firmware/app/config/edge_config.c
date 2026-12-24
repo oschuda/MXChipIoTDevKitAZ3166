@@ -2,10 +2,11 @@
  * edge_config.c - siehe edge_config.h.
  *
  * Datensatz (Zahlen mit dem niederwertigen Byte zuerst):
- *   0 "EDGC"   4 Fassung 2 (2)   6 Laenge 316 (2)   8 laufende Nummer (4)   12 CRC-32 ueber Byte 4-11 und 16-299 (4)
+ *   0 "EDGC"   4 Fassung 2 oder 3 (2)   6 Laenge 316 oder 324 (2)   8 laufende Nummer (4)   12 CRC-32 ueber Byte 4-11 und 16 bis Ende (4)
  *  16 Land (2)  18 Leistung dBm (1)  19 IP-Art (1)  20 Broker-Port (2)  22 Optionen (1, Bit 0 = SGP30, Bit 1 = Multichannel-Gassensor)  23 reserviert, 0 (1)
  *  24 IP  28 Maske  32 Gateway  36 DNS (je 4)
  *  40 SSID (32)  72 Kennwort (64)  136 Broker (64)  200 Benutzer (36)  236 Broker-Kennwort (64)  300 Knotenkennung (16)
+ * Fassung 3 (nur mit gesetzter MAC-Adresse): 316 MAC-Adresse (6)  322 reserviert, 0 (2). Ohne MAC-Adresse bleibt es bei Fassung 2.
  * Texte sind mit Nullen aufgefuellt. Jedes Byte hinter einem Text muss 0 sein.
  */
 #include <stddef.h>
@@ -25,7 +26,7 @@ void cfg_wipe(void *p, uint32_t len)
 
 const char *cfg_err_name(cfg_err_t e)
 {
-    static const char *const k[] = { "ok", "Datensatz", "Land", "Leistung", "SSID", "Kennwort", "Broker", "Port", "Anmeldung", "IP", "Knoten", "Option" };
+    static const char *const k[] = { "ok", "Datensatz", "Land", "Leistung", "SSID", "Kennwort", "Broker", "Port", "Anmeldung", "IP", "Knoten", "Option", "MAC" };
 
     return (uint32_t)e < sizeof k / sizeof k[0] ? k[e] : "unbekannt";
 }
@@ -187,7 +188,20 @@ cfg_err_t cfg_check(const edge_config_t *c)
     if ((c->options & ~CFG_OPT_ALL) != 0u) {
         return CFG_E_OPTION;
     }
+    if ((c->mac[0] & 1u) != 0u) {
+        return CFG_E_MAC;                       /* Gruppenadresse: kein einzelnes Geraet */
+    }
     return node_ok(c->node) ? CFG_OK : CFG_E_NODE;
+}
+
+static int mac_set(const uint8_t m[6])
+{
+    return (m[0] | m[1] | m[2] | m[3] | m[4] | m[5]) != 0u;
+}
+
+uint32_t cfg_record_len(const edge_config_t *c)
+{
+    return c != NULL && mac_set(c->mac) ? CFG_RECORD_V3_LEN : CFG_RECORD_V2_LEN;
 }
 
 static uint32_t crc_add(uint32_t crc, const uint8_t *p, uint32_t len)
@@ -202,9 +216,9 @@ static uint32_t crc_add(uint32_t crc, const uint8_t *p, uint32_t len)
     }
     return crc;
 }
-static uint32_t record_crc(const uint8_t *r)
+static uint32_t record_crc(const uint8_t *r, uint32_t len)
 {
-    return ~crc_add(crc_add(0xFFFFFFFFu, r + 4, 8u), r + 16, CFG_RECORD_LEN - 16u);
+    return ~crc_add(crc_add(0xFFFFFFFFu, r + 4, 8u), r + 16, len - 16u);
 }
 static void rec_put(uint8_t *p, uint32_t v)
 {
@@ -221,15 +235,16 @@ static uint32_t rec_get(const uint8_t *p)
 cfg_err_t cfg_encode(const edge_config_t *c, uint32_t seq, uint8_t out[CFG_RECORD_LEN])
 {
     cfg_err_t e = cfg_check(c);
+    uint32_t  len = cfg_record_len(c);
 
     memset(out, 0, CFG_RECORD_LEN);
     if (e != CFG_OK) {
         return e;
     }
     memcpy(out, "EDGC", 4u);
-    out[4] = CFG_VERSION;
-    out[6] = (uint8_t)(CFG_RECORD_LEN & 0xFFu);
-    out[7] = (uint8_t)(CFG_RECORD_LEN >> 8);
+    out[4] = len == CFG_RECORD_V3_LEN ? CFG_FORMAT_MAC : CFG_VERSION;
+    out[6] = (uint8_t)(len & 0xFFu);
+    out[7] = (uint8_t)(len >> 8);
     rec_put(out + 8, seq);
     memcpy(out + 16, c->country, 2u);
     out[18] = (uint8_t)c->tx_dbm;
@@ -247,7 +262,10 @@ cfg_err_t cfg_encode(const edge_config_t *c, uint32_t seq, uint8_t out[CFG_RECOR
     memcpy(out + 200, c->user, strlen(c->user));
     memcpy(out + 236, c->pass, strlen(c->pass));
     memcpy(out + 300, c->node, strlen(c->node));
-    rec_put(out + 12, record_crc(out));
+    if (len == CFG_RECORD_V3_LEN) {
+        memcpy(out + 316, c->mac, 6u);
+    }
+    rec_put(out + 12, record_crc(out, len));
     return CFG_OK;
 }
 
@@ -276,9 +294,14 @@ cfg_err_t cfg_decode(const uint8_t in[CFG_RECORD_LEN], edge_config_t *c, uint32_
         return e;
     }
     memset(c, 0, sizeof *c);
-    if (in != NULL && memcmp(in, "EDGC", 4u) == 0 && in[4] == CFG_VERSION && in[5] == 0u &&
-        ((uint32_t)in[6] | (uint32_t)in[7] << 8) == CFG_RECORD_LEN && rec_get(in + 12) == record_crc(in) &&
-        (in[22] & ~CFG_OPT_ALL) == 0u && in[23] == 0u) {
+    if (in != NULL && memcmp(in, "EDGC", 4u) == 0 && in[5] == 0u && (in[4] == CFG_VERSION || in[4] == CFG_FORMAT_MAC) &&
+        ((uint32_t)in[6] | (uint32_t)in[7] << 8) == (in[4] == CFG_FORMAT_MAC ? CFG_RECORD_V3_LEN : CFG_RECORD_V2_LEN) &&
+        rec_get(in + 12) == record_crc(in, in[4] == CFG_FORMAT_MAC ? CFG_RECORD_V3_LEN : CFG_RECORD_V2_LEN) &&
+        (in[22] & ~CFG_OPT_ALL) == 0u && in[23] == 0u &&
+        (in[4] != CFG_FORMAT_MAC || (mac_set(in + 316) && in[322] == 0u && in[323] == 0u))) {
+        if (in[4] == CFG_FORMAT_MAC) {
+            memcpy(c->mac, in + 316, 6u);
+        }
         memcpy(c->country, in + 16, 2u);
         c->tx_dbm = (int8_t)(in[18] < 128u ? in[18] : 0u);
         c->ip_mode = in[19];

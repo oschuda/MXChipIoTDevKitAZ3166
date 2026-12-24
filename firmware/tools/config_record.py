@@ -6,8 +6,10 @@
 
 Ziel und Quelle muessen ausserhalb jedes Git-Repositorys liegen. Das Ziel ist nur fuer den Besitzer lesbar.
 Werte werden nie ausgegeben und nie als Argument angenommen (sie stuenden sonst in der Prozessliste).
-Namen: knoten land leistung ssid kennwort broker port benutzer brokerkennwort ip maske gateway dns gassensor multigas
-ip = dhcp oder eine Adresse. gassensor und multigas = ein oder aus (leer = aus). Sonst keine Vorgaben: Was fehlt, fuehrt zum Abbruch.
+Namen: knoten land leistung ssid kennwort broker port benutzer brokerkennwort ip maske gateway dns gassensor multigas mac
+ip = dhcp oder eine Adresse. gassensor und multigas = ein oder aus (leer = aus).
+mac = aa:bb:cc:dd:ee:ff (auch mit '-'), leer = Adresse des Chips; mit mac entsteht Fassung 3 (324 Byte), sonst Fassung 2 (316 Byte).
+Sonst keine Vorgaben: Was fehlt, fuehrt zum Abbruch.
 """
 import getpass
 import ipaddress
@@ -17,8 +19,8 @@ import struct
 import sys
 import zlib
 
-NAMES = ["knoten", "land", "leistung", "ssid", "kennwort", "broker", "port", "benutzer", "brokerkennwort", "ip", "maske", "gateway", "dns", "gassensor", "multigas"]
-OPTIONAL = {"benutzer", "brokerkennwort", "maske", "gateway", "dns", "gassensor", "multigas"}
+NAMES = ["knoten", "land", "leistung", "ssid", "kennwort", "broker", "port", "benutzer", "brokerkennwort", "ip", "maske", "gateway", "dns", "gassensor", "multigas", "mac"]
+OPTIONAL = {"benutzer", "brokerkennwort", "maske", "gateway", "dns", "gassensor", "multigas", "mac"}
 SECRET = {"kennwort", "brokerkennwort"}
 
 
@@ -132,9 +134,19 @@ def build(v):
     body += text(v, "ssid", 1, 32, 32, False) + text(v, "kennwort", 8, 63, 64) + text(v, "broker", 1, 63, 64)
     body += text(v, "benutzer", 0, 32, 36) + text(v, "brokerkennwort", 0, 64, 64)
     body += text(v, "knoten", 1, 16, 16)
-    head = struct.pack("<HHI", 2, 316, 1)
+    mac = v.get("mac", "")
+    if mac:
+        if not re.fullmatch(r"[0-9A-Fa-f]{2}([:-][0-9A-Fa-f]{2}){5}", mac):
+            stop("mac ungueltig")
+        mb = bytes(int(x, 16) for x in re.split("[:-]", mac))
+        if mb[0] & 1 or not any(mb):
+            stop("mac ungueltig")
+        body += mb + b"\0\0"                                # Fassung 3: Byte 316 bis 321 MAC, 322 und 323 null
+        head = struct.pack("<HHI", 3, 324, 1)
+    else:
+        head = struct.pack("<HHI", 2, 316, 1)
     rec = b"EDGC" + head + struct.pack("<I", zlib.crc32(head + body)) + body
-    assert len(rec) == 316
+    assert len(rec) == (324 if mac else 316)
     return rec
 
 
@@ -152,7 +164,7 @@ def main():
     fd = os.open(dst, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)      # nichts ueberschreiben
     with os.fdopen(fd, "wb") as f:
         f.write(rec)
-    print("Datensatz geschrieben, 316 Byte. Nach Gebrauch loeschen.")
+    print("Datensatz geschrieben, %d Byte. Nach Gebrauch loeschen." % len(rec))
 
 
 if __name__ == "__main__":

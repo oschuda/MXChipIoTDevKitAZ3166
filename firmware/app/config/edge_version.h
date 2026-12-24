@@ -14,12 +14,12 @@
 #define EDGE_VERSION_H
 
 #define EDGE_VERSION_MAJOR 0
-#define EDGE_VERSION_MINOR 3
+#define EDGE_VERSION_MINOR 4
 #define EDGE_VERSION_PATCH 0
-#define EDGE_VERSION_STRING "0.3.0"
+#define EDGE_VERSION_STRING "0.4.0"
 #define EDGE_VERSION_TAG "EDGENODE-FW/" EDGE_VERSION_STRING
 
 /* Ausgabe von "version", eine Angabe je Zeile. Neue Funktionen werden hinten angefuegt. */
-#define EDGE_FEATURES "gassensor multigas"
+#define EDGE_FEATURES "gassensor multigas mac"
 
 #endif

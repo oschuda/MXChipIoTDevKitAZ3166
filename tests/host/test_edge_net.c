@@ -218,6 +218,44 @@ static void n00_wrap(void)
     CHECK(g_now < 100000u && online() && g_l.connects == 1u && state_fresh());
     finish();
 }
+/* Eigene MAC-Adresse: wird vor dem Einschalten des Funks gesetzt, zurueckgelesen und gilt im Netz */
+static void n13_mac(void)
+{
+    edge_config_t c = conf();
+    static const uint8_t m[6] = { 0x02u, 0xEDu, 0x00u, 0x00u, 0x00u, 0x01u };
+    uint32_t i;
+
+    world("MAC eigene Adresse");
+    memcpy(c.mac, m, 6u);
+    net_sim_init(&g_l, to_chip, &g_s, m);                           /* das Netz kennt das Geraet unter der verlangten Adresse */
+    g_l.user = "edge"; g_l.pass = BPW;
+    CHECK(start(&c) == 0 && until_online(30000) < 10000u);
+    good();
+    CHECK(g_s.mac_sets == 1u && g_s.mac_sets_after_up == 0u && memcmp(g_s.mac, m, 6u) == 0 && memcmp(g_n.drv.mac, m, 6u) == 0);
+    for (i = 0; i < g_s.trace_n; i++) {                              /* Reihenfolge: setzen, zuruecklesen, erst dann Land und Funk */
+        if (strcmp(g_s.trace[i].name, "cur_etheraddr") == 0 && g_s.trace[i].set) {
+            CHECK(i + 1u < g_s.trace_n && strcmp(g_s.trace[i + 1u].name, "cur_etheraddr") == 0 && !g_s.trace[i + 1u].set &&
+                  i + 2u < g_s.trace_n && strcmp(g_s.trace[i + 2u].name, "country") == 0);
+        }
+    }
+    finish();
+
+    world("MAC nicht gesetzt");
+    c = conf();
+    CHECK(start(&c) == 0 && until_online(30000) < 10000u);
+    good();
+    CHECK(g_s.mac_sets == 0u);
+    for (i = 0; i < g_s.trace_n; i++) CHECK(!(strcmp(g_s.trace[i].name, "cur_etheraddr") == 0 && g_s.trace[i].set));
+    finish();
+
+    world("MAC vom Chip nicht uebernommen");
+    c = conf(); memcpy(c.mac, m, 6u);
+    g_s.mac_refuse = 1;
+    CHECK(start(&c) == 0);
+    run(30000);
+    CHECK(!online() && g_s.mac_sets >= 1u && g_s.ups == 0u && g_n.drv.err == BCM_ERR_MAC && !g_n.drv.mac_ok);
+    finish();
+}
 static void n01_start(void)
 {
     edge_config_t c = conf();
@@ -652,6 +690,7 @@ int main(void)
     n10_credit();
     n11_long();
     n12_queue();
+    n13_mac();
     printf("  lwIP-Speicher: Heap hoechstens %lu Byte, Empfangspuffer hoechstens %lu von %d\n", (unsigned long)lwip_stats.mem.max,
            (unsigned long)lwip_stats.memp[MEMP_PBUF_POOL]->max, PBUF_POOL_SIZE);
     printf("edge_net: %d bestanden, %d fehlgeschlagen\n", g_pass, g_fail);

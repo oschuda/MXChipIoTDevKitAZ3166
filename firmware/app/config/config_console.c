@@ -90,6 +90,56 @@ static void state(cfg_console_t *k, const char *name, int set)
     say(k, set ? ": gesetzt\r\n" : ": fehlt\r\n");
 }
 
+/* "aa:bb:cc:dd:ee:ff" (auch mit '-') nach out; 1 = gueltige Schreibweise (Pruefung der Adresse macht cfg_check) */
+static int parse_mac(const char *s, uint8_t out[6])
+{
+    uint32_t i, j, v;
+
+    for (i = 0u; i < 6u; i++) {
+        for (v = j = 0u; j < 2u; j++, s++) {
+            char ch = *s;
+
+            if (ch >= '0' && ch <= '9') {
+                v = v * 16u + (uint32_t)(ch - '0');
+            } else if (ch >= 'a' && ch <= 'f') {
+                v = v * 16u + (uint32_t)(ch - 'a') + 10u;
+            } else if (ch >= 'A' && ch <= 'F') {
+                v = v * 16u + (uint32_t)(ch - 'A') + 10u;
+            } else {
+                return 0;
+            }
+        }
+        out[i] = (uint8_t)v;
+        if (i < 5u && *s != ':' && *s != '-') {
+            return 0;
+        }
+        if (i < 5u) {
+            s++;
+        }
+    }
+    return *s == '\0';
+}
+
+static void show_mac(cfg_console_t *k, const uint8_t m[6])
+{
+    static const char hex[] = "0123456789ABCDEF";
+    char              t[3];
+    uint32_t          i;
+
+    if ((m[0] | m[1] | m[2] | m[3] | m[4] | m[5]) == 0u) {
+        say(k, "MAC: Chip\r\n");
+        return;
+    }
+    say(k, "MAC: ");
+    t[2] = '\0';
+    for (i = 0u; i < 6u; i++) {
+        t[0] = hex[m[i] >> 4];
+        t[1] = hex[m[i] & 15u];
+        say(k, t);
+        say(k, i < 5u ? ":" : "\r\n");
+    }
+}
+
 static void show(cfg_console_t *k)
 {
     const edge_config_t *c = &k->edit;
@@ -107,6 +157,7 @@ static void show(cfg_console_t *k)
     say(k, c->ip_mode == CFG_IP_DHCP ? "IP: dhcp\r\n" : c->ip_mode == CFG_IP_STATIC ? "IP: fest\r\n" : "IP: fehlt\r\n");
     say(k, (c->options & CFG_OPT_GAS) != 0u ? "Gassensor: ein\r\n" : "Gassensor: aus\r\n");
     say(k, (c->options & CFG_OPT_MGAS) != 0u ? "Multigas: ein\r\n" : "Multigas: aus\r\n");
+    show_mac(k, c->mac);
     if (e == CFG_OK) {
         say(k, "vollstaendig\r\n");
     } else {
@@ -207,6 +258,19 @@ static int command(cfg_console_t *k, char *s)
         }
         if (strcmp(a, "aus") == 0) {
             c->options = (uint8_t)(c->options & ~CFG_OPT_MGAS);
+            return 1;
+        }
+        return 0;
+    }
+    if (strcmp(s, "mac") == 0) {
+        uint8_t m[6];
+
+        if (strcmp(a, "chip") == 0) {
+            memset(c->mac, 0, 6u);
+            return 1;
+        }
+        if (parse_mac(a, m) && (m[0] & 1u) == 0u && (m[0] | m[1] | m[2] | m[3] | m[4] | m[5]) != 0u) {
+            memcpy(c->mac, m, 6u);
             return 1;
         }
         return 0;

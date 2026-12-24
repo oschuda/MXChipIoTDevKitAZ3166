@@ -150,7 +150,7 @@ static void t_record(void)
     fixed(&c, "192.0.2.50", "255.255.255.0", "192.0.2.1", "192.0.2.1");
     memset(c.ssid, 's', 32u); memset(c.psk, 'p', 63u); memset(c.host, 'h', 63u); memset(c.user, 'u', 32u); memset(c.pass, 'w', 64u); memset(c.node, 'n', CFG_NODE_MAX);
     CHECK("Satz", cfg_encode(&c, 7u, r) == CFG_OK && cfg_decode(r, &d, NULL) == CFG_OK && same(&c, &d));
-    for (i = 0; i < CFG_RECORD_LEN; i++) {                      /* jedes gekippte Bit faellt auf, und nichts bleibt stehen */
+    for (i = 0; i < cfg_record_len(&c); i++) {                  /* jedes gekippte Bit faellt auf, und nichts bleibt stehen */
         for (b = 0; b < 8u; b++) {
             r[i] ^= (uint8_t)(1u << b);
             memset(&d, 0x55, sizeof d);
@@ -158,20 +158,20 @@ static void t_record(void)
             r[i] ^= (uint8_t)(1u << b);
         }
     }
-    CHECK("Satz", bad == CFG_RECORD_LEN * 8u);
+    CHECK("Satz", bad == cfg_record_len(&c) * 8u && cfg_record_len(&c) == CFG_RECORD_V2_LEN);
     memset(q, 0xFF, sizeof q); CHECK("Satz", cfg_decode(q, &d, NULL) == CFG_E_RECORD);
     memset(q, 0, sizeof q);    CHECK("Satz", cfg_decode(q, &d, NULL) == CFG_E_RECORD);
     CHECK("Satz", cfg_decode(NULL, &d, NULL) == CFG_E_RECORD && cfg_decode(r, NULL, NULL) == CFG_E_RECORD);
     c = good(); c.port = 0u; memset(r, 0x55, sizeof r);
     CHECK("Satz", cfg_encode(&c, 1u, r) == CFG_E_PORT && zero(r, sizeof r));
 }
-static uint32_t crc(const uint8_t *r)       /* eigene Fassung, damit sich ein Fehler nicht selbst bestaetigt */
+static uint32_t crc(const uint8_t *r, uint32_t len)       /* eigene Fassung, damit sich ein Fehler nicht selbst bestaetigt */
 {
     static const uint32_t t[16] = { 0x00000000, 0x1DB71064, 0x3B6E20C8, 0x26D930AC, 0x76DC4190, 0x6B6B51F4, 0x4DB26158, 0x5005713C,
                                     0xEDB88320, 0xF00F9344, 0xD6D6A3E8, 0xCB61B38C, 0x9B64C2B0, 0x86D3D2D4, 0xA00AE278, 0xBDBDF21C };
     uint32_t v = 0xFFFFFFFFu, i;
 
-    for (i = 4u; i < CFG_RECORD_LEN; i = i == 11u ? 16u : i + 1u) {
+    for (i = 4u; i < len; i = i == 11u ? 16u : i + 1u) {
         v = t[(v ^ r[i]) & 15u] ^ (v >> 4);
         v = t[(v ^ (uint32_t)(r[i] >> 4)) & 15u] ^ (v >> 4);
     }
@@ -195,7 +195,7 @@ static void t_forged(void)
         CHECK("gefaelscht", cfg_encode(&c, 1u, r) == CFG_OK);
         if (i < sizeof t / sizeof t[0]) r[t[i].at] = t[i].v;
         if (i == sizeof t / sizeof t[0] + 1u) memset(r + 200, 'u', 33u);       /* 33 Zeichen Benutzer passen ins Feld, nicht in die Grenze */
-        v = crc(r);
+        v = crc(r, CFG_RECORD_V2_LEN);
         for (k = 0; k < 4u; k++) r[12u + k] = (uint8_t)(v >> 8u * k);
         if (i == sizeof t / sizeof t[0]) CHECK("gefaelscht", cfg_decode(r, &d, NULL) == CFG_OK);
         else CHECK("gefaelscht", cfg_decode(r, &d, NULL) == (i < sizeof t / sizeof t[0] ? t[i].e : CFG_E_RECORD) && zero(&d, sizeof d));
@@ -273,7 +273,7 @@ static void t_store(void)
         CHECK("Ausfall", cfg_save(&k_flash, &b) == CFG_OK && cfg_load(&k_flash, &c) == CFG_OK && same(&c, &b));      /* zweiter Versuch */
         CHECK("Ausfall", !contains(g_mem, sizeof g_mem, PSK));
     }
-    CHECK("Ausfall", steps == (long)(CFG_RECORD_LEN / 4u) + 2 && old == CFG_RECORD_LEN / 4u + 1u && neu == 2u);
+    CHECK("Ausfall", steps == (long)(CFG_RECORD_V2_LEN / 4u) + 2 && old == CFG_RECORD_V2_LEN / 4u + 1u && neu == 2u);
 
     g_left = ALWAYS;
     b.port = 0u;
@@ -379,6 +379,50 @@ static void t_console(void)
     CHECK("Flash", g_misuse == 0u);
 }
 
+/* MAC-Adresse: ohne Angabe bleibt der Satz Fassung 2 (316 Byte), mit Angabe Fassung 3 (324 Byte) */
+static void t_mac(void)
+{
+    static const uint8_t m[6] = { 0x02u, 0xEDu, 0x00u, 0x00u, 0x00u, 0x01u };
+    edge_config_t        c = good(), d;
+    uint8_t              r[CFG_RECORD_LEN], q[CFG_RECORD_LEN];
+    uint32_t             i, b, bad = 0u, v;
+
+    CHECK("MAC: ohne Angabe Fassung 2", cfg_record_len(&c) == CFG_RECORD_V2_LEN && cfg_encode(&c, 1u, r) == CFG_OK && r[4] == 2u && r[6] == 60u && r[7] == 1u && zero(r + 316, 8u));
+    memcpy(c.mac, m, 6u);
+    CHECK("MAC: Laenge", cfg_record_len(&c) == CFG_RECORD_V3_LEN && cfg_record_len(NULL) == CFG_RECORD_V2_LEN);
+    CHECK("MAC: Satz Fassung 3", cfg_check(&c) == CFG_OK && cfg_encode(&c, 5u, r) == CFG_OK && r[4] == 3u && r[6] == 68u && r[7] == 1u && memcmp(r + 316, m, 6u) == 0 && r[322] == 0u && r[323] == 0u);
+    CHECK("MAC: Rundlauf", cfg_decode(r, &d, NULL) == CFG_OK && same(&c, &d) && memcmp(d.mac, m, 6u) == 0);
+    for (i = 0; i < CFG_RECORD_V3_LEN; i++) {                   /* jedes gekippte Bit faellt auf */
+        for (b = 0; b < 8u; b++) {
+            r[i] ^= (uint8_t)(1u << b);
+            memset(&d, 0x55, sizeof d);
+            bad += cfg_decode(r, &d, NULL) != CFG_OK && zero(&d, sizeof d);
+            r[i] ^= (uint8_t)(1u << b);
+        }
+    }
+    CHECK("MAC: alle Bitkipper erkannt", bad == CFG_RECORD_V3_LEN * 8u);
+    c.mac[0] = 0x03u;
+    CHECK("MAC: Gruppenadresse", cfg_check(&c) == CFG_E_MAC && cfg_encode(&c, 1u, r) == CFG_E_MAC && zero(r, sizeof r) && strcmp(cfg_err_name(CFG_E_MAC), "MAC") == 0);
+    /* Fassung 3 mit Nulladresse, mit Rest in 322/323 oder mit falscher Laenge ist ungueltig, auch bei richtiger Pruefsumme */
+    c = good(); memcpy(c.mac, m, 6u);
+    for (i = 0; i < 4u; i++) {
+        CHECK("MAC: gefaelscht", cfg_encode(&c, 1u, r) == CFG_OK);
+        if (i == 0u) memset(r + 316, 0, 6u);
+        if (i == 1u) r[322] = 1u;
+        if (i == 2u) r[323] = 1u;
+        if (i == 3u) r[316] = 0x01u;
+        v = crc(r, CFG_RECORD_V3_LEN);
+        for (b = 0; b < 4u; b++) r[12u + b] = (uint8_t)(v >> 8u * b);
+        CHECK("MAC: gefaelscht abgelehnt", cfg_decode(r, &d, NULL) != CFG_OK && zero(&d, sizeof d));
+    }
+    /* Fassung 2 mit Rest hinter dem Satz bleibt lesbar (Flash-Rest, Satz wird nur bis 316 gelesen) */
+    c = good();
+    CHECK("MAC: Fassung 2 mit Rest dahinter", cfg_encode(&c, 1u, q) == CFG_OK && (memset(q + 316, 0xFF, 8u), cfg_decode(q, &d, NULL) == CFG_OK) && same(&c, &d));
+    /* Fassung 3 mit Laenge 316 oder Fassung 2 mit Laenge 324 */
+    c = good(); memcpy(c.mac, m, 6u);
+    CHECK("MAC: Laenge passt zur Fassung", cfg_encode(&c, 1u, r) == CFG_OK && (r[6] = 60u, 1) && cfg_decode(r, &d, NULL) == CFG_E_RECORD);
+}
+
 /* Optionen (Byte 22): Vorgabe aus, alte Saetze unveraendert, unbekannte Bits ungueltig, Konsole und Flash-Rundlauf */
 static void t_options(void)
 {
@@ -429,9 +473,21 @@ static void t_options(void)
     CHECK("Konsole: verwerfen stellt wieder her", g_k.edit.options == CFG_OPT_GAS);
     OK("gassensor aus");
     CHECK("Konsole: aus gespeichert", strcmp(type("speichern"), "gespeichert\r\n") == 0 && cfg_load(&k_flash, &d) == CFG_OK && d.options == 0u);
+    /* mac */
+    OK("mac 02:ED:00:00:00:01");
+    CHECK("Konsole: mac im Entwurf", strstr(type("zeigen"), "MAC: 02:ED:00:00:00:01\r\n") != NULL && g_k.edit.mac[0] == 0x02u && g_k.edit.mac[5] == 0x01u);
+    OK("mac aa-bb-cc-dd-ee-0f");
+    CHECK("Konsole: mac mit Bindestrich und Kleinbuchstaben", strstr(type("zeigen"), "MAC: AA:BB:CC:DD:EE:0F\r\n") != NULL);
+    BAD("mac"); BAD("mac 01:00:5e:00:00:01"); BAD("mac 00:00:00:00:00:00"); BAD("mac 02:ED:00:00:00"); BAD("mac 02:ED:00:00:00:0G"); BAD("mac 02:ED:00:00:00:01:02");
+    BAD("mac 02ED00000001"); BAD("mac 2:ED:00:00:00:01"); BAD("mac 02:ED:00:00:00:01 x");
+    CHECK("Konsole: Abgelehntes aendert nichts", g_k.edit.mac[0] == 0xAAu && g_k.edit.mac[5] == 0x0Fu);
+    CHECK("Konsole: gespeichert mit MAC", strcmp(type("speichern"), "gespeichert\r\n") == 0 && cfg_load(&k_flash, &d) == CFG_OK && d.mac[0] == 0xAAu && d.mac[5] == 0x0Fu);
+    OK("mac chip");
+    CHECK("Konsole: mac chip", strstr(type("zeigen"), "MAC: Chip\r\n") != NULL && zero(g_k.edit.mac, 6u));
+    CHECK("Konsole: ohne MAC wieder Fassung 2", strcmp(type("speichern"), "gespeichert\r\n") == 0 && cfg_load(&k_flash, &d) == CFG_OK && zero(d.mac, 6u));
     /* version */
     CHECK("version: Kennung", strstr(type("version"), "Firmware: " EDGE_VERSION_TAG "\r\n") != NULL);
-    CHECK("version: Datensatz und Funktionen", strstr(g_out, "Datensatz: Fassung 2\r\n") != NULL && strstr(g_out, "Funktionen: gassensor multigas") != NULL);
+    CHECK("version: Datensatz und Funktionen", strstr(g_out, "Datensatz: Fassung 2\r\n") != NULL && strstr(g_out, "Funktionen: gassensor multigas mac") != NULL);
     CHECK("version: Form", strcmp(EDGE_VERSION_TAG, "EDGENODE-FW/" EDGE_VERSION_STRING) == 0);
     CHECK("version: Zahlen passen zum Text", EDGE_VERSION_STRING[0] == (char)('0' + EDGE_VERSION_MAJOR));
     CHECK("version: nur ein Befehl ohne Argument", strstr(type("version x"), "Firmware:") != NULL);   /* Argumente werden ignoriert */
@@ -440,12 +496,12 @@ static void t_options(void)
 
 static int load(const char *path, edge_config_t *c)
 {
-    uint8_t r[CFG_RECORD_LEN + 1u];
+    uint8_t r[CFG_RECORD_LEN + 1u] = { 0 };
     FILE   *f = fopen(path, "rb");
     size_t  n = f != NULL ? fread(r, 1, sizeof r, f) : 0u;
 
     if (f != NULL) fclose(f);
-    return n == CFG_RECORD_LEN && cfg_decode(r, c, NULL) == CFG_OK;
+    return (n == CFG_RECORD_V2_LEN || n == CFG_RECORD_V3_LEN) && cfg_decode(r, c, NULL) == CFG_OK;
 }
 
 int main(int argc, char **argv)
@@ -459,14 +515,21 @@ int main(int argc, char **argv)
     t_store();
     t_console();
     t_options();
+    t_mac();
     if (argc >= 3) {                                            /* Datensaetze aus dem Werkzeug: DHCP und feste Adresse */
         CHECK("Werkzeug", load(argv[1], &c) && same(&c, &want));
         fixed(&want, "192.0.2.50", "255.255.255.0", "192.0.2.1", "192.0.2.1");
         want.user[0] = '\0'; memset(want.user, 0, sizeof want.user); memset(want.pass, 0, sizeof want.pass);
         CHECK("Werkzeug", load(argv[2], &c) && same(&c, &want));
-        if (argc == 4) {                                        /* dritter Satz: wie der erste, mit gassensor = ein */
+        if (argc >= 4) {                                        /* dritter Satz: wie der erste, mit gassensor = ein */
             want = good(); want.options = CFG_OPT_GAS;
             CHECK("Werkzeug: Gassensor", load(argv[3], &c) && same(&c, &want));
+        }
+        if (argc == 5) {                                        /* vierter Satz: wie der erste, mit MAC-Adresse 02:ED:00:00:00:01 */
+            static const uint8_t m[6] = { 0x02u, 0xEDu, 0x00u, 0x00u, 0x00u, 0x01u };
+
+            want = good(); memcpy(want.mac, m, 6u);
+            CHECK("Werkzeug: MAC", load(argv[4], &c) && same(&c, &want));
         }
     }
     printf("edge_config: %d bestanden, %d fehlgeschlagen%s\n", t_pass, t_fail, argc >= 3 ? "" : " (ohne Werkzeug)");

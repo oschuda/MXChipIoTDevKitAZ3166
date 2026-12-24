@@ -44,3 +44,5 @@ Ein fehlerhafter Schreibvorgang darf die Konfiguration nicht unbrauchbar machen 
 **Bleibende Schwäche:** Die Werte stehen **unverschlüsselt** im Flash. Wer das Board hat und SWD benutzen kann, liest sie aus. Abhilfe wären der Leseschutz des STM32 oder der Sicherheitschip (`STSAFE-A100`, bisher nicht angefasst). Beides ist nicht entschieden.
 
 **Nachtrag Optionen (Firmware 0.2.0/0.3.0):** Byte 22 trägt Optionsbits: Bit 0 = Gassensor SGP30, Bit 1 = Multichannel-Gassensor (beide zugleich erlaubt); Byte 23 bleibt 0, ein unbekanntes Bit macht den Satz ungültig. Fassung 2 und Länge 316 bleiben.
+
+**Nachtrag MAC-Adresse (Firmware 0.4.0):** Mit gesetzter MAC-Adresse hat der Datensatz die Fassung 3 und 324 Byte (Byte 316 bis 321 Adresse, 322/323 null); ohne bleibt es bei Fassung 2 mit 316 Byte. Der Leser nimmt beide. Siehe [mac-adresse.md](../mac-adresse.md).

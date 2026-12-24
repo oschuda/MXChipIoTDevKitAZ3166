@@ -103,6 +103,7 @@ static const op_t k_boot[] = {
 enum {
     C_NONE = 0,
     C_TXGLOM, C_PM, C_GMODE, C_INFRA, C_ROAM, C_EAPVER, C_VERSION, C_EVENTS,
+    C_MAC, C_MAC_READ,                          /* nur mit eigener MAC-Adresse (Netzbetrieb), vor dem Funk */
     C_COUNTRY, C_COUNTRY_READ, C_TXPOWER, C_TXPOWER_READ,
     C_RADIO_UP, C_TXPOWER_CHECK,                /* Funk erst nach bestaetigtem Land und bestaetigter Leistung */
     C_CONFIG_END,
@@ -530,6 +531,10 @@ static void make_request(const bcm_drv_t *d, bcm_request_t *r, uint8_t *p)
             (void)bcm_event_mask_set(p, k_events[i]);
         }
         break;
+#if BCM_NET
+    case C_MAC:      r->name = "cur_etheraddr"; r->data_len = 6u; memcpy(p, d->cfg.mac, 6u); break;
+    case C_MAC_READ: r->name = "cur_etheraddr"; r->set = 0u; r->data_len = 6u; break;
+#endif
     case C_COUNTRY:  r->name = "country"; p[0] = (uint8_t)d->cfg.country[0]; p[1] = (uint8_t)d->cfg.country[1]; break;
     case C_COUNTRY_READ: r->name = "country"; r->set = 0u; break;
     /* Viertel-dBm. Bit 31 ("override") bleibt immer 0: Es hebt vermutlich Grenzen der Firmware auf. */
@@ -732,6 +737,14 @@ static int tx_confirmed(const bcm_drv_t *d, const bcm_rx_t *rx)
 /* Im Suchmodus kommen nach manchen Einstellungen eigene Anfragen dazwischen. */
 static uint8_t next_config(const bcm_drv_t *d, uint8_t c)
 {
+    if (c == C_EVENTS) {                        /* nur mit eigener MAC-Adresse (Netzbetrieb) zwei Zwischenschritte */
+#if BCM_NET
+        if (d->cfg.net && d->cfg.mac_set && !d->cfg.scan_only && !d->cfg.probe) {
+            return C_MAC;
+        }
+#endif
+        return C_COUNTRY;
+    }
     if (d->cfg.scan_only) {
         switch (c) {
         case C_TXPOWER_READ:  return S_OFF_BEFORE;
@@ -766,6 +779,10 @@ static void on_net_answer(bcm_drv_t *d, uint8_t c, const bcm_rx_t *rx)
     }
     if (rx->data_len < 6u || (rx->data[0] & 1u) != 0u || memcmp(rx->data, none, 6u) == 0) {
         fail(d, BCM_ERR_MAC);
+        return;
+    }
+    if (d->cfg.mac_set && memcmp(rx->data, d->cfg.mac, 6u) != 0) {
+        fail(d, BCM_ERR_MAC);                   /* nach dem Einschalten gilt nicht die verlangte Adresse */
         return;
     }
     memcpy(d->mac, rx->data, 6u);
@@ -881,6 +898,12 @@ static void on_answer(bcm_drv_t *d, const bcm_rx_t *rx)
         if (c == C_VERSION) {
             keep_version(d, rx);
         }
+#if BCM_NET
+        if (c == C_MAC_READ && (rx->data_len < 6u || memcmp(rx->data, d->cfg.mac, 6u) != 0)) {
+            fail(d, BCM_ERR_MAC);               /* der Chip hat die Adresse nicht uebernommen */
+            return;
+        }
+#endif
         if (c == C_COUNTRY) {
             d->country_tries = 0u;
         }

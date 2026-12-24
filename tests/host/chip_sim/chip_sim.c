@@ -359,6 +359,16 @@ static void control(chip_sim_t *s, const uint8_t *c, uint32_t n)
             } else {
                 memcpy(s->country, s->country_other != NULL ? s->country_other : (const char *)p, 2u);
             }
+        } else if (strcmp(name, "cur_etheraddr") == 0 && cmd == 263u) {
+            s->mac_sets++;
+            if (s->ups != 0u) {
+                s->mac_sets_after_up++;
+            }
+            if (plen != 6u) {
+                bad(s, "MAC mit falschem Aufbau", plen);
+            } else if (!s->mac_refuse) {
+                memcpy(s->mac, p, 6u);
+            }
         } else if (strcmp(name, "qtxpower") == 0 && cmd == 263u) {
             if (plen != 4u || g32(p) > 127u) {
                 bad(s, "Sendeleistung: Aufbau falsch oder Grenzen der Firmware aufgehoben", plen == 4u ? g32(p) : plen);

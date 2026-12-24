@@ -2,6 +2,22 @@
 
 Schema: Semantic Versioning, siehe [docs/versionierung.md](docs/versionierung.md). Neueste Version oben.
 
+## 0.4.0
+
+Neu
+- **Eigene MAC-Adresse je Board** (Serienbetrieb), Vorgabe: keine, der Chip behält seine Adresse. Siehe [docs/mac-adresse.md](docs/mac-adresse.md).
+- Konsolenbefehl `mac <aa:bb:cc:dd:ee:ff>` und `mac chip`; `zeigen` nennt `MAC:`; `version` nennt die Funktion `mac`.
+- Datensatz: **Fassung 3 (324 Byte)** nur mit gesetzter MAC-Adresse. Ohne MAC bleibt es bei Fassung 2 (316 Byte), bytegleich wie bisher. Beide Fassungen sind lesbar.
+- Treiber: `cur_etheraddr` wird vor dem Einschalten des Funks gesetzt und zurückgelesen; Abweichung = Fehler `BCM_ERR_MAC`.
+- `config_record.py`: Name `mac`.
+
+Geändert
+- Schreibroutine für Sektor 10/11 nimmt bis 324 Byte (81 Worte).
+
+Hinweis
+- Firmware vor 0.4.0 lehnt Fassung 3 als ungültig ab.
+- Das Setzen der MAC-Adresse ist **nur gegen den Simulator geprüft**, nicht am echten Chip.
+
 ## 0.3.0
 
 Neu

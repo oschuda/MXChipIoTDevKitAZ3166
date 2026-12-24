@@ -286,7 +286,7 @@ static void t_flash(void)
     for (i = 0; i <= 12u; i++) if (i != 10u && i != 11u) { CHECK(h->erase(h->ctx, i, &me) == -1); CHECK(h->program(h->ctx, i, 0u, b, 4u, &me) == -1); CHECK(h->read(h->ctx, i, 0u, r, 4u) == -1); }
     CHECK(h->program(h->ctx, 10u, 2u, b, 4u, &me) == -1 && h->program(h->ctx, 10u, 0u, b, 6u, &me) == -1);
     CHECK(h->program(h->ctx, 10u, 0x20000u - 4u, b, 8u, &me) == -1 && h->read(h->ctx, 10u, 0x20000u - 4u, r, 8u) == -1);
-    CHECK(h->program(h->ctx, 10u, 0u, b, 320u, &me) == -1);                      /* laenger als ein Datensatz (316 Byte) */
+    CHECK(h->program(h->ctx, 10u, 0u, b, 328u, &me) == -1);                      /* laenger als ein Datensatz (hoechstens 324 Byte mit MAC-Adresse) */
     settle();
     CHECK(m.viol == 0u && V(A_FL_KEYR) == 0u && (V(A_FL_CR) & (1u << 31)) != 0u);
 

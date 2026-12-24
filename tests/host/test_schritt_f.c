@@ -262,7 +262,7 @@ int main(int argc, char **argv)
     CHECK("Trennen", g_fail == 0u);
 
     /* Datensatz: jede Verletzung verhindert schon das Einschalten */
-    for (i = 0; i < CFG_RECORD_LEN; i += 7u) {
+    for (i = 0; i < CFG_RECORD_V2_LEN; i += 7u) {
         begin(); g_rec[i] ^= 4u; go();
         CHECK("Datensatz", g_fail == 1u && says("FEHLT Konfiguration") && g_sim.power_ups == 0u && g_sim.ops == 0u);
     }

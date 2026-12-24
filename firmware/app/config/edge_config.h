@@ -17,8 +17,11 @@
 #define CFG_USER_MAX   32u
 #define CFG_PASS_MAX   64u
 #define CFG_NODE_MAX   16u           /* Knotenkennung: a-z, 0-9, '-' und '_' (Topic- und Entitaetsname) */
-#define CFG_FORMAT     2u            /* Fassung des Datensatzes (Byte 4) */
-#define CFG_RECORD_LEN 316u          /* Laenge des Datensatzes in Byte, durch 4 teilbar */
+#define CFG_FORMAT     2u            /* Fassung des Datensatzes ohne MAC-Adresse (Byte 4), Laenge CFG_RECORD_V2_LEN */
+#define CFG_FORMAT_MAC 3u            /* Fassung mit MAC-Adresse: Byte 316 bis 321 MAC, 322 und 323 null, Laenge CFG_RECORD_V3_LEN */
+#define CFG_RECORD_V2_LEN 316u       /* Laenge der Fassung 2 in Byte, durch 4 teilbar */
+#define CFG_RECORD_V3_LEN 324u       /* Laenge der Fassung 3 in Byte, durch 4 teilbar */
+#define CFG_RECORD_LEN CFG_RECORD_V3_LEN   /* Puffergroesse fuer jeden Datensatz; die tatsaechliche Laenge gibt cfg_record_len() */
 
 typedef struct {
     char     node[CFG_NODE_MAX + 1u];     /* Knotenkennung fuer Topics und Discovery, keine Vorgabe */
@@ -33,6 +36,7 @@ typedef struct {
     uint8_t  ip_mode;                     /* CFG_IP_*; 0 = nicht eingestellt */
     uint8_t  ip[4], mask[4], gw[4], dns[4];       /* nur bei CFG_IP_STATIC */
     uint8_t  options;                     /* CFG_OPT_*; 0 = keine Option (Vorgabe, auch bei aelteren Datensaetzen) */
+    uint8_t  mac[6];                      /* MAC-Adresse des WLAN-Chips; alles 0 = nicht gesetzt (der Chip behaelt seine eigene) */
 } edge_config_t;
 
 /* Optionen (Byte 22 des Datensatzes, bis Fassung 2 immer 0). Unbekannte Bits machen den Datensatz ungueltig. */
@@ -55,7 +59,8 @@ typedef enum {
     CFG_E_LOGIN,                          /* Broker-Anmeldung: Kennwort ohne Benutzer oder unzulaessige Zeichen */
     CFG_E_IP,
     CFG_E_NODE,                           /* Knotenkennung fehlt oder enthaelt unzulaessige Zeichen */
-    CFG_E_OPTION                          /* unbekanntes Optionsbit */
+    CFG_E_OPTION,                         /* unbekanntes Optionsbit */
+    CFG_E_MAC                             /* MAC-Adresse mit Gruppenbit (erstes Byte ungerade) */
 } cfg_err_t;
 
 /* Prueft alle Felder. CFG_OK oder der erste Mangel. */
@@ -66,6 +71,10 @@ const char *cfg_err_name(cfg_err_t e);
 
 /* 1 = Text ist eine IPv4-Adresse, out gefuellt. */
 int cfg_parse_ip(const char *s, uint8_t out[4]);
+
+/* Laenge des Datensatzes zu dieser Konfiguration: CFG_RECORD_V2_LEN ohne MAC-Adresse (byteweise wie bisher, auch fuer aeltere
+ * Firmware lesbar), CFG_RECORD_V3_LEN mit MAC-Adresse. */
+uint32_t cfg_record_len(const edge_config_t *c);
 
 /* Schreibt einen geprueften Datensatz. seq zaehlt die Speicherungen. CFG_OK oder der Mangel; dann ist out genullt. */
 cfg_err_t cfg_encode(const edge_config_t *c, uint32_t seq, uint8_t out[CFG_RECORD_LEN]);

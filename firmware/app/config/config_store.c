@@ -7,7 +7,10 @@
 static int copy_get(const cfg_flash_t *f, uint32_t copy, edge_config_t *c, uint32_t *seq)
 {
     uint8_t r[CFG_RECORD_LEN];
-    int     ok = f->read(f->ctx, copy, 0u, r, CFG_RECORD_LEN) == 0 && cfg_decode(r, c, seq) == CFG_OK;
+    int     ok;
+
+    memset(r, 0, sizeof r);
+    ok = f->read(f->ctx, copy, 0u, r, CFG_RECORD_LEN) == 0 && cfg_decode(r, c, seq) == CFG_OK;
 
     cfg_wipe(r, sizeof r);
     return ok;
@@ -44,14 +47,15 @@ cfg_err_t cfg_save(const cfg_flash_t *f, const edge_config_t *c)
     uint32_t      seq = 0u, to;
     int           cur = newest(f, &old, &seq);
     cfg_err_t     e;
+    uint32_t      len = cfg_record_len(c);
 
     cfg_wipe(&old, sizeof old);
     to = cur == 0 ? 1u : 0u;
     e = cfg_encode(c, cur >= 0 ? seq + 1u : 1u, r);
     if (e == CFG_OK) {                          /* die Kennung zuletzt: ohne sie gilt die Kopie nicht */
-        if (f->erase(f->ctx, to) != 0 || f->write(f->ctx, to, 4u, r + 4, CFG_RECORD_LEN - 4u) != 0 ||
-            f->write(f->ctx, to, 0u, r, 4u) != 0 || f->read(f->ctx, to, 0u, v, CFG_RECORD_LEN) != 0 ||
-            memcmp(r, v, CFG_RECORD_LEN) != 0) {
+        if (f->erase(f->ctx, to) != 0 || f->write(f->ctx, to, 4u, r + 4, len - 4u) != 0 ||
+            f->write(f->ctx, to, 0u, r, 4u) != 0 || f->read(f->ctx, to, 0u, v, len) != 0 ||
+            memcmp(r, v, len) != 0) {
             e = CFG_E_RECORD;
         } else if (cur >= 0 && f->erase(f->ctx, (uint32_t)cur) != 0) {
             e = CFG_E_RECORD;                   /* die neue Kopie gilt, aber das alte Kennwort steht noch im Flash */

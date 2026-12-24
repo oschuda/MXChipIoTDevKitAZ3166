@@ -44,6 +44,10 @@ int edge_net_start(edge_net_t *n, const bcm_bus_t *bus, const edge_blob_t *blob,
     d.nvram_len = blob->nvram_len;
     d.verify = 1u;
     d.net = 1u;
+    if ((c->mac[0] | c->mac[1] | c->mac[2] | c->mac[3] | c->mac[4] | c->mac[5]) != 0u) {
+        d.mac_set = 1u;
+        memcpy(d.mac, c->mac, 6u);
+    }
     d.on_eth = on_eth;
     memcpy(d.country, c->country, 3u);
     d.tx_dbm = c->tx_dbm;

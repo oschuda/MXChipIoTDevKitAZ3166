@@ -33,15 +33,23 @@ python3 "$TOOL" "$W/m.cfg" "$W/qm" > /dev/null
 { cat "$W/q"; echo 'gassensor = ein'; echo 'multigas = ein'; } > "$W/qb"
 python3 "$TOOL" "$W/n.cfg" "$W/qb" > /dev/null
 [ "$(od -An -tu1 -j22 -N2 "$W/n.cfg" | tr -s ' ')" = " 3 0" ] || die "beide Optionen: Byte 22/23"
+{ cat "$W/q"; echo 'mac = 02-ed-00-00-00-01'; } > "$W/qc"
+python3 "$TOOL" "$W/c3.cfg" "$W/qc" > /dev/null
+[ "$(stat -c '%a %s' "$W/c3.cfg")" = "600 324" ] || die "MAC: Laenge 324"
+[ "$(od -An -tu1 -j4 -N4 "$W/c3.cfg" | tr -s ' ')" = " 3 0 68 1" ] || die "MAC: Fassung und Laenge"
+[ "$(od -An -tx1 -j316 -N8 "$W/c3.cfg" | tr -s ' ')" = " 02 ed 00 00 00 01 00 00" ] || die "MAC: Byte 316 bis 323"
+{ cat "$W/q"; echo 'mac ='; } > "$W/qe"
+python3 "$TOOL" "$W/c4.cfg" "$W/qe" > /dev/null
+cmp -s "$W/a.cfg" "$W/c4.cfg" || die "leere mac ist nicht gleich dem Satz ohne Angabe"
 { base; printf '# Kommentar\n\nip = 192.0.2.50\nmaske = 255.255.255.0\ngateway = 192.0.2.1\ndns = 192.0.2.1\n'; } > "$W/q"
 python3 "$TOOL" "$W/b.cfg" "$W/q" > /dev/null
-"$CHK" "$W/a.cfg" "$W/b.cfg" "$W/c.cfg"
+"$CHK" "$W/a.cfg" "$W/b.cfg" "$W/c.cfg" "$W/c3.cfg"
 for k in knoten land leistung ssid kennwort broker port; do { base | grep -v "^$k "; echo 'ip = dhcp'; } > "$W/q"; no "ohne $k" "$k fehlt"; done
 base > "$W/q"; no "ohne ip" "ip fehlt"
 set_to() { { base | grep -v "^$1 "; [ "$1" = ip ] || echo 'ip = dhcp'; printf '%s\n' "$1 = $2"; } > "$W/q"; no "$1" "$1"; }
 set_to knoten Edge1; set_to knoten a/b; set_to knoten abcdefghijklmnopq; set_to land XX; set_to land de; set_to leistung 0; set_to leistung 128; set_to kennwort kurz; set_to port 0; set_to port 65536
 set_to broker 300.1.1.1; set_to broker a..b; set_to brokerkennwort brokerpass456; set_to ssid 123456789012345678901234567890123
-set_to gateway 192.0.2.1; set_to ip 192.0.2.300; set_to gassensor an; set_to gassensor EIN; set_to multigas an; set_to multigas EIN
+set_to gateway 192.0.2.1; set_to ip 192.0.2.300; set_to gassensor an; set_to gassensor EIN; set_to multigas an; set_to multigas EIN; set_to mac 01:00:5e:00:00:01; set_to mac 00:00:00:00:00:00; set_to mac 02:ED:00:00:00; set_to mac 02ED00000001; set_to mac 02:ED:00:00:00:0G
 { base; printf 'ip = 192.0.2.50\nmaske = 255.255.255.0\n'; } > "$W/q"; no "Name ohne DNS" "dns"
 { base; printf 'ip = dhcp\nland = DE\n'; } > "$W/q"; no "doppelt" "Zeile 9"
 { base; printf 'ip = dhcp\nunbekannt = 1\n'; } > "$W/q"; no "unbekannt" "Zeile 9"

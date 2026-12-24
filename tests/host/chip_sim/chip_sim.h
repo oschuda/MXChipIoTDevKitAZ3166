@@ -74,7 +74,10 @@ typedef struct {
     int      hang;                  /* Chip antwortet auf nichts mehr */
 
     int      radio_at_boot;         /* Funk ist nach dem Start schon an (soll nicht vorkommen) */
-    uint8_t  mac[6];                /* Antwort auf cur_etheraddr, erfundene Vorgabe in chip_sim_init() */
+    uint8_t  mac[6];                /* Antwort auf cur_etheraddr, erfundene Vorgabe in chip_sim_init(); ein Setzen aendert sie */
+    int      mac_refuse;            /* Setzen von cur_etheraddr wird scheinbar angenommen, die Adresse bleibt */
+    uint32_t mac_sets;              /* Zahl der Setzen-Anfragen cur_etheraddr */
+    uint32_t mac_sets_after_up;     /* davon nach dem ersten UP (darf nicht vorkommen) */
     uint32_t short_answers;         /* ungleich 0: Antworten enthalten hoechstens so viele Datenbyte */
     int      pad_zero;              /* hinter dem Rahmen stehen Nullen statt 0xA5 */
     uint32_t run_ms;                /* Zeit vom Start des ARM-Kerns bis bereit, 0 = Vorgabe 240 */
