@@ -426,7 +426,7 @@ static void t_sdio(void)
 
             mock_reset(); sys_hw_cycles_init(); h->power(h->ctx, 1); m.data_err = e[i];
             t0 = m.cyc;
-            CHECK(h->cmd53(h->ctx, wr, 2u, 0u, buf, 64u, 1) == -1);
+            CHECK(h->cmd53(h->ctx, wr, 2u, 0u, buf, 64u, 1) == -1 && h->last_error(h->ctx) == e[i]);
             CHECK(m.cyc - t0 < 16u * 1000u);                                     /* sofort, nicht erst nach der eigenen Frist */
             settle();
             CHECK((V(A_DCR) & 1u) == 0u && V(A_DCTRL) == (1u << 11));
@@ -435,10 +435,10 @@ static void t_sdio(void)
     mock_reset(); sys_hw_cycles_init(); h->power(h->ctx, 1); m.dma_err = 1u;
     CHECK(h->cmd53(h->ctx, 0, 2u, 0u, buf, 64u, 1) == -1);
     mock_reset(); sys_hw_cycles_init(); h->power(h->ctx, 1); m.data_never = 1; m.step = 1600u;
-    CHECK(h->cmd53(h->ctx, 0, 2u, 0u, buf, 64u, 1) == -1);                        /* eigene Frist */
+    CHECK(h->cmd53(h->ctx, 0, 2u, 0u, buf, 64u, 1) == -1 && (h->last_error(h->ctx) >> 31) == 1u);   /* eigene Frist */
     CHECK(m.cyc < 16u * 1000000u);                                                /* unter der Watchdog-Frist */
     mock_reset(); sys_hw_cycles_init(); h->power(h->ctx, 1); m.r5_err = 1;
-    CHECK(h->cmd53(h->ctx, 1, 2u, 0u, buf, 64u, 1) == -1);
+    CHECK(h->cmd53(h->ctx, 1, 2u, 0u, buf, 64u, 1) == -1 && (h->last_error(h->ctx) >> 24) == 1u && (h->last_error(h->ctx) & 0xCB00u) != 0u);
     settle();
     CHECK((V(A_DCR) & 1u) == 0u);
 

@@ -74,7 +74,15 @@ static int s_xfer(sys_sdio_t *s, int wr, uint8_t fn, uint32_t addr, uint8_t *buf
         rc = s->hw.cmd53(s->hw.ctx, wr, fn, addr, s->buf, len, len >= SYS_SDIO_BLOCK);
         if (rc == 0 && !wr) for (i = 0; i < len; i++) buf[i] = ((uint8_t *)s->buf)[i];
     }
-    if (rc != 0) { s->errors++; return -1; }
+    if (rc != 0) {
+        s->errors++;
+        if (!s->in_error) {
+            s->in_error = 1u; s->err_wr = (uint8_t)wr; s->err_fn = fn; s->err_addr = addr; s->err_len = len;
+            s->err_code = s->hw.last_error != 0 ? s->hw.last_error(s->hw.ctx) : 0u;
+        }
+        return -1;
+    }
+    s->in_error = 0u;
     return 0;
 }
 
@@ -104,6 +112,7 @@ void sys_sdio_init(sys_sdio_t *s, const sys_sdio_hw_t *hw)
     for (i = 0; i < SYS_SDIO_BUF_WORDS; i++) s->buf[i] = 0u;
     s->stage = 0u; s->t_start = 0u; s->irq_flag = 0u;
     s->n52 = 0u; s->n53 = 0u; s->errors = 0u; s->bad_len = 0u; s->enum_fail = 0u; s->max_len = 0u;
+    s->in_error = 0u; s->err_wr = 0u; s->err_fn = 0u; s->err_addr = 0u; s->err_len = 0u; s->err_code = 0u;
 }
 
 void sys_sdio_bus(sys_sdio_t *s, bcm_bus_t *bus)

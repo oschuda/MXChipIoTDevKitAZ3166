@@ -192,6 +192,12 @@ typedef struct {
     uint32_t     resends;
     uint32_t     rx_bad;                      /* verworfene Rahmen */
     uint32_t     link_lost;
+    /* Diagnose, bleibt ueber einen Neustart des Chips erhalten */
+    uint32_t     fail_total;                  /* alle Ausfaelle seit bcm_drv_init() */
+    bcm_err_t    fail_err;                    /* Grund des letzten Ausfalls ... */
+    bcm_state_t  fail_state;                  /* ... und der Zustand davor (Schritt: fail_step) */
+    uint8_t      down_event;                  /* Meldung, die zuletzt eine stehende Verbindung beendete, 0 = keine */
+    uint32_t     down_status, down_reason;
 
     bcm_lock_t   lock;                        /* Grund der Sperre */
     uint8_t      start_fails;                 /* gescheiterte Starts in Folge, 0 nach "bereit" */

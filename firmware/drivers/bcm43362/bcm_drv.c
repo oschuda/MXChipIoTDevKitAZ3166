@@ -183,6 +183,9 @@ static void stop(bcm_drv_t *d, bcm_state_t st, bcm_err_t e)
 static void fail(bcm_drv_t *d, bcm_err_t e)
 {
     d->fail_step = d->cmd != C_NONE ? d->cmd : d->ans_step;
+    d->fail_total++;
+    d->fail_err = e;
+    d->fail_state = d->state;
     if (d->state < BCM_ST_READY) {
         d->start_fails++;
     }
@@ -993,6 +996,9 @@ static void on_event(bcm_drv_t *d, const bcm_rx_t *rx)
         if (d->state == BCM_ST_UP) {
             d->state = BCM_ST_READY;
             d->link_lost++;
+            d->down_event = (uint8_t)rx->event;
+            d->down_status = rx->event_status;
+            d->down_reason = rx->event_reason;
             join_reason(d, BCM_JOIN_LOST);
             d->join_rc = -1;
         }

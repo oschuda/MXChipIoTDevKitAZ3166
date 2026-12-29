@@ -59,7 +59,7 @@ M = [
     ("sdio-irq-nie", HW + "sys_sdio_stm32.c", "if ((S_STA & SDIOIT) == 0u) return 0;", "return 0;", "hw"),
     ("sdio-dma-richtung", HW + "sys_sdio_stm32.c", "(wr ? 1u << 6 : 0u)", "(wr ? 0u : 1u << 6)", "hw"),
     ("sdio-ohne-pfctrl", HW + "sys_sdio_stm32.c", "| 1u << 5;   /*", ";   /*", "hw"),
-    ("sdio-datenfehler", HW + "sys_sdio_stm32.c", "if (s & DATAERR) { data_off(); return -1; }", "", "hw"),
+    ("sdio-datenfehler", HW + "sys_sdio_stm32.c", "if (s & DATAERR) { g_err = s & DATAERR; data_off(); return -1; }", "", "hw"),
     ("sdio-dmafehler", HW + "sys_sdio_stm32.c", "return rc ? -1 : 0;\n}\nstatic int h_wide4", "return 0;\n}\nstatic int h_wide4", "hw"),
     ("sdio-suche-merken", HW + "sys_sdio_stm32.c", "g_en.st = 0u; g_en.n = 0u;                                                  /*", ";                                                  /*", "hw"),
     ("sdio-r5", HW + "sys_sdio_stm32.c", "return (g_resp & R5_ERR) ? -1 : 0;", "return 0;", "hw"),

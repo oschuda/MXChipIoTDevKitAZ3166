@@ -150,6 +150,29 @@ static void status_net(sys_netapp_t *a)
     }
 }
 
+/* Warum die Verbindung zuletzt endete. Die Zahlen erklaert docs/wlan-diagnose.md. */
+static void put_wlan(sys_netapp_t *a)
+{
+    const bcm_drv_t *d = &a->net.drv;
+    const pair_t     t[] = { { "WLAN: Ausfaelle gesamt ", d->fail_total }, { " Grund ", (uint32_t)d->fail_err }, { " Schritt ", d->fail_step },
+                             { " Zustand ", (uint32_t)d->fail_state }, { " Abmeldungen ", d->link_lost }, { " Ereignis ", d->down_event },
+                             { " Status ", d->down_status }, { " Grund ", d->down_reason }, { " Nachfragen ", d->checks },
+                             { " wiederholt ", d->resends }, { " verworfen ", d->rx_bad } };
+
+    PAIRS(a, t);
+    if (a->p.bus_status != 0) a->p.bus_status(a->p.ctx, a->p.puts, a->p.ctx);
+}
+
+/* Meldet jeden Ausfall und jede Abmeldung einmal von selbst, damit ein Mitschnitt den Zeitpunkt zeigt */
+static void report_wlan(sys_netapp_t *a)
+{
+    const bcm_drv_t *d = &a->net.drv;
+
+    if (d->fail_total > a->seen_fail || d->link_lost > a->seen_lost) put_wlan(a);
+    a->seen_fail = d->fail_total;                       /* nach einem Neustart des Netzes beginnen die Zaehler bei 0 */
+    a->seen_lost = d->link_lost;
+}
+
 static void on_status(void *ctx)
 {
     sys_netapp_t *a = (sys_netapp_t *)ctx;
@@ -160,6 +183,7 @@ static void on_status(void *ctx)
         say(a, "Treiber: "); say(a, bcm_state_name(a->net.drv.state));
         say(a, " Fehlstarts "); put_u32(a, a->net.drv.start_fails);
         say(a, " Ausfaelle "); put_u32(a, a->net.drv.fails); say(a, "\r\n");
+        put_wlan(a);
     }
     say(a, "Zufall: "); say(a, sys_rng_ok(a->p.rng) ? "ok" : "GESPERRT");
     say(a, " Fehler "); put_u32(a, a->p.rng->errors); say(a, "\r\n");
@@ -448,6 +472,7 @@ void sys_netapp_step(sys_netapp_t *a, uint32_t now_ms)
         a->st = NA_OFF_NORNG;
     }
     if (a->st == NA_ON) edge_net_step(&a->net, now_ms);
+    report_wlan(a);
     locked = a->st == NA_ON && a->net.drv.state == BCM_ST_LOCKED;
     reason = locked ? a->net.drv.lock : BCM_LOCK_NONE;
     if (sys_lock_view_update(&a->lv, locked ? BCM_ST_LOCKED : BCM_ST_OFF, reason, a->p.puts, a->p.ctx)) {

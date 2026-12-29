@@ -107,6 +107,17 @@ void port_u32(void (*puts)(void *, const char *), void *ctx, const char *name, u
 }
 void port_status_gas(void (*puts)(void *, const char *), void *ctx);
 
+void port_bus_status(void *, void (*puts)(void *, const char *), void *ctx)
+{
+    port_u32(puts, ctx, "SDIO: Fehler gesamt ", g_sdio.errors);
+    port_u32(puts, ctx, " Suche ", g_sdio.enum_fail);
+    port_u32(puts, ctx, g_sdio.err_wr != 0u ? " zuletzt schreiben Funktion " : " zuletzt lesen Funktion ", g_sdio.err_fn);
+    port_u32(puts, ctx, " Adresse ", g_sdio.err_addr);
+    port_u32(puts, ctx, " Laenge ", g_sdio.err_len);
+    port_u32(puts, ctx, " Code ", g_sdio.err_code);
+    puts(ctx, "\r\n");
+}
+
 void port_status(void *, void (*puts)(void *, const char *), void *ctx)
 {
     port_u32(puts, ctx, "Flash: Loeschen zuletzt us ", g_flash.last_erase_us);
@@ -185,6 +196,7 @@ void net_port_start()
     ports.led = port_led;
     ports.rgb = port_rgb;
     ports.oled = port_oled;
+    ports.bus_status = port_bus_status;
     ports.extra_status = port_status;
     g_p.view = &g_app.net.net;
     for (uint32_t i = 0u; i < 3u; ++i) {

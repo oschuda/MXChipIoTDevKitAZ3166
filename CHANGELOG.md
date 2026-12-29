@@ -2,6 +2,11 @@
 
 Schema: Semantic Versioning, siehe [docs/versionierung.md](docs/versionierung.md). Neueste Version oben.
 
+## 0.5.1
+
+Neu
+- Diagnose der WLAN-Verbindung: `status` nennt Grund, Schritt und auslösende Meldung des letzten Abbruchs und den ersten Busfehler. Jeder Abbruch erscheint auch von selbst auf der Konsole. Siehe [docs/wlan-diagnose.md](docs/wlan-diagnose.md). Am Verhalten der Verbindung ändert sich nichts.
+
 ## 0.5.0
 
 Neu

@@ -420,7 +420,7 @@ static int  hw_cmd53(void *c, int wr, uint8_t fn, uint32_t addr, uint32_t *buf, 
 }
 static int  hw_wide(void *c) { (void)c; return 0; }
 static uint32_t hw_now(void *c) { (void)c; return g_now; }
-static const sys_sdio_hw_t k_shw = { 0, hw_power, hw_enum, hw_cmd52, hw_cmd53, hw_wide, 0, hw_now };
+static const sys_sdio_hw_t k_shw = { 0, hw_power, hw_enum, hw_cmd52, hw_cmd53, hw_wide, 0, hw_now, 0 };
 
 static void world(const char *name)
 {
@@ -434,6 +434,34 @@ static void world(const char *name)
     net_sim_time(&g_l, g_now);
     g_t0 = g_now;
     g_cmd52 = g_cmd53 = g_unaligned = 0u;
+}
+
+static int g_bad;                                                            /* ungleich 0: jeder Zugriff scheitert, Wert = Ursache */
+static int bad53(void *c, int wr, uint8_t fn, uint32_t addr, uint32_t *buf, uint32_t len, int blocks) { (void)c; (void)wr; (void)fn; (void)addr; (void)buf; (void)len; (void)blocks; return g_bad ? -1 : 0; }
+static int bad52(void *c, int wr, uint8_t fn, uint32_t addr, uint8_t val, uint8_t *out) { (void)c; (void)wr; (void)fn; (void)addr; (void)val; if (out) *out = 0u; return g_bad ? -1 : 0; }
+static uint32_t bad_code(void *c) { (void)c; return (uint32_t)g_bad; }
+static void t_sdio_diag(void)                                                /* gemerkt wird der erste Fehler einer Folge */
+{
+    static sys_sdio_t s;
+    sys_sdio_hw_t     h = k_shw;
+    bcm_bus_t         b;
+    uint8_t           d[64] = { 0 };
+
+    g_case = "SDIO-Diagnose";
+    h.cmd52 = bad52; h.cmd53 = bad53; h.last_error = bad_code;
+    sys_sdio_init(&s, &h); sys_sdio_bus(&s, &b);
+    s.stage = 5u;
+    CHECK(b.read(b.ctx, 2u, 0u, d, 4u) == 0 && s.errors == 0u && s.err_code == 0u);
+    g_bad = 2;
+    CHECK(b.write(b.ctx, 2u, 0x8000u, d, 64u) == -1);
+    g_bad = 4;
+    CHECK(b.write(b.ctx, 0u, 6u, d, 1u) == -1);
+    CHECK(s.errors == 2u && s.err_wr == 1u && s.err_fn == 2u && s.err_addr == 0x8000u && s.err_len == 64u && s.err_code == 2u);
+    g_bad = 0;
+    CHECK(b.read(b.ctx, 1u, 9u, d, 1u) == 0 && s.err_code == 2u);            /* bleibt lesbar */
+    g_bad = 8;
+    CHECK(b.read(b.ctx, 1u, 9u, d, 1u) == -1 && s.err_wr == 0u && s.err_fn == 1u && s.err_addr == 9u && s.err_len == 1u && s.err_code == 8u && s.errors == 3u);
+    g_bad = 0;
 }
 
 static void t_sdio_unit(void)
@@ -513,6 +541,7 @@ static int p_blob(void *c, const uint8_t **fw, uint32_t *fl, const uint8_t **nv,
 }
 static void p_led(void *c, int on) { (void)c; if (on && !g_led) g_led_edges++; g_led = on; }
 static void p_rgb(void *c, int on, const uint8_t col[3]) { (void)c; g_rgb = on; memcpy(g_rgb_c, col, 3u); }
+static void p_bus(void *c, void (*puts)(void *, const char *), void *x) { (void)c; puts(x, "SDIO: Test\r\n"); }
 static void p_oled(void *c, const char l[3][SYS_LV_LINE]) { (void)c; memcpy(g_oled, l, sizeof g_oled); g_oled_n++; }
 static int  flash_hook(void) { return g_app.net.running; }
 static void p_extra(void *c, void (*pu)(void *, const char *), void *pc) { (void)c; pu(pc, "Flash-Loeschzeit: ungemessen\r\n"); }
@@ -527,7 +556,7 @@ static void app_up(void)        /* Neustart: gleicher Flash, frischer Chip, fris
     sys_flash_init(&g_sf, &k_fhw);
     memset(&p, 0, sizeof p);
     p.flash = sys_flash_cfg(&g_sf); p.rng = &g_rng; p.bus = &g_bus; p.puts = out_puts; p.blob = p_blob;
-    p.led = p_led; p.rgb = p_rgb; p.oled = p_oled; p.extra_status = p_extra;
+    p.led = p_led; p.rgb = p_rgb; p.oled = p_oled; p.extra_status = p_extra; p.bus_status = p_bus;
     g_out[0] = '\0';
     sys_netapp_init(&g_app, &p);
 }
@@ -647,6 +676,7 @@ static void t_app(void)
     }
     CHECK(g_app.net.drv.state == BCM_ST_LOCKED && g_app.net.drv.lock == BCM_LOCK_UNSTABLE && !g_s.powered);
     CHECK(count_of("WLAN gesperrt") == 1 && strstr(g_out, "entsperren") != NULL);
+    CHECK(count_of("WLAN: Ausfaelle gesamt ") == BCM_LOCK_FAILS && strstr(g_out, "WLAN: Ausfaelle gesamt 5 Grund ") != NULL && g_app.net.drv.fail_err != BCM_ERR_NONE && g_app.net.drv.fail_state == BCM_ST_UP);
     CHECK(strcmp(g_oled[0], "WLAN GESPERRT") == 0 && g_oled_n >= 1);
     g_led_edges = 0u;
     app_run(20000);                                                         /* 20 s = 10 Perioden, 3 Blitze (Ausfaelle) */
@@ -913,7 +943,9 @@ static void t_leds(void)
     CHECK(out_is(1, 1) && g_rgb_c[0] == 10u && until_online(200000) < 80000u);
     app_run(4000);
     CHECK(out_is(1, 1) && led_topic("user", "ON") && led_topic("farbe", "10,20,30"));
+    g_out[0] = '\0';
     chip_sim_lose(&g_s, 5u, 7u); app_run(2000);
+    CHECK(count_of("WLAN: Ausfaelle gesamt 0 Grund 0 Schritt 0 Zustand 0 Abmeldungen 1 Ereignis 5 Status 0 Grund 7 ") == 1 && count_of("SDIO: Test") == 1);   /* genau einmal gemeldet */
     CHECK(sys_netapp_mode_links(&g_app) == 0u);
     CHECK(!online() && out_is(1, 1) && until_online(200000) < 80000u && out_is(1, 1));
 
@@ -1022,6 +1054,7 @@ int main(void)
     t_lock_view();
     t_blob();
     t_sdio_unit();
+    t_sdio_diag();
     r_reset();
     t_app();
     t_halt();

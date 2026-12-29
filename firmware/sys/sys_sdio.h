@@ -24,6 +24,7 @@ typedef struct {
     int      (*wide4)(void *ctx);                                           /* 4-Bit-Bus und Betriebstakt */
     int      (*irq_pending)(void *ctx);                                     /* NULL erlaubt */
     uint32_t (*now_ms)(void *ctx);
+    uint32_t (*last_error)(void *ctx);                                      /* Ursache des letzten Fehlers, NULL erlaubt */
 } sys_sdio_hw_t;
 
 typedef struct {
@@ -34,6 +35,9 @@ typedef struct {
     volatile uint8_t irq_flag;
     uint32_t      n52, n53, errors, bad_len, enum_fail;
     uint32_t      max_len;
+    /* erster Fehler der letzten Fehlerfolge: Was danach kommt, ist meist nur das Aufraeumen */
+    uint8_t       in_error, err_wr, err_fn;
+    uint32_t      err_addr, err_len, err_code;
 } sys_sdio_t;
 
 void sys_sdio_init(sys_sdio_t *s, const sys_sdio_hw_t *hw);

@@ -66,6 +66,7 @@
 #define D_ERRS   ((1u << 25) | (1u << 24))                                          /* TEIF, DMEIF */
 
 static uint32_t g_rca, g_resp;
+static uint32_t g_err;                        /* letzter Fehler: STA-Bits, 1u << 24 | R5-Fehlerbits, 1u << 25 | DMA-Bits, 1u << 31 = Frist */
 static uint32_t (*g_millis)(void);
 static struct { uint8_t st; uint16_t n; } g_en;          /* Stand der Kartensuche */
 static sys_sdio_t *g_sdio;
@@ -179,7 +180,8 @@ static int h_cmd52(void *c, int wr, uint8_t fn, uint32_t addr, uint8_t val, uint
     uint32_t rc = cmd(52u, (wr ? 1u << 31 : 0u) | (uint32_t)fn << 28 | (addr & 0x1FFFFu) << 9 | val, 1, 1);
 
     (void)c;
-    if (rc) return -1;
+    if (rc) { g_err = rc; return -1; }
+    if (g_resp & R5_ERR) g_err = 1u << 24 | (g_resp & R5_ERR);
     if (out) *out = (uint8_t)(g_resp & 0xFFu);
     return (g_resp & R5_ERR) ? -1 : 0;
 }
@@ -224,21 +226,22 @@ static int h_cmd53(void *c, int wr, uint8_t fn, uint32_t addr, uint32_t *buf, ui
     S_ICR = 0xFFFFFFFFu & ~SDIOIT;
     if (!wr) S_DCTRL = dctrl;
     rc = cmd(53u, arg, 1, 1);
-    if (rc == 0u && (g_resp & R5_ERR)) rc = 1u << 24;
-    if (rc) { data_off(); return -1; }
+    if (rc == 0u && (g_resp & R5_ERR)) rc = 1u << 24 | (g_resp & R5_ERR);
+    if (rc) { g_err = rc; data_off(); return -1; }
     if (wr) S_DCTRL = dctrl;
     t = CYCCNT;
     for (;;) {
         s = S_STA;
-        if (s & DATAERR) { data_off(); return -1; }
+        if (s & DATAERR) { g_err = s & DATAERR; data_off(); return -1; }
         if (s & DATAEND) break;
-        if (CYCCNT - t > 500000u * SYS_HW_CPU_MHZ) { data_off(); return -1; }
+        if (CYCCNT - t > 500000u * SYS_HW_CPU_MHZ) { g_err = 1u << 31; data_off(); return -1; }
     }
     while ((D_LISR & D_TCIF) == 0u && !(D_LISR & D_ERRS)) {                      /* DMA hat das FIFO geleert */
-        if (CYCCNT - t > 500000u * SYS_HW_CPU_MHZ) { data_off(); return -1; }
+        if (CYCCNT - t > 500000u * SYS_HW_CPU_MHZ) { g_err = 1u << 31 | 1u << 25; data_off(); return -1; }
         if (!(D_CR & 1u)) break;
     }
     rc = D_LISR & D_ERRS;
+    if (rc) g_err = 1u << 25 | rc >> 24;
     data_off();
     return rc ? -1 : 0;
 }
@@ -250,6 +253,7 @@ static int h_irq_pending(void *c)
     S_ICR = SDIOIT;                                                              /* meldet die Karte weiter, steht es wieder an */
     return 1;
 }
+static uint32_t h_last_error(void *c) { (void)c; return g_err; }
 static uint32_t h_now(void *c) { (void)c; return g_millis(); }                  /* CYCCNT liefe nach 268 s ueber */
 
 /* Vorbereitet, nicht eingeschaltet: Interrupt der Karte (SDIOIT) meldet dem Bus-Merker. S_MASK bleibt 0. */
@@ -264,7 +268,7 @@ void SDIO_IRQHandler(void)
 
 const sys_sdio_hw_t *sys_sdio_stm32(sys_sdio_t *sdio, uint32_t (*millis)(void))
 {
-    static const sys_sdio_hw_t hw = { 0, h_power, h_enum_step, h_cmd52, h_cmd53, h_wide4, h_irq_pending, h_now };
+    static const sys_sdio_hw_t hw = { 0, h_power, h_enum_step, h_cmd52, h_cmd53, h_wide4, h_irq_pending, h_now, h_last_error };
 
     g_sdio = sdio;
     g_millis = millis;

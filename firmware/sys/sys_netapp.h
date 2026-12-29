@@ -38,6 +38,7 @@ typedef struct {
     void     (*led)(void *ctx, int on);                                             /* Benutzer-LED, NULL erlaubt */
     void     (*rgb)(void *ctx, int on, const uint8_t color[3]);                     /* RGB-LED, NULL erlaubt */
     void     (*oled)(void *ctx, const char lines[3][SYS_LV_LINE]);                  /* NULL erlaubt */
+    void     (*bus_status)(void *ctx, void (*puts)(void *, const char *), void *pctx);     /* letzter Busfehler, NULL erlaubt */
     void     (*extra_status)(void *ctx, void (*puts)(void *, const char *), void *pctx);   /* Flashzeiten usw., NULL erlaubt */
 } sys_netapp_ports_t;
 
@@ -70,6 +71,7 @@ typedef struct {
     uint8_t            halt;                  /* 1 = Abschalten verlangt, gilt bis zum Neustart */
     uint8_t            halt_phase;
     uint8_t            halt_sent;
+    uint32_t           seen_fail, seen_lost;  /* schon gemeldete Ausfaelle und Abmeldungen */
     uint8_t            options;               /* CFG_OPT_* der gueltigen Konfiguration, sonst 0 */
     uint32_t           t_halt, t_phase;
     char               oled_last[3][SYS_LV_LINE];
