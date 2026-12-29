@@ -199,6 +199,24 @@ Quelltext: `firmware/app/phase2/modbus_pdu.c` (Protokoll), `firmware/net/modbus_
 | Speicher nach dieser Stunde | Heap höchstens 1 848 von 8 192 Byte, Empfangspuffer 2 von 8, keine fehlgeschlagene Anforderung |
 | Speichern der Konfiguration | Flash-Löschen 0,89 s, Budget eingehalten. Danach ist das Board rund 10 bis 20 s nicht erreichbar |
 
+### Maßstab für die Freigabe
+
+Festgelegt am 2026-12-29 vor dem Ergebnis des 8-Stunden-Laufs mit Firmware 0.5.1 (je 4 h ohne und mit Modbus-Last, stündlich wechselnd). Es gilt die schlechteste zutreffende Stufe.
+
+| Stufe | Bedingungen |
+|---|---|
+| **A: Freigabe** für Messwerte und Anzeige | höchstens 1 Lücke in 8 h, keine über 15 s; kein Ausfall des WLAN-Chips; keine Warnung zu Netzpuffern |
+| **B: eingeschränkt**, nur für Anlagen, die solche Ausfälle vertragen | höchstens 2 Lücken/h in jeder Phase, keine über 30 s, jede ohne Eingriff beendet; Ursache geklärt; höchstens ein Ausfall des WLAN-Chips |
+| **C: nur Demo und Test** | alles andere, immer bei: WLAN-Sperre, unerwartetem Neustart, mindestens zwei Chip-Ausfällen mit steigenden SDIO-Fehlern ohne wirksame Gegenmaßnahme, ungeklärter Ursache, fehlgeschlagener Pufferanforderung, deutlich mehr Lücken unter Last |
+
+- Lücke: mehr als 4,5 s zwischen zwei MQTT-Messwerten (Takt 3 s).
+- Steigt der Heap-Höchststand nach der ersten Laststunde weiter, ist das eine Warnung und schließt Stufe A aus, bis sie erklärt ist.
+- Ereignisse an einem Phasenwechsel werden getrennt ausgewiesen und keiner Phase zugeschlagen.
+- Bei rund fünf Lücken je Phase fällt erst etwa das Dreifache sicher auf. Ein kleinerer Unterschied heißt „nicht trennscharf“, nicht „kein Einfluss“.
+- Antwortzeiten von Modbus gelten nur für beantwortete Anfragen. Zeitüberschreitungen zählen getrennt.
+- **Keine Stufe gilt für sicherheitsrelevante Steuerungen.** Modbus hat keine Anmeldung, WLAN keine garantierte Verfügbarkeit.
+- Der Fernneustart (0.6.0) ersetzt keine Ursachenbehebung und folgt erst nach dieser Bewertung.
+
 **Alle Verluste dieser Stunde fallen in drei Verbindungsabbrüche.** Dazwischen ging nichts verloren.
 
 - Der Treiber zählte dabei 2 Ausfälle des WLAN-Chips, die SDIO-Fehler stiegen von 4 auf 16. Ursache: `[UNBEKANNT]`.
