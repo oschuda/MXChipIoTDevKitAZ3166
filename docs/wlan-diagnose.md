@@ -43,7 +43,7 @@ Scheitert das Lesen eines Statusregisters, sendet der Treiber einen Abbruchbefeh
 | Register | 1 Interruptstatus, 2 Nachricht der Chip-Firmware |
 | bereit | Bereitschaft der Funktionen nach dem ersten Abbruch. 6 = normal, 0 = der Chip hat sich selbst zurückgesetzt, 256 = nicht lesbar |
 | Takt | Taktregister danach. 128 und mehr = schneller Takt läuft, 256 = nicht lesbar |
-| Nachrichten, letzte | Nachrichten der Chip-Firmware an den Treiber und Inhalt der letzten. Eine kommt bei jedem Start |
+| Nachrichten, letzte | Nachrichten der Chip-Firmware an den Treiber und Inhalt der letzten. Beim Start kamen am Board zwei |
 | Abbrueche, Ergebnis | Abbruchbefehle an Funktion 1 und Ergebnis des letzten: 0 angenommen, sonst Code wie oben |
 | SDIO-Folge | die letzten sechs Busfehler, ältester zuerst: Millisekunden seit dem Start, `r` lesen oder `w` schreiben mit Funktion, dann Adresse, Länge und Code |
 

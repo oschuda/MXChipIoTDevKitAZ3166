@@ -830,7 +830,7 @@ int chip_sim_write(void *ctx, uint8_t fn, uint32_t addr, const uint8_t *buf, uin
             return -1;
         }
         switch (addr) {
-        case 0x1000Au: case 0x1000Bu: case 0x1000Cu: 
+        case 0x1000Au: case 0x1000Bu: case 0x1000Cu:
             s->win[addr - 0x1000Au] = buf[0];
             if (s->stall == 2 && s->aborts1 != 0u) {
                 s->stall = 0;
