@@ -223,3 +223,27 @@ Festgelegt am 2026-12-29 vor dem Ergebnis des 8-Stunden-Laufs mit Firmware 0.5.1
 - Antwortzeiten von Modbus gelten nur für beantwortete Anfragen. Zeitüberschreitungen zählen getrennt.
 - **Keine Stufe gilt für sicherheitsrelevante Steuerungen.** Modbus hat keine Anmeldung, WLAN keine garantierte Verfügbarkeit.
 - Der Fernneustart (0.6.0) ersetzt keine Ursachenbehebung und folgt erst nach dieser Bewertung.
+
+### Ergebnis 0.5.1: Stufe C (8 h, 2026-12-29, 13:37 bis 21:37 Uhr)
+
+| Stunde ab | Phase | Lücken | längste | Chip-Ausfälle | SDIO-Fehler | Modbus: Anfragen / Zeitüberschreitungen |
+|---|---|---|---|---|---|---|
+| 13:37 | Ruhe | 1 | 9,5 s | 1 | 4 | – |
+| 14:37 | Last | 1 | 9,1 s | 1 | 4 | 7 188 / 2 |
+| 15:37 | Ruhe | 3 | 8,6 s | 3 | 12 | – |
+| 16:37 | Last | 1 | 7,8 s | 1 | 4 | 7 188 / 2 |
+| 17:37 | Ruhe | 0 | – | 0 | 0 | – |
+| 18:37 | Last | 2 | 13,7 s | 2 | 8 | 7 164 / 6 |
+| 19:37 | Ruhe | 0 | – | 0 | 0 | – |
+| 20:37 | Last | 2 | 10,1 s | 2 | 8 | 7 178 / 4 |
+| **Summe** | Ruhe / Last | **4 / 6** | 13,7 s | 10 | 40 | 28 718 / 14 |
+
+**Begründung der Stufe:** zehn Chip-Ausfälle mit steigenden SDIO-Fehlern ohne wirksame Gegenmaßnahme, Ursache ungeklärt.
+
+- **Gleiches Muster bei allen zehn Ausfällen `[BEWIESEN]`:** Grund 1 (Busfehler), Zustand „verbunden“, vier SDIO-Fehler. Die letzte Fehlerfolge beginnt immer mit dem Lesen des Interrupt-Statusregisters (Funktion 1, Adresse 40992), dessen Daten nicht innerhalb von 50 ms kommen (Code 8). Der Access Point hat das Board nie abgemeldet.
+- **Jede Lücke gehört zu genau einem Ausfall.** Dazwischen fehlten keine Messwerte. Das Board fing sich jedes Mal ohne Eingriff, WLAN-Sperre und Pufferfehler gab es nicht.
+- **Einfluss der Last: nicht trennscharf.** 1,5 gegen 1,0 Lücken je Stunde; ein Unterschied dieser Größe entsteht bei gleicher Rate mit 38 % Wahrscheinlichkeit durch Zufall.
+- **Heap:** Höchststand 1 848 von 8 192 Byte in der ersten Laststunde, danach unverändert.
+- **Offen `[UNBEKANNT]`:** warum der Chip aufhört zu antworten. Der Treiber gibt nach drei gezählten Fehlern auf, es sind aber immer vier. Ein Fehler geht also voraus, den er nicht zählt oder nach dem noch einmal ein Zugriff gelang.
+
+**Folge:** Firmware 0.5.2 bricht die hängende Übertragung ab und wiederholt das Lesen, bevor sie den Chip neu startet, und zeichnet die letzten Busfehler einzeln auf. Ob das hilft, zeigt derselbe 8-Stunden-Lauf mit 0.5.2.
