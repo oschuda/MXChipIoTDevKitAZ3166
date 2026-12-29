@@ -186,3 +186,21 @@ python3 tools/modbus_probe.py <adresse> last --sekunden 60 --pause 1
 ```
 
 Quelltext: `firmware/app/phase2/modbus_pdu.c` (Protokoll), `firmware/net/modbus_tcp.c` (Verbindungen). Tests: `test_modbus_pdu.c`, `test_edge_net.c` (n15 bis n18), `test_modbus_probe.sh`.
+
+## Am Board geprüft (2026-12-29, Firmware 0.5.0)
+
+| Prüfung | Ergebnis |
+|---|---|
+| Update von 0.4.0 | Konfiguration und WLAN-Chipfirmware erhalten, MQTT verbindet sich wie bisher `[BEWIESEN]` |
+| `modbus_probe.py regeln` / `verbindung` | 13 von 13 / 12 von 12 `[BEWIESEN]` |
+| LED-Befehle über MQTT und Modbus | Zustand jeweils auf beiden Wegen richtig gemeldet, 3 ungültige Befehle ignoriert `[BEWIESEN]`. Farbe und Helligkeit an der LED selbst: `[UNBEKANNT]`, Sichtprüfung steht aus |
+| Nur Modbus, 55 s, 2 Gegenstellen | 220 Anfragen, 0 Fehler, im Mittel 9,8 ms |
+| Beide Protokolle, 1 h, 2 Gegenstellen im Sekundentakt | 7 166 Anfragen, 6 Zeitüberschreitungen, im Mittel 9,4 ms. 1 199 Messwerte empfangen, 3 Lücken von 8 bis 10 s. 57 von 58 LED-Befehlen angekommen |
+| Speicher nach dieser Stunde | Heap höchstens 1 848 von 8 192 Byte, Empfangspuffer 2 von 8, keine fehlgeschlagene Anforderung |
+| Speichern der Konfiguration | Flash-Löschen 0,89 s, Budget eingehalten. Danach ist das Board rund 10 bis 20 s nicht erreichbar |
+
+**Alle Verluste dieser Stunde fallen in drei Verbindungsabbrüche.** Dazwischen ging nichts verloren.
+
+- Der Treiber zählte dabei 2 Ausfälle des WLAN-Chips, die SDIO-Fehler stiegen von 4 auf 16. Ursache: `[UNBEKANNT]`.
+- **Die Abbrüche sind nicht neu.** Nach dem Protokoll des Testbrokers gab es sie vom 25. bis 28.12. mit älterer Firmware 0,7- bis 1,3-mal je Stunde, höchstens 5-mal innerhalb von 60 Minuten `[BEWIESEN]`. Am WLAN-Treiber hat 0.5.0 nichts geändert. Ob die Modbus-Last sie häufiger macht, lässt eine einzelne Stunde nicht erkennen `[UNBEKANNT]`.
+- **Folge für den Betrieb:** Steuerungen müssen Ausfälle von rund 10 s vertragen und danach neu verbinden. Ein LED-Befehl über MQTT während eines Abbruchs geht verloren. Der gemeldete Zustand zeigt, ob er angekommen ist.
