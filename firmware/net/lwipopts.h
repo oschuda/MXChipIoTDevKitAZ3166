@@ -1,5 +1,6 @@
 /*
- * lwipopts.h - Einstellungen fuer lwIP 2.2.1 (firmware/third_party/lwip): ohne Betriebssystem, nur IPv4, ein Broker.
+ * lwipopts.h - Einstellungen fuer lwIP 2.2.1 (firmware/third_party/lwip): ohne Betriebssystem, nur IPv4, ein Broker, dazu Modbus TCP
+ * mit hoechstens zwei Gegenstellen (modbus_tcp.h).
  * Kein TLS (ADR-03). Alle Puffer sind statisch.
  */
 #ifndef EDGE_LWIPOPTS_H
@@ -36,9 +37,10 @@
 #define TCP_SND_BUF                (4 * TCP_MSS)
 #define TCP_SND_QUEUELEN           16
 #define TCP_QUEUE_OOSEQ            0
-#define MEMP_NUM_TCP_PCB           3
+#define SO_REUSE                   1       /* Port 502 wieder oeffnen, obwohl eine alte Verbindung nachlaeuft */
+#define MEMP_NUM_TCP_PCB           6       /* MQTT, zwei Gegenstellen, eine dritte vor der Entscheidung, zwei nachlaufende */
 #define MEMP_NUM_TCP_PCB_LISTEN    1
-#define MEMP_NUM_TCP_SEG           TCP_SND_QUEUELEN
+#define MEMP_NUM_TCP_SEG           24      /* MQTT bis 16, Modbus begrenzt sich selbst (MB_TCP_QUEUE) */
 #define MEMP_NUM_UDP_PCB           3
 #define MEMP_NUM_SYS_TIMEOUT       (LWIP_NUM_SYS_TIMEOUT_INTERNAL + 1)      /* dazu der Zeitgeber des MQTT-Clients */
 #define MEMP_NUM_PBUF              16
@@ -49,7 +51,7 @@
 
 #define MQTT_OUTPUT_RINGBUF_SIZE   1024
 #define MQTT_VAR_HEADER_BUFFER_LEN 128
-#define MQTT_REQ_MAX_IN_FLIGHT     6
+#define MQTT_REQ_MAX_IN_FLIGHT     16      /* unbestaetigt nach dem Verbinden: Abo, "online", 10 Discovery, 3 LED-Zustaende, 1 Messwert */
 #define MQTT_CYCLIC_TIMER_INTERVAL 1
 #define MQTT_REQ_TIMEOUT           20      /* s bis zur Bestaetigung einer QoS-1-Nachricht */
 
@@ -58,11 +60,15 @@
 #define LWIP_NETIF_STATUS_CALLBACK 0
 #define LWIP_NETIF_TX_SINGLE_PBUF  1
 
-#ifdef EDGE_LWIP_STATS                     /* nur fuer Host-Tests: findet verlorene Puffer */
-#define LWIP_STATS                 1
+#define LWIP_STATS                 1       /* Zaehler fuer Heap und Pools: Zeile "Netzpuffer" im Status */
 #define LWIP_STATS_DISPLAY         0
-#else
-#define LWIP_STATS                 0
+#ifndef EDGE_LWIP_STATS                    /* alle uebrigen Zaehler nur fuer Host-Tests */
+#define LINK_STATS                 0
+#define ETHARP_STATS               0
+#define IP_STATS                   0
+#define ICMP_STATS                 0
+#define UDP_STATS                  0
+#define TCP_STATS                  0
 #endif
 
 #endif

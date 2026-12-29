@@ -1,0 +1,188 @@
+# Modbus TCP
+
+Ab Firmware 0.5.0. Das Board ist Modbus-**Server** (Slave) auf Port 502 über WLAN. Steuerung, Leitsystem oder Home Assistant fragen Messwerte ab und schalten die LEDs. Marken: `[BEWIESEN]` (am Host geprüft), `[UNBEKANNT]`. Entscheidung und Gründe: [ADR-09](adr/ADR-09-modbus.md).
+
+## Sicherheit
+
+**Modbus TCP kennt weder Anmeldung noch Verschlüsselung.** Wer das Board im Netz erreicht, kann Messwerte lesen und die LEDs schalten.
+
+- Nur im vertrauenswürdigen Netz betreiben, möglichst in einem eigenen VLAN.
+- Port 502 nie ins Internet freigeben oder weiterleiten.
+- Konfiguration und Zugangsdaten sind über Modbus nicht erreichbar.
+
+## Einschalten
+
+| Betriebsart | `mqtt` | `modbus` | Broker |
+|---|---|---|---|
+| nur MQTT (Vorgabe) | ein | aus | Pflicht |
+| nur Modbus | aus | ein | entfällt |
+| beides | ein | ein | Pflicht |
+| beides aus | aus | aus | wird beim Speichern abgelehnt |
+
+Konsole: `modbus ein`, bei Bedarf `mqtt aus` und `broker` (ohne Angabe, löscht Broker, Port, Benutzer und Kennwort), dann `speichern`. In MXFlash (ab 0.7.0): Gruppe „Protokolle“. Neu flashen ist zum Umschalten nicht nötig. Beim Speichern fallen beide Protokolle kurz aus.
+
+Das Board sollte eine **feste Adresse** haben (feste IP oder Reservierung im Router), weil die Gegenstelle es anspricht.
+
+## Register (Fassung 1)
+
+Adressen ab 0. Manche Programme zählen ab 1 oder schreiben 40001 für Register 0. Funktion 03 und 04 liefern in 0 bis 31 dasselbe.
+
+| Adresse | Inhalt | Typ | ungültig |
+|---|---|---|---|
+| 0 | Fassung der Tabelle = 1 | uint16 | |
+| 1 | Gültig-Bits: 0 Klima, 1 Beschleunigung, 2 Magnetfeld, 3 SGP30, 4 Multigas | Bits | |
+| 2–3 | Laufzeit in s | uint32 | |
+| 4 | Temperatur in °C × 10 | int16 | `0x8000` |
+| 5 | relative Feuchte in % × 10 | uint16 | `0xFFFF` |
+| 6–8 | Beschleunigung X, Y, Z in mg | int16 | `0x8000` |
+| 9–14 | Magnetfeld X, Y, Z in mG | 3 × int32 | `0x80000000` |
+| 15 | eCO2 in ppm (SGP30) | uint16 | `0xFFFF` |
+| 16 | TVOC in ppb (SGP30) | uint16 | `0xFFFF` |
+| 17–20 | NO2, Ethanol, VOC, CO (Multigas, Rohwerte, keine ppm) | uint16 | `0xFFFF` |
+| 21 | Alter der letzten Messung in s, `0xFFFF` = noch keine | uint16 | |
+| 22–24 | Firmware: Major, Minor, Patch | uint16 | |
+| 25–31 | reserviert, 0 | | |
+| 100–102 | Farbe der RGB-LED: Rot, Grün, Blau, je 0 bis 255. **Nur Funktion 03, 06 und 16** | uint16 | |
+
+**Maßgeblich ist das Gültig-Bit in Register 1**, nicht der Ersatzwert. Ein Gas-Rohwert kann auch echt `0xFFFF` sein, dann steht sein Bit auf 1.
+
+**32-Bit-Werte: höherwertiges Wort zuerst.**
+
+| Wert | erstes Register | zweites Register |
+|---|---|---|
+| 70000 | `0x0001` | `0x1170` |
+| −212 | `0xFFFF` | `0xFF2C` |
+
+Erscheint statt 70000 der Wert 292552705, vertauscht die Gegenstelle die Wörter. Dann dort die Wortfolge umstellen.
+
+| Coil | Inhalt |
+|---|---|
+| 0 | gelbe Benutzer-LED |
+| 1 | RGB-LED |
+
+## Funktionen
+
+| Funktion | Zweck | Bereich |
+|---|---|---|
+| 01 | Coils lesen | 0–1 |
+| 03 | Register lesen | 0–31, 100–102 |
+| 04 | Register lesen | 0–31 |
+| 05, 15 | Coils schreiben | 0–1 |
+| 06, 16 | Register schreiben | 100–102 |
+
+Mit 16 wechselt die Farbe in einem Schritt, mit 06 Kanal für Kanal. Schreiben gilt ganz oder gar nicht. Die Unit-ID wird nicht ausgewertet, nur zurückgegeben. Wie sich die LEDs verhalten: [leds.md](leds.md).
+
+**Ausnahmen.** Der erste Fehler entscheidet:
+
+1. Funktion unbekannt: **01**
+2. Aufbau nicht stimmig (Länge, Anzahl laut Norm, Bytezahl): **03**
+3. Adresse nicht vorhanden oder für diese Funktion nicht erlaubt: **02**
+4. Wert unzulässig (Coil weder `0xFF00` noch `0x0000`, Farbe über 255): **03**
+
+| Beispiel, Funktion 16 | Antwort |
+|---|---|
+| Anzahl 0 | 03 |
+| Start 99, falsche Bytezahl | 03 |
+| Start 99, sonst stimmig | 02 |
+| Start 100, Anzahl 4 | 02 |
+| Start 99, ein Wert 256 | 02 |
+| Start 100, Anzahl 3, ein Wert 256 | 03 |
+
+## Verbindungen
+
+- Höchstens **zwei Gegenstellen** gleichzeitig. Eine dritte wird abgewiesen, es sei denn, eine der beiden hat seit 10 s nichts gesendet: Dann ersetzt sie die am längsten stille. Wer seltener als alle 10 s abfragt, sollte das wissen.
+- Das Board trennt nach 120 s Stille, nach 5 s bei einer unvollständigen Anfrage, bei einem ungültigen Kopf und wenn eine Gegenstelle ihre Antworten nicht abnimmt.
+- Neue Messwerte gibt es etwa alle 3 s. Häufiger abzufragen bringt nichts, schadet aber nicht.
+- `status` auf der Konsole zeigt `Modbus:` (Gegenstellen, Anfragen, Ausnahmen, abgewiesen, getrennt) und `Netzpuffer:`.
+
+## MQTT und Modbus gleichzeitig: Was geht verloren?
+
+Beide Protokolle laufen gleichzeitig ohne Verlust, **solange die Funkverbindung steht und der Broker erreichbar ist**. Messreihe im Simulator mit der echten Firmware-Logik samt lwIP, je Zeile 300 s mit 100 Messwerten und einem LED-Befehl alle 7 s über MQTT `[BEWIESEN]` für den Simulator (`test_edge_net.c`, `n19_matrix`):
+
+| Bedingung | Messwerte verloren | größte Verspätung | Modbus-Anfragen, davon ohne Antwort |
+|---|---|---|---|
+| ohne Modbus | 0 | 0,1 s | – |
+| 2 Gegenstellen, je 1 Abfrage/s | 0 | 0,1 s | 600, 0 |
+| 2 Gegenstellen, je 10 Abfragen/s | 0 | 0,1 s | 6 000, 0 |
+| 2 Gegenstellen, je 100 Abfragen/s | 0 | 0,1 s | 60 000, 0 |
+| 5 % der Funkrahmen verloren, ohne Modbus | 0 | 1,4 s | – |
+| 5 % verloren, 2 × 10 Abfragen/s | 0 | 1,4 s | 3 188, 0 (Antwort bis 4,5 s) |
+| 20 % verloren, ohne Modbus | 0 | 17 s | – |
+| 20 % verloren, 2 × 1 Abfrage/s | 9 | 24 s | 384, 0 (Antwort bis 21 s), MQTT einmal neu verbunden |
+| Broker 20 s weg, ohne Modbus | 11 | – | – |
+| Broker 20 s weg, 2 × 1 Abfrage/s | 11 | – | 600, 0 |
+
+**Schlimmster Augenblick: Wiederverbindung zum Broker** (`n20_burst`). Zwölfmal hintereinander treffen 15 Pflichtmeldungen (zehn Anmeldungen, `online`, drei LED-Zustände, Abonnement), fünf LED-Befehle und Messwerte auf Modbus-Last:
+
+| Modbus dabei | fehlende Meldungen | LED-Befehle ausgeführt |
+|---|---|---|
+| keines | 0 | 60 von 60 |
+| 2 Gegenstellen ohne Pause | 0 | 60 von 60 |
+| 2 Gegenstellen, Abfragen im selben Takt wie die Messwerte | 0 | 60 von 60 |
+| 1 fragt, 1 nimmt keine Antworten ab | 0 | 60 von 60 |
+| dasselbe mit halbem Sendeguthaben des WLAN-Chips | 0 | 60 von 60 |
+
+Die Anmeldungen waren in jedem Fall nach 4,4 s vollständig, mit und ohne Modbus gleich schnell.
+
+Daraus folgt:
+
+- **Zugesichert** (der Test wird sonst rot): kein Verlust bei ungestörtem Funk, zwei Gegenstellen und bis zu 100 Abfragen je Sekunde und Gegenstelle. Empfohlen ist eine Abfrage je Sekunde, denn neue Werte gibt es nur alle 3 s.
+- **Ein Wechselbetrieb** (zum Beispiel alle 5 s ein anderes Protokoll) ist nicht nötig. Er würde Steuerungen ständig trennen. Auch ein zeitlicher Versatz bringt im Simulator keinen messbaren Vorteil.
+- **Gestörter Funk** verzögert zuerst, erst starker Verlust kostet Messwerte. Zeitgrenze der Gegenstelle auf mindestens 5 s stellen. Die 20-%-Zeilen sind je ein einzelner Lauf; ob Modbus den Abbruch mitverursacht hat, lässt sich daraus nicht ableiten.
+- **Ausfall von WLAN oder Broker:** Das Board speichert keine Messwerte. Was währenddessen gemessen wird, fehlt beim Broker, mit und ohne Modbus. LED-Befehle aus dieser Zeit kommen nicht an. Fällt nur der Broker aus, läuft Modbus weiter.
+- **Modbus liefert Momentaufnahmen.** Seltener als alle 3 s abgefragt, fehlen der Gegenstelle Zwischenwerte. Register 21 (Alter) zeigt, wie frisch die Werte sind.
+- **Simulator und Board:** Den echten Funk bildet der Simulator nicht nach.
+- **Beide Protokolle setzen aus** beim Speichern der Konfiguration und beim Sensorabbruch.
+
+Am Board erkennt man Verluste in `status`: `MQTT:` (Verbindungen, ersetzte Messwerte, verworfene Meldungen), `Modbus:` (abgewiesen, getrennt) und `Netzpuffer:` (Fehler, verworfen).
+
+## Home Assistant
+
+```yaml
+modbus:
+  - name: edgenode
+    type: tcp
+    host: <ADRESSE-DES-BOARDS>
+    port: 502
+    sensors:
+      - name: EdgeNode Temperatur
+        address: 4
+        data_type: int16
+        scale: 0.1
+        precision: 1
+        unit_of_measurement: "°C"
+        device_class: temperature
+        nan_value: 0x8000
+      - name: EdgeNode Luftfeuchte
+        address: 5
+        data_type: uint16
+        scale: 0.1
+        precision: 1
+        unit_of_measurement: "%"
+        device_class: humidity
+        nan_value: 0xFFFF
+      - name: EdgeNode Magnetfeld X
+        address: 9
+        data_type: int32        # ohne swap
+        unit_of_measurement: mG
+    switches:
+      - name: EdgeNode LED gelb
+        address: 0
+        write_type: coil
+        verify:
+```
+`[UNBEKANNT]`: Das Beispiel lief noch nicht gegen eine Home-Assistant-Instanz. Für die LEDs ist MQTT bequemer, weil Home Assistant dort den Farbwähler von selbst anlegt.
+
+## Prüfen
+
+`tools/modbus_probe.py` braucht nur Python 3:
+```
+python3 tools/modbus_probe.py <adresse> lesen
+python3 tools/modbus_probe.py <adresse> farbe 255 128 0
+python3 tools/modbus_probe.py <adresse> led rgb ein
+python3 tools/modbus_probe.py <adresse> regeln
+python3 tools/modbus_probe.py <adresse> verbindung
+python3 tools/modbus_probe.py <adresse> last --sekunden 60 --pause 1
+```
+
+Quelltext: `firmware/app/phase2/modbus_pdu.c` (Protokoll), `firmware/net/modbus_tcp.c` (Verbindungen). Tests: `test_modbus_pdu.c`, `test_edge_net.c` (n15 bis n18), `test_modbus_probe.sh`.

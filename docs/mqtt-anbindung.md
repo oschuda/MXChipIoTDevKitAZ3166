@@ -1,8 +1,8 @@
 # MQTT-Anbindung des Boards (AZ3166): Anleitung
 
-Stand 2026-12-23. Für alle, die das Board an einen MQTT-Broker anbinden, ohne den Firmware-Code zu kennen. Marken: `[BEWIESEN]` (am Host oder im Code geprüft), `[UNBEKANNT]` (noch nicht am Board gesehen).
+Stand 2026-12-29. Für alle, die das Board an einen MQTT-Broker anbinden, ohne den Firmware-Code zu kennen. Marken: `[BEWIESEN]` (am Host oder im Code geprüft), `[UNBEKANNT]` (noch nicht am Board gesehen).
 
-**Kurz:** Das Board ist ein MQTT-**Client**. Es verbindet sich über WLAN mit einem Broker, den Sie betreiben, und schickt dorthin Temperatur und Luftfeuchte. Einen Broker auf dem Board gibt es nicht und kann es nicht geben (kein Platz, keine Implementierung). Befehle an das Board gibt es heute nicht.
+**Kurz:** Das Board ist ein MQTT-**Client**. Es verbindet sich über WLAN mit einem Broker, den Sie betreiben, und schickt dorthin Temperatur und Luftfeuchte. Einen Broker auf dem Board gibt es nicht und kann es nicht geben (kein Platz, keine Implementierung). Ab Firmware 0.5.0 nimmt es Befehle für seine LEDs an, siehe [leds.md](leds.md). MQTT lässt sich seitdem auch abschalten, wenn nur [Modbus](modbus.md) gebraucht wird.
 
 ## 1. Was das Board schickt
 
@@ -16,17 +16,23 @@ Stand 2026-12-23. Für alle, die das Board an einen MQTT-Broker anbinden, ohne d
 | `homeassistant/sensor/<id>/hts_hum/config` | Home-Assistant-Anmeldung der Luftfeuchte | 1 | ja |
 | `homeassistant/sensor/<id>/sgp30_eco2/config`, `…/sgp30_tvoc/config` | nur mit zugeschaltetem Gassensor SGP30 (Firmware ab 0.2.0): eCO2 (ppm) und TVOC (ppb). Die Telemetrie enthält dann zusätzlich `"c"` und `"o"`. Siehe [gassensor.md](gassensor.md) | 1 | ja |
 | `homeassistant/sensor/<id>/mgas_no2/config`, `…/mgas_eth/config`, `…/mgas_voc/config`, `…/mgas_co/config` | nur mit zugeschaltetem Multichannel-Gassensor (Firmware ab 0.3.0): Rohwerte des Wandlers (Einheit `ADC`, keine Geräteklasse, keine ppm). Die Telemetrie enthält dann zusätzlich `"no2"`, `"eth"`, `"voc"`, `"co"`. Siehe [multigas.md](multigas.md) | 1 | ja |
+| `homesphere/edge/<id>/led/user`, `…/led/rgb`, `…/led/farbe` | Zustand der LEDs (Firmware ab 0.5.0): `ON`/`OFF` bzw. `R,G,B` | 1 | ja |
+| `homeassistant/light/<id>/led_user/config`, `…/led_rgb/config` | Home-Assistant-Anmeldung der beiden LEDs (Firmware ab 0.5.0) | 1 | ja |
+
+Das Board **abonniert** `homesphere/edge/<id>/led/+/set` (QoS 1). Befehle und Regeln: [leds.md](leds.md).
 
 `[BEWIESEN]` am Host gegen einen Testbroker (17 von 17 Prüfungen). `[UNBEKANNT]`: Ob Home Assistant die Anmeldungen annimmt, und wie sich das Board am echten Funk verhält.
 
 ## 2. Was der Broker bieten muss
 
 1. **Eine Verbindung ohne TLS** (einfaches TCP, MQTT 3.1.1). Verschlüsselung kann das Board nicht. Benutzer und Kennwort gehen daher unverschlüsselt durch Ihr Netz. Nur im eigenen, vertrauenswürdigen Netz verwenden.
-2. **Ein eigenes Konto** für das Board. Es braucht Schreibrecht nur auf die Topics oben. Beispiel für Mosquitto (`acl_file`):
+2. **Ein eigenes Konto** für das Board. Es braucht Schreibrecht auf die Topics oben und Leserecht auf die LED-Befehle. Beispiel für Mosquitto (`acl_file`):
    ```
    user <benutzer>
    pattern write homesphere/edge/%c/#
    pattern write homeassistant/sensor/%c/#
+   pattern write homeassistant/light/%c/#
+   pattern read homesphere/edge/%c/led/+/set
    ```
    `%c` ist die Client-ID, also die Knotenkennung. Ein Konto, das das Board nur unter seiner eigenen Kennung schreiben lässt, schützt vor Verwechslungen.
 3. **Erreichbar aus dem WLAN**, in dem das Board hängt (Adresse und Port, keine Namensauflösung nötig).
@@ -71,10 +77,11 @@ Ohne angeschlossene Konsole sieht man vom Board nichts. Der Broker-Log hilft:
 | Verbindung, aber „not authorised“ oder Abbruch | Benutzer oder Kennwort falsch, oder ACL verbietet das Topic |
 | Verbindung, dann sofort getrennt | Client-ID passt nicht zur ACL (`%c`) |
 | `online`, aber keine Telemetrie | Schreibrecht auf `telemetry` fehlt |
+| Telemetrie, aber die LEDs reagieren nicht | Leserecht auf `led/+/set` fehlt. Zeile `LED:` bei `status` ansehen |
 | Telemetrie, aber keine Entität in Home Assistant | Anmeldungen (`config`) fehlen oder sind zu groß |
 
 Das Board versucht den WLAN-Verbindungsaufbau alle 15 s neu (Wartezeit bis 60 s) und den MQTT-Aufbau mit Wartezeit von 1 bis 60 s.
 
 ## 6. Grenzen (heute)
 
-Kein TLS. Keine Befehle an das Board (kein Abonnieren). Kein automatisches Ablaufen alter Werte in Home Assistant (`expire_after`, nicht entschieden). Mehr Hintergrund und die Host-Prüfung: `docs/mqtt-homeassistant.md`.
+Kein TLS. Befehle nur für die LEDs, nicht für die Konfiguration. Messwerte werden nicht gespeichert: Was während einer Unterbrechung gemessen wird, fehlt beim Broker. Kein automatisches Ablaufen alter Werte in Home Assistant (`expire_after`, nicht entschieden). Mehr Hintergrund und die Host-Prüfung: `docs/mqtt-homeassistant.md`.

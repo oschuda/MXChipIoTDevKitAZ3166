@@ -211,9 +211,9 @@ static void d7_gas(void)
     uint32_t    seen = 0u, k;
     const net_msg_t *m;
 
-    CHECK("D7 ohne Gas zwei", discovery_build_ex(&d, TEST_NODE, 0u) == 0 && d.count == DISCOVERY_BASE);
-    CHECK("D7 ohne Gas gleich discovery_build", discovery_build(&g_d, TEST_NODE) == 0 && g_d.count == DISCOVERY_BASE);
-    CHECK("D7 mit Gas vier", discovery_build_ex(&d, TEST_NODE, DISC_OPT_SGP30) == 0 && d.count == DISCOVERY_BASE + DISCOVERY_SGP30);
+    CHECK("D7 ohne Gas vier", discovery_build_ex(&d, TEST_NODE, 0u) == 0 && d.count == DISCOVERY_BASE + DISCOVERY_LED);
+    CHECK("D7 ohne Gas gleich discovery_build", discovery_build(&g_d, TEST_NODE) == 0 && g_d.count == DISCOVERY_BASE + DISCOVERY_LED);
+    CHECK("D7 mit Gas sechs", discovery_build_ex(&d, TEST_NODE, DISC_OPT_SGP30) == 0 && d.count == DISCOVERY_BASE + DISCOVERY_SGP30 + DISCOVERY_LED);
     m = discovery_messages(&d);
     CHECK("D7 Topic eCO2", strcmp(m[2].topic, "homeassistant/sensor/" TEST_NODE "/sgp30_eco2/config") == 0);
     CHECK("D7 Topic TVOC", strcmp(m[3].topic, "homeassistant/sensor/" TEST_NODE "/sgp30_tvoc/config") == 0);
@@ -232,17 +232,43 @@ static void d7_gas(void)
         CHECK("D7 Grenze", m[k].len <= MQTT_PAYLOAD_MAX && strlen(m[k].topic) <= MQTT_TOPIC_MAX);
     }
     /* Multichannel allein: zwei Basis plus vier Rohwerte, ohne Geraeteklasse */
-    CHECK("D7 nur Multigas sechs", discovery_build_ex(&d, TEST_NODE, DISC_OPT_MGAS) == 0 && d.count == DISCOVERY_BASE + DISCOVERY_MGAS);
+    CHECK("D7 nur Multigas acht", discovery_build_ex(&d, TEST_NODE, DISC_OPT_MGAS) == 0 && d.count == DISCOVERY_BASE + DISCOVERY_MGAS + DISCOVERY_LED);
     m = discovery_messages(&d);
     CHECK("D7 Multigas Topics", strstr(m[2].topic, "/mgas_no2/") != NULL && strstr(m[3].topic, "/mgas_eth/") != NULL &&
           strstr(m[4].topic, "/mgas_voc/") != NULL && strstr(m[5].topic, "/mgas_co/") != NULL);
     CHECK("D7 Multigas Schluessel", strstr((const char *)m[2].payload, "value_json.no2}}") != NULL && strstr((const char *)m[5].payload, "value_json.co}}") != NULL);
     CHECK("D7 Multigas ohne Geraeteklasse", strstr((const char *)m[2].payload, "dev_cla") == NULL && strstr((const char *)m[2].payload, "\"unit_of_meas\":\"ADC\"") != NULL);
-    CHECK("D7 beide: acht", discovery_build_ex(&d, TEST_NODE, DISC_OPT_SGP30 | DISC_OPT_MGAS) == 0 && d.count == 8u && DISCOVERY_COUNT == 8u);
+    CHECK("D7 beide: zehn", discovery_build_ex(&d, TEST_NODE, DISC_OPT_SGP30 | DISC_OPT_MGAS) == 0 && d.count == 10u && DISCOVERY_COUNT == 10u);
     /* FIFO: online (vom Verbindungsaufbau) plus alle Configs muessen zusammen hineinpassen */
     net_init(&n);
     CHECK("D7 FIFO gross genug", MQTT_OUTBOX_N >= 1u + DISCOVERY_COUNT);
     (void)seen;
+}
+
+/* D8: zwei Lichter am Ende, Schema basic, genau diese Schluessel */
+static void d8_leds(void)
+{
+    static const char *const user =
+        "{\"~\":\"homesphere/edge/" TEST_NODE "\",\"name\":\"LED gelb\",\"uniq_id\":\"" TEST_NODE "_led_user\",\"cmd_t\":\"~/led/user/set\","
+        "\"stat_t\":\"~/led/user\",\"avty_t\":\"~/availability\",\"dev\":{\"ids\":\"" TEST_NODE "\",\"name\":\"EdgeNode " TEST_NODE "\"}}";
+    static const char *const rgb =
+        "{\"~\":\"homesphere/edge/" TEST_NODE "\",\"name\":\"LED RGB\",\"uniq_id\":\"" TEST_NODE "_led_rgb\",\"cmd_t\":\"~/led/rgb/set\","
+        "\"stat_t\":\"~/led/rgb\",\"rgb_cmd_t\":\"~/led/farbe/set\",\"rgb_stat_t\":\"~/led/farbe\",\"avty_t\":\"~/availability\","
+        "\"dev\":{\"ids\":\"" TEST_NODE "\",\"name\":\"EdgeNode " TEST_NODE "\"}}";
+    discovery_t      d;
+    const net_msg_t *m;
+    unsigned         o;
+
+    for (o = 0u; o < 4u; o++) {
+        CHECK("D8 Aufbau", discovery_build_ex(&d, TEST_NODE, o) == 0);
+        m = discovery_messages(&d);
+        CHECK("D8 Topics", strcmp(m[d.count - 2u].topic, "homeassistant/light/" TEST_NODE "/led_user/config") == 0 &&
+              strcmp(m[d.count - 1u].topic, "homeassistant/light/" TEST_NODE "/led_rgb/config") == 0);
+        CHECK("D8 gelb", m[d.count - 2u].len == strlen(user) && memcmp(m[d.count - 2u].payload, user, strlen(user)) == 0);
+        CHECK("D8 RGB", m[d.count - 1u].len == strlen(rgb) && memcmp(m[d.count - 1u].payload, rgb, strlen(rgb)) == 0);
+        CHECK("D8 retained", m[d.count - 1u].retain == 1 && m[d.count - 2u].retain == 1);
+    }
+    CHECK("D8 Stamm", strcmp(d.led_base, "homesphere/edge/" TEST_NODE "/led/") == 0);
 }
 
 int main(void)
@@ -255,6 +281,7 @@ int main(void)
     d5_no_port();
     d6_node();
     d7_gas();
+    d8_leds();
     printf("discovery: %d bestanden, %d fehlgeschlagen\n", g_pass, g_fail);
     return g_fail == 0 ? 0 : 1;
 }

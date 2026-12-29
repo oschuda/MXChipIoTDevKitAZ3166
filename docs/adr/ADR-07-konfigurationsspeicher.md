@@ -46,3 +46,5 @@ Ein fehlerhafter Schreibvorgang darf die Konfiguration nicht unbrauchbar machen 
 **Nachtrag Optionen (Firmware 0.2.0/0.3.0):** Byte 22 trägt Optionsbits: Bit 0 = Gassensor SGP30, Bit 1 = Multichannel-Gassensor (beide zugleich erlaubt); Byte 23 bleibt 0, ein unbekanntes Bit macht den Satz ungültig. Fassung 2 und Länge 316 bleiben.
 
 **Nachtrag MAC-Adresse (Firmware 0.4.0):** Mit gesetzter MAC-Adresse hat der Datensatz die Fassung 3 und 324 Byte (Byte 316 bis 321 Adresse, 322/323 null); ohne bleibt es bei Fassung 2 mit 316 Byte. Der Leser nimmt beide. Siehe [mac-adresse.md](../mac-adresse.md).
+
+**Nachtrag Protokolle (Firmware 0.5.0):** Byte 22, Bit 2 = Modbus ein, Bit 3 = MQTT **aus**. So bedeuten alte Datensätze unverändert „MQTT ein, Modbus aus“. Ist beides aus, wird der Satz abgelehnt. Ohne MQTT dürfen Broker (leer) und Port (0) fehlen. Fassungen und Längen bleiben. Siehe [ADR-09](ADR-09-modbus.md).

@@ -33,6 +33,8 @@ static sys_ring_t  *g_ring;
 static uint32_t     g_loop, g_ms, g_kicks;
 static uint32_t     g_chars, g_steps, g_measures, g_init;
 static int32_t      g_temp;
+static uint32_t     g_samples, g_mark_samples;
+static sys_sample_t g_sample;
 static uint32_t     g_mark_steps, g_mark_chars, g_mark_measures;
 static uint32_t     g_halts, g_first_halt, g_bus_off, g_bus_off_at;
 static int          g_quiet = 1;            /* 0 = Netz laeuft noch */
@@ -48,17 +50,21 @@ static void scenario()
     ++g_loop;
     g_ms += 10u;
     if (g_loop == 2u) { type("status\r"); CHECK(g_gas_writes == 0u && g_gas_reads == 0u); }   /* ohne Option kein Buszugriff */
+    if (g_loop == 2u) CHECK(g_p->tag != nullptr && strcmp(g_p->tag, "--") == 0);
+    if (g_loop == 6u) CHECK(strcmp(g_p->tag, "BI") == 0 && g_p->tag_inv == 2u);                       /* Kuerzel folgt in jedem Durchlauf */
     if (g_loop == 3u) g_gas = 1;                                                 /* Option an: Suche, Sensor antwortet nicht */
-    if (g_loop == 5u) { g_p->hts_ok = 1; g_p->temp_tenth_c = 215; g_p->hum_tenth_pct = 450u; g_p->app.frames++; }
+    if (g_loop == 5u) { g_p->hts_ok = 1; g_p->temp_tenth_c = 215; g_p->hum_tenth_pct = 450u; g_p->lsm_ok = 1; g_p->acc_mg[2] = 1000; g_p->mag_mG[1] = -7; g_p->app.frames++; }
+    if (g_loop == 6u) CHECK(g_samples == 1u && g_sample.hts_ok == 1 && g_sample.lsm_ok == 1 && g_sample.lis_ok == 0 && g_sample.temp_tenth_c == 215 && g_sample.acc_mg[2] == 1000 && g_sample.mag_mG[1] == -7 && !g_sample.gas.has_sgp30);
     if (g_loop == 8u) { g_p->hts_ok = 0; g_p->app.frames++; }                   /* Rahmen ohne gueltige Messung */
     if (g_loop == 10u) {
         CHECK(g_steps == 10u && g_chars == 7u && g_measures == 1u && g_temp == 215);
         CHECK(g_halts == 0u && g_bus_off == 0u);
+        CHECK(g_samples == 2u && g_sample.hts_ok == 0 && g_sample.lsm_ok == 1); /* Modbus sieht auch den Rahmen ohne Klima */
         CHECK(g_gas_writes == 1u && g_gas_reads == 0u);                         /* genau eine Suche, dann Wartezeit */
         g_quiet = 0;                                                            /* das Netz ist an */
         g_p->app.abort_code = APP_ABORT_PLAUS;                                  /* ab hier ABBRUCH E6 */
         g_p->hts_ok = 1;
-        g_mark_steps = g_steps; g_mark_chars = g_chars; g_mark_measures = g_measures;
+        g_mark_steps = g_steps; g_mark_chars = g_chars; g_mark_measures = g_measures; g_mark_samples = g_samples;
     }
     if (g_loop == 12u) type("entsperren\r");
     if (g_loop == 15u) g_p->app.frames++;
@@ -71,7 +77,7 @@ static void scenario()
         CHECK(g_bus_off == 1u && g_bus_off_at == 17u);                          /* erst danach, genau einmal */
         CHECK(g_steps == g_mark_steps + 10u);                                   /* der Netzschritt treibt das Abschalten */
         CHECK(g_chars == g_mark_chars + 11u);                                   /* die Konsole weiter */
-        CHECK(g_measures == g_mark_measures);                                   /* keine Messwerte mehr */
+        CHECK(g_measures == g_mark_measures && g_samples == g_mark_samples);                                   /* keine Messwerte mehr */
         CHECK(g_gas_writes == 1u && g_gas_reads == 0u);                         /* auch am Gassensor keine Busaktivitaet */
         std::longjmp(g_end, 1);
     }
@@ -107,6 +113,8 @@ int  sys_netapp_quiet(const sys_netapp_t *) { return g_quiet; }
 void sys_hw_cycles_init(void) {}
 void sys_led_init(void) {}
 void sys_led_set(int) {}
+void sys_led_rgb(int, const uint8_t *) {}
+void sys_netapp_sample(sys_netapp_t *, const sys_sample_t *s) { g_samples++; g_sample = *s; }
 void sys_uart_rx_init(sys_ring_t *r) { g_ring = r; }
 const sys_flash_hw_t *sys_flash_stm32(void) { static const sys_flash_hw_t h = {}; return &h; }
 int  sys_rng_stm32_init(void) { return 0; }
@@ -120,6 +128,8 @@ void sys_netapp_char(sys_netapp_t *, char c) { if (g_chars < sizeof g_text - 1u)
 void sys_netapp_step(sys_netapp_t *, uint32_t) { g_steps++; }
 int  sys_netapp_measure(sys_netapp_t *, int32_t t, uint32_t) { g_measures++; g_temp = t; return 0; }
 int  sys_netapp_measure_gases(sys_netapp_t *, int32_t t, uint32_t, const sys_gas_t *) { g_measures++; g_temp = t; return 0; }
+const char *sys_netapp_mode_tag(const sys_netapp_t *) { return g_steps < 4u ? "--" : "BI"; }
+unsigned sys_netapp_mode_links(const sys_netapp_t *) { return g_steps < 4u ? 0u : 2u; }
 unsigned sys_netapp_options(const sys_netapp_t *) { return g_gas; }
 int  i2c1_poll_write(uint8_t, const uint8_t *, size_t, const uint8_t *, size_t) { g_gas_writes++; return I2C1_POLL_ERR_NACK; }
 int  i2c1_poll_read(uint8_t, uint8_t *, size_t) { g_gas_reads++; return I2C1_POLL_ERR_NACK; }

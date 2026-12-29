@@ -897,13 +897,29 @@ mqtt_parse_incoming(mqtt_client_t *client, struct pbuf *p)
       /* Allow to copy the lesser one of available length in input data or bytes remaining in message */
       cpy_len = (u16_t)LWIP_MIN((u16_t)(p->tot_len - in_offset), msg_rem_len);
 
-      /* Limit to available space in buffer */
-      buffer_space = MQTT_VAR_HEADER_BUFFER_LEN - fixed_hdr_len;
-      if (cpy_len > buffer_space) {
-        cpy_len = buffer_space;
-      }
-      /* Adjust cpy_len to ensure zero-copy operation for remaining parts of current message */
-      if (client->msg_idx >= MQTT_VAR_HEADER_BUFFER_LEN) {
+      /* EdgeNode, 2026-12-29: Collect the message, or as much of it as fits, in rx_buffer before evaluating it. The
+         original evaluated every TCP segment on its own and disconnected if one ended inside the variable header. */
+      if (client->msg_idx < MQTT_VAR_HEADER_BUFFER_LEN) {
+        buffer_space = (u16_t)(MQTT_VAR_HEADER_BUFFER_LEN - client->msg_idx);
+        if (cpy_len > buffer_space) {
+          cpy_len = buffer_space;
+        }
+        pbuf_copy_partial(p, client->rx_buffer + client->msg_idx, cpy_len, in_offset);
+        client->msg_idx += cpy_len;
+        in_offset += cpy_len;
+        msg_rem_len -= cpy_len;
+        if ((msg_rem_len != 0) && (client->msg_idx < MQTT_VAR_HEADER_BUFFER_LEN)) {
+          continue; /* input used up, the rest follows with the next segment */
+        }
+        var_hdr_payload = client->rx_buffer + fixed_hdr_len;
+        cpy_len = (u16_t)(client->msg_idx - fixed_hdr_len);
+      } else {
+        /* Limit to available space in buffer */
+        buffer_space = MQTT_VAR_HEADER_BUFFER_LEN - fixed_hdr_len;
+        if (cpy_len > buffer_space) {
+          cpy_len = buffer_space;
+        }
+        /* Adjust cpy_len to ensure zero-copy operation for remaining parts of current message */
         /* EdgeNode, 2026-12-16: Limit to the pbuf that holds in_offset, not to the first one of the chain. The
            original computed p->len - in_offset, which is zero or negative once the first pbuf is used up: endless
            loop, or a wrapped length. */
@@ -912,14 +928,14 @@ mqtt_parse_incoming(mqtt_client_t *client, struct pbuf *p)
         if (cpy_len > (u16_t)(q->len - q_off)) {
           cpy_len = (u16_t)(q->len - q_off);
         }
-      }
-      var_hdr_payload = (u8_t*)pbuf_get_contiguous(p, client->rx_buffer + fixed_hdr_len,
-                                                   buffer_space, cpy_len, in_offset);
+        var_hdr_payload = (u8_t*)pbuf_get_contiguous(p, client->rx_buffer + fixed_hdr_len,
+                                                     buffer_space, cpy_len, in_offset);
 
-      /* Advance get and put indexes  */
-      client->msg_idx += cpy_len;
-      in_offset += cpy_len;
-      msg_rem_len -= cpy_len;
+        /* Advance get and put indexes  */
+        client->msg_idx += cpy_len;
+        in_offset += cpy_len;
+        msg_rem_len -= cpy_len;
+      }
 
       LWIP_DEBUGF(MQTT_DEBUG_TRACE, ("mqtt_parse_incoming: msg_idx: %"U32_F", cpy_len: %"U16_F", remaining %"U32_F"\n", client->msg_idx, cpy_len, msg_rem_len));
       /* Whole or partial message received */

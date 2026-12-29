@@ -349,6 +349,30 @@ fail:
     return 0u;
 }
 
+int app_fmt_tag(char *line, size_t n, const char *tag)
+{
+    size_t len = 0u;
+    size_t tl = 0u;
+    size_t i;
+
+    while (tag[tl] != '\0') {
+        tl++;
+    }
+    while (len < n && line[len] != '\0') {
+        len++;
+    }
+    if (tl == 0u || len + 1u + tl + 1u > n) {
+        return 0;
+    }
+    while (len < n - 1u - tl) {
+        line[len++] = ' ';
+    }
+    for (i = 0u; i <= tl; ++i) {
+        line[len + i] = tag[i];
+    }
+    return 1;
+}
+
 size_t app_fmt_abort_lines(const app_t *a, char *l0, size_t n0, char *l1, size_t n1)
 {
     size_t pos = 0u;

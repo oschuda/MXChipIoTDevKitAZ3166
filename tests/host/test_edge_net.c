@@ -27,6 +27,7 @@ static uint8_t     g_fw[FW_LEN], g_nv[NV_LEN];
 static chip_sim_t  g_s;
 static net_sim_t   g_l;
 static edge_net_t  g_n;
+static edge_shared_t g_sh;
 static uint32_t    g_now, g_t0, g_rnd, g_states;
 static uint32_t    g_secret;        /* Rahmen mit WLAN-Kennwort, oder Broker-Kennwort ausserhalb von CONNECT */
 static uint32_t    g_state_ms;      /* so oft meldet die Anwendung Messwerte, 0 = nie */
@@ -88,13 +89,15 @@ static int start(const edge_config_t *c)
     static const edge_blob_t blob = { g_fw, FW_LEN, g_nv, NV_LEN };
     bcm_bus_t b = bus();
 
-    return edge_net_start(&g_n, &b, &blob, c);
+    return edge_net_start(&g_n, &b, &blob, c, &g_sh);
 }
 /* Neuer Lauf: frischer Chip, frisches Netz. lwIP selbst laeuft ueber alle Faelle hinweg weiter, wie im Dauerbetrieb. */
 static void world(const char *name)
 {
     g_case = name;
     edge_net_stop(&g_n);
+    memset(&g_sh, 0, sizeof g_sh);
+    led_ctl_init(&g_sh.led);
     chip_sim_init(&g_s);
     g_s.fw = g_fw; g_s.fw_len = FW_LEN; g_s.nvram = g_nv; g_s.nvram_len = NV_LEN; g_s.ap_ssid = SSID; g_s.ap_psk = PSK;
     net_sim_init(&g_l, to_chip, &g_s, g_s.mac);
@@ -106,13 +109,20 @@ static void world(const char *name)
     net_sim_time(&g_l, g_now);
     g_t0 = g_now;
 }
+static int mc_busy(void)
+{
+    uint32_t i;
+
+    for (i = 0; i < NS_MC; i++) if (g_l.mc[i].st == 1 || g_l.mc[i].st == 3 || (g_l.mc[i].st == 2 && g_l.mc[i].out_n != 0u)) return 1;
+    return 0;
+}
 static void run(uint32_t ms)        /* 1 ms je Durchlauf, solange etwas unterwegs ist, sonst 10 ms */
 {
     uint32_t end = g_now + ms, i, dt;
     char     j[40];
 
     while (g_now != end) {
-        dt = g_s.q_n != 0u || g_l.c.out_n != 0u || g_n.drv.cmd != 0u || (g_n.drv.state >= BCM_ST_BOOT && g_n.drv.state <= BCM_ST_CONFIG) ? 1u : 10u - (g_now - g_t0) % 10u;
+        dt = g_s.q_n != 0u || g_l.c.out_n != 0u || mc_busy() || g_n.drv.cmd != 0u || (g_n.drv.state >= BCM_ST_BOOT && g_n.drv.state <= BCM_ST_CONFIG) ? 1u : 10u - (g_now - g_t0) % 10u;
         g_now += dt < end - g_now ? dt : end - g_now;
         chip_sim_time(&g_s, g_now);
         net_sim_time(&g_l, g_now);
@@ -199,6 +209,7 @@ static void finish(void)
     }
     CHECK(lwip_stats.memp[MEMP_PBUF_POOL]->used == 0u && lwip_stats.memp[MEMP_TCP_PCB]->used == 0u && lwip_stats.memp[MEMP_TCP_SEG]->used == 0u);
     CHECK(lwip_stats.mem.used == 0u && lwip_stats.memp[MEMP_UDP_PCB]->used <= 1u);      /* der DNS-Dienst behaelt seinen */
+    CHECK(lwip_stats.memp[MEMP_TCP_PCB_LISTEN]->used == 0u && modbus_tcp_stats()->conns == 0u && !modbus_tcp_stats()->listening);
 }
 static void good(void)
 {
@@ -320,7 +331,7 @@ static void n04_blocked(void)
         { "DHCP stumm", IP_MQTT_NO_ADDR }, { "DHCP lehnt ab", IP_MQTT_NO_ADDR }, { "ARP stumm", IP_MQTT_DNS }, { "DNS stumm", IP_MQTT_DNS },
         { "Name unbekannt", IP_MQTT_DNS }, { "Broker stumm", IP_MQTT_TCP }, { "Broker lehnt TCP ab", IP_MQTT_TCP }, { "keine Antwort auf CONNECT", IP_MQTT_TCP },
         { "Broker ueberlastet", IP_MQTT_REFUSED }, { "Broker: nicht berechtigt", IP_MQTT_LOGIN }, { "falsches Broker-Kennwort", IP_MQTT_LOGIN },
-        { "falsche Adresse im DNS", IP_MQTT_TCP }, { "CONNACK byteweise", IP_MQTT_TCP }
+        { "falsche Adresse im DNS", IP_MQTT_TCP }
     };
     edge_config_t c = conf();
     uint32_t      i, seen, j;
@@ -339,17 +350,31 @@ static void n04_blocked(void)
         case 8: g_l.connack = 3u; break;
         case 9: g_l.connack = 5u; break;
         case 10: g_l.pass = "anderes"; break;
-        case 11: g_l.dns_addr = NS_OTHER; g_l.tcp_reset = 1; break;
-        default: g_l.split = 1u; break;         /* lwIP verwirft ein zerteiltes CONNACK */
+        default: g_l.dns_addr = NS_OTHER; g_l.tcp_reset = 1; break;
         }
         CHECK(start(&c) == 0);
         for (j = 0, seen = 0; j < 100u; j++) { run(1000); seen |= 1u << ip_port_stats()->mqtt_err; CHECK(net_mqtt_state(&g_n.net) != MQTT_ST_CONNECTED); }
         CHECK((seen & 1u << k[i].e) != 0u && (seen & ~(1u | 1u << k[i].e)) == 0u);      /* genau dieser Grund */
         CHECK(bcm_drv_is_up(&g_n.drv) && g_s.boots == 1u && g_l.pubs == 0u && g_l.connects <= 10u && g_l.syns <= 60u);
         g_l.dhcp_silent = g_l.dhcp_nak = g_l.arp_silent = g_l.dns_silent = g_l.dns_fail = g_l.tcp_silent = g_l.tcp_reset = g_l.connack_silent = 0;
-        g_l.connack = 0u; g_l.pass = BPW; g_l.dns_addr = NS_BROKER; g_l.split = 0u;
+        g_l.connack = 0u; g_l.pass = BPW; g_l.dns_addr = NS_BROKER;
         CHECK(until_online(200000) < 140000u);
         good(); finish();
+    }
+}
+/* Der Broker sendet alles in kleinsten Stuecken. In lwIP 2.2.1 scheitert daran schon das CONNACK, hier behoben. */
+static void n17_split(void)
+{
+    edge_config_t c = conf();
+    uint32_t      i;
+
+    for (i = 1u; i < 4u; i++) {
+        world("Broker sendet zerstueckelt");
+        g_l.split = i;
+        CHECK(start(&c) == 0 && until_online(20000) < 6000u);
+        good(); run(60000);
+        CHECK(online() && g_l.connects == 1u && state_fresh());
+        finish();
     }
 }
 /* Verbindung steht und geht verloren */
@@ -669,6 +694,524 @@ static void n11_long(void)
     finish();
 }
 
+/* --- LEDs ueber MQTT --- */
+#define LED "homesphere/edge/edge-test1/led/"
+static int say_led(const char *name, const char *text, int qos)
+{
+    char t[80];
+    int  r;
+
+    (void)snprintf(t, sizeof t, LED "%s", name);
+    r = net_sim_publish(&g_l, t, text, (uint32_t)strlen(text), qos, 0);
+    run(1500);
+    return r;
+}
+static int led_is(int user, int rgb, uint32_t r, uint32_t g, uint32_t b)       /* Zustand im Geraet und beim Broker */
+{
+    char t[40];
+
+    (void)snprintf(t, sizeof t, "%lu,%lu,%lu", (unsigned long)r, (unsigned long)g, (unsigned long)b);
+    return g_sh.led.user == user && g_sh.led.rgb == rgb && g_sh.led.color[0] == r && g_sh.led.color[1] == g && g_sh.led.color[2] == b &&
+           last_is(LED "user", user ? "ON" : "OFF", 1) && last_is(LED "rgb", rgb ? "ON" : "OFF", 1) && last_is(LED "farbe", t, 1);
+}
+static void n14_led(void)
+{
+    static const char *const bad[] = { "256,0,0", "1,2", "1, 2,3", "", "ON", "1,2,3,4,5,6,7,8,9", "255,255,2555" };
+    static char   big[400];
+    edge_config_t c = conf();
+    uint32_t      i, n;
+
+    world("LEDs ueber MQTT");
+    CHECK(start(&c) == 0 && until_online(20000) < 6000u);
+    good();
+    CHECK(g_l.subs == 1u && strcmp(g_l.filter, LED "+/set") == 0 && ip_port_stats()->sub == IP_SUB_OK && led_is(0, 0, 255u, 255u, 255u));
+    CHECK(net_sim_last(&g_l, "homeassistant/light/edge-test1/led_user/config", NULL, NULL, NULL) && net_sim_last(&g_l, "homeassistant/light/edge-test1/led_rgb/config", NULL, NULL, NULL));
+    CHECK(say_led("user/set", "ON", 1) && g_l.pubacks == 1u && led_is(1, 0, 255u, 255u, 255u));
+    CHECK(say_led("farbe/set", "255,128,0", 0) && led_is(1, 0, 255u, 128u, 0u));          /* Farbe schaltet nicht ein */
+    CHECK(say_led("rgb/set", "ON", 0) && led_is(1, 1, 255u, 128u, 0u) && ip_port_stats()->cmd_ok == 3u && ip_port_stats()->cmd_bad == 0u);
+    n = g_l.pubs;
+    for (i = 0; i < sizeof bad / sizeof bad[0]; i++) CHECK(say_led("farbe/set", bad[i], (int)(i & 1u)) && led_is(1, 1, 255u, 128u, 0u));
+    CHECK(ip_port_stats()->cmd_bad == i && say_led("user/set", "off", 0) && say_led("wifi/set", "ON", 0) && led_is(1, 1, 255u, 128u, 0u) && ip_port_stats()->cmd_bad == i + 2u);
+    memset(big, 'x', sizeof big);                                                       /* laenger als der Puffer von lwIP: kommt in Stuecken */
+    CHECK(net_sim_publish(&g_l, LED "user/set", big, 300u, 1, 0) == 1);
+    CHECK(net_sim_publish(&g_l, LED "user/set", "OFF", 3u, 1, 1) == 1);                  /* gespeicherter Befehl: ignoriert */
+    run(3000);
+    CHECK(led_is(1, 1, 255u, 128u, 0u) && ip_port_stats()->cmd_bad == i + 4u && ip_port_stats()->cmd_ok == 3u && g_l.connects == 1u);
+    CHECK(g_l.pubs - n < 12u);                                                          /* ohne Aenderung keine Zustandsmeldung */
+    for (i = 1u; i < 12u; i++) {                                                        /* zerstueckelte Zustellung */
+        char t[20];
+        g_l.split = i;
+        (void)snprintf(t, sizeof t, "%lu,20,255", (unsigned long)i);
+        CHECK(say_led("farbe/set", t, (int)(i & 1u)) && g_sh.led.color[0] == i && g_sh.led.color[1] == 20u);
+    }
+    g_l.split = 0u;
+    CHECK(online() && g_l.connects == 1u && led_is(1, 1, 11u, 20u, 255u));
+    for (i = 0; i < 7u; i++) (void)net_sim_publish(&g_l, LED "user/set", i & 1u ? "ON" : "OFF", i & 1u ? 2u : 3u, 1, 0);      /* Schwall */
+    run(5000);
+    CHECK(led_is(0, 1, 11u, 20u, 255u) && g_l.connects == 1u);
+    net_sim_close(&g_l);                                                                /* Wiederverbindung: neues Abo, alle Zustaende erneut, LED bleibt */
+    run(200);
+    g_sh.led.user = 1u;
+    memset(g_l.msg, 0, sizeof g_l.msg);
+    CHECK(until_online(20000) < 10000u);
+    good();
+    CHECK(g_l.subs == 2u && led_is(1, 1, 11u, 20u, 255u) && say_led("rgb/set", "OFF", 1) && led_is(1, 0, 11u, 20u, 255u));
+    chip_sim_lose(&g_s, 5u, 7u);
+    run(3000);
+    CHECK(until_online(200000) < 40000u);
+    good();
+    CHECK(led_is(1, 0, 11u, 20u, 255u));
+    finish();
+
+    for (i = 0; i < 2u; i++) {                                                          /* ohne Abo laufen die Messwerte weiter */
+        world(i ? "Abo unbeantwortet" : "Abo abgelehnt");
+        if (i) g_l.sub_silent = 1; else g_l.sub_refuse = 1;
+        CHECK(start(&c) == 0 && until_online(20000) < 6000u);
+        good(); run(90000);
+        CHECK(online() && state_fresh() && g_l.connects == 1u && g_l.subs == 1u && ip_port_stats()->sub == IP_SUB_REFUSED && led_is(0, 0, 255u, 255u, 255u));
+        finish();
+    }
+}
+
+/* --- Modbus --- */
+static uint8_t  g_a[300];           /* letzte Antwort, ab dem Funktionscode */
+static uint16_t g_tid;
+
+static uint32_t adu(uint8_t *q, const uint8_t *pdu, uint32_t n)
+{
+    g_tid++;
+    q[0] = (uint8_t)(g_tid >> 8); q[1] = (uint8_t)g_tid; q[2] = q[3] = 0u; q[4] = (uint8_t)((n + 1u) >> 8); q[5] = (uint8_t)(n + 1u); q[6] = 0x11u;
+    memcpy(q + 7, pdu, n);
+    return n + 7u;
+}
+/* Antwort der Gegenstelle i abholen, 0 = noch keine ganze */
+static uint32_t take(uint32_t i)
+{
+    ns_client_t *c = &g_l.mc[i];
+    uint32_t     n;
+
+    if (c->in_n < 6u || c->in_n < 6u + (n = (uint32_t)c->in[4] << 8 | c->in[5])) return 0u;
+    if (c->in[2] != 0u || c->in[3] != 0u || c->in[6] != 0x11u || n < 3u) return 999u;
+    memcpy(g_a, c->in + 7, n - 1u);
+    c->in_n -= 6u + n;
+    memmove(c->in, c->in + 6u + n, c->in_n);
+    return n - 1u;
+}
+static uint32_t ask(uint32_t i, const uint8_t *pdu, uint32_t n)
+{
+    uint8_t  q[300];
+    uint32_t t, r = 0;
+    uint16_t id;
+
+    n = adu(q, pdu, n);
+    id = g_tid;
+    net_sim_mc_send(&g_l, i, q, n);
+    for (t = 0; t < 20000u && g_l.mc[i].st == 2; t++) {
+        if (g_l.mc[i].in_n >= 2u && ((uint32_t)g_l.mc[i].in[0] << 8 | g_l.mc[i].in[1]) != id) return 998u;
+        if ((r = take(i)) != 0u) break;
+        run(1);
+    }
+    return r;
+}
+static uint32_t rd(uint32_t i, uint32_t fn, uint32_t at, uint32_t cnt)
+{
+    uint8_t p[5];
+
+    p[0] = (uint8_t)fn; p[1] = 0u; p[2] = (uint8_t)at; p[3] = (uint8_t)(cnt >> 8); p[4] = (uint8_t)cnt;
+    return ask(i, p, 5u);
+}
+static int reads(uint32_t i) { return rd(i, 3u, 0u, 32u) == 66u && g_a[0] == 3u && g_a[1] == 64u && g_a[3] == MB_TABLE; }
+static int opened(uint32_t i, uint32_t ip)
+{
+    net_sim_mc_open(&g_l, i, ip);
+    run(300);
+    return g_l.mc[i].st == 2;
+}
+static edge_config_t only_modbus(void)
+{
+    edge_config_t c = fixed("");
+
+    memset(c.host, 0, sizeof c.host); memset(c.user, 0, sizeof c.user); memset(c.pass, 0, sizeof c.pass); memset(c.dns, 0, 4u);
+    c.port = 0u;
+    c.options = CFG_OPT_MODBUS | CFG_OPT_MQTT_OFF;
+    return c;
+}
+static void n15_modbus(void)
+{
+    static const uint8_t on0[] = { 5, 0, 0, 0xFF, 0 }, col[] = { 16, 0, 100, 0, 3, 6, 0, 1, 0, 2, 0, 3 }, badcol[] = { 16, 0, 100, 0, 3, 6, 0, 9, 1, 0, 0, 3 };
+    const modbus_tcp_stats_t *st = modbus_tcp_stats();
+    edge_config_t c = conf();
+    uint8_t       q[700];
+    uint32_t      i, k, n;
+
+    world("Modbus und MQTT zugleich");
+    c.options = CFG_OPT_MODBUS;
+    g_sh.values.valid = MB_V_CLIMATE; g_sh.values.temp_tenth_c = 215;
+    CHECK(start(&c) == 0 && until_online(20000) < 6000u);
+    good();
+    CHECK(st->listening && opened(0u, NS_OTHER) && st->conns == 1u && reads(0u) && g_a[2u + 9u] == 215u);
+    CHECK(ask(0u, on0, 5u) == 5u && memcmp(g_a, on0, 5u) == 0 && ask(0u, col, 12u) == 5u);
+    run(2000);
+    CHECK(led_is(1, 0, 1u, 2u, 3u));                                                    /* Modbus -> MQTT */
+    CHECK(say_led("rgb/set", "ON", 1) && say_led("user/set", "OFF", 1) && rd(0u, 1u, 0u, 2u) == 3u && g_a[2] == 2u);     /* MQTT -> Modbus */
+    CHECK(say_led("farbe/set", "7,8,9", 1) && rd(0u, 3u, 100u, 3u) == 8u && g_a[3] == 7u && g_a[5] == 8u && g_a[7] == 9u);
+    CHECK(ask(0u, badcol, 12u) == 2u && g_a[0] == 0x90u && g_a[1] == 3u && led_is(0, 1, 7u, 8u, 9u) && st->exceptions == 1u);
+    run(60000);
+    CHECK(reads(0u) && online() && g_l.connects == 1u && state_fresh());
+    finish();
+
+    world("nur Modbus");
+    c = only_modbus();
+    CHECK(start(&c) == 0);
+    run(8000);
+    CHECK(opened(0u, NS_BROKER) && reads(0u));
+    run(100000);
+    CHECK(reads(0u) && g_l.syns == 0u && g_l.dns_asks == 0u && g_l.pubs == 0u && net_mqtt_state(&g_n.net) == MQTT_ST_OFF && g_n.drv.fails == 0u);
+    for (i = 1u; i < 14u; i++) { g_l.mc_split = i; CHECK(reads(0u) && ask(0u, col, 12u) == 5u && g_a[0] == 16u); }     /* zerstueckelt */
+    g_l.mc_split = 0u;
+    for (n = 0, k = 0; k < 4u; k++) { static const uint8_t r1[] = { 4, 0, 0, 0, 32 }; n += adu(q + n, r1, 5u); }         /* vier Anfragen in einem Segment */
+    net_sim_mc_send(&g_l, 0u, q, n);
+    run(500);
+    for (k = 0; k < 4u; k++) CHECK(take(0u) == 66u && g_a[0] == 4u);
+    CHECK(g_l.mc[0].in_n == 0u && g_l.mc[0].st == 2);
+
+    /* Platzvergabe */
+    CHECK(opened(1u, NS_OTHER) && reads(1u) && reads(0u) && st->conns == 2u);
+    net_sim_mc_open(&g_l, 2u, NS_BROKER);
+    run(1000);
+    CHECK(g_l.mc[2].st == 9 && st->refused == 1u && reads(0u) && reads(1u));             /* beide in Benutzung: Dritte abgewiesen */
+    run(6000); CHECK(reads(1u)); run(5000);                                             /* 0 seit elf Sekunden still, 1 seit fuenf */
+    CHECK(opened(2u, NS_BROKER) && reads(2u) && g_l.mc[0].st == 9 && reads(1u) && st->conns == 2u && st->dropped == 1u);
+    net_sim_mc_rst(&g_l, 1u); run(200); CHECK(st->conns == 1u);                         /* RST und FIN geben den Platz sofort frei */
+    CHECK(opened(1u, NS_OTHER) && reads(1u));
+    net_sim_mc_fin(&g_l, 1u); run(500); CHECK(st->conns == 1u && g_l.mc[1].st == 4 && g_l.mc[1].fin);
+    g_l.mc[2].mute = 1;                                                                 /* verschwunden: hoechstens zwei Minuten */
+    run(110000); CHECK(st->conns == 1u);
+    run(12000);  CHECK(st->conns == 0u && st->dropped == 2u);
+    CHECK(opened(0u, NS_BROKER));
+    net_sim_mc_send(&g_l, 0u, q, 5u); run(4000); CHECK(st->conns == 1u);                /* halbe Anfrage: fuenf Sekunden */
+    run(2000); CHECK(st->conns == 0u && g_l.mc[0].st == 9);
+    for (k = 0; k < 5u; k++) {                                                          /* ungueltiger Kopf */
+        static const uint8_t h[5][6] = { { 0, 1, 0, 1, 0, 6 }, { 0, 1, 1, 0, 0, 6 }, { 0, 1, 0, 0, 0, 0 }, { 0, 1, 0, 0, 0, 1 }, { 0, 1, 0, 0, 0, 255 } };
+        CHECK(opened(0u, NS_BROKER));
+        net_sim_mc_send(&g_l, 0u, h[k], 6u); run(300);
+        CHECK(g_l.mc[0].st == 9 && st->conns == 0u);
+    }
+    CHECK(opened(0u, NS_BROKER));                                                       /* fragt immer weiter, bestaetigt nichts */
+    g_l.mc[0].no_ack = 1;
+    for (k = 0; k < 20u && g_l.mc[0].st == 2; k++) {
+        static const uint8_t r1[] = { 3, 0, 0, 0, 32 };
+        n = adu(q, r1, 5u); net_sim_mc_send(&g_l, 0u, q, n); run(100);
+    }
+    CHECK(g_l.mc[0].st == 9 && k > 3u && k < 12u && st->conns == 0u);
+    CHECK(opened(0u, NS_BROKER) && reads(0u));
+    chip_sim_lose(&g_s, 5u, 7u);                                                        /* WLAN weg: Platz frei, danach geht es weiter */
+    run(1000); CHECK(st->conns == 0u);
+    run(20000);
+    CHECK(opened(1u, NS_BROKER) && reads(1u) && st->listening);
+    CHECK(start(&c) == 0);                                                              /* neu gespeichert, mit offener Verbindung */
+    run(8000);
+    CHECK(opened(0u, NS_BROKER) && reads(0u) && st->accepted == 1u);
+    finish();
+
+    world("Modbus aus: Port geschlossen");
+    c = conf();
+    CHECK(start(&c) == 0 && until_online(20000) < 6000u);
+    net_sim_mc_open(&g_l, 0u, NS_BROKER); run(1000);
+    CHECK(g_l.mc[0].st == 9 && !st->listening && online());
+    c.options = CFG_OPT_MODBUS;
+    CHECK(start(&c) == 0 && until_online(20000) < 6000u && opened(0u, NS_BROKER) && reads(0u));
+    c.options = 0u;
+    CHECK(start(&c) == 0 && until_online(20000) < 6000u);
+    net_sim_mc_open(&g_l, 1u, NS_BROKER); run(1000);
+    CHECK(g_l.mc[1].st == 9);
+    finish();
+
+    world("Modbus mit Verlust");
+    c = only_modbus();
+    CHECK(start(&c) == 0);
+    run(8000);
+    CHECK(opened(0u, NS_BROKER));
+    g_l.loss = 10u; g_l.dup = 5u;
+    for (k = 0; k < 60u && g_l.mc[0].st == 2; k++) CHECK(reads(0u));
+    CHECK(k == 60u);
+    g_l.loss = g_l.dup = 0u;
+    finish();
+
+    world("Modbus feindlich");
+    CHECK(start(&c) == 0);
+    run(8000);
+    for (k = 0; k < 300u; k++) {
+        for (i = 0; i < 2u; i++) {
+            if (g_l.mc[i].st != 2) { net_sim_mc_open(&g_l, i, i ? NS_BROKER : NS_OTHER); run(50); }
+            n = 1u + edge_rand() % 600u;
+            while (n-- != 0u) q[n] = (uint8_t)(edge_rand() >> 11);
+            n = 1u + edge_rand() % 600u;
+            if (k % 3u != 0u) { q[2] = q[3] = q[4] = 0u; q[5] = (uint8_t)(k % 3u == 1u ? 6u : 2u + q[5] % 253u); q[7] = (uint8_t)(1u + q[7] % 16u); }
+            net_sim_mc_send(&g_l, i, q, n);
+        }
+        run(100);
+        g_l.mc[0].in_n = g_l.mc[1].in_n = 0u;
+    }
+    CHECK(g_sh.led.user <= 1u && g_sh.led.rgb <= 1u);
+    net_sim_mc_rst(&g_l, 0u); net_sim_mc_rst(&g_l, 1u);
+    run(12000);
+    CHECK(opened(2u, NS_BROKER) && reads(2u));
+    finish();
+}
+/* Der wichtigste Fall: zwei Gegenstellen fragen ohne Pause, MQTT samt Discovery und Wiederverbindung bleibt ungestoert */
+static void n16_load(void)
+{
+    static const uint8_t r1[] = { 3, 0, 0, 0, 32 };
+    edge_config_t c = conf();
+    uint8_t       q[20];
+    uint32_t      i, t, n, done[2] = { 0u, 0u }, heap = lwip_stats.mem.err, seg = lwip_stats.memp[MEMP_TCP_SEG]->err, pcb = lwip_stats.memp[MEMP_TCP_PCB]->err;
+    uint32_t      pool = lwip_stats.memp[MEMP_PBUF_POOL]->err;
+
+    world("Dauerlast");
+    c.options = CFG_OPT_MODBUS | CFG_OPT_GAS | CFG_OPT_MGAS;                            /* laengste Discovery */
+    CHECK(start(&c) == 0);
+    run(4000);
+    lwip_stats.mem.max = lwip_stats.mem.used;
+    lwip_stats.memp[MEMP_PBUF_POOL]->max = lwip_stats.memp[MEMP_PBUF_POOL]->used;
+    for (t = 0; t < 300000u; t++) {
+        for (i = 0; i < 2u; i++) {
+            if (g_l.mc[i].st != 1 && g_l.mc[i].st != 2) net_sim_mc_open(&g_l, i, i ? NS_BROKER : NS_OTHER);
+            else if (g_l.mc[i].st == 2 && g_l.mc[i].out_n == 0u && (g_l.mc[i].in_n == 0u ? t % 500u == 0u || done[i] == 0u : take(i) == 66u)) {
+                done[i]++;
+                n = adu(q, r1, 5u);
+                net_sim_mc_send(&g_l, i, q, n);
+            }
+        }
+        if (t % 7000u == 3000u) (void)net_sim_publish(&g_l, LED "rgb/set", t % 14000u == 3000u ? "ON" : "OFF", t % 14000u == 3000u ? 2u : 3u, 1, 0);
+        if (t == 100000u) net_sim_close(&g_l);
+        run(1);
+    }
+    printf("  Dauerlast 300 s: %lu und %lu Anfragen, Heap hoechstens %lu von %d, Empfangspuffer hoechstens %lu von %d, verworfen %lu/%lu\n", (unsigned long)done[0],
+           (unsigned long)done[1], (unsigned long)lwip_stats.mem.max, MEM_SIZE, (unsigned long)lwip_stats.memp[MEMP_PBUF_POOL]->max, PBUF_POOL_SIZE,
+           (unsigned long)ip_port_stats()->rx_dropped, (unsigned long)ip_port_stats()->tx_dropped);
+    CHECK(done[0] > 5000u && done[1] > 5000u && modbus_tcp_stats()->accepted == 2u && modbus_tcp_stats()->dropped == 0u);
+    CHECK(online() && g_l.connects == 2u && state_fresh() && ip_port_stats()->cmd_ok >= 25u);
+    CHECK(lwip_stats.mem.err == heap && lwip_stats.memp[MEMP_TCP_SEG]->err == seg && lwip_stats.memp[MEMP_TCP_PCB]->err == pcb && lwip_stats.memp[MEMP_PBUF_POOL]->err == pool);
+    CHECK(ip_port_stats()->rx_dropped == 0u && ip_port_stats()->tx_dropped == 0u);
+    finish();
+}
+
+/* Wie n16, aber gestapelte und zerstueckelte Anfragen bei knappem Guthaben des Chips: Rahmen duerfen verloren gehen, MQTT nicht */
+static void n18_pressure(void)
+{
+    static const uint8_t r1[] = { 4, 0, 0, 0, 32 };
+    edge_config_t c = conf();
+    uint8_t       q[60];
+    uint32_t      i, k, t, n, done = 0u, heap = lwip_stats.mem.err, seg = lwip_stats.memp[MEMP_TCP_SEG]->err;
+
+    world("Dauerlast bei knappem Guthaben");
+    c.options = CFG_OPT_MODBUS | CFG_OPT_GAS | CFG_OPT_MGAS;
+    g_s.credit_window = 2u;
+    CHECK(start(&c) == 0);
+    run(5000);
+    g_l.mc_split = 7u;
+    lwip_stats.mem.max = lwip_stats.mem.used;
+    lwip_stats.memp[MEMP_PBUF_POOL]->max = lwip_stats.memp[MEMP_PBUF_POOL]->used;
+    for (t = 0; t < 120000u; t++) {
+        for (i = 0; i < 2u; i++) {
+            ns_client_t *m = &g_l.mc[i];
+            if (m->st != 1 && m->st != 2) net_sim_mc_open(&g_l, i, i ? NS_BROKER : NS_OTHER);
+            else if (m->st == 2 && m->out_n == 0u && m->in_n % (3u * 73u) == 0u && (t % 200u == 0u || m->in_n != 0u)) {
+                done += m->in_n / 73u;
+                m->in_n = 0u;
+                for (n = 0, k = 0; k < 3u; k++) n += adu(q + n, r1, 5u);
+                net_sim_mc_send(&g_l, i, q, n);
+            }
+        }
+        run(1);
+    }
+    printf("  knappes Guthaben 120 s: %lu Anfragen, Heap hoechstens %lu von %d, Empfangspuffer hoechstens %lu von %d, verworfen %lu/%lu, wartend %lu\n", (unsigned long)done,
+           (unsigned long)lwip_stats.mem.max, MEM_SIZE, (unsigned long)lwip_stats.memp[MEMP_PBUF_POOL]->max, PBUF_POOL_SIZE,
+           (unsigned long)ip_port_stats()->rx_dropped, (unsigned long)ip_port_stats()->tx_dropped, (unsigned long)ip_port_stats()->tx_queued);
+    CHECK(done > 200u);
+    CHECK(online() && g_l.connects == 1u);
+    CHECK(state_fresh());
+    CHECK(announced());
+    CHECK(lwip_stats.mem.err == heap && lwip_stats.memp[MEMP_TCP_SEG]->err == seg);
+    finish();
+}
+
+/* Messreihe: Was geht verloren, wenn MQTT und Modbus zugleich laufen? Je Zeile 300 s mit einem Messwert alle 3 s, dazu alle 7 s
+ * eine Farbe ueber MQTT. Verlust = Messwert nie beim Broker, Anfrage ohne richtige Antwort, Befehl nicht ausgefuehrt.
+ * lossless = 1: Diese Bedingungen sichert die Doku zu (docs/modbus.md), hier darf nichts fehlen. */
+static void n19_matrix(void)
+{
+    static const struct { const char *name; uint8_t clients, credit, loss, outage, lossless; uint16_t every; } k[] = {
+        { "ohne Modbus",                   0, 0,  0, 0, 1,    0 }, { "1 Gegenstelle, 1 s",            1, 0,  0, 0, 1, 1000 },
+        { "2 Gegenstellen, 1 s",           2, 0,  0, 0, 1, 1000 }, { "2 Gegenstellen, 100 ms",        2, 0,  0, 0, 1,  100 },
+        { "2 Gegenstellen, 10 ms",         2, 0,  0, 0, 1,   10 }, { "ohne Modbus, 5 % Verlust",      0, 0,  5, 0, 0,    0 },
+        { "2, 1 s, 5 % Verlust",           2, 0,  5, 0, 0, 1000 }, { "2, 100 ms, 5 % Verlust",        2, 0,  5, 0, 0,  100 },
+        { "ohne Modbus, 20 % Verlust",     0, 0, 20, 0, 0,    0 }, { "2, 1 s, 20 % Verlust",          2, 0, 20, 0, 0, 1000 },
+        { "ohne Modbus, Guthaben 2",       0, 2,  0, 0, 0,    0 }, { "2, 1 s, Guthaben 2",            2, 2,  0, 0, 0, 1000 },
+        { "2, 100 ms, Guthaben 2",         2, 2,  0, 0, 0,  100 }, { "ohne Modbus, Broker 20 s weg",  0, 0,  0, 1, 0,    0 },
+        { "2, 1 s, Broker 20 s weg",       2, 0,  0, 1, 0, 1000 },
+    };
+    static const uint8_t r1[] = { 3, 0, 0, 0, 32 };
+    static uint8_t seen[200];
+    uint32_t c, i, t, n, first, last, pubs, late, asked, good_n, lost, cmds, ok0, reopen, due[2], sent_at[2], slow;
+    uint16_t tid[2];
+    uint8_t  busy[2], q[20];
+    char     text[12];
+
+    printf("  %-30s %9s %8s %9s %9s %8s %9s %7s\n", "Messreihe, je 300 s", "Messwerte", "verloren", "spaet ms", "Anfragen", "verloren", "Antw. ms", "Befehle");
+    for (c = 0; c < sizeof k / sizeof k[0]; c++) {
+        edge_config_t cf = conf();
+
+        world(k[c].name);
+        cf.options = k[c].clients != 0u ? CFG_OPT_MODBUS : 0u;
+        g_s.credit_window = k[c].credit;
+        g_state_ms = 3000u;
+        CHECK(start(&cf) == 0 && until_online(60000) < 60000u);
+        run(5000);
+        g_l.loss = k[c].loss;
+        memset(seen, 0, sizeof seen);
+        memset(busy, 0, sizeof busy);
+        first = g_states; pubs = g_l.pubs; ok0 = ip_port_stats()->cmd_ok;
+        late = asked = good_n = cmds = reopen = slow = 0u;
+        due[0] = due[1] = g_now;
+        for (t = 0; t < 320000u; t++) {
+            if (t == 300000u) { g_state_ms = 0u; g_l.loss = 0u; }          /* Nachlauf: was unterwegs ist, darf ankommen */
+            for (i = 0; i < k[c].clients; i++) {
+                ns_client_t *m = &g_l.mc[i];
+
+                if (m->st != 1 && m->st != 2) {
+                    if (t >= 300000u) continue;
+                    if (busy[i]) { busy[i] = 0u; reopen++; }
+                    net_sim_mc_open(&g_l, i, i ? NS_BROKER : NS_OTHER);
+                } else if (m->st == 2 && busy[i] && m->in_n >= 73u) {
+                    if (((uint32_t)m->in[0] << 8 | m->in[1]) == tid[i] && take(i) == 66u) good_n++;
+                    busy[i] = 0u;
+                    if (g_now - sent_at[i] > slow) slow = g_now - sent_at[i];
+                } else if (m->st == 2 && !busy[i] && t < 300000u && (int32_t)(g_now - due[i]) >= 0) {
+                    n = adu(q, r1, 5u);
+                    tid[i] = (uint16_t)g_tid;
+                    busy[i] = 1u; asked++; sent_at[i] = g_now;
+                    due[i] = g_now + k[c].every;
+                    net_sim_mc_send(&g_l, i, q, n);
+                }
+            }
+            if (t % 7000u == 3500u && t < 300000u && g_l.online && g_l.filter[0] != '\0') {
+                cmds++;
+                (void)snprintf(text, sizeof text, "%u,0,1", (unsigned)(cmds % 250u));
+                (void)net_sim_publish(&g_l, LED "farbe/set", text, (uint32_t)strlen(text), 1, 0);
+            }
+            if (k[c].outage && t == 100000u) { net_sim_close(&g_l); g_l.tcp_reset = 1; }
+            if (k[c].outage && t == 120000u) g_l.tcp_reset = 0;
+            run(1);
+            for (; pubs != g_l.pubs; pubs++) {
+                i = pubs % NS_MSGS;
+                if (strcmp(g_l.msg[i].topic, "homesphere/edge/edge-test1/telemetry") != 0) continue;
+                n = (uint32_t)strtoul((const char *)g_l.msg[i].data + strlen("{\"v\":1,\"t\":21.5,\"h\":"), NULL, 10);
+                if (n <= first || n - first >= sizeof seen) continue;
+                seen[n - first]++;
+                if (g_now - (g_t0 + n * 3000u) > late) late = g_now - (g_t0 + n * 3000u);
+            }
+        }
+        last = g_states;
+        for (lost = 0, n = first + 1u; n <= last; n++) if (seen[n - first] == 0u) lost++;
+        printf("  %-30s %9lu %8lu %9lu %9lu %8lu %9lu %3lu/%-3lu Neuverbindungen MQTT %lu, Modbus %lu, Puffer ein/aus %lu/%lu, Heap %lu\n", k[c].name, (unsigned long)(last - first), (unsigned long)lost,
+               (unsigned long)late, (unsigned long)asked, (unsigned long)(asked - good_n), (unsigned long)slow, (unsigned long)(ip_port_stats()->cmd_ok - ok0), (unsigned long)cmds, (unsigned long)(g_l.connects - 1u),
+               (unsigned long)reopen, (unsigned long)ip_port_stats()->rx_dropped, (unsigned long)ip_port_stats()->tx_dropped, (unsigned long)lwip_stats.mem.max);
+        CHECK(last - first >= 99u && online());
+        if (k[c].lossless) {
+            CHECK(lost == 0u && asked == good_n && cmds >= 42u && ip_port_stats()->cmd_ok - ok0 == cmds && late < 1000u && g_l.connects == 1u && reopen == 0u);
+        }
+        finish();
+    }
+}
+
+/* Schlimmster Augenblick: Der Broker trennt zwoelfmal, und jedes Mal treffen alle Anmeldungen (beide Gassensoren), LED-Zustaende,
+ * das Abo, fuenf LED-Befehle und Messwerte auf zwei Gegenstellen, die ohne Pause fragen. Verlust = etwas davon fehlt danach.
+ * phase: 1 = die Anfragen beginnen im selben Takt wie die Messwerte; hung: eine Gegenstelle stellt je Verbindung 20 Anfragen auf einmal und nimmt keine Antwort ab */
+static void n20_burst(void)
+{
+    static const struct { const char *name; int clients, phase, hung; uint32_t credit; } k[] = {
+        { "ohne Modbus", 0, 0, 0, 0u }, { "2 Gegenstellen, versetzt", 2, 0, 0, 0u }, { "2 Gegenstellen, im selben Takt", 2, 1, 0, 0u },
+        { "1 fragt, 1 haengt", 2, 1, 1, 0u }, { "1 fragt, 1 haengt, Guthaben 3", 2, 1, 1, 3u },
+    };
+    static const uint8_t r1[] = { 3, 0, 0, 0, 32 };
+    uint32_t c, i, j, t, n, pubs, cycle, ok0, cmds, missing, late, asked, answered, reopen, from, states, slow, heap = lwip_stats.mem.err, seg = lwip_stats.memp[MEMP_TCP_SEG]->err;
+    uint8_t  q[300], got[DISCOVERY_COUNT + 4u], busy[2];
+    char     text[12], topic[65];
+
+    printf("  %-32s %9s %9s %9s %9s %9s\n", "Schub, 12 Wiederverbindungen", "fehlend", "fertig ms", "Befehle", "Anfragen", "Antworten");
+    for (c = 0; c < sizeof k / sizeof k[0]; c++) {
+        edge_config_t cf = conf();
+
+        world(k[c].name);
+        cf.options = CFG_OPT_GAS | CFG_OPT_MGAS | (k[c].clients != 0 ? CFG_OPT_MODBUS : 0u);
+        g_s.credit_window = (uint8_t)k[c].credit;
+        g_state_ms = 3000u;
+        CHECK(start(&cf) == 0 && until_online(60000) < 60000u);
+        run(5000);
+        ok0 = ip_port_stats()->cmd_ok;
+        cmds = missing = late = asked = answered = reopen = slow = 0u;
+        memset(busy, 0, sizeof busy);
+        lwip_stats.mem.max = lwip_stats.mem.used;
+        for (cycle = 0; cycle < 12u; cycle++) {
+            const net_msg_t *m = discovery_messages(&g_n.disc);
+
+            while ((g_now - g_t0) % 3000u != 1500u) run(1);     /* kein Messwert ist gerade unterwegs */
+            net_sim_close(&g_l);
+            pubs = g_l.pubs; memset(got, 0, sizeof got);
+            from = states = 0u;
+            for (t = 0; t < 20000u; t++) {
+                for (i = 0; i < (uint32_t)k[c].clients; i++) {
+                    ns_client_t *x = &g_l.mc[i];
+
+                    x->no_ack = k[c].hung && i == 1u && x->st == 2;
+                    if (x->st != 1 && x->st != 2) { if (busy[i]) reopen++; busy[i] = 0u; net_sim_mc_open(&g_l, i, i ? NS_BROKER : NS_OTHER); x->no_ack = 0; }
+                    else if (x->st == 2 && x->no_ack && x->out_n == 0u) { for (n = 0, j = 0; j < 20u; j++) n += adu(q + n, r1, 5u); net_sim_mc_send(&g_l, i, q, n); x->in_n = 0u; }
+                    else if (x->st == 2 && !x->no_ack && (!busy[i] || x->in_n >= 73u)) {
+                        if (busy[i] && take(i) == 66u) answered++;
+                        busy[i] = 0u;
+                        if (k[c].phase && (g_now - g_t0) % 100u != 0u) continue;
+                        n = adu(q, r1, 5u);
+                        net_sim_mc_send(&g_l, i, q, n);
+                        busy[i] = 1u; asked++;
+                    }
+                }
+                if (from == 0u && g_l.connects == cycle + 2u && g_l.online && g_l.filter[0] != '\0') {      /* Abo steht: fuenf Befehle mitten in den Schub */
+                    from = t + 1u;
+                    for (j = 0; j < 5u; j++) {
+                        cmds++;
+                        (void)snprintf(text, sizeof text, "%u,%u,7", (unsigned)(cycle + 1u), (unsigned)j);
+                        (void)net_sim_publish(&g_l, LED "farbe/set", text, (uint32_t)strlen(text), 1, 0);
+                    }
+                    states = g_states;
+                }
+                run(1);
+                for (; pubs != g_l.pubs; pubs++) {
+                    const char *tp = g_l.msg[pubs % NS_MSGS].topic;
+
+                    for (j = 0; j < DISCOVERY_COUNT; j++) if (strcmp(tp, m[j].topic) == 0 && !got[j]) { got[j] = 1u; slow = t; }
+                    for (j = 0; j < 3u; j++) { (void)snprintf(topic, sizeof topic, LED "%s", led_ctl_name((led_item_t)j)); if (strcmp(tp, topic) == 0) got[DISCOVERY_COUNT + j] = 1u; }
+                    if (strstr(tp, "/availability") != NULL) got[DISCOVERY_COUNT + 3u] = 1u;
+                }
+            }
+            for (j = 0; j < sizeof got; j++) missing += got[j] == 0u;
+            if (slow > late) late = slow;
+            missing += g_states - states < 3u || !state_fresh();
+            (void)snprintf(text, sizeof text, "%u,4,7", (unsigned)(cycle + 1u));
+            missing += !last_is(LED "farbe", text, 1);
+        }
+        printf("  %-32s %9lu %9lu %5lu/%-3lu %9lu %9lu  MQTT-Verbindungen %lu, Modbus getrennt %lu, Heap hoechstens %lu, Rahmen verworfen %lu/%lu\n", k[c].name, (unsigned long)missing, (unsigned long)late,
+               (unsigned long)(ip_port_stats()->cmd_ok - ok0), (unsigned long)cmds, (unsigned long)asked, (unsigned long)answered, (unsigned long)g_l.connects,
+               (unsigned long)modbus_tcp_stats()->dropped, (unsigned long)lwip_stats.mem.max, (unsigned long)ip_port_stats()->rx_dropped, (unsigned long)ip_port_stats()->tx_dropped);
+        CHECK(missing == 0u && cmds == 60u && ip_port_stats()->cmd_ok - ok0 == cmds && g_l.connects == 13u && late < 10000u);
+        CHECK(asked - answered <= 2u + reopen);
+        for (i = 0; i < NS_MC; i++) g_l.mc[i].no_ack = 0;
+        finish();
+    }
+    CHECK(lwip_stats.mem.err == heap && lwip_stats.memp[MEMP_TCP_SEG]->err == seg);
+}
+
 int main(void)
 {
     uint32_t i;
@@ -691,6 +1234,13 @@ int main(void)
     n11_long();
     n12_queue();
     n13_mac();
+    n14_led();
+    n15_modbus();
+    n16_load();
+    n17_split();
+    n18_pressure();
+    n19_matrix();
+    n20_burst();
     printf("  lwIP-Speicher: Heap hoechstens %lu Byte, Empfangspuffer hoechstens %lu von %d\n", (unsigned long)lwip_stats.mem.max,
            (unsigned long)lwip_stats.memp[MEMP_PBUF_POOL]->max, PBUF_POOL_SIZE);
     printf("edge_net: %d bestanden, %d fehlgeschlagen\n", g_pass, g_fail);

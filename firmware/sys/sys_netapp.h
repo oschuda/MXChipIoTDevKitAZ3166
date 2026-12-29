@@ -10,7 +10,9 @@
  *
  * Sensorabbruch (sys_netapp_halt): "offline" an den Broker, MQTT schliessen, vom WLAN abmelden, dann Strom aus (PA9). In
  * kleinen Schritten in sys_netapp_step, spaetestens nach SYS_HALT_MAX_MS. Bis zum Neustart startet das Netz nicht wieder,
- * die Konsole bleibt bedienbar.
+ * die Konsole bleibt bedienbar. Beide LEDs gehen dabei aus: Der Prozessor laeuft weiter, sie blieben sonst stehen.
+ *
+ * Der LED-Zustand und die Messwerte fuer Modbus liegen hier, nicht im Netzteil: Sie ueberleben WLAN-Abbruch und Speichern.
  */
 #ifndef SYS_NETAPP_H
 #define SYS_NETAPP_H
@@ -23,6 +25,7 @@
 
 #define SYS_HALT_MAX_MS    3000u              /* danach Strom aus, gleich wie weit */
 #define SYS_HALT_SEND_MS    500u              /* nach dem Senden von "offline" auf den Draht warten */
+#define SYS_MODE_MS        5000u              /* so lange zeigt die RGB-LED nach dem Start des Netzes das Protokoll */
 #define SYS_HALT_LEAVE_MS  1000u              /* hoechstens so lange auf die Abmeldung warten */
 
 typedef struct {
@@ -33,6 +36,7 @@ typedef struct {
     void     (*puts)(void *ctx, const char *s);                                     /* Konsole */
     int      (*blob)(void *ctx, const uint8_t **fw, uint32_t *fw_len, const uint8_t **nv, uint32_t *nv_len);  /* sys_blob_err_t */
     void     (*led)(void *ctx, int on);                                             /* Benutzer-LED, NULL erlaubt */
+    void     (*rgb)(void *ctx, int on, const uint8_t color[3]);                     /* RGB-LED, NULL erlaubt */
     void     (*oled)(void *ctx, const char lines[3][SYS_LV_LINE]);                  /* NULL erlaubt */
     void     (*extra_status)(void *ctx, void (*puts)(void *, const char *), void *pctx);   /* Flashzeiten usw., NULL erlaubt */
 } sys_netapp_ports_t;
@@ -51,6 +55,12 @@ typedef enum {
 typedef struct {
     sys_netapp_ports_t p;
     edge_net_t         net;
+    edge_shared_t      shared;                /* LED-Zustand und Messwerte fuer Modbus */
+    uint8_t            mode;                  /* Protokollanzeige: 0 aus, 1 angefordert, 2 laeuft */
+    uint32_t           t_mode;
+    led_ctl_t          mode_led;              /* LED-Zustand zu Beginn der Anzeige: Eine Aenderung beendet sie */
+    uint32_t           t_sec;                 /* Beginn der laufenden Sekunde */
+    uint8_t            has_sec;
     cfg_console_t      con;
     sys_lock_view_t    lv;
     sys_na_state_t     st;
@@ -81,8 +91,26 @@ typedef struct {
 /* Wie sys_netapp_measure, mit den Gaswerten: {"v":1,"t":21.5,"h":45.0,"c":612,"o":35,"no2":310,"eth":420,"voc":388,"co":251}.
  * Was nicht gueltig ist, fehlt. g darf NULL sein. */
 int  sys_netapp_measure_gases(sys_netapp_t *a, int32_t temp_tenth_c, uint32_t hum_tenth_pct, const sys_gas_t *g);
+/* Alle Werte eines Messrahmens fuer Modbus. *_ok = 0: Der Sensor hat in diesem Rahmen nichts Gueltiges geliefert. */
+typedef struct {
+    int       hts_ok, lsm_ok, lis_ok;
+    int32_t   temp_tenth_c;
+    uint32_t  hum_tenth_pct;
+    int32_t   acc_mg[3], mag_mG[3];
+    sys_gas_t gas;
+} sys_sample_t;
+
+/* In jedem Rahmen rufen, auch wenn Sensoren ausfallen. Wirkt unabhaengig davon, ob das Netz laeuft. */
+void sys_netapp_sample(sys_netapp_t *a, const sys_sample_t *s);
+
 /* CFG_OPT_*-Bits der gespeicherten, gueltigen Konfiguration (auch bei ausgeschaltetem Netz), sonst 0. */
 unsigned sys_netapp_options(const sys_netapp_t *a);
+/* Zwei Zeichen fuer das Display: "MQ" nur MQTT, "MB" nur Modbus, "BI" beide, "--" Netz laeuft nicht. Dieselbe Quelle wie die
+ * Farbe der RGB-LED nach dem Start. */
+const char *sys_netapp_mode_tag(const sys_netapp_t *a);
+/* Welche Zeichen des Kuerzels eine bestehende Verbindung melden (Bit 0 erstes, Bit 1 zweites Zeichen). MQ und MB: beide oder
+ * keines. BI: erstes Zeichen MQTT, zweites Modbus (mindestens eine Gegenstelle). */
+unsigned sys_netapp_mode_links(const sys_netapp_t *a);
 const char *sys_netapp_state_name(sys_na_state_t s);
 
 /* Netz geordnet beenden und WLAN-Chip ausschalten. Darf in jedem Durchlauf gerufen werden. */

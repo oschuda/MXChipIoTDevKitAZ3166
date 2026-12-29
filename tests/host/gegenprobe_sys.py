@@ -4,7 +4,7 @@
     python3 tests/host/gegenprobe_sys.py [Teil des Namens]
 
 Arbeitet nur in einem temporaeren Ordner, die Quellen bleiben unveraendert. Kein Board. Braucht gcc, g++, python3.
-Laufzeit auf dem Raspberry Pi 3B+: etwa 10 Minuten.
+test_sys.c endet dabei beim ersten roten Punkt (EDGE_FAIL_FAST), das verkuerzt den Lauf und aendert am Ergebnis nichts.
 """
 import concurrent.futures
 import pathlib
@@ -16,6 +16,7 @@ import tempfile
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 SY, HW, CF = "firmware/sys/", "firmware/platform/stm32f412rg/", "firmware/app/config/"
 P2 = "firmware/app/phase2/phase2_main.cpp"
+SL, AL = "firmware/app/phase2/phase2_slots.c", "firmware/app/phase2/app_logic.c"
 DRV = "firmware/drivers/bcm43362/"
 
 # (Name, Datei, alter Text (genau einmal), neuer Text, Test)
@@ -72,7 +73,7 @@ M = [
     ("sperre-blitze", SY + "sys_lock_view.c", "== BCM_LOCK_UNSTABLE ? 3u : 2u", "== BCM_LOCK_UNSTABLE ? 2u : 2u", "sys"),
     ("sperre-wiederholt", SY + "sys_lock_view.c", "if (v->seen && v->locked == locked && v->reason == r) return 0;", "", "sys"),
     ("sperre-aufgehoben", SY + "sys_lock_view.c", 'puts(ctx, "WLAN-Sperre aufgehoben\\r\\n");', ";", "sys"),
-    ("sperre-led", SY + "sys_netapp.c", "sys_lock_led(locked, reason, now_ms)", "0", "sys"),
+    ("sperre-led", SY + "sys_netapp.c", "locked ? sys_lock_led(locked, reason, now_ms)", "locked ? 0", "sys"),
     ("sperre-oled", SY + "sys_netapp.c", "if (a->p.oled != 0) a->p.oled(", "if (0) a->p.oled(", "sys"),
     ("sperre-entsperren", SY + "sys_netapp.c", "edge_net_unlock(&a->net);", ";", "sys"),
     # Zufall und fail-closed
@@ -96,7 +97,27 @@ M = [
     ("halt-neustart", SY + "sys_netapp.c", "if (a->halt) { a->st = NA_HALTED; return; }", "", "sys"),
     ("halt-ohne-frist", SY + "sys_netapp.c", "if (now_ms - a->t_halt >= SYS_HALT_MAX_MS) { halt_finish(a); return; }", "", "sys"),
     ("halt-faehrt-chip-hoch", SY + "sys_netapp.c", "if (!bcm_drv_is_up(d)) { halt_finish(a); return; }", "", "sys"),
-    ("halt-led", SY + "sys_netapp.c", "halt_step(a, now_ms);\n        if (a->p.led != 0) a->p.led(a->p.ctx, 0);", "halt_step(a, now_ms);\n        if (a->p.led != 0) a->p.led(a->p.ctx, 1);", "sys"),
+    ("halt-led", SY + "sys_netapp.c", "show_leds(a, 0, 0);", "show_leds(a, 1, 0);", "sys"),
+    ("halt-led-zustand", SY + "sys_netapp.c", "led_ctl_off(&a->shared.led);                    /* vor halt_step: MQTT meldet das noch */\n        halt_step(a, now_ms);\n        led_ctl_off(&a->shared.led);                    /*", "halt_step(a, now_ms);                    /*", "sys"),
+    ("halt-modbus-offen", SY + "sys_netapp.c", "modbus_tcp_stop();                              /*", ";                              /*", "sys"),
+    ("sperre-ohne-vorrang", SY + "sys_netapp.c", "locked ? sys_lock_led(locked, reason, now_ms) : a->shared.led.user", "a->shared.led.user", "sys"),
+    ("anzeige-bleibt", SY + "sys_netapp.c", "now_ms - a->t_mode >= SYS_MODE_MS", "0", "sys"),
+    ("anzeige-verdeckt-befehl", SY + "sys_netapp.c", "(1u << LED_IT_RGB | 1u << LED_IT_COLOR)", "0u", "sys"),
+    ("anzeige-farben", SY + "sys_netapp.c", "(a->options & CFG_OPT_MQTT_OFF) != 0u ? 1u : 2u", "(a->options & CFG_OPT_MQTT_OFF) != 0u ? 2u : 1u", "sys"),
+    ("kuerzel-netz-aus", SY + "sys_netapp.c", 'a->st != NA_ON ? "--" : tag', "tag", "sys"),
+    ("kuerzel-vertauscht", SY + "sys_netapp.c", '"MQ", "MB", "BI"', '"MB", "MQ", "BI"', "sys"),
+    ("kuerzel-nicht-verdrahtet", P2, "g_p.tag = sys_netapp_mode_tag(&g_app);", ";", "p2"),
+    ("kuerzel-ueberschreibt", SL, "if (app_fmt_tag(l0, sizeof l0, p->tag) != 0) {", "l0[19] = p->tag[0]; l0[20] = p->tag[1]; l0[21] = 0; {", "slots"),
+    ("kuerzel-im-abbruch", SL, "if (p->app.abort_code == APP_ABORT_NONE && p->tag != 0)", "if (p->tag != 0)", "slots"),
+    ("kuerzel-ohne-luecke", AL, "len + 1u + tl + 1u > n", "len + tl + 1u > n", "slots"),
+    ("verbindung-vertauscht", SY + "sys_netapp.c", "return mq | mb << 1;", "return mb | mq << 1;", "sys"),
+    ("verbindung-nur-modbus", SY + "sys_netapp.c", "return mb ? 3u : 0u;", "return mq ? 3u : 0u;", "sys"),
+    ("verbindung-nicht-verdrahtet", P2, "g_p.tag_inv = static_cast<uint8_t>(sys_netapp_mode_links(&g_app));", ";", "p2"),
+    ("verbindung-falsche-stelle", SL, "inv >> (i + 3u - P2_LINE_N)", "inv >> (P2_LINE_N - 2u - i)", "slots"),
+    ("led-polaritaet", HW + "sys_led.c", "LED_RGB_ACTIVE_LOW ? 0x22u : 0u", "0u", "hw"),
+    ("led-farbe-vertauscht", HW + "sys_led.c", "R(TIM2 + 0x38u) = on ? color[1]", "R(TIM2 + 0x38u) = on ? color[2]", "hw"),
+    ("led-aus-leuchtet", HW + "sys_led.c", "on ? color[0] : 0u", "color[0]", "hw"),
+    ("led-fremde-pins", HW + "sys_led.c", "~(0xFu << 28)) | 2u << 28", "~(0xFFu << 24)) | 2u << 28", "hw"),
     ("abbruch-konsole-tot", P2, "sys_netapp_char(&g_app, static_cast<char>(c));", "if (g_p.app.abort_code == APP_ABORT_NONE) sys_netapp_char(&g_app, static_cast<char>(c));", "p2"),
     ("abbruch-messwerte", P2, "if (g_p.app.abort_code == APP_ABORT_NONE) {\n                log_frame", "{\n                log_frame", "p2"),
     ("messwert-ungueltig", P2, "if (g_p.hts_ok) {\n                    (void)sys_netapp_measure", "{\n                    (void)sys_netapp_measure", "p2"),
@@ -122,20 +143,24 @@ SY=firmware/sys; HW=firmware/platform/stm32f412rg; CF=firmware/app/config; DR=fi
 INC="-I$HW -I$SY -I$CF -I$DR"
 """
 BUILD = {
-    "sys": """gcc -std=c99 -w -O2 -DEDGE_LWIP_STATS $NET_INC -I$SY -I$CF -I$H/chip_sim -I$H/net_sim $NET_SRC $APP_SRC \
+    "sys": """gcc -std=c99 -w -O2 -DEDGE_FAIL_FAST -DEDGE_LWIP_STATS $NET_INC -I$SY -I$CF -I$H/chip_sim -I$H/net_sim $NET_SRC $APP_SRC \
   $SY/sys_ring.c $SY/sys_rng.c $SY/sys_sha256.c $SY/sys_flash.c $SY/sys_lock_view.c $SY/sys_blob.c $SY/sys_sdio.c $SY/sys_netapp.c \
   $CF/config_store.c $CF/config_console.c $H/chip_sim/chip_sim.c $H/net_sim/net_sim.c $H/test_sys.c "$LWIP"/*.o -o t""",
     "hw": """for f in sys_flash_stm32 sys_sdio_stm32 sys_uart_rx sys_rng_stm32 sys_led; do
   gcc -std=gnu99 -w -O2 -DSYS_HW_MOCK -include $H/hw_mock/mock_hw.h $INC -c $HW/$f.c -o $f.o || exit 1; done
+gcc -std=gnu99 -w -O2 -DSYS_HW_MOCK -DLED_USER_ACTIVE_LOW=1 -DLED_RGB_ACTIVE_LOW=1 -Dsys_led_init=low_led_init -Dsys_led_set=low_led_set -Dsys_led_rgb=low_led_rgb \
+  -include $H/hw_mock/mock_hw.h $INC -c $HW/sys_led.c -o sys_led_low.o || exit 1
 gcc -std=c99 -w -O2 $INC $H/test_hw.c $SY/sys_flash.c $SY/sys_sdio.c $SY/sys_ring.c $CF/edge_config.c $CF/config_store.c sys_*.o -o t""",
     "p2": """D="-DEDGE_NET_ENABLE=1 -DEDGE_NET_PORT=1 -DEDGE_IWDG_ENABLE=1"
 I="-I$H/phase2_stub -Ifirmware $INC -Ifirmware/app/phase2 -Ifirmware/net -Ifirmware/third_party/lwip/src/include -Ifirmware/third_party/st-mems"
-for f in $SY/sys_ring.c $SY/sys_flash.c $SY/sys_sdio.c; do gcc -std=c99 -w -O2 $D $I -c $f -o $(basename $f .c).o || exit 1; done
+for f in $SY/sys_ring.c $SY/sys_flash.c $SY/sys_sdio.c firmware/app/phase2/sgp30.c firmware/app/phase2/mgas.c; do gcc -std=c99 -w -O2 $D $I -c $f -o $(basename $f .c).o || exit 1; done
 g++ -std=gnu++17 -w -O2 $D $I -Dmain=phase2_entry -c firmware/app/phase2/phase2_main.cpp -o m.o &&
-g++ -std=gnu++17 -w -O2 $D $I $H/test_phase2_main.cpp firmware/core/log.cpp m.o sys_*.o -o t""",
+g++ -std=gnu++17 -w -O2 $D $I $H/test_phase2_main.cpp firmware/core/log.cpp m.o sys_*.o sgp30.o mgas.o -o t""",
+    "slots": """I="-I$H/phase2_stub -Ifirmware/app/phase2 -Ifirmware/net -Ifirmware/drivers/bcm43362 -Ifirmware/app/config -Ifirmware/third_party/lwip/src/include -Ifirmware/third_party/st-mems"; A=firmware/app/phase2
+gcc -std=gnu99 -w -O2 -DEDGE_NET_ENABLE=1 -DEDGE_NET_PORT=1 $I $A/phase2_slots.c $A/app_logic.c $A/net_step.c $A/wifi_step.c $A/mqtt_step.c $H/test_phase2_slots.c -o t""",
     "layout": "true",
 }
-RUN = {"sys": "timeout 120 ./t", "hw": "timeout 120 ./t", "p2": "timeout 60 ./t", "layout": "python3 tests/host/test_layout.py ."}
+RUN = {"sys": "timeout 120 ./t", "hw": "timeout 120 ./t", "p2": "timeout 60 ./t", "slots": "timeout 60 ./t", "layout": "python3 tests/host/test_layout.py ."}
 
 
 def one(base, lwip, mut):

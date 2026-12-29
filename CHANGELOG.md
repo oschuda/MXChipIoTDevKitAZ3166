@@ -2,6 +2,28 @@
 
 Schema: Semantic Versioning, siehe [docs/versionierung.md](docs/versionierung.md). Neueste Version oben.
 
+## 0.5.0
+
+Neu
+- **Modbus TCP** (Server, Port 502), zusätzlich zu MQTT oder statt MQTT. Vorgabe: aus. Siehe [docs/modbus.md](docs/modbus.md).
+- **LEDs schaltbar** über MQTT und Modbus: gelbe Benutzer-LED ein/aus, RGB-LED ein/aus und Farbe. Home Assistant legt zwei Lichter von selbst an. Siehe [docs/leds.md](docs/leds.md).
+- **Protokollanzeige:** Die RGB-LED zeigt nach dem Start und nach dem Speichern 5 s lang Blau (MQTT), Orange (Modbus) oder Grün (beides). Das Display zeigt dasselbe dauerhaft am Ende der ersten Zeile: `MQ` nur MQTT, `MB` nur Modbus TCP, `BI` bimodal (beide parallel), `--` Netz aus. Invertierte Zeichen melden eine bestehende Verbindung, bei `BI` je Buchstabe (`B` MQTT, `I` Modbus).
+- Konsolenbefehle `modbus ein|aus` und `mqtt ein|aus`, `broker` ohne Angabe löscht die Broker-Angaben. `version` nennt die Funktionen `modbus` und `led`.
+- `status` nennt `Modbus:`, `LED:`, `MQTT:` und `Netzpuffer:`.
+- `config_record.py`: Namen `modbus` und `mqtt`. Neues Abnahmewerkzeug `tools/modbus_probe.py`.
+
+Geändert
+- Konfigurationssatz: Byte 22, Bit 2 = Modbus ein, Bit 3 = MQTT aus. Vorhandene Konfigurationen gelten unverändert weiter.
+- MQTT-Client: Nachrichten, die auf mehrere TCP-Segmente verteilt ankommen, führen nicht mehr zur Trennung.
+- Wartende Modbus-Rahmen machen MQTT Platz, wenn der WLAN-Chip kein Sendeguthaben hat.
+- Display bei ausgefallenem HTS221: `T --- H --- HTS221` statt `T --- H --- (HTS221)`, damit das Kürzel Platz hat.
+- `tests/host/build.sh` lässt unabhängige Teile gleichzeitig laufen und nimmt einzelne Teile als Angabe an.
+
+Hinweis
+- **Das Konto des Boards am Broker braucht neue Rechte:** `homesphere/edge/%c/led/+/set` lesen, `homeassistant/light/%c/#` schreiben. Ohne sie laufen die Messwerte weiter, die LEDs reagieren aber nicht auf MQTT.
+- **Modbus hat keine Anmeldung und keine Verschlüsselung.** Nur im vertrauenswürdigen Netz einschalten.
+- Firmware vor 0.5.0 lehnt eine Konfiguration mit Modbus ein oder MQTT aus als ungültig ab.
+
 ## 0.4.0
 
 Neu

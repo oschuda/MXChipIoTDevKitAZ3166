@@ -90,6 +90,9 @@ if(EDGE_NET_PORT)
         ${CMAKE_CURRENT_SOURCE_DIR}/drivers/bcm43362/bcm_frame.c
         ${CMAKE_CURRENT_SOURCE_DIR}/net/edge_net.c
         ${CMAKE_CURRENT_SOURCE_DIR}/net/ip_port.c
+        ${CMAKE_CURRENT_SOURCE_DIR}/net/modbus_tcp.c
+        ${PHASE2_DIR}/led_ctl.c
+        ${PHASE2_DIR}/modbus_pdu.c
         ${LWIP_FILES}
     )
     target_include_directories(phase2.elf PRIVATE

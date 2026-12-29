@@ -123,6 +123,9 @@ int  app_stuck_update(app_stuck_t *s, const int32_t v[6]);
 size_t app_fmt_int(int32_t v, char *buf, size_t n);
 size_t app_fmt_tenths(int32_t v, char *buf, size_t n);
 size_t app_fmt_hts_line(int32_t tenths_c, int32_t tenths_rh, char *buf, size_t n);
+/* Setzt tag rechtsbuendig in die Zeile (n - 1 Zeichen breit). Nur wenn davor ein Leerzeichen bleibt, sonst bleibt die Zeile
+ * unveraendert: Text wird nie ueberschrieben. Rueckgabe 1 = gesetzt. */
+int    app_fmt_tag(char *line, size_t n, const char *tag);
 
 #ifdef __cplusplus
 }

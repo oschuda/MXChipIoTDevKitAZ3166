@@ -3,7 +3,7 @@
  *
  * Datensatz (Zahlen mit dem niederwertigen Byte zuerst):
  *   0 "EDGC"   4 Fassung 2 oder 3 (2)   6 Laenge 316 oder 324 (2)   8 laufende Nummer (4)   12 CRC-32 ueber Byte 4-11 und 16 bis Ende (4)
- *  16 Land (2)  18 Leistung dBm (1)  19 IP-Art (1)  20 Broker-Port (2)  22 Optionen (1, Bit 0 = SGP30, Bit 1 = Multichannel-Gassensor)  23 reserviert, 0 (1)
+ *  16 Land (2)  18 Leistung dBm (1)  19 IP-Art (1)  20 Broker-Port (2)  22 Optionen (1, Bit 0 = SGP30, Bit 1 = Multichannel-Gassensor, Bit 2 = Modbus ein, Bit 3 = MQTT aus)  23 reserviert, 0 (1)
  *  24 IP  28 Maske  32 Gateway  36 DNS (je 4)
  *  40 SSID (32)  72 Kennwort (64)  136 Broker (64)  200 Benutzer (36)  236 Broker-Kennwort (64)  300 Knotenkennung (16)
  * Fassung 3 (nur mit gesetzter MAC-Adresse): 316 MAC-Adresse (6)  322 reserviert, 0 (2). Ohne MAC-Adresse bleibt es bei Fassung 2.
@@ -171,11 +171,15 @@ cfg_err_t cfg_check(const edge_config_t *c)
     if (n < CFG_PSK_MIN || n > CFG_PSK_MAX || !printable(c->psk, n)) {
         return CFG_E_PSK;
     }
-    if (!host_ok(c->host, &host_is_ip)) {
-        return CFG_E_HOST;
-    }
-    if (c->port == 0u) {
-        return CFG_E_PORT;
+    if ((c->options & CFG_OPT_MQTT_OFF) != 0u && c->host[0] == '\0' && c->port == 0u) {
+        host_is_ip = 1;                         /* kein Broker noetig, also auch kein DNS-Server */
+    } else {
+        if (!host_ok(c->host, &host_is_ip)) {
+            return CFG_E_HOST;
+        }
+        if (c->port == 0u) {
+            return CFG_E_PORT;
+        }
     }
     u = len_of(c->user, CFG_USER_MAX + 1u);
     n = len_of(c->pass, CFG_PASS_MAX + 1u);
@@ -185,7 +189,7 @@ cfg_err_t cfg_check(const edge_config_t *c)
     if (!ip_ok(c, host_is_ip)) {
         return CFG_E_IP;
     }
-    if ((c->options & ~CFG_OPT_ALL) != 0u) {
+    if ((c->options & ~CFG_OPT_ALL) != 0u || (c->options & (CFG_OPT_MODBUS | CFG_OPT_MQTT_OFF)) == CFG_OPT_MQTT_OFF) {
         return CFG_E_OPTION;
     }
     if ((c->mac[0] & 1u) != 0u) {

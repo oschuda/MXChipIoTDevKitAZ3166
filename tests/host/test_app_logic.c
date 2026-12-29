@@ -300,6 +300,20 @@ static void t11_fmt_line(void)
     CHECK("T11 zu kurz -> 0, Puffer leer", l == 0u && b[0] == '\0');
     l = app_fmt_hts_line(220, 417, b, 0);
     CHECK("T11 Groesse 0 -> 0", l == 0u);
+
+    /* Kuerzel in den letzten zwei von 21 Stellen */
+    memset(b, 'x', sizeof b);
+    (void)app_fmt_hts_line(-255, 1000, b, 22);
+    CHECK("T11 Kuerzel", app_fmt_tag(b, 22, "MQ") == 1 && strcmp(b, "T -25.5C H 100.0%  MQ") == 0 && b[22] == 'x');
+    strcpy(b, "123456789012345678");
+    CHECK("T11 Kuerzel, 18 Zeichen Text", app_fmt_tag(b, 22, "BI") == 1 && strcmp(b, "123456789012345678 BI") == 0);
+    strcpy(b, "1234567890123456789");
+    CHECK("T11 Kuerzel, 19 Zeichen: Zeile bleibt", app_fmt_tag(b, 22, "BI") == 0 && strcmp(b, "1234567890123456789") == 0);
+    strcpy(b, "123456789012345678901");
+    CHECK("T11 Kuerzel, volle Zeile bleibt", app_fmt_tag(b, 22, "BI") == 0 && strcmp(b, "123456789012345678901") == 0);
+    b[0] = '\0';
+    CHECK("T11 Kuerzel, leere Zeile", app_fmt_tag(b, 22, "--") == 1 && strcmp(b, "                   --") == 0);
+    CHECK("T11 Kuerzel, leer und zu kleiner Puffer", app_fmt_tag(b, 22, "") == 0 && (b[0] = '\0', app_fmt_tag(b, 3, "BI")) == 0 && app_fmt_tag(b, 0, "BI") == 0);
 }
 
 /* ---- T12: Messumrechnung ---- */

@@ -20,7 +20,12 @@
 
 static int g_fail, g_pass;
 static const char *g_case = "";
-#define CHECK(c) do { if (c) g_pass++; else { if (g_fail++ < 40) printf("FAIL %s: %s (Zeile %d)\n", g_case, #c, __LINE__); } } while (0)
+#ifdef EDGE_FAIL_FAST                          /* gegenprobe_sys.py: Der erste rote Punkt genuegt */
+#define FAIL_END() exit(1)
+#else
+#define FAIL_END() ((void)0)
+#endif
+#define CHECK(c) do { if (c) g_pass++; else { if (g_fail++ < 40) printf("FAIL %s: %s (Zeile %d)\n", g_case, #c, __LINE__); FAIL_END(); } } while (0)
 
 void edge_net_assert(const char *msg) { printf("ASSERT in lwIP (%s): %s\n", g_case, msg); exit(2); }
 
@@ -496,6 +501,8 @@ static sys_netapp_t   g_app;
 static int            g_blob_err, g_led, g_oled_n;
 static char           g_oled[3][SYS_LV_LINE];
 static uint32_t       g_led_edges;
+static int            g_rgb = -1;
+static uint8_t        g_rgb_c[3];
 
 static int p_blob(void *c, const uint8_t **fw, uint32_t *fl, const uint8_t **nv, uint32_t *nl)
 {
@@ -505,6 +512,7 @@ static int p_blob(void *c, const uint8_t **fw, uint32_t *fl, const uint8_t **nv,
     return SYS_BLOB_OK;
 }
 static void p_led(void *c, int on) { (void)c; if (on && !g_led) g_led_edges++; g_led = on; }
+static void p_rgb(void *c, int on, const uint8_t col[3]) { (void)c; g_rgb = on; memcpy(g_rgb_c, col, 3u); }
 static void p_oled(void *c, const char l[3][SYS_LV_LINE]) { (void)c; memcpy(g_oled, l, sizeof g_oled); g_oled_n++; }
 static int  flash_hook(void) { return g_app.net.running; }
 static void p_extra(void *c, void (*pu)(void *, const char *), void *pc) { (void)c; pu(pc, "Flash-Loeschzeit: ungemessen\r\n"); }
@@ -519,7 +527,7 @@ static void app_up(void)        /* Neustart: gleicher Flash, frischer Chip, fris
     sys_flash_init(&g_sf, &k_fhw);
     memset(&p, 0, sizeof p);
     p.flash = sys_flash_cfg(&g_sf); p.rng = &g_rng; p.bus = &g_bus; p.puts = out_puts; p.blob = p_blob;
-    p.led = p_led; p.oled = p_oled; p.extra_status = p_extra;
+    p.led = p_led; p.rgb = p_rgb; p.oled = p_oled; p.extra_status = p_extra;
     g_out[0] = '\0';
     sys_netapp_init(&g_app, &p);
 }
@@ -760,7 +768,7 @@ static void stays_off(void)
     CHECK(g_s.power_ups == ups && g_s.ops == ops && !g_s.powered && !g_app.net.running && g_app.st == NA_HALTED);
     typ("entsperren"); typ("speichern"); app_run(10000);
     CHECK(g_s.power_ups == ups && !g_s.powered && g_app.st == NA_HALTED && sys_netapp_quiet(&g_app));
-    CHECK(sys_netapp_measure(&g_app, 215, 450u) == -1 && g_led == 0);
+    CHECK(sys_netapp_measure(&g_app, 215, 450u) == -1 && g_led == 0 && g_rgb == 0 && !g_app.shared.led.user && !g_app.shared.led.rgb);
 }
 static void t_halt(void)
 {
@@ -850,6 +858,160 @@ static void t_halt(void)
     stays_off();
 }
 
+/* ------------------------------------------------------------------ LEDs und Modbus im Gesamtablauf */
+#define LED "homesphere/edge/edge-test1/led/"
+static void led_cmd(const char *name, const char *text)
+{
+    char t[80];
+
+    (void)snprintf(t, sizeof t, LED "%s/set", name);
+    CHECK(net_sim_publish(&g_l, t, text, (uint32_t)strlen(text), 1, 0) == 1);
+    app_run(1500);
+}
+static int led_topic(const char *name, const char *text)
+{
+    char           t[80];
+    uint32_t       n = 0;
+    const uint8_t *d;
+
+    (void)snprintf(t, sizeof t, LED "%s", name);
+    d = net_sim_last(&g_l, t, &n, NULL, NULL);
+    return d != NULL && n == strlen(text) && memcmp(d, text, n) == 0;
+}
+static int out_is(int user, int rgb) { return g_led == user && g_rgb == rgb && g_app.shared.led.user == user && g_app.shared.led.rgb == rgb; }
+static int tag_is(const char *t) { return strcmp(sys_netapp_mode_tag(&g_app), t) == 0; }
+static int mode_is(int r, int g, int b) { return tag_is(b ? "MQ" : r ? "MB" : "BI") && g_rgb == 1 && g_rgb_c[0] == r && g_rgb_c[1] == g && g_rgb_c[2] == b; }     /* Protokollanzeige */
+static uint32_t mb_read(uint32_t i, uint32_t at)                             /* ein Register, 0x10000 = keine Antwort */
+{
+    uint8_t      q[12] = { 0, 1, 0, 0, 0, 6, 1, 3, 0, 0, 0, 1 };
+    ns_client_t *c = &g_l.mc[i];
+
+    q[9] = (uint8_t)at;
+    c->in_n = 0u;
+    net_sim_mc_send(&g_l, i, q, 12u);
+    app_run(300);
+    return c->in_n == 11u && c->in[7] == 3u ? (uint32_t)c->in[9] << 8 | c->in[10] : 0x10000u;
+}
+static void t_leds(void)
+{
+    sys_sample_t s;
+    uint32_t     i, t, up;
+
+    stored_and_online("LEDs im Betrieb");
+    app_run(SYS_MODE_MS);
+    CHECK(out_is(0, 0) && g_rgb_c[0] == 255u && g_rgb_c[2] == 255u);
+    led_cmd("user", "ON"); led_cmd("rgb", "ON"); led_cmd("farbe", "10,20,30");
+    CHECK(out_is(1, 1) && g_rgb_c[0] == 10u && g_rgb_c[1] == 20u && g_rgb_c[2] == 30u);
+    typ("status");
+    CHECK(strstr(g_out, "LED: gelb ein RGB ein Farbe 10,20,30 MQTT-Abo angenommen Befehle 3 ungueltig 0\r\n") != NULL && strstr(g_out, "Modbus: aus\r\n") != NULL && strstr(g_out, "Netzpuffer: Heap max ") != NULL);
+    CHECK(strstr(g_out, "Netzpuffer:") < strstr(g_out, "Flash-Loeschzeit") && !leaked());
+    typ("modbus ein"); typ("speichern");                                     /* Speichern aendert die LEDs nicht */
+    app_run(20);
+    CHECK(sys_netapp_mode_links(&g_app) == 0u);                              /* noch keine Verbindung */
+    CHECK(mode_is(0, 255, 0) && g_app.shared.led.color[0] == 10u);           /* beide Protokolle: gruen, der Zustand bleibt */
+    app_run(SYS_MODE_MS);
+    CHECK(out_is(1, 1) && g_rgb_c[0] == 10u && until_online(200000) < 80000u);
+    app_run(4000);
+    CHECK(out_is(1, 1) && led_topic("user", "ON") && led_topic("farbe", "10,20,30"));
+    chip_sim_lose(&g_s, 5u, 7u); app_run(2000);
+    CHECK(sys_netapp_mode_links(&g_app) == 0u);
+    CHECK(!online() && out_is(1, 1) && until_online(200000) < 80000u && out_is(1, 1));
+
+    /* Messwerte: ungueltig bis zum ersten Rahmen, dann je Rahmen, einzelne Ausfaelle nur am Gueltig-Bit */
+    CHECK(sys_netapp_mode_links(&g_app) == 1u);                              /* BI: nur MQTT verbunden */
+    net_sim_mc_open(&g_l, 0u, NS_BROKER); app_run(500);
+    CHECK(sys_netapp_mode_links(&g_app) == 3u);                              /* und eine Gegenstelle */
+    CHECK(mb_read(0u, 1u) == 0u && mb_read(0u, 21u) == 0xFFFFu && mb_read(0u, 4u) == 0x8000u);
+    memset(&s, 0, sizeof s);
+    s.hts_ok = s.lsm_ok = s.lis_ok = 1; s.temp_tenth_c = -12; s.hum_tenth_pct = 456u; s.acc_mg[0] = -40000; s.acc_mg[1] = 40000; s.acc_mg[2] = -5; s.mag_mG[0] = -70000;
+    s.gas.has_mgas = 1u; s.gas.no2 = 70000u; s.gas.co = 5u;
+    sys_netapp_sample(&g_app, &s);
+    CHECK(mb_read(0u, 1u) == 0x17u && mb_read(0u, 4u) == 0xFFF4u && mb_read(0u, 5u) == 456u && mb_read(0u, 6u) == 0x8001u && mb_read(0u, 7u) == 0x7FFFu && mb_read(0u, 8u) == 0xFFFBu);
+    CHECK(mb_read(0u, 9u) == 0xFFFEu && mb_read(0u, 10u) == 0xEE90u && mb_read(0u, 15u) == 0xFFFFu && mb_read(0u, 17u) == 0xFFFFu && mb_read(0u, 20u) == 5u);
+    app_run(7000);
+    CHECK(mb_read(0u, 21u) >= 7u && mb_read(0u, 21u) <= 12u);
+    up = mb_read(0u, 3u); app_run(10000);
+    CHECK(mb_read(0u, 3u) >= up + 9u && mb_read(0u, 3u) <= up + 11u && up > 20u);
+    s.hts_ok = 0;                                                            /* kurzer Sensorfehler: LEDs und Verbindung bleiben */
+    sys_netapp_sample(&g_app, &s);
+    CHECK(mb_read(0u, 1u) == 0x16u && mb_read(0u, 4u) == 0x8000u && mb_read(0u, 21u) <= 1u && out_is(1, 1) && g_l.mc[0].st == 2);
+    g_out[0] = '\0'; typ("status");
+    CHECK(strstr(g_out, "Modbus: Port 502 offen Gegenstellen 1 Anfragen ") != NULL);
+
+    /* Sensorabbruch: Zustand aus UND Ausgang mit "aus" gerufen, MQTT meldet es noch, Modbus endet */
+    g_led = g_rgb = 7;
+    sys_netapp_halt(&g_app);
+    app_run(10);
+    CHECK(!g_app.shared.led.user && !g_app.shared.led.rgb);
+    CHECK(g_led == 0 && g_rgb == 0);
+    CHECK(until_quiet(10000) < SYS_HALT_MAX_MS && avail_is("offline") && led_topic("user", "OFF") && led_topic("rgb", "OFF") && led_topic("farbe", "10,20,30"));
+    CHECK(!modbus_tcp_stats()->listening && modbus_tcp_stats()->conns == 0u && g_l.mc[0].st == 9);
+    stays_off();
+    app_up();                                                                /* Neustart: aus und Weiss */
+    app_run(20);
+    CHECK(mode_is(0, 255, 0) && g_led == 0 && !g_app.shared.led.user && !g_app.shared.led.rgb);
+    app_run(SYS_MODE_MS - 100u);
+    CHECK(mode_is(0, 255, 0));
+    app_run(100);
+    CHECK(out_is(0, 0) && g_rgb_c[0] == 255u && g_rgb_c[1] == 255u && g_rgb_c[2] == 255u);
+
+    /* Protokollanzeige: ein Befehl beendet sie, ein Sensorabbruch auch, ohne laufendes Netz gibt es sie nicht */
+    app_up(); app_run(20);
+    CHECK(mode_is(0, 255, 0));
+    g_app.shared.led.user = 1u; app_run(10);
+    CHECK(mode_is(0, 255, 0) && g_led == 1);
+    g_app.shared.led.color[1] = 9u; app_run(10);
+    CHECK(out_is(1, 0) && g_rgb_c[1] == 9u);
+    app_run(1000);
+    CHECK(out_is(1, 0));
+    app_up(); app_run(20);
+    CHECK(mode_is(0, 255, 0));
+    sys_netapp_halt(&g_app); app_run(10);
+    CHECK(out_is(0, 0) && tag_is("--"));
+    app_run(1000);
+    CHECK(out_is(0, 0));
+
+    stored_and_online("Blinken der Sperre hat Vorrang");
+    app_up(); app_run(20);
+    CHECK(mode_is(0, 0, 255) && sys_netapp_mode_links(&g_app) == 0u);        /* nur MQTT: blau */
+    CHECK(until_online(200000) < 80000u && sys_netapp_mode_links(&g_app) == 3u);
+    app_run(1000);
+    led_cmd("user", "ON"); led_cmd("rgb", "ON");
+    for (i = 0; i < BCM_LOCK_FAILS; i++) { CHECK(until_online(200000) < 80000u); g_s.hang = 1; for (t = 0; t < 60000u && bcm_drv_is_up(&g_app.net.drv); t += 10u) app_run(10); g_s.hang = 0; }
+    CHECK(g_app.net.drv.state == BCM_ST_LOCKED && tag_is("MQ") && sys_netapp_mode_links(&g_app) == 0u && strcmp(g_oled[0], "WLAN GESPERRT") == 0);
+    g_led_edges = 0u; app_run(20000);
+    CHECK(g_led_edges >= 29u && g_led_edges <= 31u && g_rgb == 1 && g_app.shared.led.user);
+    typ("entsperren"); app_run(100);
+    CHECK(out_is(1, 1));
+
+    stored_and_online("nur Modbus");
+    typ("broker"); typ("mqtt aus"); typ("modbus ein"); typ("speichern");
+    app_run(20);
+    CHECK(mode_is(255, 80, 0));                                              /* nur Modbus: orange */
+    app_run(8000);
+    CHECK(sys_netapp_mode_links(&g_app) == 0u);
+    net_sim_mc_open(&g_l, 0u, NS_BROKER); app_run(500);
+    CHECK(sys_netapp_mode_links(&g_app) == 3u);
+    chip_sim_lose(&g_s, 5u, 7u);
+    for (i = 0; i < 2000u && net_wifi_state(&g_app.net.net) == WIFI_ST_CONNECTED; i += 10u) app_run(10);
+    app_run(10);                                                             /* WLAN weg: Die Gegenstelle ist sofort abgemeldet */
+    CHECK(net_wifi_state(&g_app.net.net) != WIFI_ST_CONNECTED && modbus_tcp_stats()->conns == 0u && sys_netapp_mode_links(&g_app) == 0u);
+    for (i = 0; i < 80000u && net_wifi_state(&g_app.net.net) != WIFI_ST_CONNECTED; i += 10u) app_run(10);
+    app_run(3000);
+    net_sim_mc_open(&g_l, 0u, NS_BROKER); app_run(500);
+    CHECK(sys_netapp_mode_links(&g_app) == 3u);                              /* nach der Rueckkehr wieder erreichbar */
+    net_sim_mc_rst(&g_l, 0u); app_run(500);                                  /* Gegenstelle weg */
+    CHECK(sys_netapp_mode_links(&g_app) == 0u);
+    net_sim_mc_open(&g_l, 0u, NS_BROKER); app_run(500);
+    CHECK(g_app.st == NA_ON && mb_read(0u, 0u) == 1u && !leaked());
+    CHECK(sys_netapp_measure(&g_app, 215, 450u) == 0);
+    t = g_l.pubs; app_run(5000);
+    CHECK(g_l.pubs == t && g_s.violations == 0u && g_l.violations == 0u);
+    sys_netapp_halt(&g_app);
+    CHECK(until_quiet(10000) < SYS_HALT_MAX_MS && g_l.mc[0].st == 9 && g_assoc_at_off == 0);
+    stays_off();
+}
+
 int main(void)
 {
     r_reset();
@@ -863,6 +1025,7 @@ int main(void)
     r_reset();
     t_app();
     t_halt();
+    t_leds();
     printf("test_sys: %d Pruefungen, %d Fehler\n", g_pass + g_fail, g_fail);
     return g_fail != 0;
 }

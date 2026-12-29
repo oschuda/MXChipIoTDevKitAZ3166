@@ -143,11 +143,22 @@ static void check_frame(phase2_t *p)
     }
 }
 
-static void draw_lines(char *l0, char *l1, char *l2, char *l3)
+/* inv: Bit 0 und 1 = vorletzte und letzte Stelle der Zeile 0 dunkel auf hell. Nur bei voller Zeile (21 Zeichen) ungleich 0. */
+static void draw_lines(char *l0, char *l1, char *l2, char *l3, unsigned inv)
 {
+    char c[2] = { '\0', '\0' };
+    uint32_t i;
+
     ssd1306_Fill(Black);
     ssd1306_SetCursor(0u, 0u);
-    ssd1306_WriteString(l0, Font_6x8, White);
+    if (inv == 0u) {
+        ssd1306_WriteString(l0, Font_6x8, White);
+    } else {
+        for (i = 0u; l0[i] != '\0'; ++i) {
+            c[0] = l0[i];
+            ssd1306_WriteString(c, Font_6x8, (i + 3u >= P2_LINE_N && (inv >> (i + 3u - P2_LINE_N) & 1u) != 0u) ? Black : White);
+        }
+    }
     ssd1306_SetCursor(0u, 16u);
     ssd1306_WriteString(l1, Font_6x8, White);
     ssd1306_SetCursor(0u, 32u);
@@ -165,6 +176,7 @@ static int run_render(void *ctx)
     char l2[P2_LINE_N];
     char l3[P2_LINE_N];
     size_t pos;
+    unsigned inv = 0u;
 
     if (p->app.abort_code == APP_ABORT_NONE) {
         check_frame(p);
@@ -182,7 +194,7 @@ static int run_render(void *ctx)
                 l0[0] = '\0';
             }
         } else {
-            (void)put_str(l0, sizeof l0, 0u, "T --- H --- (HTS221)");
+            (void)put_str(l0, sizeof l0, 0u, "T --- H --- HTS221");
         }
 
         if (p->lsm_ok) {
@@ -266,8 +278,14 @@ static int run_render(void *ctx)
         (void)put_str(l1, sizeof l1, 0u, p->overlay[1]);
         (void)put_str(l2, sizeof l2, 0u, p->overlay[2]);
     }
+    /* Nach der Ersetzung, damit das Kuerzel auch bei der WLAN-Sperre steht. Die Abbruchanzeige bleibt ohne. */
+    if (p->app.abort_code == APP_ABORT_NONE && p->tag != 0) {
+        if (app_fmt_tag(l0, sizeof l0, p->tag) != 0) {
+            inv = p->tag_inv;
+        }
+    }
 #endif
-    draw_lines(l0, l1, l2, l3);
+    draw_lines(l0, l1, l2, l3, inv);
     return 0;
 }
 

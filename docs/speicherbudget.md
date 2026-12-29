@@ -137,3 +137,16 @@ Vollständiges Abbild mit `EDGE_PHASE2`, `EDGE_NET_ENABLE`, `EDGE_NET_PORT` und 
 
 - **Außerhalb des Abbilds:** Chipfirmware und NVRAM, 214 798 Byte, ab `0x08040000` vorgesehen (Gate G-B).
 - **Stack:** weiterhin nicht gemessen.
+
+### M-5: Firmware 0.5.0 mit Modbus und LEDs (2026-12-29)
+
+Gleiche Einstellungen wie M-4, `arm-none-eabi-gcc` auf dem CM4. Nur gebaut und gemessen, die Zahlen gelten für das Abbild vor dem Boardtest.
+
+| Größe | 0.4.0 | 0.5.0 | Zuwachs |
+|---|---|---|---|
+| Abbild (`text`) | 114 560 Byte | 127 268 Byte | 12 708 Byte |
+| `.bss` samt Stapelreserve | 38 916 Byte | 43 508 Byte | 4 592 Byte |
+
+- Das Abbild bleibt unter 128 KB (131 072 Byte) und belegt damit weiter nur die Sektoren 0 bis 4. Frei sind dort noch rund 3 700 Byte. Die Grenze im Linkerskript liegt bei 262 144 Byte, Sektor 5 ist unbenutzt.
+- **RAM-Zuwachs:** zwei weitere Anmeldungen samt Topics und zwei Plätze in der MQTT-Warteschlange (rund 3 KB), Modbus-Verbindungen (rund 600 Byte), mehr lwIP-Verbindungen und Segmente.
+- **lwIP-Heap** (8 192 Byte) im Host-Test: höchstens 2 496 Byte bei Volllast mit Wiederverbindungen, höchstens 4 704 Byte bei Dauerlast ohne ausreichendes Sendeguthaben. Empfangspuffer: höchstens 1 von 8 belegt, `PBUF_POOL_SIZE` bleibt deshalb bei 8. Die Werte am Board zeigt `status` in der Zeile `Netzpuffer:`.

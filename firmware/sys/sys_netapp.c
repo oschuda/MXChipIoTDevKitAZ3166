@@ -74,8 +74,9 @@ static void try_start(sys_netapp_t *a)
     if (a->blob_err != SYS_BLOB_OK) { a->st = NA_OFF_NOBLOB; goto out; }
     if (!sys_rng_ok(a->p.rng)) { a->st = NA_OFF_NORNG; goto out; }
     b.fw = fw; b.fw_len = fl; b.nvram = nv; b.nvram_len = nl;
-    if (edge_net_start(&a->net, a->p.bus, &b, &cfg) != 0) { a->st = NA_OFF_DRIVER; goto out; }
+    if (edge_net_start(&a->net, a->p.bus, &b, &cfg, &a->shared) != 0) { a->st = NA_OFF_DRIVER; goto out; }
     a->st = NA_ON;
+    a->mode = 1u;
     a->starts++;
 out:
     cfg_wipe(&cfg, (uint32_t)sizeof cfg);
@@ -95,6 +96,60 @@ static void on_unlock(void *ctx)
 
     if (a->net.running) edge_net_unlock(&a->net);
 }
+typedef struct {
+    const char *name;
+    uint32_t    v;
+} pair_t;
+
+/* Namen mit Zahlen, dann Zeilenende */
+static void put_pairs(sys_netapp_t *a, const pair_t *p, uint32_t n)
+{
+    for (; n != 0u; n--, p++) {
+        say(a, p->name);
+        put_u32(a, p->v);
+    }
+    say(a, "\r\n");
+}
+#define PAIRS(a, p) put_pairs(a, p, (uint32_t)(sizeof (p) / sizeof (p)[0]))
+
+static void status_net(sys_netapp_t *a)
+{
+    static const char *const sub[] = { "keins", "ausstehend", "angenommen", "ABGELEHNT" };
+    const modbus_tcp_stats_t *m = modbus_tcp_stats();
+    const ip_stats_t         *s = ip_port_stats();
+    ip_buffers_t              b;
+    char                      t[LED_TEXT_MAX];
+
+    say(a, "Modbus: ");
+    if (!a->net.running || (a->options & CFG_OPT_MODBUS) == 0u) {
+        say(a, "aus\r\n");
+    } else {
+        const pair_t t1[] = { { " Gegenstellen ", m->conns }, { " Anfragen ", m->requests }, { " Ausnahmen ", m->exceptions },
+                              { " abgewiesen ", m->refused }, { " getrennt ", m->dropped } };
+
+        say(a, m->listening ? "Port 502 offen" : "Port 502 ZU");
+        PAIRS(a, t1);
+    }
+    (void)led_ctl_text(&a->shared.led, LED_IT_COLOR, t);
+    say(a, "LED: gelb "); say(a, a->shared.led.user ? "ein" : "aus");
+    say(a, " RGB "); say(a, a->shared.led.rgb ? "ein" : "aus");
+    say(a, " Farbe "); say(a, t);
+    say(a, " MQTT-Abo "); say(a, a->net.running ? sub[s->sub] : sub[0]);
+    ip_port_buffers(&b);
+    {
+        const pair_t t2[] = { { " Befehle ", s->cmd_ok }, { " ungueltig ", s->cmd_bad } };
+        const pair_t t4[] = { { "MQTT: Verbindungen ", net_mqtt_connects(&a->net.net) }, { " Messwerte ersetzt ", mqtt_dropped(&a->net.net.mqtt) },
+                              { " Meldungen verworfen ", mqtt_lost(&a->net.net.mqtt) } };
+        const pair_t t3[] = { { "Netzpuffer: Heap max ", b.heap_max }, { " von ", b.heap_size }, { " Empfang max ", b.rx_max }, { " von ", b.rx_size },
+                              { " Fehler Heap ", b.heap_err }, { " Empfang ", b.rx_err }, { " Segmente ", b.seg_err }, { " Verbindungen ", b.pcb_err },
+                              { " verworfen ein ", s->rx_dropped }, { " aus ", s->tx_dropped } };
+
+        PAIRS(a, t2);
+        PAIRS(a, t4);
+        PAIRS(a, t3);
+    }
+}
+
 static void on_status(void *ctx)
 {
     sys_netapp_t *a = (sys_netapp_t *)ctx;
@@ -109,6 +164,7 @@ static void on_status(void *ctx)
     say(a, "Zufall: "); say(a, sys_rng_ok(a->p.rng) ? "ok" : "GESPERRT");
     say(a, " Fehler "); put_u32(a, a->p.rng->errors); say(a, "\r\n");
     say(a, "Chipfirmware: "); say(a, a->blob_err == SYS_BLOB_OK ? "geprueft" : "nicht verwendbar"); say(a, "\r\n");
+    status_net(a);
     if (a->p.extra_status != 0) a->p.extra_status(a->p.ctx, a->p.puts, a->p.ctx);
 }
 
@@ -117,6 +173,8 @@ void sys_netapp_init(sys_netapp_t *a, const sys_netapp_ports_t *p)
     memset(a, 0, sizeof *a);
     a->p = *p;
     a->blob_err = SYS_BLOB_EMPTY;
+    led_ctl_init(&a->shared.led);
+    a->shared.values.age_s = 0xFFFFu;
     sys_netapp_bind_rng(p->rng);
     sys_lock_view_init(&a->lv);
     cfg_console_init(&a->con, p->flash, p->puts, a);
@@ -207,6 +265,104 @@ int sys_netapp_measure_gases(sys_netapp_t *a, int32_t temp_tenth_c, uint32_t hum
     return edge_net_state(&a->net, (const uint8_t *)j, n);
 }
 
+static int16_t to_i16(int32_t v)                /* 0x8000 bleibt dem Hinweis "ungueltig" vorbehalten */
+{
+    return (int16_t)(v > 32767 ? 32767 : v < -32767 ? -32767 : v);
+}
+static uint16_t to_u16(uint32_t v) { return (uint16_t)(v > 0xFFFFu ? 0xFFFFu : v); }
+
+void sys_netapp_sample(sys_netapp_t *a, const sys_sample_t *s)
+{
+    mb_values_t *v = &a->shared.values;
+    uint32_t     i;
+
+    v->valid = (uint16_t)((s->hts_ok ? MB_V_CLIMATE : 0u) | (s->lsm_ok ? MB_V_ACC : 0u) | (s->lis_ok ? MB_V_MAG : 0u) |
+                          (s->gas.has_sgp30 ? MB_V_SGP30 : 0u) | (s->gas.has_mgas ? MB_V_MGAS : 0u));
+    v->temp_tenth_c = to_i16(s->temp_tenth_c);
+    v->hum_tenth_pct = to_u16(s->hum_tenth_pct);
+    for (i = 0u; i < 3u; i++) {
+        v->acc_mg[i] = to_i16(s->acc_mg[i]);
+        v->mag_mG[i] = s->mag_mG[i];
+    }
+    v->eco2_ppm = s->gas.eco2_ppm;
+    v->tvoc_ppb = s->gas.tvoc_ppb;
+    v->gas[0] = to_u16(s->gas.no2);
+    v->gas[1] = to_u16(s->gas.eth);
+    v->gas[2] = to_u16(s->gas.voc);
+    v->gas[3] = to_u16(s->gas.co);
+    if ((v->valid & (MB_V_CLIMATE | MB_V_ACC | MB_V_MAG)) != 0u) {
+        v->age_s = 0u;
+    }
+}
+
+static void count_seconds(sys_netapp_t *a, uint32_t now_ms)
+{
+    mb_values_t *v = &a->shared.values;
+
+    if (!a->has_sec) {
+        a->has_sec = 1u;
+        a->t_sec = now_ms;
+    }
+    while (now_ms - a->t_sec >= 1000u) {
+        a->t_sec += 1000u;
+        v->uptime_s++;
+        if (v->age_s < 0xFFFEu) {
+            v->age_s++;
+        }
+    }
+}
+
+static void show_leds(sys_netapp_t *a, int user, const uint8_t *mode)
+{
+    if (a->p.led != 0) a->p.led(a->p.ctx, user);
+    if (a->p.rgb != 0) a->p.rgb(a->p.ctx, mode != 0 ? 1 : a->shared.led.rgb, mode != 0 ? mode : a->shared.led.color);
+}
+
+/* Eingeschaltete Protokolle: 0 nur MQTT, 1 nur Modbus, 2 beide. Einzige Quelle fuer RGB-LED und Display. */
+static unsigned mode_index(const sys_netapp_t *a)
+{
+    return (a->options & CFG_OPT_MODBUS) == 0u ? 0u : (a->options & CFG_OPT_MQTT_OFF) != 0u ? 1u : 2u;
+}
+
+const char *sys_netapp_mode_tag(const sys_netapp_t *a)
+{
+    static const char tag[3][3] = { "MQ", "MB", "BI" };
+
+    return a->st != NA_ON ? "--" : tag[mode_index(a)];
+}
+
+unsigned sys_netapp_mode_links(const sys_netapp_t *a)
+{
+    unsigned mq, mb;
+
+    if (a->st != NA_ON) return 0u;                      /* ohne WLAN sind beide Verbindungen schon beendet (ip_port.c) */
+    mq = net_mqtt_state(&a->net.net) == MQTT_ST_CONNECTED;
+    mb = modbus_tcp_stats()->conns != 0u;
+    switch (mode_index(a)) {
+    case 0u: return mq ? 3u : 0u;
+    case 1u: return mb ? 3u : 0u;
+    default: return mq | mb << 1;
+    }
+}
+
+/* Nach jedem Start des Netzes zeigt die RGB-LED kurz, welche Protokolle eingeschaltet sind. Der gemeldete LED-Zustand bleibt
+ * davon unberuehrt, und wer die RGB-LED schaltet oder faerbt, sieht das sofort. NULL = keine Anzeige. */
+static const uint8_t *mode_color(sys_netapp_t *a, uint32_t now_ms)
+{
+    static const uint8_t color[3][3] = { { 0u, 0u, 255u }, { 255u, 80u, 0u }, { 0u, 255u, 0u } };     /* MQTT, Modbus, beide */
+
+    if (a->mode == 1u) {
+        a->mode = 2u;
+        a->t_mode = now_ms;
+        a->mode_led = a->shared.led;
+    }
+    if (a->mode != 0u && (a->st != NA_ON || now_ms - a->t_mode >= SYS_MODE_MS ||
+                          (led_ctl_diff(&a->mode_led, &a->shared.led) & (1u << LED_IT_RGB | 1u << LED_IT_COLOR)) != 0u)) {
+        a->mode = 0u;
+    }
+    return a->mode == 0u ? 0 : color[mode_index(a)];
+}
+
 unsigned sys_netapp_options(const sys_netapp_t *a) { return a->options; }
 
 void sys_netapp_char(sys_netapp_t *a, char c) { cfg_console_char(&a->con, c); }
@@ -239,6 +395,7 @@ static void halt_step(sys_netapp_t *a, uint32_t now_ms)
     if (a->halt_phase == 0u) {
         say(a, "Sensorabbruch: Netz wird abgeschaltet\r\n");
         a->st = NA_HALTING;
+        modbus_tcp_stop();                              /* keine Abfragen und keine LED-Befehle mehr */
         a->t_halt = now_ms;
         /* Ohne Verbindung gibt es nichts abzumelden, und ein noch aus- oder startender Chip wird nicht erst hochgefahren */
         if (!bcm_drv_is_up(d)) { halt_finish(a); return; }
@@ -278,9 +435,12 @@ void sys_netapp_step(sys_netapp_t *a, uint32_t now_ms)
     char        lines[3][SYS_LV_LINE];
     uint32_t    i;
 
+    count_seconds(a, now_ms);
     if (a->halt) {                                      /* Anzeige der Sperre ruht: "entsperren" wirkt nicht mehr */
+        led_ctl_off(&a->shared.led);                    /* vor halt_step: MQTT meldet das noch */
         halt_step(a, now_ms);
-        if (a->p.led != 0) a->p.led(a->p.ctx, 0);
+        led_ctl_off(&a->shared.led);                    /* ein Befehl in diesem Durchlauf aendert nichts */
+        show_leds(a, 0, 0);
         return;
     }
     if (a->st == NA_ON && !sys_rng_ok(a->p.rng)) {      /* Quelle ausgefallen: Netz sofort beenden */
@@ -295,5 +455,5 @@ void sys_netapp_step(sys_netapp_t *a, uint32_t now_ms)
         for (i = 0; i < 3u; i++) { memcpy(a->oled_last[i], lines[i], SYS_LV_LINE); }
         if (a->p.oled != 0) a->p.oled(a->p.ctx, (const char (*)[SYS_LV_LINE])a->oled_last);
     }
-    if (a->p.led != 0) a->p.led(a->p.ctx, sys_lock_led(locked, reason, now_ms));
+    show_leds(a, locked ? sys_lock_led(locked, reason, now_ms) : a->shared.led.user, mode_color(a, now_ms));
 }

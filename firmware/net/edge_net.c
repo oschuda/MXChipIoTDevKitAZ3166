@@ -26,7 +26,44 @@ static int send_eth(void *ctx, const uint8_t *eth, uint16_t len)
 typedef char node_len_matches[(DISCOVERY_NODE_MAX == CFG_NODE_MAX) ? 1 : -1];
 typedef char opt_bits_match[(DISC_OPT_SGP30 == CFG_OPT_GAS && DISC_OPT_MGAS == CFG_OPT_MGAS) ? 1 : -1];
 
-int edge_net_start(edge_net_t *n, const bcm_bus_t *bus, const edge_blob_t *blob, const edge_config_t *c)
+/* Topic ".../led/<name>/set" */
+static int on_command(void *ctx, const char *topic, const uint8_t *data, uint32_t len)
+{
+    edge_net_t *n = ctx;
+    size_t      base = strlen(n->disc.led_base), t = strlen(topic);
+
+    if (t < base + 4u || memcmp(topic, n->disc.led_base, base) != 0 || memcmp(topic + t - 4u, "/set", 4u) != 0) {
+        return -1;
+    }
+    return led_ctl_command(&n->shared->led, topic + base, (uint32_t)(t - base - 4u), data, len);
+}
+
+/* Geaenderte LED-Zustaende einreihen, nach jedem Verbinden alle. Ein Platz der FIFO bleibt fuer "offline" frei. */
+static void announce_leds(edge_net_t *n)
+{
+    char     topic[MQTT_TOPIC_MAX + 1u], text[LED_TEXT_MAX];
+    uint32_t i, len, c = net_mqtt_connects(&n->net);
+
+    if (net_mqtt_state(&n->net) != MQTT_ST_CONNECTED || n->announced != c) {
+        return;
+    }
+    n->led_due |= n->led_seen != c ? (1u << LED_ITEMS) - 1u : led_ctl_diff(&n->led_sent, &n->shared->led);
+    n->led_seen = c;
+    n->led_sent = n->shared->led;
+    for (i = 0u; i < LED_ITEMS; i++) {
+        if ((n->led_due & 1u << i) == 0u || mqtt_outbox_count(&n->net.mqtt) + 1u >= MQTT_OUTBOX_N) {
+            continue;
+        }
+        strcpy(topic, n->disc.led_base);
+        strcat(topic, led_ctl_name((led_item_t)i));
+        len = led_ctl_text(&n->shared->led, (led_item_t)i, text);
+        if (net_enqueue(&n->net, topic, (const uint8_t *)text, len, 1) == 0) {
+            n->led_due &= ~(1u << i);
+        }
+    }
+}
+
+int edge_net_start(edge_net_t *n, const bcm_bus_t *bus, const edge_blob_t *blob, const edge_config_t *c, edge_shared_t *shared)
 {
     bcm_config_t d;
 
@@ -34,7 +71,7 @@ int edge_net_start(edge_net_t *n, const bcm_bus_t *bus, const edge_blob_t *blob,
     if (cfg_check(c) != CFG_OK) {
         return EDGE_NET_CONFIG;
     }
-    if (discovery_build_ex(&n->disc, c->node, c->options) != 0) {
+    if (discovery_build_ex(&n->disc, c->node, c->options & (CFG_OPT_GAS | CFG_OPT_MGAS)) != 0) {
         return EDGE_NET_CONFIG;                 /* Knotenkennung unbrauchbar fuer Topics */
     }
     memset(&d, 0, sizeof d);
@@ -62,8 +99,17 @@ int edge_net_start(edge_net_t *n, const bcm_bus_t *bus, const edge_blob_t *blob,
     n->wifi.leave = w_leave;
     net_init(&n->net);
     (void)net_set_wifi_credentials(&n->net, c->ssid, c->psk);                       /* beides ist schon geprueft */
-    (void)net_set_mqtt_broker(&n->net, c->host, c->port, n->disc.avail_topic);
+    if ((c->options & CFG_OPT_MQTT_OFF) == 0u) {
+        (void)net_set_mqtt_broker(&n->net, c->host, c->port, n->disc.avail_topic);  /* ohne Broker bleibt MQTT aus */
+    }
+    n->shared = shared;
     ip_port_start(c, n->disc.node, send_eth, &n->drv);
+    strcpy(n->led_filter, n->disc.led_base);
+    strcat(n->led_filter, "+/set");
+    ip_port_commands(n->led_filter, on_command, n);
+    if ((c->options & CFG_OPT_MODBUS) != 0u) {
+        modbus_tcp_start(&shared->values, &shared->led);
+    }
     net_enable(&n->net);
     n->running = 1u;
     return 0;
@@ -76,8 +122,10 @@ void edge_net_step(edge_net_t *n, uint32_t now_ms)
     }
     bcm_drv_step(&n->drv, now_ms);
     ip_port_step(now_ms, bcm_drv_is_up(&n->drv), n->drv.mac);
+    modbus_tcp_step(now_ms);
     net_tick(&n->net, now_ms, &n->wifi, &ip_port_mqtt);
     (void)net_announce_pending(&n->net, &n->announced, discovery_messages(&n->disc), n->disc.count);
+    announce_leds(n);
 }
 
 int edge_net_state(edge_net_t *n, const uint8_t *json, uint32_t len)
@@ -88,6 +136,7 @@ int edge_net_state(edge_net_t *n, const uint8_t *json, uint32_t len)
 void edge_net_stop(edge_net_t *n)
 {
     if (n->running) {
+        modbus_tcp_stop();                      /* solange die Verbindung noch steht */
         net_disable(&n->net, &n->wifi, &ip_port_mqtt);
         ip_port_stop();
         bcm_drv_off(&n->drv);                   /* ohne Wirkung, wenn gesperrt: Dann ist der Chip schon aus */

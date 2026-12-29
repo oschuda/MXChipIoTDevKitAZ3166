@@ -76,20 +76,24 @@ static void ip_out(net_sim_t *s, uint32_t from, uint32_t to, uint32_t proto, uin
 
 /* --- TCP --- */
 
-static void tcp_out(net_sim_t *s, uint32_t seq, uint32_t flags, const uint8_t *d, uint32_t n)
+static void seg_out(net_sim_t *s, uint32_t from, uint32_t sport, uint32_t to, uint32_t dport, uint32_t seq, uint32_t ack, uint32_t flags, const uint8_t *d, uint32_t n)
 {
     uint8_t f[1514];
 
     memset(f, 0, 54u);
-    p16(f + 34, 1883u);
-    p16(f + 36, s->c.peer_port);
+    p16(f + 34, sport);
+    p16(f + 36, dport);
     p32(f + 38, seq);
-    p32(f + 42, (flags & F_ACK) != 0u ? s->c.rcv : 0u);
+    p32(f + 42, (flags & F_ACK) != 0u ? ack : 0u);
     f[46] = 0x50u;
     f[47] = (uint8_t)flags;
     p16(f + 48, 2000u);
     if (n != 0u) memcpy(f + 54, d, n);
-    ip_out(s, s->c.my_ip, s->c.peer_ip, 6u, f, 20u + n, 0);
+    ip_out(s, from, to, 6u, f, 20u + n, 0);
+}
+static void tcp_out(net_sim_t *s, uint32_t seq, uint32_t flags, const uint8_t *d, uint32_t n)
+{
+    seg_out(s, s->c.my_ip, 1883u, s->c.peer_ip, s->c.peer_port, seq, s->c.rcv, flags, d, n);
 }
 static void tcp_push(net_sim_t *s)              /* alles ab snd_una (erneut) senden */
 {
@@ -192,6 +196,47 @@ static void mqtt_publish(net_sim_t *s, uint32_t head, const uint8_t *p, const ui
     s->pubs++;
     if (s->msg[k].qos == 1u && !s->no_puback) { p16(a + 2, id); reply(s, a, 4u); }
 }
+static void mqtt_subscribe(net_sim_t *s, uint32_t head, const uint8_t *p, const uint8_t *end)
+{
+    const uint8_t *d;
+    uint32_t       n, id;
+    uint8_t        a[5] = { 0x90, 3, 0, 0, 0 };
+
+    if ((head & 15u) != 2u || end - p < 6 || g16(p) == 0u) { bad(s, "MQTT: SUBSCRIBE-Kopf", head); return; }
+    id = g16(p);
+    p += 2;
+    d = field(s, &p, end, &n);
+    if (n == 0u || n > 64u || end - p != 1 || p[0] > 2u) { bad(s, "MQTT: Abo", n); return; }
+    s->subs++;
+    if (s->sub_silent) return;
+    if (!s->sub_refuse) { memcpy(s->filter, d, n); s->filter[n] = '\0'; }
+    p16(a + 2, id);
+    a[4] = s->sub_refuse ? 0x80u : p[0];
+    reply(s, a, 5u);
+}
+static int matches(const char *f, const char *t)            /* nur '+' */
+{
+    for (; *f != '\0'; f++) {
+        if (*f == '+') { while (*t != '\0' && *t != '/') t++; }
+        else if (*f != *t++) return 0;
+    }
+    return *t == '\0';
+}
+int net_sim_publish(net_sim_t *s, const char *topic, const void *data, uint32_t len, int qos, int retain)
+{
+    uint8_t  b[600];
+    uint32_t t = (uint32_t)strlen(topic), rest = 2u + t + (qos ? 2u : 0u) + len, n = 0;
+
+    if (!s->online || s->filter[0] == '\0' || !matches(s->filter, topic) || rest > 500u) return 0;
+    b[n++] = (uint8_t)(0x30 | qos << 1 | retain);
+    if (rest > 127u) { b[n++] = (uint8_t)(rest % 128u | 0x80u); b[n++] = (uint8_t)(rest / 128u); } else b[n++] = (uint8_t)rest;
+    p16(b + n, t); n += 2u;
+    memcpy(b + n, topic, t); n += t;
+    if (qos) { p16(b + n, ++s->pub_id == 0u ? ++s->pub_id : s->pub_id); n += 2u; }
+    if (len != 0u) memcpy(b + n, data, len);
+    reply(s, b, n + len);
+    return 1;
+}
 static void mqtt_in(net_sim_t *s)
 {
     static const uint8_t pong[2] = { 0xD0, 0 };
@@ -209,14 +254,104 @@ static void mqtt_in(net_sim_t *s)
         switch (s->c.in[0] >> 4) {
         case 1:  mqtt_connect(s, s->c.in + h, s->c.in + h + len); break;
         case 3:  if (!s->c.mqtt) bad(s, "MQTT: PUBLISH ohne Verbindung", 0u); else mqtt_publish(s, s->c.in[0], s->c.in + h, s->c.in + h + len); break;
+        case 8:  if (!s->c.mqtt) bad(s, "MQTT: SUBSCRIBE ohne Verbindung", 0u); else mqtt_subscribe(s, s->c.in[0], s->c.in + h, s->c.in + h + len); break;
         case 12: s->pings++; reply(s, pong, 2u); break;
         case 14: s->discs++; s->c.mqtt = s->online = 0; break;
-        case 4: case 5: case 6: case 7: if (s->raw) break;      /* sonst hat niemand etwas zu bestaetigen */
+        case 4:  if (len == 2u && g16(s->c.in + h) != 0u && g16(s->c.in + h) <= s->pub_id) { s->pubacks++; break; }
+                 /* FALLTHROUGH */
+        case 5: case 6: case 7: if (s->raw) break;      /* sonst hat niemand etwas zu bestaetigen */
                  /* FALLTHROUGH */
         default: bad(s, "MQTT: unerwartetes Paket", s->c.in[0]); break;
         }
         s->c.in_n -= h + len;
         memmove(s->c.in, s->c.in + h + len, s->c.in_n);
+    }
+}
+
+/* --- Gegenstellen auf Port 502 --- */
+
+static void mc_out(net_sim_t *s, ns_client_t *c, uint32_t seq, uint32_t flags, const uint8_t *d, uint32_t n)
+{
+    seg_out(s, c->ip, c->port, NS_DEV, 502u, seq, c->rcv, flags, d, n);
+}
+static void mc_push(net_sim_t *s, ns_client_t *c, uint32_t at)
+{
+    uint32_t n, seg = s->mc_split != 0u ? s->mc_split : 536u;
+
+    if (c->mute) return;
+    if (c->st == 1) { mc_out(s, c, c->snd_una, F_SYN, NULL, 0u); }
+    else if (c->st == 2 || c->st == 3) {
+        for (; at < c->out_n; at += n) {
+            n = c->out_n - at < seg ? c->out_n - at : seg;
+            mc_out(s, c, c->snd_una + at, F_ACK | F_PSH, c->out + at, n);
+        }
+        c->sent = c->out_n;
+        if (c->st == 3) mc_out(s, c, c->snd_una + c->out_n, F_ACK | F_FIN, NULL, 0u);
+    }
+    c->t_tx = s->now;
+}
+void net_sim_mc_open(net_sim_t *s, uint32_t i, uint32_t ip)
+{
+    ns_client_t *c = &s->mc[i];
+
+    memset(c, 0, sizeof *c);
+    c->st = 1;
+    c->ip = ip;
+    c->port = (uint16_t)(40000u + ++s->mc_port % 20000u);
+    c->snd_una = 0x20000000u + s->now * 1009u + s->mc_port;
+    mc_push(s, c, 0u);
+}
+void net_sim_mc_send(net_sim_t *s, uint32_t i, const uint8_t *d, uint32_t n)
+{
+    ns_client_t *c = &s->mc[i];
+
+    if (c->st != 1 && c->st != 2) return;
+    if (c->out_n + n > NS_MC_BUF) { bad(s, "Simulator: Sendepuffer der Gegenstelle voll", n); return; }
+    memcpy(c->out + c->out_n, d, n);
+    c->out_n += n;
+    if (c->st == 2) mc_push(s, c, c->sent);
+}
+void net_sim_mc_fin(net_sim_t *s, uint32_t i) { ns_client_t *c = &s->mc[i]; if (c->st == 2) { c->st = 3; mc_push(s, c, c->sent); } }
+void net_sim_mc_rst(net_sim_t *s, uint32_t i) { ns_client_t *c = &s->mc[i]; if (c->st == 2) { mc_out(s, c, c->snd_una + c->out_n, F_RST | F_ACK, NULL, 0u); c->st = 0; } }
+
+static void mc_in(net_sim_t *s, uint32_t dst, const uint8_t *t, uint32_t n)
+{
+    uint32_t     seq = g32(t + 4), ack = g32(t + 8), flags = t[13], off = (uint32_t)(t[12] >> 4) * 4u, len = n - off, acked, i;
+    ns_client_t *c = NULL;
+
+    for (i = 0; i < NS_MC; i++) if (s->mc[i].st != 0 && s->mc[i].ip == dst && s->mc[i].port == g16(t + 2)) c = &s->mc[i];
+    if (c == NULL) {
+        if ((flags & F_RST) == 0u) seg_out(s, dst, g16(t + 2), NS_DEV, 502u, ack, seq + len + ((flags & F_FIN) != 0u), F_RST | F_ACK, NULL, 0u);
+        return;
+    }
+    if (c->mute || c->st == 9) return;
+    if ((flags & F_RST) != 0u) { if (c->st == 1 || seq == c->rcv || c->no_ack) c->st = 9; return; }
+    if (c->st == 1) {
+        if ((flags & (F_SYN | F_ACK)) != (F_SYN | F_ACK) || ack != c->snd_una + 1u) { bad(s, "TCP 502: Antwort auf SYN", flags); return; }
+        c->rcv = seq + 1u; c->snd_una++; c->st = 2; c->tries = 0u;
+        mc_out(s, c, c->snd_una, F_ACK, NULL, 0u);
+        mc_push(s, c, 0u);
+        return;
+    }
+    if (c->no_ack) return;
+    if ((flags & F_SYN) != 0u) { mc_out(s, c, c->snd_una + c->sent, F_ACK, NULL, 0u); return; }      /* SYN|ACK wiederholt */
+    acked = ack - c->snd_una;
+    if (acked != 0u && acked <= c->sent + (c->st == 3)) {
+        if (acked > c->out_n) acked = c->out_n;
+        c->out_n -= acked; c->sent -= acked; c->snd_una += acked;
+        memmove(c->out, c->out + acked, c->out_n);
+        c->tries = 0u; c->t_tx = s->now;
+        if (c->st == 3 && ack == c->snd_una + 1u) { c->st = 4; c->snd_una++; }
+    }
+    if (len != 0u || (flags & F_FIN) != 0u) {
+        if (seq == c->rcv) {
+            if (c->in_n + len > NS_MC_BUF) { bad(s, "Simulator: Empfangspuffer der Gegenstelle voll", len); return; }
+            memcpy(c->in + c->in_n, t + off, len);
+            c->in_n += len;
+            c->rcv += len + ((flags & F_FIN) != 0u);
+            if ((flags & F_FIN) != 0u) c->fin = 1;
+        }
+        mc_out(s, c, c->snd_una + c->sent, F_ACK, NULL, 0u);
     }
 }
 
@@ -230,6 +365,7 @@ static void tcp_in(net_sim_t *s, uint32_t src, uint32_t dst, const uint8_t *t, u
     ack = g32(t + 8);
     flags = t[13];
     len = n - off;
+    if (g16(t) == 502u) { mc_in(s, dst, t, n); return; }
     if (g16(t + 2) != 1883u || (dst != NS_BROKER && dst != NS_OTHER)) { bad(s, "TCP: fremdes Ziel", g16(t + 2)); return; }
     if (s->tcp_silent || s->dead) return;
     if ((flags & F_SYN) != 0u) {
@@ -237,6 +373,7 @@ static void tcp_in(net_sim_t *s, uint32_t src, uint32_t dst, const uint8_t *t, u
         if (s->c.st != 1 || s->c.peer_port != g16(t)) {
             if (s->c.st != 0) gone(s);          /* Geraet hat neu angefangen */
             memset(&s->c, 0, sizeof s->c);
+            s->filter[0] = '\0';
             s->c.snd_una = 0x10000000u + s->now * 977u;
         }
         s->c.peer_ip = src;
@@ -406,8 +543,16 @@ void net_sim_eth(void *ctx, const uint8_t *e, uint32_t len)
 
 void net_sim_time(net_sim_t *s, uint32_t now_ms)
 {
+    uint32_t i;
+
     if (s->seed != 0u) { s->rnd = s->seed * 0x9E3779B1u | 1u; s->seed = 0u; }
     s->now = now_ms;
+    for (i = 0; i < NS_MC; i++) {
+        ns_client_t *c = &s->mc[i];
+        if ((c->st == 1 || c->st == 3 || (c->st == 2 && c->out_n != 0u)) && !c->no_ack && s->now - c->t_tx >= RTO) {
+            if (++c->tries > 10u) c->st = 0; else mc_push(s, c, 0u);
+        }
+    }
     if ((s->c.st == 1 || (s->c.st == 2 && (s->c.out_n != 0u || s->c.fin != 0))) && s->now - s->c.t_tx >= RTO && !s->dead) {
         if (++s->c.tries > 10u) { gone(s); return; }
         tcp_push(s);

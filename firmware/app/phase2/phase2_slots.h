@@ -33,6 +33,8 @@ typedef struct {
 #if EDGE_NET_PORT
     net_t       *view;            /* angezeigte Verbindungsschicht, NULL = net */
     const char  *overlay[3];      /* ersetzen die Zeilen 0 bis 2, solange overlay[0] Text enthaelt (WLAN-Sperre) */
+    const char  *tag;             /* Kuerzel am Ende der Zeile 0 (MQ, MB, BI, --), NULL = keines */
+    uint8_t      tag_inv;         /* Bit 0 erstes, Bit 1 zweites Zeichen des Kuerzels invertiert (Verbindung besteht) */
 #endif
 #endif
 

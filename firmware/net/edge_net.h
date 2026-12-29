@@ -1,7 +1,8 @@
 /*
- * edge_net.h - Netzbetrieb in einem Stueck: Konfiguration, WLAN-Treiber, IP, MQTT, Discovery (C99).
+ * edge_net.h - Netzbetrieb in einem Stueck: Konfiguration, WLAN-Treiber, IP, MQTT, Discovery, Modbus, LED-Befehle (C99).
  *
- * Verbindet die vorhandenen Teile, ohne eigene Zustaende: edge_config -> bcm_drv -> ip_port (lwIP) -> net_step -> discovery.
+ * Verbindet die vorhandenen Teile, ohne eigene Zustaende: edge_config -> bcm_drv -> ip_port (lwIP) -> net_step -> discovery,
+ * daneben ip_port -> modbus_tcp. Welche Protokolle laufen, bestimmen CFG_OPT_MQTT_OFF und CFG_OPT_MODBUS.
  * Noch NICHT im Standardabbild (phase2.elf). Nur auf dem Host geprueft, gegen einen simulierten Chip und ein simuliertes Netz.
  * Anwendung: edge_net_start() mit gueltiger Konfiguration, edge_net_step() in jedem Durchlauf der Hauptschleife.
  */
@@ -12,6 +13,8 @@
 #include "discovery.h"
 #include "edge_config.h"
 #include "ip_port.h"
+#include "led_ctl.h"
+#include "modbus_tcp.h"
 #include "net_step.h"
 
 /* Firmware und NVRAM des WLAN-Chips kommen immer von aussen (ADR-08 Regel 5, Gate G-B). */
@@ -22,6 +25,12 @@ typedef struct {
     uint32_t       nvram_len;
 } edge_blob_t;
 
+/* Gehoert der Anwendung und ueberlebt einen Neustart des Netzes */
+typedef struct {
+    led_ctl_t   led;                /* schreiben MQTT und Modbus */
+    mb_values_t values;             /* liest Modbus */
+} edge_shared_t;
+
 typedef struct {
     uint8_t     running;
     bcm_drv_t   drv;
@@ -29,14 +38,20 @@ typedef struct {
     wifi_port_t wifi;
     uint32_t    announced;
     discovery_t disc;               /* Topics und Discovery-Configs aus der Knotenkennung der Konfiguration */
+    edge_shared_t *shared;
+    led_ctl_t   led_sent;           /* zuletzt fuer MQTT eingereihter Stand */
+    uint32_t    led_due;            /* Bit je led_item_t: Zustand noch einreihen */
+    uint32_t    led_seen;           /* Verbindungszaehler, zu dem alle Zustaende eingereiht sind */
+    char        led_filter[MQTT_TOPIC_MAX + 1u];
 } edge_net_t;
 
 #define EDGE_NET_CONFIG (-1)        /* Konfiguration fehlt oder ist ungueltig: Der Chip bleibt aus */
 #define EDGE_NET_DRIVER (-2)        /* Treiber lehnt ab (Bus unvollstaendig, Land, Leistung) */
 
 /* n muss beim ersten Aufruf genullt sein. Laeuft schon etwas, wird es zuerst beendet (neue Konfiguration).
- * Hebt dabei eine Sperre des Treibers auf: nur auf Auftrag des Nutzers erneut aufrufen. 0 = gestartet. */
-int  edge_net_start(edge_net_t *n, const bcm_bus_t *bus, const edge_blob_t *blob, const edge_config_t *c);
+ * Hebt dabei eine Sperre des Treibers auf: nur auf Auftrag des Nutzers erneut aufrufen.
+ * shared muss gueltig bleiben, bis das Netz beendet ist. 0 = gestartet. */
+int  edge_net_start(edge_net_t *n, const bcm_bus_t *bus, const edge_blob_t *blob, const edge_config_t *c, edge_shared_t *shared);
 
 void edge_net_step(edge_net_t *n, uint32_t now_ms);
 

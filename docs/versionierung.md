@@ -27,7 +27,7 @@ Die Fassung des Konfigurationssatzes ist **unabhängig** von der Firmwareversion
 
 - Die Nummer wird **von Hand** erhöht, nie aus Datum, Commit oder Uhrzeit gebildet. So ist ein Abbild bei gleichem Quelltext **bytegleich** (die Prüfsummen in den Flash-Skripten und in MXFlash bleiben nachvollziehbar).
 - Jede Änderung der Nummer steht im [CHANGELOG.md](../CHANGELOG.md).
-- Neue Funktionen melden sich in `EDGE_FEATURES`. MXFlash richtet sich danach, nicht nach dem Vergleich von Nummern (`Funktionen: gassensor multigas mac` → Gassensor, Multichannel und MAC-Adresse einstellbar).
+- Neue Funktionen melden sich in `EDGE_FEATURES`. MXFlash richtet sich danach, nicht nach dem Vergleich von Nummern (`Funktionen: gassensor multigas mac modbus led` → Gassensor, Multichannel, MAC-Adresse und Protokolle einstellbar, LEDs schaltbar).
 - MXFlash trägt die Prüfsumme und die Versionskennung der eingebetteten `phase2.bin` in `FirmwareCopy.Phase2Sha256` ein; ein Test prüft, dass beides zusammenpasst.
 
 ## Ablauf bei einer neuen Firmwareversion
@@ -42,4 +42,5 @@ Die Fassung des Konfigurationssatzes ist **unabhängig** von der Firmwareversion
 
 - Neue Firmware liest alle Konfigurationen der Fassung 2, auch die ohne Optionsbyte.
 - Ältere Firmware (vor 0.2.0) lehnt eine Konfiguration **mit** gesetzter Option (Gassensor) als ungültig ab. Wer von 0.2.0 zurück auf eine ältere Firmware geht, muss das Board neu einrichten, falls der Gassensor aktiv war. Ohne Option bleibt die Konfiguration gültig.
+- Firmware vor 0.5.0 lehnt Konfigurationen mit eingeschaltetem Modbus oder abgeschaltetem MQTT als ungültig ab. Ohne beides bleibt der Datensatz bytegleich.
 - Firmware vor 0.2.0 kennt den Befehl `version` nicht und antwortet `ungueltig`. MXFlash behandelt das als „ältere Firmware“.

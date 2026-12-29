@@ -31,8 +31,10 @@ void sys_uart_rx_init(sys_ring_t *r);
 /* SDIO mit DMA2 Stream 3 Kanal 4. sdio erhaelt Meldungen der Karte aus dem Interrupt. */
 const sys_sdio_hw_t *sys_sdio_stm32(sys_sdio_t *sdio, uint32_t (*millis)(void));
 
-/* Zustandsanzeige: Benutzer-LED PC13 (an = high laut Schaltplan [UNBEKANNT]: Polaritaet ungemessen) */
+/* Benutzer-LED PC13 und RGB-LED PB4 rot, PB3 gruen, PC7 blau per PWM (TIM3 CH1, TIM2 CH2, TIM3 CH2, rund 996 Hz).
+ * Polaritaet und Farbzuordnung der Pins sind am Board ungemessen [UNBEKANNT]. Nach sys_led_init() ist alles aus. */
 void sys_led_init(void);
 void sys_led_set(int on);
+void sys_led_rgb(int on, const uint8_t color[3]);
 
 #endif

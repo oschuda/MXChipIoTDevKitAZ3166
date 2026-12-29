@@ -83,6 +83,7 @@ int port_blob(void *, const uint8_t **fw, uint32_t *fw_len, const uint8_t **nv, 
     return static_cast<int>(sys_blob_check(reinterpret_cast<const uint8_t *>(SYS_BLOB_BASE), SYS_BLOB_SIZE, fw, fw_len, nv, nv_len));
 }
 void port_led(void *, int on) { sys_led_set(on); }
+void port_rgb(void *, int on, const uint8_t color[3]) { sys_led_rgb(on, color); }
 void port_oled(void *, const char lines[3][SYS_LV_LINE])
 {
     for (uint32_t i = 0u; i < 3u; ++i) {
@@ -182,6 +183,7 @@ void net_port_start()
     ports.puts = port_puts;
     ports.blob = port_blob;
     ports.led = port_led;
+    ports.rgb = port_rgb;
     ports.oled = port_oled;
     ports.extra_status = port_status;
     g_p.view = &g_app.net.net;
@@ -298,6 +300,8 @@ int main()
             sys_netapp_char(&g_app, static_cast<char>(c));
         }
         sys_netapp_step(&g_app, board::millis());
+        g_p.tag = sys_netapp_mode_tag(&g_app);
+        g_p.tag_inv = static_cast<uint8_t>(sys_netapp_mode_links(&g_app));
 #elif EDGE_NET_ENABLE
         /* Verbindungsschicht: im ABBRUCH pausiert (2.57 A, D). Ohne freigegebenen Funk-Port bleiben die Ports NULL. */
         if (g_p.app.abort_code == APP_ABORT_NONE) {
@@ -324,24 +328,34 @@ int main()
             if (g_p.app.abort_code == APP_ABORT_NONE) {
                 log_frame(g_p);
 #if EDGE_NET_PORT
+                if (g_p.hts_ok && g_gas_on) {
+                    sgp30_set_climate(&g_gas, g_p.temp_tenth_c, g_p.hum_tenth_pct);
+                }
+                sys_sample_t s = {};
+                s.hts_ok = g_p.hts_ok;
+                s.lsm_ok = g_p.lsm_ok;
+                s.lis_ok = g_p.lis_ok;
+                s.temp_tenth_c = g_p.temp_tenth_c;
+                s.hum_tenth_pct = g_p.hum_tenth_pct;
+                for (uint32_t i = 0u; i < 3u; ++i) {
+                    s.acc_mg[i] = g_p.acc_mg[i];
+                    s.mag_mG[i] = g_p.mag_mG[i];
+                }
+                if (g_gas_on && sgp30_ready(&g_gas)) {
+                    s.gas.has_sgp30 = 1u;
+                    s.gas.eco2_ppm = g_gas.eco2;
+                    s.gas.tvoc_ppb = g_gas.tvoc;
+                }
+                if (g_mg_on && mgas_ready(&g_mg)) {
+                    s.gas.has_mgas = 1u;
+                    s.gas.no2 = g_mg.raw[0];
+                    s.gas.eth = g_mg.raw[1];
+                    s.gas.voc = g_mg.raw[2];
+                    s.gas.co = g_mg.raw[3];
+                }
+                sys_netapp_sample(&g_app, &s);          /* Modbus: jeder Rahmen, auch bei ausgefallenem HTS221 */
                 if (g_p.hts_ok) {
-                    if (g_gas_on) {
-                        sgp30_set_climate(&g_gas, g_p.temp_tenth_c, g_p.hum_tenth_pct);
-                    }
-                    sys_gas_t gv = {};
-                    if (g_gas_on && sgp30_ready(&g_gas)) {
-                        gv.has_sgp30 = 1u;
-                        gv.eco2_ppm = g_gas.eco2;
-                        gv.tvoc_ppb = g_gas.tvoc;
-                    }
-                    if (g_mg_on && mgas_ready(&g_mg)) {
-                        gv.has_mgas = 1u;
-                        gv.no2 = g_mg.raw[0];
-                        gv.eth = g_mg.raw[1];
-                        gv.voc = g_mg.raw[2];
-                        gv.co = g_mg.raw[3];
-                    }
-                    (void)sys_netapp_measure_gases(&g_app, g_p.temp_tenth_c, g_p.hum_tenth_pct, &gv);
+                    (void)sys_netapp_measure_gases(&g_app, g_p.temp_tenth_c, g_p.hum_tenth_pct, &s.gas);
                 }
 #endif
             }

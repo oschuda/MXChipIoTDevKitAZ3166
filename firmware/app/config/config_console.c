@@ -157,6 +157,8 @@ static void show(cfg_console_t *k)
     say(k, c->ip_mode == CFG_IP_DHCP ? "IP: dhcp\r\n" : c->ip_mode == CFG_IP_STATIC ? "IP: fest\r\n" : "IP: fehlt\r\n");
     say(k, (c->options & CFG_OPT_GAS) != 0u ? "Gassensor: ein\r\n" : "Gassensor: aus\r\n");
     say(k, (c->options & CFG_OPT_MGAS) != 0u ? "Multigas: ein\r\n" : "Multigas: aus\r\n");
+    say(k, (c->options & CFG_OPT_MQTT_OFF) == 0u ? "MQTT: ein\r\n" : "MQTT: aus\r\n");
+    say(k, (c->options & CFG_OPT_MODBUS) != 0u ? "Modbus: ein\r\n" : "Modbus: aus\r\n");
     show_mac(k, c->mac);
     if (e == CFG_OK) {
         say(k, "vollstaendig\r\n");
@@ -193,6 +195,18 @@ static void save(cfg_console_t *k)
     }
 }
 
+/* "ein" oder "aus". inverted: Das Bit bedeutet "aus". */
+static int set_option(edge_config_t *c, const char *a, unsigned bit, int inverted)
+{
+    int on = strcmp(a, "ein") == 0;
+
+    if (!on && strcmp(a, "aus") != 0) {
+        return 0;
+    }
+    c->options = (uint8_t)(on != inverted ? c->options | bit : c->options & ~bit);
+    return 1;
+}
+
 static int command(cfg_console_t *k, char *s)
 {
     edge_config_t *c = &k->edit;
@@ -223,6 +237,13 @@ static int command(cfg_console_t *k, char *s)
         return strlen(a) >= CFG_PSK_MIN && set_text(c->psk, CFG_PSK_MAX, a);
     }
     if (strcmp(s, "broker") == 0) {
+        if (*a == '\0') {                       /* ohne Angabe: Broker samt Anmeldung vergessen */
+            cfg_wipe(c->host, (uint32_t)sizeof c->host);
+            cfg_wipe(c->user, (uint32_t)sizeof c->user);
+            cfg_wipe(c->pass, (uint32_t)sizeof c->pass);
+            c->port = 0u;
+            return 1;
+        }
         b = word(a);
         v = number(b, 65535u);
         if (v == 0u || *a == '\0' || !set_text(c->host, CFG_HOST_MAX, a)) {
@@ -241,26 +262,16 @@ static int command(cfg_console_t *k, char *s)
         return set_ip(c, a);
     }
     if (strcmp(s, "gassensor") == 0) {
-        if (strcmp(a, "ein") == 0) {
-            c->options |= CFG_OPT_GAS;
-            return 1;
-        }
-        if (strcmp(a, "aus") == 0) {
-            c->options = (uint8_t)(c->options & ~CFG_OPT_GAS);
-            return 1;
-        }
-        return 0;
+        return set_option(c, a, CFG_OPT_GAS, 0);
     }
     if (strcmp(s, "multigas") == 0) {
-        if (strcmp(a, "ein") == 0) {
-            c->options |= CFG_OPT_MGAS;
-            return 1;
-        }
-        if (strcmp(a, "aus") == 0) {
-            c->options = (uint8_t)(c->options & ~CFG_OPT_MGAS);
-            return 1;
-        }
-        return 0;
+        return set_option(c, a, CFG_OPT_MGAS, 0);
+    }
+    if (strcmp(s, "modbus") == 0) {
+        return set_option(c, a, CFG_OPT_MODBUS, 0);
+    }
+    if (strcmp(s, "mqtt") == 0) {
+        return set_option(c, a, CFG_OPT_MQTT_OFF, 1);
     }
     if (strcmp(s, "mac") == 0) {
         uint8_t m[6];

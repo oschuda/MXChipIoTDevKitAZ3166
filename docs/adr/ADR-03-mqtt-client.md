@@ -45,3 +45,7 @@ Nicht empfohlen: Option 3, solange die Lizenz nicht geprüft ist.
 **Gefunden und behoben:** Zwei Fehler im MQTT-Client von lwIP 2.2.1. Ein fehlerhafter oder feindlicher Broker konnte damit Speicher überschreiben oder das Gerät in eine Endlosschleife bringen. Einzelheiten: `firmware/third_party/lwip/NOTICE.md`.
 
 Umsetzung: `firmware/net/`. Speicherbedarf: `docs/speicherbudget.md`, M-3.
+
+## Nachtrag 2026-12-29 (Firmware 0.5.0): Befehle an das Board
+
+Der Client abonniert `homesphere/edge/<knoten>/led/+/set` und schaltet damit die LEDs. Die Konfiguration bleibt über MQTT unerreichbar. MQTT ist abschaltbar, wenn Modbus eingeschaltet ist ([ADR-09](ADR-09-modbus.md)). Eine dritte Korrektur im MQTT-Client von lwIP kam dazu (Nachrichten in mehreren TCP-Segmenten).

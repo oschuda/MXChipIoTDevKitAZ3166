@@ -181,7 +181,7 @@ static uint32_t crc(const uint8_t *r, uint32_t len)       /* eigene Fassung, dam
 static void t_forged(void)
 {
     static const struct { uint32_t at; uint8_t v; cfg_err_t e; } t[] = {
-        { 4, 1, CFG_E_RECORD }, { 4, 3, CFG_E_RECORD }, { 5, 1, CFG_E_RECORD }, { 6, 45, CFG_E_RECORD }, { 22, 4, CFG_E_RECORD }, { 22, 0x80, CFG_E_RECORD }, { 22, 7, CFG_E_RECORD },   /* unbekanntes Optionsbit: der Leser lehnt den Satz als ungueltig ab */ { 23, 1, CFG_E_RECORD },
+        { 4, 1, CFG_E_RECORD }, { 4, 3, CFG_E_RECORD }, { 5, 1, CFG_E_RECORD }, { 6, 45, CFG_E_RECORD }, { 22, 0x10, CFG_E_RECORD }, { 22, 0x80, CFG_E_RECORD }, { 22, 0x14, CFG_E_RECORD }, { 22, 8, CFG_E_OPTION },   /* unbekanntes Optionsbit: der Leser lehnt den Satz als ungueltig ab */ { 23, 1, CFG_E_RECORD },
         { 18, 0x80, CFG_E_POWER }, { 18, 0, CFG_E_POWER }, { 17, 'e', CFG_E_COUNTRY }, { 40 + 20, 'x', CFG_E_RECORD },
         { 72 + 63, 'x', CFG_E_RECORD }, { 136 + 63, 'x', CFG_E_RECORD }, { 200 + 35, 'x', CFG_E_RECORD }, { 236 + 20, 'x', CFG_E_RECORD },
         { 24, 1, CFG_E_IP }, { 19, 9, CFG_E_IP }, { 300, 'E', CFG_E_NODE }, { 300 + 15, 'x', CFG_E_RECORD }, { 300 + 3, '/', CFG_E_NODE }, { 300, 0, CFG_E_RECORD }
@@ -326,7 +326,7 @@ static void t_console(void)
 {
     static const char *const bad[] = {
         "knoten", "knoten abcdefghijklmnopq", "land", "land D", "land DEU", "leistung", "leistung 0", "leistung 128", "leistung 4294967297", "leistung -3", "leistung 3x", "ssid", "kennwort",
-        "kennwort 1234567", "broker", "broker broker.example", "broker broker.example 0", "broker broker.example 65536", "broker  1883", "ip", "ip 192.0.2.5",
+        "kennwort 1234567", "broker broker.example", "broker broker.example 0", "broker broker.example 65536", "broker  1883", "ip", "ip 192.0.2.5",
         "ip 192.0.2.5 255.255.255.0 192.0.2.1", "ip 192.0.2.5 255.255.255.0 192.0.2.1 x", "loeschen", "loeschen nein", "LAND DE", "hilfe", " land DE"
     };
     char          line[200];
@@ -436,18 +436,20 @@ static void t_options(void)
     CHECK("Option: Gas im Satz", cfg_check(&c) == CFG_OK && cfg_encode(&c, 2u, r) == CFG_OK && r[22] == 1u && r[23] == 0u);
     CHECK("Option: Rundlauf", cfg_decode(r, &d, NULL) == CFG_OK && d.options == CFG_OPT_GAS && same(&c, &d));
     c.options = CFG_OPT_ALL;
-    CHECK("Option: beide Bits im Satz", cfg_check(&c) == CFG_OK && cfg_encode(&c, 2u, r) == CFG_OK && r[22] == 3u && cfg_decode(r, &d, NULL) == CFG_OK && d.options == 3u && same(&c, &d));
+    CHECK("Option: alle Bits im Satz", cfg_check(&c) == CFG_OK && cfg_encode(&c, 2u, r) == CFG_OK && r[22] == 15u && cfg_decode(r, &d, NULL) == CFG_OK && d.options == 15u && same(&c, &d));
     c.options = CFG_OPT_MGAS;
     CHECK("Option: nur Multigas", cfg_encode(&c, 2u, r) == CFG_OK && r[22] == 2u && cfg_decode(r, &d, NULL) == CFG_OK && d.options == 2u);
-    c.options = 4u;
-    CHECK("Option: unbekanntes Bit", cfg_check(&c) == CFG_E_OPTION && cfg_encode(&c, 2u, r) == CFG_E_OPTION && zero(r, sizeof r));
+    for (k = 0x10u; k <= 0x80u; k <<= 1) {
+        c.options = (uint8_t)(k | CFG_OPT_MODBUS);
+        CHECK("Option: unbekanntes Bit", cfg_check(&c) == CFG_E_OPTION && cfg_encode(&c, 2u, r) == CFG_E_OPTION && zero(r, sizeof r));
+    }
     CHECK("Option: Name", strcmp(cfg_err_name(CFG_E_OPTION), "Option") == 0);
     /* Satz mit gesetztem Bit und gueltiger Pruefsumme, dann Byte 22 auf 0: Pruefsumme muss Byte 22 erfassen */
     c = good(); c.options = CFG_OPT_GAS;
     CHECK("Option: Satz", cfg_encode(&c, 3u, r) == CFG_OK);
     r[22] = 0u;
     CHECK("Option: Pruefsumme deckt Byte 22", cfg_decode(r, &d, NULL) == CFG_E_RECORD && zero(&d, sizeof d));
-    (void)v; (void)k;
+    (void)v;
 
     /* Konsole */
     g_left = ALWAYS;
@@ -487,11 +489,63 @@ static void t_options(void)
     CHECK("Konsole: ohne MAC wieder Fassung 2", strcmp(type("speichern"), "gespeichert\r\n") == 0 && cfg_load(&k_flash, &d) == CFG_OK && zero(d.mac, 6u));
     /* version */
     CHECK("version: Kennung", strstr(type("version"), "Firmware: " EDGE_VERSION_TAG "\r\n") != NULL);
-    CHECK("version: Datensatz und Funktionen", strstr(g_out, "Datensatz: Fassung 2\r\n") != NULL && strstr(g_out, "Funktionen: gassensor multigas mac") != NULL);
+    CHECK("version: Datensatz und Funktionen", strstr(g_out, "Datensatz: Fassung 2\r\n") != NULL && strstr(g_out, "Funktionen: gassensor multigas mac modbus led\r\n") != NULL);
     CHECK("version: Form", strcmp(EDGE_VERSION_TAG, "EDGENODE-FW/" EDGE_VERSION_STRING) == 0);
     CHECK("version: Zahlen passen zum Text", EDGE_VERSION_STRING[0] == (char)('0' + EDGE_VERSION_MAJOR));
     CHECK("version: nur ein Befehl ohne Argument", strstr(type("version x"), "Firmware:") != NULL);   /* Argumente werden ignoriert */
     CHECK("Option: Flash", g_misuse == 0u);
+}
+
+/* Betriebsarten: MQTT und Modbus einzeln oder zusammen, Broker nur mit MQTT Pflicht */
+static void t_protocols(void)
+{
+    static const struct { uint8_t opt; int broker; cfg_err_t e; } t[] = {
+        { 0u, 1, CFG_OK }, { 0u, 0, CFG_E_HOST }, { CFG_OPT_MODBUS, 1, CFG_OK }, { CFG_OPT_MODBUS, 0, CFG_E_HOST },
+        { CFG_OPT_MODBUS | CFG_OPT_MQTT_OFF, 1, CFG_OK }, { CFG_OPT_MODBUS | CFG_OPT_MQTT_OFF, 0, CFG_OK },
+        { CFG_OPT_MQTT_OFF, 1, CFG_E_OPTION }, { CFG_OPT_MQTT_OFF, 0, CFG_E_OPTION }
+    };
+    edge_config_t c, d;
+    uint8_t       r[CFG_RECORD_LEN];
+    uint32_t      i;
+
+    for (i = 0; i < sizeof t / sizeof t[0]; i++) {
+        c = good(); c.options = t[i].opt;
+        if (!t[i].broker) { memset(c.host, 0, sizeof c.host); memset(c.user, 0, sizeof c.user); memset(c.pass, 0, sizeof c.pass); c.port = 0u; }
+        CHECK("Betriebsart", cfg_check(&c) == t[i].e && cfg_encode(&c, 1u, r) == t[i].e);
+        if (t[i].e == CFG_OK) CHECK("Betriebsart: Rundlauf", r[22] == t[i].opt && r[4] == 2u && cfg_decode(r, &d, NULL) == CFG_OK && same(&c, &d));
+    }
+    c = good(); c.options = CFG_OPT_MODBUS | CFG_OPT_MQTT_OFF;               /* eingetragener Broker wird weiter geprueft */
+    c.port = 0u; CHECK("nur Modbus: Port", cfg_check(&c) == CFG_E_PORT);
+    c = good(); c.options = CFG_OPT_MODBUS | CFG_OPT_MQTT_OFF; memset(c.host, 0, sizeof c.host);
+    CHECK("nur Modbus: Port ohne Broker", cfg_check(&c) == CFG_E_HOST);
+    strcpy(c.host, "a..b"); CHECK("nur Modbus: Name", cfg_check(&c) == CFG_E_HOST);
+    memset(c.host, 0, sizeof c.host); c.port = 0u;
+    fixed(&c, "192.0.2.50", "255.255.255.0", "0.0.0.0", "0.0.0.0");
+    CHECK("nur Modbus: feste Adresse ohne DNS", cfg_check(&c) == CFG_OK);
+    strcpy(c.host, "broker.example"); c.port = 1883u;
+    CHECK("Name braucht DNS", cfg_check(&c) == CFG_E_IP);
+
+    g_left = ALWAYS;
+    (void)cfg_erase(&k_flash);
+    cfg_console_init(&g_k, &k_flash, c_puts, NULL);
+    OK("land DE"); OK("leistung 10"); OK("ssid " SSID); OK("kennwort " PSK); OK("knoten edge-test1"); OK("ip dhcp");
+    CHECK("Konsole: Vorgabe", strstr(type("zeigen"), "MQTT: ein\r\nModbus: aus\r\n") != NULL);
+    CHECK("Konsole: Broker fehlt", strcmp(type("speichern"), "nicht gespeichert: Broker\r\n") == 0);
+    OK("mqtt aus");
+    CHECK("Konsole: beides aus", strcmp(type("speichern"), "nicht gespeichert: Option\r\n") == 0 && cfg_load(&k_flash, &d) == CFG_E_RECORD);
+    OK("modbus ein");
+    CHECK("Konsole: nur Modbus", strstr(type("zeigen"), "MQTT: aus\r\nModbus: ein\r\n") != NULL && strstr(g_out, "\nvollstaendig") != NULL);
+    CHECK("Konsole: nur Modbus gespeichert", strcmp(type("speichern"), "gespeichert\r\n") == 0 && cfg_load(&k_flash, &d) == CFG_OK && d.options == 12u && d.host[0] == '\0');
+    BAD("mqtt"); BAD("mqtt an"); BAD("mqtt AUS"); BAD("modbus"); BAD("modbus 1"); BAD("modbus ein aus");
+    CHECK("Konsole: Abgelehntes aendert nichts", g_k.edit.options == 12u);
+    OK("mqtt ein"); OK("broker broker.example 1883"); OK("benutzer edge"); OK("brokerkennwort " BPW); OK("gassensor ein");
+    CHECK("Konsole: beides", strcmp(type("speichern"), "gespeichert\r\n") == 0 && cfg_load(&k_flash, &d) == CFG_OK && d.options == 5u && contains(g_mem, sizeof g_mem, BPW));
+    OK("broker");
+    CHECK("Konsole: broker ohne Angabe loescht alles dazu", zero(g_k.edit.host, sizeof d.host) && zero(g_k.edit.user, sizeof d.user) && zero(g_k.edit.pass, sizeof d.pass) && g_k.edit.port == 0u);
+    CHECK("Konsole: mit MQTT weiter Pflicht", strcmp(type("speichern"), "nicht gespeichert: Broker\r\n") == 0);
+    OK("mqtt aus");
+    CHECK("Konsole: altes Kennwort ist aus dem Flash", strcmp(type("speichern"), "gespeichert\r\n") == 0 && !contains(g_mem, sizeof g_mem, BPW) && !contains(g_mem, sizeof g_mem, "broker.example"));
+    CHECK("Flash", g_misuse == 0u);
 }
 
 static int load(const char *path, edge_config_t *c)
@@ -516,6 +570,7 @@ int main(int argc, char **argv)
     t_console();
     t_options();
     t_mac();
+    t_protocols();
     if (argc >= 3) {                                            /* Datensaetze aus dem Werkzeug: DHCP und feste Adresse */
         CHECK("Werkzeug", load(argv[1], &c) && same(&c, &want));
         fixed(&want, "192.0.2.50", "255.255.255.0", "192.0.2.1", "192.0.2.1");
@@ -525,7 +580,12 @@ int main(int argc, char **argv)
             want = good(); want.options = CFG_OPT_GAS;
             CHECK("Werkzeug: Gassensor", load(argv[3], &c) && same(&c, &want));
         }
-        if (argc == 5) {                                        /* vierter Satz: wie der erste, mit MAC-Adresse 02:ED:00:00:00:01 */
+        if (argc >= 6) {                                        /* fuenfter Satz: nur Modbus, ohne Broker */
+            want = good(); want.options = CFG_OPT_MODBUS | CFG_OPT_MQTT_OFF;
+            memset(want.host, 0, sizeof want.host); memset(want.user, 0, sizeof want.user); memset(want.pass, 0, sizeof want.pass); want.port = 0u;
+            CHECK("Werkzeug: nur Modbus", load(argv[5], &c) && same(&c, &want));
+        }
+        if (argc >= 5) {                                        /* vierter Satz: wie der erste, mit MAC-Adresse 02:ED:00:00:00:01 */
             static const uint8_t m[6] = { 0x02u, 0xEDu, 0x00u, 0x00u, 0x00u, 0x01u };
 
             want = good(); memcpy(want.mac, m, 6u);

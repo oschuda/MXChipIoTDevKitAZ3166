@@ -92,7 +92,7 @@ Quelle: Zephyr `az3166_iotdevkit.dts` (Apache-2.0). Status: [BEWIESEN] als Quell
 | LED User | PC13 (Schaltplan „LED2“, gelb D5) | | [BEWIESEN] Sichtprüfung Schaltplan. Die frühere Angabe „LED3“ ist falsch. |
 | Taster A | Schaltplan: **PB0/KEY2** (K2). Das Pinout-Blatt nennt PA4 als Button A. Widerspruch, offen | | [WIDERSPRUCH] |
 | Taster B | PA10, aktiv low, Pull-up | | [PLAUSIBEL] |
-| PWM-LEDs | TIM2 CH2 (PB3), TIM3 CH1 (PB4), TIM3 CH2 (PC7) | PWM und GPIO-LED teilen sich PB3, PB4, PC7. Im Projekt nur eine Funktion pro Pin. | [PLAUSIBEL] |
+| PWM-LEDs | TIM3 CH1 (PB4, rot), TIM2 CH2 (PB3, grün), TIM3 CH2 (PC7, blau) | Ab Firmware 0.5.0 als PWM in Benutzung, siehe [leds.md](leds.md). PB3 und PB4 sind nach dem Reset JTAG-Pins, SWD bleibt frei. | [BEWIESEN] im Registermodell, Polarität und Farbzuordnung am Board offen |
 | Taktbaum | HSE 26 MHz, PLL M=13 N=96 P=2, Systemtakt 96 MHz | | [BEWIESEN] als Quellenaussage |
 | Flash | Ursprung 0x08000000, 1024 KB (Referenz-Linker, REF-012) | | [BEWIESEN] als Quellenaussage |
 | SRAM | 256 KB laut RM0402; der Linker nutzt vorerst 128 KB (wie Referenz-Linker, REF-012). Obere 128 KB ungetestet | | [BEWIESEN] (RM0402), Board [UNBEKANNT] |

@@ -532,12 +532,64 @@ static void t_rng_led(void)
     sys_led_set(0); settle(); CHECK(m.pc13 == 0u);
 }
 
+/* RGB-LED: Was am Pin herauskommt, rechnet das Modell aus den Timerregistern. Ergebnis je Kanal: leuchtende Takte von 255. */
+void low_led_init(void);
+void low_led_set(int on);
+void low_led_rgb(int on, const uint8_t color[3]);
+
+static uint32_t lit(uint32_t tim, uint32_t ch, int low)
+{
+    uint32_t ccmr = V(tim + 0x18u) >> (ch == 1u ? 0u : 8u) & 0xFFu, ccer = V(tim + 0x20u) >> (ch == 1u ? 0u : 4u) & 0xFu;
+    uint32_t ccr = V(tim + (ch == 1u ? 0x34u : 0x38u)), period = V(tim + 0x2Cu) + 1u, high;
+
+    if ((V(tim) & 1u) == 0u || (ccmr & 0x7Fu) != 0x68u || (ccer & 1u) == 0u || V(tim + 0x28u) != 62u || period != 255u) return 999u;
+    high = ccr > period ? period : ccr;                       /* PWM 1: aktiv, solange CNT < CCR */
+    if ((ccer & 2u) != 0u) high = period - high;              /* CCxP: Ausgang umgekehrt */
+    return low ? period - high : high;
+}
+static int rgb_is(int low, uint32_t r, uint32_t g, uint32_t b)
+{
+    settle();
+    return lit(0x40000400u, 1u, low) == r && lit(0x40000000u, 2u, low) == g && lit(0x40000400u, 2u, low) == b;
+}
+static void t_rgb(void)
+{
+    static const uint8_t c[][3] = { { 0, 0, 0 }, { 255, 255, 255 }, { 128, 128, 128 }, { 255, 0, 0 }, { 0, 255, 0 }, { 0, 0, 255 }, { 1, 128, 254 } };
+    uint32_t i;
+    int      low;
+
+    for (low = 0; low < 2; low++) {
+        g_case = low ? "RGB, low = an" : "RGB, high = an";
+        mock_reset();
+        V(0x40020400u) = 0x000A0280u; V(0x40020420u) = 0x44400000u; V(0x40020424u) = 0x00000044u;      /* Port B nach dem Reset, dazu I2C1 an PB8 und PB9 */
+        V(0x4002040Cu) = 0x00000100u; V(0x40020820u) = 0x0C000000u;
+        (low ? low_led_init : sys_led_init)(); settle();
+        CHECK(rgb_is(low, 0u, 0u, 0u));                       /* nach dem Einrichten dunkel */
+        CHECK(m.pc13 == (uint32_t)low);
+        CHECK(V(0x40020400u) == 0x000A0280u && (V(0x40020400u) >> 6 & 0xFu) == 0xAu);      /* PB3, PB4 AF, sonst nichts geaendert */
+        CHECK((V(0x40020420u) >> 12 & 0xFFu) == 0x21u && (V(0x40020420u) & ~(0xFFu << 12)) == 0x44400000u);    /* AF1, AF2 */
+        CHECK(V(0x40020424u) == 0x44u && V(0x4002040Cu) == 0u);                            /* I2C1 unberuehrt, Pull-up an PB4 aus */
+        CHECK((V(0x40020800u) >> 14 & 3u) == 2u && (V(0x40020800u) >> 26 & 3u) == 1u && V(0x40020820u) == 0x2C000000u);     /* PC7 AF2, PC13 Ausgang */
+        CHECK((V(0x40023830u) & 6u) == 6u && (V(0x40023840u) & 3u) == 3u);                 /* Takte an */
+        for (i = 0; i < sizeof c / sizeof c[0]; i++) {
+            (low ? low_led_rgb : sys_led_rgb)(1, c[i]);
+            CHECK(rgb_is(low, c[i][0], c[i][1], c[i][2]));
+            (low ? low_led_rgb : sys_led_rgb)(0, c[i]);
+            CHECK(rgb_is(low, 0u, 0u, 0u));                   /* aus heisst wirklich dunkel */
+        }
+        (low ? low_led_set : sys_led_set)(1); settle(); CHECK(m.pc13 == (low ? 0u : 1u));
+        (low ? low_led_set : sys_led_set)(0); settle(); CHECK(m.pc13 == (low ? 1u : 0u));
+        CHECK(m.viol == 0u);
+    }
+}
+
 int main(void)
 {
     t_flash();
     t_sdio();
     t_uart();
     t_rng_led();
+    t_rgb();
     printf("test_hw: %d Pruefungen, %d Fehler\n", g_pass + g_fail, g_fail);
     return g_fail != 0;
 }

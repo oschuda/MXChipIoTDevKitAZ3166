@@ -1,6 +1,6 @@
 # Fremde Bibliothek: lwIP 2.2.1 (IP, TCP, DHCP, DNS, MQTT-Client)
 
-**Stand:** 2026-12-16 · **Status:** übernommen für den Netzbetrieb (`firmware/net/`), auf dem Host geprüft. **Nicht** im Standardabbild (`phase2.elf`).
+**Stand:** 2026-12-29 · **Status:** übernommen für den Netzbetrieb (`firmware/net/`), auf dem Host geprüft. **Nicht** im Standardabbild (`phase2.elf`).
 
 ## Herkunft und Lizenz
 
@@ -20,7 +20,7 @@ Bei einer Auslieferung muss der Text aus `COPYING` in der Dokumentation oder den
 
 ## Eigene Änderungen
 
-Zwei Fehlerkorrekturen in `src/apps/mqtt/mqtt.c`, Funktion `mqtt_parse_incoming()`, jeweils mit Kommentar `EdgeNode`. Alles andere ist unverändert.
+Drei Fehlerkorrekturen in `src/apps/mqtt/mqtt.c`, Funktion `mqtt_parse_incoming()`, jeweils mit Kommentar `EdgeNode`. Alles andere ist unverändert.
 
 **1. Speicher überschreiben**
 
@@ -34,12 +34,17 @@ Zwei Fehlerkorrekturen in `src/apps/mqtt/mqtt.c`, Funktion `mqtt_parse_incoming(
 - **Änderung:** Es gilt der Puffer, in dem die aktuelle Stelle liegt.
 - **Nachweis:** derselbe Testfall. Ohne die Änderung endet er nicht.
 
-SHA-256 von `mqtt.c`: Original `f0049a7c8736fe51eb02667efe065599df8647b6aef8132a89e9abcad41f038a`, hier `efda69f9f825d5383f242061e4be14a2b68dfb795bf1ed7fce70b44241463349`.
+**3. Nachrichten in mehreren TCP-Segmenten** (2026-12-29)
 
-Beim Wechsel auf eine neuere Fassung prüfen, ob die Korrekturen dort enthalten sind. Beide Fehler sind von hier aus **nicht** an das lwIP-Projekt gemeldet.
+- **Problem:** Das Original wertet jedes Stück einer Nachricht für sich aus. Kommt eine Verbindungsantwort oder ein kurzer Befehl geteilt an, hält es das erste Stück für fehlerhaft und trennt.
+- **Änderung:** Eine Nachricht, die in `rx_buffer` passt, wird dort erst vollständig gesammelt und dann ausgewertet.
+- **Nachweis:** `tests/host/test_edge_net.c`, Fall `n17_split` (Broker sendet byteweise).
+
+SHA-256 von `mqtt.c`: Original `f0049a7c8736fe51eb02667efe065599df8647b6aef8132a89e9abcad41f038a`, hier `edee7974fc3689fb315e3e496f9dab4fc8a28e7a04033e8178b175a4d1fe0a97`.
+
+Beim Wechsel auf eine neuere Fassung prüfen, ob die Korrekturen dort enthalten sind. Die Fehler sind von hier aus **nicht** an das lwIP-Projekt gemeldet.
 
 ## Bekannte Einschränkungen
 
-- Der MQTT-Client erwartet die vier Byte der Verbindungsantwort (CONNACK) in **einem** TCP-Segment. Kommen sie geteilt an, trennt er und verbindet neu. Broker senden sie üblicherweise zusammen.
 - Kein TLS (ADR-03). `apps/altcp_tls` ist nicht übernommen.
 - Einstellungen und Puffergrößen: `firmware/net/lwipopts.h`.

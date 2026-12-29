@@ -1,198 +1,154 @@
 #!/bin/sh
-# tests/host/build.sh - Host-Test der Phase-2-Anwendungslogik (reines C, ohne Board).
-# Kein CMake, kein Arm-Toolchain, kein Flash, kein ST-LINK/SWD.
-# Aufruf: sh tests/host/build.sh   (CC=clang sh tests/host/build.sh zum Umschalten)
+# tests/host/build.sh - alle Host-Tests (ohne Board, ohne Arm-Toolchain, ohne Flash).
+# Jeder Test laeuft zweimal: mit AddressSanitizer und UBSan (Abbruch beim ersten Fehler) und optimiert.
+# Die Teile sind unabhaengig voneinander, jeder mit eigenem Arbeitsordner; es laufen JOBS davon gleichzeitig (Vorgabe 3).
+# Aufruf: sh tests/host/build.sh                    alles   (CC=clang, CXX=clang++, JOBS=1 moeglich)
+#         sh tests/host/build.sh edge_net sys       nur diese Teile
 set -eu
 
 HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-LOGIC_DIR="$HERE/../../firmware/app/phase2"
+ROOT="$HERE/../.."
 CC_BIN="${CC:-gcc}"
+CXX_BIN="${CXX:-g++}"
+# langsame zuerst, damit am Ende nicht einer allein laeuft
+PARTS="schritt_f sys edge_net bcm_drv schritt_e schritt_d schritt_c schritt_b schritt_a modbus_probe modbus_pdu edge_config hw phase2_main
+    app_logic wifi_step mqtt_step net_step port_contract discovery bcm_frame sgp30 mgas led_ctl phase2_slots"
+
+if [ "${1:-}" != "--teil" ]; then
+    OUT=$(mktemp -d)
+    trap 'rm -rf "$OUT"' EXIT
+    [ $# -gt 0 ] || set -- $PARTS layout blob_local
+    n=0
+    for p in "$@"; do
+        case $p in
+        layout|blob_local) echo "$p einmal"; n=$((n + 1)) ;;
+        *) echo "$p san"; echo "$p O2"; n=$((n + 2)) ;;
+        esac
+    done > "$OUT/liste"
+    # Ein Teil gilt nur mit seiner Datei .ok als bestanden. Ein abgestuerzter oder nie gestarteter Teil faellt so auf.
+    xargs -P "${JOBS:-3}" -L 1 sh -c 'a=$(date +%s); if sh "$0" --teil "$2" "$3" > "$1/$2.$3.log" 2>&1; then : > "$1/$2.$3.ok"; r=ok; else r=FEHLER; fi
+        echo "$r $2 $3 $(($(date +%s) - a)) s"' "$HERE/build.sh" "$OUT" < "$OUT/liste"
+    ok=0
+    while read -r p o; do
+        echo "=== $p $o"
+        cat "$OUT/$p.$o.log" || true
+        if [ -f "$OUT/$p.$o.ok" ]; then ok=$((ok + 1)); else echo "*** FEHLER in $p $o"; fi
+    done < "$OUT/liste"
+    if [ "$ok" -ne "$n" ]; then
+        echo "tests/host: $((n - ok)) von $n Teilen fehlgeschlagen"
+        exit 1
+    fi
+    echo "tests/host: beide Laeufe ohne Fehler ($n Teile)"
+    exit 0
+fi
+
+PART=$2
+case $3 in
+san) O="-O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all" ;;
+O2) O="-O2" ;;
+einmal) O="" ;;
+*) echo "unbekannter Lauf $3"; exit 1 ;;
+esac
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 
-COMMON="-std=c99 -pedantic -Wall -Wextra -Werror -I$LOGIC_DIR"
-
-# Lauf 1: mit AddressSanitizer und UBSan, Abbruch bei jedem Fehler
-"$CC_BIN" $COMMON -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all \
-    "$LOGIC_DIR/app_logic.c" "$HERE/test_app_logic.c" -o "$WORK/host_test_san"
-"$WORK/host_test_san"
-
-# Lauf 2: optimiert, ohne Sanitizer
-"$CC_BIN" $COMMON -O2 \
-    "$LOGIC_DIR/app_logic.c" "$HERE/test_app_logic.c" -o "$WORK/host_test_O2"
-"$WORK/host_test_O2"
-
-# WLAN-Zustandsautomat (wifi_step.c): gleiche Zwei-Lauf-Regel
-WIFI_DIR="$HERE/../../firmware/app/phase2"
-"$CC_BIN" -std=c99 -pedantic -Wall -Wextra -Werror -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all \
-    -I"$WIFI_DIR" "$WIFI_DIR/wifi_step.c" "$HERE/test_wifi_step.c" -o "$WORK/wifi_test_san"
-"$WORK/wifi_test_san"
-
-"$CC_BIN" -std=c99 -pedantic -Wall -Wextra -Werror -O2 \
-    -I"$WIFI_DIR" "$WIFI_DIR/wifi_step.c" "$HERE/test_wifi_step.c" -o "$WORK/wifi_test_O2"
-"$WORK/wifi_test_O2"
-
-# MQTT-Zustandsautomat (mqtt_step.c): gleiche Zwei-Lauf-Regel
-"$CC_BIN" -std=c99 -pedantic -Wall -Wextra -Werror -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all \
-    -I"$WIFI_DIR" "$WIFI_DIR/mqtt_step.c" "$HERE/test_mqtt_step.c" -o "$WORK/mqtt_test_san"
-"$WORK/mqtt_test_san"
-
-"$CC_BIN" -std=c99 -pedantic -Wall -Wextra -Werror -O2 \
-    -I"$WIFI_DIR" "$WIFI_DIR/mqtt_step.c" "$HERE/test_mqtt_step.c" -o "$WORK/mqtt_test_O2"
-"$WORK/mqtt_test_O2"
-
-# Verbindungsschicht net_step.c (wifi_step + mqtt_step, ein Port-Aufruf je Tick): gleiche Zwei-Lauf-Regel
-"$CC_BIN" -std=c99 -pedantic -Wall -Wextra -Werror -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all \
-    -I"$WIFI_DIR" "$WIFI_DIR/net_step.c" "$WIFI_DIR/wifi_step.c" "$WIFI_DIR/mqtt_step.c" \
-    "$HERE/test_net_step.c" -o "$WORK/net_test_san"
-"$WORK/net_test_san"
-
-"$CC_BIN" -std=c99 -pedantic -Wall -Wextra -Werror -O2 \
-    -I"$WIFI_DIR" "$WIFI_DIR/net_step.c" "$WIFI_DIR/wifi_step.c" "$WIFI_DIR/mqtt_step.c" \
-    "$HERE/test_net_step.c" -o "$WORK/net_test_O2"
-"$WORK/net_test_O2"
-
-# Port-Adapter (Shim -> wifi_port_t / mqtt_port_t) mit Vertragstests T1-T7 (inkl. net_tick-Takt)
-PC_DIR="$HERE/port_contract"
-PC_SRC="$WIFI_DIR/net_step.c $WIFI_DIR/wifi_step.c $WIFI_DIR/mqtt_step.c $PC_DIR/port_adapter.c $PC_DIR/test_port_contract.c"
-"$CC_BIN" -std=c99 -pedantic -Wall -Wextra -Werror -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all \
-    -I"$WIFI_DIR" -I"$PC_DIR" $PC_SRC -o "$WORK/port_contract_san"
-"$WORK/port_contract_san"
-
-"$CC_BIN" -std=c99 -pedantic -Wall -Wextra -Werror -O2 \
-    -I"$WIFI_DIR" -I"$PC_DIR" $PC_SRC -o "$WORK/port_contract_O2"
-"$WORK/port_contract_O2"
-
-# Discovery-Configs und ihre Einreihung nach jedem Verbindungsaufbau
-DISC_SRC="$WIFI_DIR/discovery.c $WIFI_DIR/net_step.c $WIFI_DIR/wifi_step.c $WIFI_DIR/mqtt_step.c $HERE/test_discovery.c"
-"$CC_BIN" -std=c99 -pedantic -Wall -Wextra -Werror -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all \
-    -I"$WIFI_DIR" $DISC_SRC -o "$WORK/discovery_san"
-"$WORK/discovery_san"
-
-"$CC_BIN" -std=c99 -pedantic -Wall -Wextra -Werror -O2 \
-    -I"$WIFI_DIR" $DISC_SRC -o "$WORK/discovery_O2"
-"$WORK/discovery_O2"
-
-# Rahmen-Codec fuer den WLAN-Chip (bcm_frame.c), feste Vektoren. Vergleich gegen NuttX: nuttx_ref/build_diff.sh
-DRV_DIR="$HERE/../../firmware/drivers/bcm43362"
-"$CC_BIN" -std=c99 -pedantic -Wall -Wextra -Werror -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all \
-    -I"$DRV_DIR" "$DRV_DIR/bcm_frame.c" "$HERE/test_bcm_frame.c" -o "$WORK/bcm_frame_san"
-"$WORK/bcm_frame_san"
-
-"$CC_BIN" -std=c99 -pedantic -Wall -Wextra -Werror -O2 \
-    -I"$DRV_DIR" "$DRV_DIR/bcm_frame.c" "$HERE/test_bcm_frame.c" -o "$WORK/bcm_frame_O2"
-"$WORK/bcm_frame_O2"
-
-# Treiberablauf bcm_drv.c gegen den simulierten Chip (Start, Upload, Join, Fehlerpfade), Stufe 2
-SIM_DIR="$HERE/chip_sim"
-SIM_SRC="$DRV_DIR/bcm_frame.c $DRV_DIR/bcm_drv.c $SIM_DIR/chip_sim.c $SIM_DIR/test_bcm_drv.c $PC_DIR/port_adapter.c $WIFI_DIR/wifi_step.c"
-"$CC_BIN" -std=c99 -pedantic -Wall -Wextra -Werror -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all \
-    -I"$DRV_DIR" -I"$SIM_DIR" -I"$PC_DIR" -I"$WIFI_DIR" $SIM_SRC -o "$WORK/bcm_drv_san"
-"$WORK/bcm_drv_san"
-
-"$CC_BIN" -std=c99 -pedantic -Wall -Wextra -Werror -O2 \
-    -I"$DRV_DIR" -I"$SIM_DIR" -I"$PC_DIR" -I"$WIFI_DIR" $SIM_SRC -o "$WORK/bcm_drv_O2"
-"$WORK/bcm_drv_O2"
-
-# Ablauf der Board-Testprogramme fuer Schritt A bis F gegen den simulierten Chip
-for o in "-O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all" "-O2"; do
-    "$CC_BIN" -std=c99 -pedantic -Wall -Wextra -Werror -Wno-unused-function $o -I"$HERE" -I"$SIM_DIR" \
-        "$HERE/test_schritt_a.c" "$SIM_DIR/chip_sim.c" -o "$WORK/schritt_a"
-    "$WORK/schritt_a"
-    "$CC_BIN" -std=c99 -pedantic -Wall -Wextra -Werror -Wno-unused-function $o -I"$HERE" -I"$SIM_DIR" \
-        "$HERE/test_schritt_b.c" "$SIM_DIR/chip_sim.c" -o "$WORK/schritt_b"
-    "$WORK/schritt_b"
-    "$CC_BIN" -std=c99 -pedantic -Wall -Wextra -Werror -Wno-unused-function $o -I"$HERE" -I"$SIM_DIR" \
-        "$HERE/test_schritt_c.c" "$SIM_DIR/chip_sim.c" -o "$WORK/schritt_c"
-    "$WORK/schritt_c"
-    "$CC_BIN" -std=c99 -pedantic -Wall -Wextra -Werror -Wno-unused-function $o -I"$HERE" -I"$SIM_DIR" \
-        "$HERE/test_schritt_d.c" "$SIM_DIR/chip_sim.c" -o "$WORK/schritt_d"
-    "$WORK/schritt_d"
-    "$CC_BIN" -std=c99 -pedantic -Wall -Wextra -Werror -Wno-unused-function $o -I"$HERE" -I"$SIM_DIR" \
-        "$HERE/test_schritt_e.c" "$SIM_DIR/chip_sim.c" -o "$WORK/schritt_e"
-    "$WORK/schritt_e"
-    "$CC_BIN" -std=c99 -pedantic -Wall -Wextra -Werror -Wno-unused-function $o -I"$HERE" -I"$SIM_DIR" \
-        "$HERE/test_schritt_f.c" "$SIM_DIR/chip_sim.c" -o "$WORK/schritt_f"
-    "$WORK/schritt_f"
-done
-
-# Gassensor SGP30: Zustandsautomat, CRC, Feuchtekompensation gegen einen simulierten Sensor
-for o in "-O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all" "-O2"; do
-    "$CC_BIN" -std=c99 -pedantic -Wall -Wextra -Werror $o -I"$WIFI_DIR" "$WIFI_DIR/sgp30.c" "$HERE/test_sgp30.c" -o "$WORK/sgp30"
-    "$WORK/sgp30"
-done
-
-# Multichannel-Gassensor: Zustandsautomat gegen einen simulierten Sensor
-for o in "-O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all" "-O2"; do
-    "$CC_BIN" -std=c99 -pedantic -Wall -Wextra -Werror $o -I"$WIFI_DIR" "$WIFI_DIR/mgas.c" "$HERE/test_mgas.c" -o "$WORK/mgas"
-    "$WORK/mgas"
-done
-
-# Konfiguration (Pruefung, Datensatz, Speicher, Konsole) und das Werkzeug, das den Datensatz fuer Schritt F baut
-CFG_DIR="$HERE/../../firmware/app/config"
-CFG_SRC="$CFG_DIR/edge_config.c $CFG_DIR/config_store.c $CFG_DIR/config_console.c $DRV_DIR/bcm_drv.c $DRV_DIR/bcm_frame.c $HERE/test_edge_config.c"
-for o in "-O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all" "-O2"; do
-    "$CC_BIN" -std=c99 -pedantic -Wall -Wextra -Werror $o -I"$CFG_DIR" -I"$DRV_DIR" $CFG_SRC -o "$WORK/edge_config"
-    sh "$HERE/test_config_record.sh" "$WORK/edge_config"
-done
-
-# Netzbetrieb: Treiber, lwIP, MQTT und die Automaten gegen simulierten Chip, Accesspoint und Broker
-ROOT="$HERE/../.."
+P2="$ROOT/firmware/app/phase2"
+CFG="$ROOT/firmware/app/config"
+DRV="$ROOT/firmware/drivers/bcm43362"
+SYS="$ROOT/firmware/sys"
+HW="$ROOT/firmware/platform/stm32f412rg"
+SIM="$HERE/chip_sim"
+PC="$HERE/port_contract"
+STRICT="-std=c99 -pedantic -Wall -Wextra -Werror $O"
+STEPS="$P2/net_step.c $P2/wifi_step.c $P2/mqtt_step.c"
 . "$ROOT/firmware/net/sources.sh"
-for o in "-O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all" "-O2"; do
-    rm -rf "$WORK/lwip" && mkdir "$WORK/lwip"
-    for f in $LWIP_SRC; do
-        "$CC_BIN" -std=c99 -Wall $o -DEDGE_LWIP_STATS $NET_INC -c "$f" -o "$WORK/lwip/$(basename "$f" .c).o"
-    done
-    "$CC_BIN" -std=c99 -pedantic -Wall -Wextra -Werror $o -DEDGE_LWIP_STATS $NET_INC -I"$SIM_DIR" -I"$HERE/net_sim" \
-        $NET_SRC $APP_SRC "$SIM_DIR/chip_sim.c" "$HERE/net_sim/net_sim.c" "$HERE/test_edge_net.c" "$WORK"/lwip/*.o -o "$WORK/edge_net"
-    "$WORK/edge_net"
-done
 
+cc_run() {                                      # uebersetzen und ausfuehren
+    "$CC_BIN" $STRICT "$@" -o "$WORK/t"
+    "$WORK/t"
+}
+lwip() {
+    mkdir "$WORK/lwip"
+    for f in $LWIP_SRC; do
+        "$CC_BIN" -std=c99 -Wall $O -DEDGE_LWIP_STATS $NET_INC -c "$f" -o "$WORK/lwip/$(basename "$f" .c).o"
+    done
+}
+
+case $PART in
+app_logic)  cc_run -I"$P2" "$P2/app_logic.c" "$HERE/test_app_logic.c" ;;
+wifi_step)  cc_run -I"$P2" "$P2/wifi_step.c" "$HERE/test_wifi_step.c" ;;
+mqtt_step)  cc_run -I"$P2" "$P2/mqtt_step.c" "$HERE/test_mqtt_step.c" ;;
+# Verbindungsschicht (wifi_step + mqtt_step, ein Port-Aufruf je Tick)
+net_step)   cc_run -I"$P2" $STEPS "$HERE/test_net_step.c" ;;
+# Port-Adapter (Shim -> wifi_port_t / mqtt_port_t) mit Vertragstests T1-T7 (inkl. net_tick-Takt)
+port_contract) cc_run -I"$P2" -I"$PC" $STEPS "$PC/port_adapter.c" "$PC/test_port_contract.c" ;;
+# Discovery-Configs und ihre Einreihung nach jedem Verbindungsaufbau
+discovery)  cc_run -I"$P2" "$P2/discovery.c" $STEPS "$HERE/test_discovery.c" ;;
+# Rahmen-Codec fuer den WLAN-Chip, feste Vektoren. Vergleich gegen NuttX: nuttx_ref/build_diff.sh
+bcm_frame)  cc_run -I"$DRV" "$DRV/bcm_frame.c" "$HERE/test_bcm_frame.c" ;;
+# Treiberablauf gegen den simulierten Chip (Start, Upload, Join, Fehlerpfade)
+bcm_drv)    cc_run -I"$DRV" -I"$SIM" -I"$PC" -I"$P2" "$DRV/bcm_frame.c" "$DRV/bcm_drv.c" "$SIM/chip_sim.c" "$SIM/test_bcm_drv.c" \
+                "$PC/port_adapter.c" "$P2/wifi_step.c" ;;
+# Ablauf der Board-Testprogramme fuer Schritt A bis F gegen den simulierten Chip
+schritt_?)  cc_run -Wno-unused-function -I"$HERE" -I"$SIM" "$HERE/test_$PART.c" "$SIM/chip_sim.c" ;;
+# Gassensoren gegen simulierte Sensoren
+sgp30|mgas) cc_run -I"$P2" "$P2/$PART.c" "$HERE/test_$PART.c" ;;
+# LED-Zustand und Modbus-Protokollkern
+led_ctl)    cc_run -I"$P2" "$P2/led_ctl.c" "$HERE/test_led_ctl.c" ;;
+modbus_pdu) cc_run -I"$P2" -I"$CFG" "$P2/led_ctl.c" "$P2/modbus_pdu.c" "$HERE/test_modbus_pdu.c" ;;
+# Abnahmewerkzeug tools/modbus_probe.py gegen denselben Protokollkern hinter einem Linux-Socket
+modbus_probe)
+    "$CC_BIN" $STRICT -I"$P2" -I"$CFG" "$P2/led_ctl.c" "$P2/modbus_pdu.c" "$HERE/modbus_socket.c" -o "$WORK/modbus_socket"
+    sh "$HERE/test_modbus_probe.sh" "$WORK/modbus_socket" ;;
+# Konfiguration (Pruefung, Datensatz, Speicher, Konsole) und das Werkzeug, das den Datensatz fuer Schritt F baut
+edge_config)
+    "$CC_BIN" $STRICT -I"$CFG" -I"$DRV" "$CFG/edge_config.c" "$CFG/config_store.c" "$CFG/config_console.c" "$DRV/bcm_drv.c" "$DRV/bcm_frame.c" \
+        "$HERE/test_edge_config.c" -o "$WORK/edge_config"
+    sh "$HERE/test_config_record.sh" "$WORK/edge_config" ;;
+# Netzbetrieb: Treiber, lwIP, MQTT, Modbus und die Automaten gegen simulierten Chip, Accesspoint, Broker und Gegenstellen
+edge_net)
+    lwip
+    cc_run -DEDGE_LWIP_STATS $NET_INC -I"$SIM" -I"$HERE/net_sim" $NET_SRC $APP_SRC "$SIM/chip_sim.c" "$HERE/net_sim/net_sim.c" \
+        "$HERE/test_edge_net.c" "$WORK"/lwip/*.o ;;
 # Bausteine fuer phase2.elf (firmware/sys): Ring, SHA-256, Zufall, Flash, Anzeige, Blob, SDIO-Bus und der Gesamtablauf
-SYS_DIR="$ROOT/firmware/sys"
-SYS_SRC="$SYS_DIR/sys_ring.c $SYS_DIR/sys_rng.c $SYS_DIR/sys_sha256.c $SYS_DIR/sys_flash.c $SYS_DIR/sys_lock_view.c \
-    $SYS_DIR/sys_blob.c $SYS_DIR/sys_sdio.c $SYS_DIR/sys_netapp.c $CFG_DIR/config_store.c $CFG_DIR/config_console.c"
-for o in "-O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all" "-O2"; do
-    rm -rf "$WORK/lwip" && mkdir "$WORK/lwip"
-    for f in $LWIP_SRC; do
-        "$CC_BIN" -std=c99 -Wall $o -DEDGE_LWIP_STATS $NET_INC -c "$f" -o "$WORK/lwip/$(basename "$f" .c).o"
-    done
-    "$CC_BIN" -std=c99 -pedantic -Wall -Wextra -Werror $o -DEDGE_LWIP_STATS $NET_INC -I"$SYS_DIR" -I"$SIM_DIR" -I"$HERE/net_sim" \
-        $NET_SRC $APP_SRC $SYS_SRC "$SIM_DIR/chip_sim.c" "$HERE/net_sim/net_sim.c" "$HERE/test_sys.c" "$WORK"/lwip/*.o -o "$WORK/sys"
-    "$WORK/sys"
-done
-
-# Hardwareschichten gegen ein Registermodell, die Hauptschleife von phase2_main.cpp und das Flash-Layout
-HW_DIR="$ROOT/firmware/platform/stm32f412rg"
-P2_DIR="$ROOT/firmware/app/phase2"
-CXX_BIN="${CXX:-g++}"
-for o in "-O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all" "-O2"; do
-    rm -rf "$WORK/hw" && mkdir "$WORK/hw"
-    HW_INC="-I$HW_DIR -I$SYS_DIR -I$CFG_DIR -I$DRV_DIR"
+sys)
+    lwip
+    cc_run -DEDGE_LWIP_STATS $NET_INC -I"$SYS" -I"$SIM" -I"$HERE/net_sim" $NET_SRC $APP_SRC "$SYS/sys_ring.c" "$SYS/sys_rng.c" \
+        "$SYS/sys_sha256.c" "$SYS/sys_flash.c" "$SYS/sys_lock_view.c" "$SYS/sys_blob.c" "$SYS/sys_sdio.c" "$SYS/sys_netapp.c" \
+        "$CFG/config_store.c" "$CFG/config_console.c" "$SIM/chip_sim.c" "$HERE/net_sim/net_sim.c" "$HERE/test_sys.c" "$WORK"/lwip/*.o ;;
+# Hardwareschichten gegen ein Registermodell
+hw)
+    INC="-I$HW -I$SYS -I$CFG -I$DRV"
+    MOCK="-std=gnu99 -Wall -Wextra -Werror $O -DSYS_HW_MOCK"
     for f in sys_flash_stm32 sys_sdio_stm32 sys_uart_rx sys_rng_stm32 sys_led; do
-        "$CC_BIN" -std=gnu99 -Wall -Wextra -Werror $o -DSYS_HW_MOCK -include "$HERE/hw_mock/mock_hw.h" $HW_INC -c "$HW_DIR/$f.c" -o "$WORK/hw/$f.o"
+        "$CC_BIN" $MOCK -include "$HERE/hw_mock/mock_hw.h" $INC -c "$HW/$f.c" -o "$WORK/$f.o"
     done
-    "$CC_BIN" -std=c99 -Wall -Wextra -Werror $o $HW_INC "$HERE/test_hw.c" "$SYS_DIR/sys_flash.c" "$SYS_DIR/sys_sdio.c" "$SYS_DIR/sys_ring.c" \
-        "$CFG_DIR/edge_config.c" "$CFG_DIR/config_store.c" "$WORK"/hw/*.o -o "$WORK/test_hw"
-    "$WORK/test_hw"
-
-    rm -rf "$WORK/p2" && mkdir "$WORK/p2"
-    P2_INC="-I$HERE/phase2_stub -I$ROOT/firmware -I$HW_DIR -I$P2_DIR -I$SYS_DIR -I$CFG_DIR -I$DRV_DIR -I$ROOT/firmware/net -I$ROOT/firmware/third_party/lwip/src/include -I$ROOT/firmware/third_party/st-mems"
-    P2_DEF="-DEDGE_NET_ENABLE=1 -DEDGE_NET_PORT=1 -DEDGE_IWDG_ENABLE=1"
-    for f in "$SYS_DIR/sys_ring.c" "$SYS_DIR/sys_flash.c" "$SYS_DIR/sys_sdio.c"; do
-        "$CC_BIN" -std=c99 -Wall -Wextra -Werror $o $P2_DEF $P2_INC -c "$f" -o "$WORK/p2/$(basename "$f" .c).o"
+    # dieselbe Datei mit umgekehrter Polaritaet, unter anderen Namen
+    "$CC_BIN" $MOCK -DLED_USER_ACTIVE_LOW=1 -DLED_RGB_ACTIVE_LOW=1 -Dsys_led_init=low_led_init -Dsys_led_set=low_led_set \
+        -Dsys_led_rgb=low_led_rgb -include "$HERE/hw_mock/mock_hw.h" $INC -c "$HW/sys_led.c" -o "$WORK/sys_led_low.o"
+    "$CC_BIN" -std=c99 -Wall -Wextra -Werror $O $INC "$HERE/test_hw.c" "$SYS/sys_flash.c" "$SYS/sys_sdio.c" "$SYS/sys_ring.c" \
+        "$CFG/edge_config.c" "$CFG/config_store.c" "$WORK"/*.o -o "$WORK/t"
+    "$WORK/t" ;;
+# Hauptschleife von phase2_main.cpp
+phase2_main)
+    INC="-I$HERE/phase2_stub -I$ROOT/firmware -I$HW -I$P2 -I$SYS -I$CFG -I$DRV -I$ROOT/firmware/net -I$ROOT/firmware/third_party/lwip/src/include -I$ROOT/firmware/third_party/st-mems"
+    DEF="-DEDGE_NET_ENABLE=1 -DEDGE_NET_PORT=1 -DEDGE_IWDG_ENABLE=1"
+    for f in "$SYS/sys_ring.c" "$SYS/sys_flash.c" "$SYS/sys_sdio.c" "$P2/sgp30.c" "$P2/mgas.c"; do
+        "$CC_BIN" -std=c99 -Wall -Wextra -Werror $O $DEF $INC -c "$f" -o "$WORK/$(basename "$f" .c).o"
     done
-    "$CXX_BIN" -std=gnu++17 -Wall $o $P2_DEF $P2_INC -Dmain=phase2_entry -c "$P2_DIR/phase2_main.cpp" -o "$WORK/p2/phase2_main.o"
-    "$CXX_BIN" -std=gnu++17 -Wall $o $P2_DEF $P2_INC -c "$HERE/test_phase2_main.cpp" -o "$WORK/p2/test_phase2_main.o"
-    "$CC_BIN" -std=c99 -Wall -Wextra -Werror $o $P2_DEF $P2_INC -c "$P2_DIR/sgp30.c" -o "$WORK/p2/sgp30.o"
-    "$CC_BIN" -std=c99 -Wall -Wextra -Werror $o $P2_DEF $P2_INC -c "$P2_DIR/mgas.c" -o "$WORK/p2/mgas.o"
-    "$CXX_BIN" -std=gnu++17 $o $P2_DEF $P2_INC -c "$ROOT/firmware/core/log.cpp" -o "$WORK/p2/log.o"
-    "$CXX_BIN" $o "$WORK"/p2/*.o -o "$WORK/test_phase2_main"
-    "$WORK/test_phase2_main"
-done
-python3 "$HERE/test_layout.py" "$ROOT"
+    "$CXX_BIN" -std=gnu++17 -Wall $O $DEF $INC -Dmain=phase2_entry -c "$P2/phase2_main.cpp" -o "$WORK/phase2_main.o"
+    "$CXX_BIN" -std=gnu++17 -Wall $O $DEF $INC -c "$HERE/test_phase2_main.cpp" -o "$WORK/test_phase2_main.o"
+    "$CXX_BIN" -std=gnu++17 $O $DEF $INC -c "$ROOT/firmware/core/log.cpp" -o "$WORK/log.o"
+    "$CXX_BIN" $O "$WORK"/*.o -o "$WORK/t"
+    "$WORK/t" ;;
+# Displayzeilen aus phase2_slots.c mit nachgestellten Sensoren und nachgestelltem Display
+phase2_slots)
+    "$CC_BIN" -std=gnu99 -Wall -Wextra -Werror $O -DEDGE_NET_ENABLE=1 -DEDGE_NET_PORT=1 -I"$HERE/phase2_stub" -I"$P2" -I"$ROOT/firmware/net" -I"$DRV" -I"$CFG" \
+        -I"$ROOT/firmware/third_party/lwip/src/include" -isystem "$ROOT/firmware/third_party/st-mems" "$P2/phase2_slots.c" "$P2/app_logic.c" $STEPS \
+        "$HERE/test_phase2_slots.c" -o "$WORK/t"
+    "$WORK/t" ;;
+layout)     python3 "$HERE/test_layout.py" "$ROOT" ;;
 # Entkopplung der Herstellerdateien: lokaler Bereich und eigener NVRAM mit erfundenen Daten (ADR-08 E3, E4)
-sh "$HERE/test_blob_local.sh"
-
-echo "tests/host: beide Laeufe ohne Fehler"
+blob_local) sh "$HERE/test_blob_local.sh" ;;
+*) echo "unbekannter Teil $PART"; exit 1 ;;
+esac

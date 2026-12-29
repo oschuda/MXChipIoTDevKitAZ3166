@@ -3,7 +3,8 @@
  *
  * Eigener Code, ohne lwIP, damit sich Fehler nicht gegenseitig aufheben. Nur Adressen und Namen fuer Dokumentation
  * (RFC 5737, RFC 2606). Regelverstoesse des Geraets stehen in "violations". Alles haengt nur an Zeit und Startwert.
- * Ein Broker mit einer Verbindung. TCP ohne Optionen, mit Wiederholung, ohne Staukontrolle.
+ * Ein Broker mit einer Verbindung, dazu bis zu NS_MC Gegenstellen, die das Geraet auf Port 502 ansprechen (nur Transport).
+ * TCP ohne Optionen, mit Wiederholung, ohne Staukontrolle.
  */
 #ifndef NET_SIM_H
 #define NET_SIM_H
@@ -12,6 +13,8 @@
 
 #define NS_MSGS   64u
 #define NS_BUF    4096u
+#define NS_MC     3u
+#define NS_MC_BUF 2048u
 
 /* 192.0.2.1 Router, DHCP und DNS; 192.0.2.7 Broker "broker.example"; 192.0.2.8 Ausweichadresse; 192.0.2.50 Geraet (DHCP) */
 #define NS_DEV    0xC0000232u
@@ -20,6 +23,18 @@
 #define NS_OTHER  0xC0000208u
 
 typedef int (*ns_send_t)(void *ctx, const uint8_t *eth, uint32_t len, uint32_t delay_ms);       /* Rahmen an das Geraet */
+
+/* Gegenstelle, die eine Verbindung zum Geraet aufbaut */
+typedef struct {
+    int      st;                        /* 0 aus, 1 SYN gesendet, 2 steht, 3 FIN gesendet, 4 vom Geraet geschlossen, 9 zurueckgesetzt */
+    uint32_t ip, snd_una, rcv, t_tx, tries;
+    uint16_t port;
+    int      fin;                       /* FIN des Geraets gesehen */
+    int      mute;                      /* 1 = verschwunden: sendet nichts mehr und nimmt nichts an */
+    int      no_ack;                    /* 1 = sendet, bestaetigt aber nichts */
+    uint8_t  out[NS_MC_BUF], in[NS_MC_BUF];
+    uint32_t out_n, sent, in_n;         /* sent: davon schon einmal gesendet */
+} ns_client_t;
 
 typedef struct {
     ns_send_t   send;
@@ -37,6 +52,8 @@ typedef struct {
     int      connack_silent;
     uint8_t  connack;                   /* Antwort auf CONNECT, 0 = angenommen */
     int      no_puback;
+    int      sub_refuse, sub_silent;     /* Abo: abgelehnt (0x80) oder unbeantwortet */
+    uint32_t mc_split;                  /* ungleich 0: Gegenstellen senden so viele Byte je Segment */
     uint32_t split;                     /* ungleich 0: Broker sendet so viele Byte je Segment */
     uint32_t loss;                      /* Prozent verlorener Rahmen, je Richtung */
     uint32_t dup;                       /* Prozent doppelt zugestellter Rahmen an das Geraet */
@@ -47,6 +64,8 @@ typedef struct {
     char     what[96];
     uint32_t dhcp_acks, dns_asks, arp_asks, syns, connects, rejects, pings, wills, discs, pubs, dups;
     uint32_t frames_in, frames_out;
+    uint32_t subs, pubacks;             /* Abos und Bestaetigungen des Geraets */
+    char     filter[65];                /* Abo der laufenden Verbindung, leer = keins */
     struct { char topic[65]; uint8_t data[385]; uint32_t len; uint8_t retain, qos; } msg[NS_MSGS];      /* Ringpuffer, pubs zaehlt */
     char     will_topic[65], will_msg[17];
     int      raw;                       /* Broker hat beliebige Byte gesendet: Das Geraet darf darauf antworten */
@@ -55,6 +74,8 @@ typedef struct {
     /* --- Zustand --- */
     uint32_t now, rnd;
     uint32_t lease_ip;
+    ns_client_t mc[NS_MC];
+    uint16_t mc_port, pub_id;
     struct {
         int      st;                    /* 0 keine, 1 SYN da, 2 steht */
         uint32_t peer_ip, rcv, snd_una, snd_nxt, t_tx;
@@ -75,6 +96,15 @@ void net_sim_time(net_sim_t *s, uint32_t now_ms);
 void net_sim_eth(void *ctx, const uint8_t *eth, uint32_t len);          /* passt auf chip_sim on_eth */
 void net_sim_close(net_sim_t *s);                                       /* Broker schliesst sauber */
 void net_sim_raw(net_sim_t *s, const uint8_t *mqtt, uint32_t len);      /* Broker sendet beliebige Byte */
+
+/* Broker stellt eine Nachricht zu, wenn das Abo der Verbindung passt. 1 = zugestellt */
+int  net_sim_publish(net_sim_t *s, const char *topic, const void *data, uint32_t len, int qos, int retain);
+
+/* Gegenstellen auf Port 502 */
+void net_sim_mc_open(net_sim_t *s, uint32_t i, uint32_t ip);
+void net_sim_mc_send(net_sim_t *s, uint32_t i, const uint8_t *d, uint32_t n);
+void net_sim_mc_fin(net_sim_t *s, uint32_t i);
+void net_sim_mc_rst(net_sim_t *s, uint32_t i);
 
 /* Letzte Nachricht zu einem Topic, NULL = keine */
 const uint8_t *net_sim_last(const net_sim_t *s, const char *topic, uint32_t *len, uint8_t *retain, uint8_t *qos);

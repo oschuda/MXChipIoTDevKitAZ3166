@@ -2,12 +2,14 @@
 #include <stddef.h>
 #include <string.h>
 #include "ip_port.h"
+#include "modbus_tcp.h"
 #include "lwip/apps/mqtt_priv.h"
 #include "lwip/dhcp.h"
 #include "lwip/dns.h"
 #include "lwip/etharp.h"
 #include "lwip/init.h"
 #include "lwip/mem.h"
+#include "lwip/memp.h"
 #include "lwip/netif.h"
 #include "lwip/pbuf.h"
 #include "lwip/stats.h"
@@ -32,7 +34,7 @@ static struct {
     struct dhcp    dhcp;
     struct pbuf   *rx[IP_RX_QUEUE];
     uint32_t       rx_n;
-    struct pbuf   *tx[IP_TX_QUEUE];
+    struct pbuf   *tx[IP_TX_QUEUE];     /* Modbus steht immer hinten */
     uint32_t       tx_n;
     uint8_t        frame[IP_FRAME_MAX];
     ip_stats_t     st;
@@ -41,6 +43,14 @@ static struct {
     const mqtt_broker_t *broker;
     uint32_t       gen;                 /* macht spaete Antworten der Namensaufloesung ungueltig */
     uint8_t        m;
+
+    const char    *filter;
+    ip_cmd_t       cmd;
+    void          *cmd_ctx;
+    char           cmd_topic[MQTT_TOPIC_MAX + 1u];
+    uint8_t        cmd_buf[IP_CMD_MAX];
+    uint32_t       cmd_n;
+    uint8_t        cmd_skip;            /* laufende Nachricht ist kein brauchbarer Befehl */
 } g;
 
 u32_t sys_now(void) { return g.now; }
@@ -60,9 +70,27 @@ static int send_now(struct pbuf *p)
     return rc;
 }
 
+static void shift(struct pbuf **q, uint32_t *n)
+{
+    (*n)--;
+    memmove(&q[0], &q[1], *n * sizeof q[0]);
+}
+
+/* Rahmen des Modbus-Servers? (IPv4, TCP, Absenderport 502) */
+static int is_modbus(const struct pbuf *p)
+{
+    uint16_t at = (uint16_t)(14u + (pbuf_get_at(p, 14u) & 15u) * 4u);
+
+    return pbuf_get_at(p, 12u) == 8u && pbuf_get_at(p, 13u) == 0u && pbuf_get_at(p, 23u) == 6u &&
+           ((uint32_t)pbuf_get_at(p, at) << 8 | pbuf_get_at(p, (uint16_t)(at + 1u))) == MB_TCP_PORT;
+}
+
+/* Ohne Sendeguthaben des Chips warten hoechstens IP_TX_QUEUE Rahmen. Alles andere geht dort vor Modbus und verdraengt es,
+ * sonst nimmt Modbus-Last bei schlechtem Funk MQTT die Plaetze weg. Verdraengtes wiederholt TCP. */
 static err_t link_output(struct netif *nif, struct pbuf *p)
 {
     struct pbuf *q;
+    uint32_t     at;
 
     (void)nif;
     if (!g.up || p->tot_len > IP_FRAME_MAX) {
@@ -72,20 +100,26 @@ static err_t link_output(struct netif *nif, struct pbuf *p)
     if (g.tx_n == 0u && send_now(p) <= 0) {
         return ERR_OK;                          /* verworfene Rahmen wiederholt das Protokoll darueber */
     }
+    at = g.tx_n;
+    if (!is_modbus(p)) {
+        while (at != 0u && is_modbus(g.tx[at - 1u])) {
+            at--;
+        }
+        if (g.tx_n == IP_TX_QUEUE && at != g.tx_n) {
+            (void)pbuf_free(g.tx[--g.tx_n]);
+            g.st.tx_dropped++;
+        }
+    }
     q = g.tx_n < IP_TX_QUEUE ? pbuf_clone(PBUF_RAW, PBUF_RAM, p) : NULL;
     if (q == NULL) {
         g.st.tx_dropped++;
         return ERR_MEM;
     }
-    g.tx[g.tx_n++] = q;
+    memmove(&g.tx[at + 1u], &g.tx[at], (g.tx_n - at) * sizeof g.tx[0]);
+    g.tx[at] = q;
+    g.tx_n++;
     g.st.tx_queued++;
     return ERR_OK;
-}
-
-static void shift(struct pbuf **q, uint32_t *n)
-{
-    (*n)--;
-    memmove(&q[0], &q[1], *n * sizeof q[0]);
 }
 
 static void flush_tx(void)
@@ -186,6 +220,21 @@ void ip_port_addr(uint8_t out[4])
 
 const ip_stats_t *ip_port_stats(void) { return &g.st; }
 
+void ip_port_buffers(ip_buffers_t *b)
+{
+    memset(b, 0, sizeof *b);
+    b->heap_size = MEM_SIZE;
+    b->rx_size = PBUF_POOL_SIZE;
+    if (g.ready) {
+        b->heap_max = lwip_stats.mem.max;
+        b->heap_err = lwip_stats.mem.err;
+        b->rx_max = lwip_stats.memp[MEMP_PBUF_POOL]->max;
+        b->rx_err = lwip_stats.memp[MEMP_PBUF_POOL]->err;
+        b->seg_err = lwip_stats.memp[MEMP_TCP_SEG]->err;
+        b->pcb_err = lwip_stats.memp[MEMP_TCP_PCB]->err;
+    }
+}
+
 /* --- MQTT --- */
 
 static void failed(ip_mqtt_err_t e)
@@ -194,13 +243,60 @@ static void failed(ip_mqtt_err_t e)
     g.m = M_FAIL;
 }
 
+/* Befehle: erst Topic, dann der Inhalt in einem oder mehreren Stuecken */
+static void on_pub(void *arg, const char *topic, u32_t total)
+{
+    size_t n = strlen(topic);
+
+    (void)arg;
+    g.cmd_n = 0u;
+    g.cmd_skip = 1u;
+    if ((g.client.rx_buffer[0] & 1u) == 0u && total <= IP_CMD_MAX && n <= MQTT_TOPIC_MAX) {       /* Bit 0: retained */
+        memcpy(g.cmd_topic, topic, n + 1u);
+        g.cmd_skip = 0u;
+    }
+}
+
+static void on_data(void *arg, const u8_t *data, u16_t len, u8_t flags)
+{
+    (void)arg;
+    if (len > IP_CMD_MAX - g.cmd_n) {
+        g.cmd_skip = 1u;
+    } else if (!g.cmd_skip && len != 0u) {
+        memcpy(g.cmd_buf + g.cmd_n, data, len);
+        g.cmd_n += len;
+    }
+    if ((flags & MQTT_DATA_FLAG_LAST) != 0u) {
+        if (!g.cmd_skip && g.cmd != NULL && g.cmd(g.cmd_ctx, g.cmd_topic, g.cmd_buf, g.cmd_n) == 0) {
+            g.st.cmd_ok++;
+        } else {
+            g.st.cmd_bad++;
+        }
+        g.cmd_skip = 1u;
+        g.cmd_n = 0u;
+    }
+}
+
+static void on_suback(void *arg, err_t e)
+{
+    (void)arg;
+    if (g.m == M_UP) {
+        g.st.sub = e == ERR_OK ? IP_SUB_OK : IP_SUB_REFUSED;          /* kein Grund zu trennen */
+    }
+}
+
 static void on_mqtt(mqtt_client_t *c, void *arg, mqtt_connection_status_t s)
 {
-    (void)c;
     (void)arg;
     if (s == MQTT_CONNECT_ACCEPTED) {
         g.m = M_UP;
         g.st.mqtt_err = IP_MQTT_NONE;
+        if (g.filter != NULL) {
+            g.cmd_skip = 1u;
+            g.cmd_n = 0u;
+            mqtt_set_inpub_callback(c, on_pub, on_data, NULL);
+            g.st.sub = mqtt_subscribe(c, g.filter, 1u, on_suback, NULL) == ERR_OK ? IP_SUB_WAIT : IP_SUB_REFUSED;
+        }
     } else if (g.m == M_UP) {
         failed(IP_MQTT_LOST);
     } else if (s == MQTT_CONNECT_REFUSED_USERNAME_PASS || s == MQTT_CONNECT_REFUSED_NOT_AUTHORIZED_) {
@@ -314,6 +410,7 @@ static void mq_close(void *ctx)
         g.st.mqtt_err = g.m == M_ADDR ? IP_MQTT_NO_ADDR : g.m == M_DNS ? IP_MQTT_DNS : IP_MQTT_TCP;
     }
     g.m = M_IDLE;
+    g.st.sub = IP_SUB_NONE;
     g.gen++;
     mqtt_disconnect(&g.client);
 }
@@ -344,6 +441,13 @@ void ip_port_start(const edge_config_t *c, const char *client_id, ip_send_t send
     g.client_id = client_id;
     g.send = send;
     g.ctx = ctx;
+}
+
+void ip_port_commands(const char *filter, ip_cmd_t cb, void *ctx)
+{
+    g.filter = filter;
+    g.cmd = cb;
+    g.cmd_ctx = ctx;
 }
 
 void ip_port_step(uint32_t now_ms, int up, const uint8_t mac[6])
@@ -412,4 +516,6 @@ void ip_port_stop(void)
     cfg_wipe(g.frame, sizeof g.frame);
     wipe_heap();                                /* nach link_change(): alte Verbindungen halten dann nichts mehr fest */
     g.send = NULL;
+    g.filter = NULL;
+    g.cmd = NULL;
 }

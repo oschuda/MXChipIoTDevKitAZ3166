@@ -15,6 +15,7 @@
 #define IP_TX_QUEUE      6u
 #define IP_FRAME_MAX     1514u
 #define IP_MQTT_KEEPALIVE_S 30u    /* nach dem 1,5-Fachen ohne Antwort gilt der Broker als weg */
+#define IP_CMD_MAX       16u        /* laengster Inhalt eines MQTT-Befehls */
 
 /* Sendet einen Ethernet-Rahmen. 0 = gesendet, 1 = spaeter erneut, -1 = verworfen */
 typedef int (*ip_send_t)(void *ctx, const uint8_t *eth, uint16_t len);
@@ -29,13 +30,35 @@ typedef enum {
     IP_MQTT_LOST                    /* Verbindung stand und ging verloren */
 } ip_mqtt_err_t;
 
+typedef enum {
+    IP_SUB_NONE = 0,                /* keine Verbindung oder kein Abo verlangt */
+    IP_SUB_WAIT,                    /* gesendet, noch nicht bestaetigt */
+    IP_SUB_OK,
+    IP_SUB_REFUSED                  /* Broker lehnt ab oder antwortet nicht. Messwerte laufen weiter. */
+} ip_sub_t;
+
+/* Befehl ueber MQTT. topic gilt nur waehrend des Aufrufs. 0 = ausgefuehrt, sonst ungueltig (wird nur gezaehlt). */
+typedef int (*ip_cmd_t)(void *ctx, const char *topic, const uint8_t *data, uint32_t len);
+
 typedef struct {
     uint32_t rx, rx_dropped, tx, tx_dropped, tx_queued;
     ip_mqtt_err_t mqtt_err;         /* warum der letzte Aufbau scheiterte oder die Verbindung endete */
+    ip_sub_t sub;
+    uint32_t cmd_ok, cmd_bad;       /* ausgefuehrte und ignorierte Befehle */
 } ip_stats_t;
+
+/* Gemeinsame Puffer von lwIP seit dem Einschalten: Hoechststaende und fehlgeschlagene Anforderungen */
+typedef struct {
+    uint32_t heap_max, heap_size, heap_err, rx_max, rx_size, rx_err, seg_err, pcb_err;
+} ip_buffers_t;
 
 /* Uebernimmt Adressen und Broker-Anmeldung aus c. client_id muss gueltig bleiben. Nach ip_port_stop() erneut erlaubt. */
 void ip_port_start(const edge_config_t *c, const char *client_id, ip_send_t send, void *ctx);
+
+/* Abonniert filter nach jedem Verbinden (QoS 1). Nach ip_port_start() rufen, gilt bis ip_port_stop(). filter und ctx muessen
+ * so lange gueltig bleiben. Beim Broker gespeicherte Befehle (retained) werden ignoriert: Sie wuerden nach jedem Verbinden
+ * einen alten Stand wiederherstellen. */
+void ip_port_commands(const char *filter, ip_cmd_t cb, void *ctx);
 
 /* Empfangener Rahmen. Wird nur kopiert, die Verarbeitung folgt in ip_port_step(). */
 void ip_port_rx(const uint8_t *eth, uint16_t len);
@@ -46,6 +69,7 @@ void ip_port_step(uint32_t now_ms, int up, const uint8_t mac[6]);
 int  ip_port_has_addr(void);
 void ip_port_addr(uint8_t out[4]);
 const ip_stats_t *ip_port_stats(void);
+void ip_port_buffers(ip_buffers_t *b);
 
 /* Trennt alles und loescht die Anmeldung. */
 void ip_port_stop(void);
