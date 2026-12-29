@@ -176,6 +176,9 @@ static void stop(bcm_drv_t *d, bcm_state_t st, bcm_err_t e)
     d->join_pending = 0u;
     d->leave_pending = 0u;
     d->join_rc = -1;
+#if BCM_NET
+    d->rec_wait = d->rec_tries = d->rec_row = d->mail_due = 0u;
+#endif
     wipe_psk(d);
 }
 
@@ -1099,6 +1102,95 @@ static void stable_step(bcm_drv_t *d, uint32_t now)
     d->alive = 0u;
 }
 
+#if BCM_NET
+/* Lesen eines Statusregisters gescheitert: Uebertragung im Chip abbrechen, Ruhe, dann noch einmal lesen. Datenrahmen und
+ * Schreibzugriffe werden so nicht wiederholt, sie koennten doppelt wirken. */
+static void reg_failed(bcm_drv_t *d, uint8_t reg)
+{
+    d->rec_reg = reg;
+    if (d->rec_tries >= BCM_REC_TRIES || d->rec_row >= BCM_REC_ROW_MAX) {
+        d->rec_fail++;
+        fail(d, BCM_ERR_BUS);
+        return;
+    }
+    d->rec_tries++;
+    if (f_write(d, 0u, F0_ABORT, 1u) != 0) {
+        d->rec_abort_fail++;                    /* trotzdem weiter: die Wiederholungen sind begrenzt */
+    }
+    d->rec_wait = 1u;
+}
+
+static void reg_ok(bcm_drv_t *d)
+{
+    if (d->rec_tries != 0u) {
+        d->rec_ok[d->rec_tries - 1u]++;
+        d->rec_tries = 0u;
+        d->rec_row++;
+    }
+}
+
+static uint16_t rec_look(bcm_drv_t *d, uint8_t fn, uint32_t addr)
+{
+    uint8_t b = 0u;
+
+    return d->bus.read(d->bus.ctx, fn, addr, &b, 1u) != 0 ? 256u : b;
+}
+
+/* 1 = Wartezeit laeuft noch. Sie beginnt erst mit dem Schritt nach dem Abbruchbefehl: Die Zeit eines Schritts stammt von
+ * seinem Anfang, und das gescheiterte Lesen hat selbst schon laenger gedauert als die Wartezeit. */
+static int rec_waiting(bcm_drv_t *d, uint32_t now)
+{
+    if (d->rec_wait == 1u) {
+        d->rec_wait = 2u;
+        d->t_rec = now;
+    }
+    if (now - d->t_rec <= BCM_REC_WAIT_MS) {
+        return 1;
+    }
+    d->rec_wait = 0u;
+    if (d->rec_tries == 1u) {
+        d->rec_ready = rec_look(d, 0u, F0_IORDY);
+        d->rec_clock = rec_look(d, 1u, F1_CLOCK);
+    } else {
+        d->window_ok = 0u;                      /* zweite Wiederholung: auch das Adressfenster neu setzen */
+    }
+    return 0;
+}
+
+static void irq_step(bcm_drv_t *d, uint32_t now)
+{
+    uint32_t st = 0u;
+
+    d->t_poll = now;
+    if (!d->mail_due) {
+        if (sb_read(d, SB_INTSTATUS, &st) != 0) {
+            reg_failed(d, 1u);
+            return;
+        }
+        if (d->rec_tries == 0u) {
+            d->rec_row = 0u;
+        }
+        reg_ok(d);
+        if (st != 0u && sb_write(d, SB_INTSTATUS, st) != 0) {
+            bus_error(d);
+            return;
+        }
+        d->mail_due = (uint8_t)((st & INT_HOST) != 0u);
+    }
+    if (d->mail_due) {
+        if (sb_read(d, SB_MAILDATA, &st) != 0) {
+            reg_failed(d, 2u);
+            return;
+        }
+        reg_ok(d);
+        d->mail_due = 0u;
+        d->mail = st;
+        d->mail_n++;
+        (void)sb_write(d, SB_MAILBOX, 2u);
+    }
+    d->rx_more = 1u;                            /* immer nachsehen, auch ohne Rahmenmeldung */
+}
+#else
 static void irq_step(bcm_drv_t *d, uint32_t now)
 {
     uint32_t st = 0u;
@@ -1115,6 +1207,7 @@ static void irq_step(bcm_drv_t *d, uint32_t now)
     }
     d->rx_more = 1u;                            /* immer nachsehen, auch ohne Rahmenmeldung */
 }
+#endif
 
 /* --- Schnittstelle --- */
 
@@ -1181,9 +1274,22 @@ void bcm_drv_step(bcm_drv_t *d, uint32_t now_ms)
     if (d->state < BCM_ST_CONFIG || d->state > BCM_ST_UP) {
         return;
     }
+#if BCM_NET
+    if (d->rec_wait != 0u) {
+        if (!rec_waiting(d, now_ms)) {
+            irq_step(d, now_ms);
+        }
+    } else
+#endif
     if (!d->rx_more && (d->bus.irq(d->bus.ctx) != 0 || now_ms - d->t_poll >= BCM_POLL_MS)) {
         irq_step(d, now_ms);
     }
+#if BCM_NET
+    if (d->rec_wait != 0u) {                    /* bis zum Ende der Wartezeit kein weiterer Zugriff */
+        stable_step(d, now_ms);
+        return;
+    }
+#endif
     if (d->rx_more && !failed(d)) {
         rx_step(d);
     }
@@ -1268,6 +1374,9 @@ int bcm_drv_send(bcm_drv_t *d, const uint8_t *eth, uint16_t len)
         return BCM_E_ARG;
     }
 #if BCM_NET
+    if (d->rec_wait != 0u) {
+        return BCM_E_CREDIT;                    /* Bus erholt sich: der Rahmen bleibt in der Warteschlange */
+    }
     if (d->cfg.net && (uint8_t)(d->link.tx_max - d->link.tx_seq) < 2u) {
         d->tx_wait = 1u;
         return BCM_E_CREDIT;

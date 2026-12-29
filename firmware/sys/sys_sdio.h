@@ -13,6 +13,7 @@
 
 #define SYS_SDIO_BUF_WORDS 512u               /* 2048 Byte Zwischenpuffer */
 #define SYS_SDIO_BLOCK     64u
+#define SYS_SDIO_HIST      6u
 #define SYS_SDIO_ENUM_MS   1000u              /* Frist der Kartensuche */
 
 typedef struct {
@@ -38,6 +39,10 @@ typedef struct {
     /* erster Fehler der letzten Fehlerfolge: Was danach kommt, ist meist nur das Aufraeumen */
     uint8_t       in_error, err_wr, err_fn;
     uint32_t      err_addr, err_len, err_code;
+    /* die letzten Fehler einzeln, hist_n - 1 ist der juengste (Stelle: Nummer modulo SYS_SDIO_HIST) */
+    struct { uint32_t t, addr, code; uint16_t len; uint8_t wr, fn; } hist[SYS_SDIO_HIST];
+    uint32_t      hist_n;
+    uint32_t      abort_n, abort_code;        /* Abbruchbefehle an Funktion 1: Zahl und Ergebnis des letzten, 0 = angenommen */
 } sys_sdio_t;
 
 void sys_sdio_init(sys_sdio_t *s, const sys_sdio_hw_t *hw);

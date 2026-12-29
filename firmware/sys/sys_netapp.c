@@ -159,16 +159,24 @@ static void put_wlan(sys_netapp_t *a)
                              { " Status ", d->down_status }, { " Grund ", d->down_reason }, { " Nachfragen ", d->checks },
                              { " wiederholt ", d->resends }, { " verworfen ", d->rx_bad } };
 
+    const pair_t     r[] = { { "Bus: erholt ", d->rec_ok[0] }, { " beim zweiten Mal ", d->rec_ok[1] }, { " nicht erholt ", d->rec_fail },
+                             { " Abbruch gescheitert ", d->rec_abort_fail }, { " Register ", d->rec_reg }, { " bereit ", d->rec_ready },
+                             { " Takt ", d->rec_clock }, { " Nachrichten ", d->mail_n }, { " letzte ", d->mail } };
+
     PAIRS(a, t);
+    PAIRS(a, r);
     if (a->p.bus_status != 0) a->p.bus_status(a->p.ctx, a->p.puts, a->p.ctx);
 }
 
-/* Meldet jeden Ausfall und jede Abmeldung einmal von selbst, damit ein Mitschnitt den Zeitpunkt zeigt */
+/* Meldet jeden Ausfall, jede Abmeldung und jede Erholung des Busses einmal von selbst, damit ein Mitschnitt den Zeitpunkt zeigt */
 static void report_wlan(sys_netapp_t *a)
 {
     const bcm_drv_t *d = &a->net.drv;
 
-    if (d->fail_total > a->seen_fail || d->link_lost > a->seen_lost) put_wlan(a);
+    uint32_t         rec = d->rec_ok[0] + d->rec_ok[1];
+
+    if (d->fail_total > a->seen_fail || d->link_lost > a->seen_lost || rec > a->seen_rec) put_wlan(a);
+    a->seen_rec = rec;
     a->seen_fail = d->fail_total;                       /* nach einem Neustart des Netzes beginnen die Zaehler bei 0 */
     a->seen_lost = d->link_lost;
 }

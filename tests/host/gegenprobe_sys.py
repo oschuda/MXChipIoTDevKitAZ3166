@@ -68,6 +68,21 @@ M = [
     ("sdio-merker-bleibt", SY + "sys_sdio.c", "s->irq_flag = 0u;\n    if (!r", "if (!r", "sys"),
     ("sdio-suchfrist", SY + "sys_sdio.c", "> SYS_SDIO_ENUM_MS) goto fail;", "> SYS_SDIO_ENUM_MS * 100u) goto fail;", "sys"),
     ("sdio-meldung", SY + "sys_sdio.c", "{ s->irq_flag = 1u; }", "{ s->irq_flag = 0u; }", "sys"),
+    # Erholung des Busses nach einem Aussetzer
+    ("erholung-ohne-abbruch", DRV + "bcm_drv.c", "if (f_write(d, 0u, F0_ABORT, 1u) != 0) {", "if (0) {", "drv"),
+    ("erholung-ohne-wartezeit", DRV + "bcm_drv.c", "if (now - d->t_rec <= BCM_REC_WAIT_MS) {", "if (0) {", "drv"),
+    ("erholung-zeit-zu-frueh", DRV + "bcm_drv.c", "        d->t_rec = now;\n", "        d->t_rec = d->t_poll;\n", "drv"),
+    ("erholung-endlos", DRV + "bcm_drv.c", "d->rec_tries >= BCM_REC_TRIES || ", "", "drv"),
+    ("erholung-jede-abfrage", DRV + "bcm_drv.c", " || d->rec_row >= BCM_REC_ROW_MAX", "", "drv"),
+    ("erholung-reihe-bleibt", DRV + "bcm_drv.c", "            d->rec_row = 0u;\n", "            ;\n", "drv"),
+    ("erholung-senden-offen", DRV + "bcm_drv.c", "    if (d->rec_wait != 0u) {\n        return BCM_E_CREDIT;", "    if (0) {\n        return BCM_E_CREDIT;", "drv"),
+    ("erholung-befehle-offen", DRV + "bcm_drv.c", "    if (d->rec_wait != 0u) {                    /*", "    if (0) {                    /*", "drv"),
+    ("erholung-ohne-fenster", DRV + "bcm_drv.c", "        d->window_ok = 0u;                      /*", "        ;                      /*", "drv"),
+    ("erholung-nachricht-weg", DRV + "bcm_drv.c", "        if (sb_read(d, SB_MAILDATA, &st) != 0) {\n", "        if (sb_read(d, SB_MAILDATA, &st) != 0) {\n            d->mail_due = 0u;\n", "drv"),
+    ("erholung-nach-aus", DRV + "bcm_drv.c", "    d->rec_wait = d->rec_tries = d->rec_row = d->mail_due = 0u;\n", "", "drv"),
+    ("erholung-stumm", SY + "sys_netapp.c", " || rec > a->seen_rec", "", "sys"),
+    ("sdio-folge-fehlt", SY + "sys_sdio.c", "s->hist_n++ % SYS_SDIO_HIST", "0u", "sys"),
+    ("sdio-abbruch-funktion", SY + "sys_sdio.c", " && buf[0] == 1u", "", "sys"),
     ("treiber-ohne-nachsehen", DRV + "bcm_drv.c", "|| now_ms - d->t_poll >= BCM_POLL_MS))", "))", "sys"),
     # Anzeige der Sperre
     ("sperre-blitze", SY + "sys_lock_view.c", "== BCM_LOCK_UNSTABLE ? 3u : 2u", "== BCM_LOCK_UNSTABLE ? 2u : 2u", "sys"),
@@ -159,8 +174,10 @@ g++ -std=gnu++17 -w -O2 $D $I $H/test_phase2_main.cpp firmware/core/log.cpp m.o 
     "slots": """I="-I$H/phase2_stub -Ifirmware/app/phase2 -Ifirmware/net -Ifirmware/drivers/bcm43362 -Ifirmware/app/config -Ifirmware/third_party/lwip/src/include -Ifirmware/third_party/st-mems"; A=firmware/app/phase2
 gcc -std=gnu99 -w -O2 -DEDGE_NET_ENABLE=1 -DEDGE_NET_PORT=1 $I $A/phase2_slots.c $A/app_logic.c $A/net_step.c $A/wifi_step.c $A/mqtt_step.c $H/test_phase2_slots.c -o t""",
     "layout": "true",
+    "drv": """D=firmware/drivers/bcm43362; gcc -std=c99 -w -O2 -DEDGE_ONLY_REC -I$D -I$H/chip_sim -I$H/port_contract -Ifirmware/app/phase2 $D/bcm_frame.c $D/bcm_drv.c \
+  $H/chip_sim/chip_sim.c $H/chip_sim/test_bcm_drv.c $H/port_contract/port_adapter.c firmware/app/phase2/wifi_step.c -o t""",
 }
-RUN = {"sys": "timeout 120 ./t", "hw": "timeout 120 ./t", "p2": "timeout 60 ./t", "slots": "timeout 60 ./t", "layout": "python3 tests/host/test_layout.py ."}
+RUN = {"drv": "timeout 120 ./t", "sys": "timeout 120 ./t", "hw": "timeout 120 ./t", "p2": "timeout 60 ./t", "slots": "timeout 60 ./t", "layout": "python3 tests/host/test_layout.py ."}
 
 
 def one(base, lwip, mut):

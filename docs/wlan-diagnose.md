@@ -7,6 +7,14 @@ WLAN: Ausfaelle gesamt 2 Grund 11 Schritt 38 Zustand 5 Abmeldungen 1 Ereignis 6 
 SDIO: Fehler gesamt 12 Suche 0 zuletzt lesen Funktion 2 Adresse 0 Laenge 64 Code 2
 ```
 
+Ab 0.5.2 kommen Angaben zur Erholung des Busses dazu. Sie erscheinen auch dann von selbst, wenn die Erholung gelang und die Verbindung bestehen blieb:
+
+```
+Bus: erholt 3 beim zweiten Mal 0 nicht erholt 0 Abbruch gescheitert 0 Register 1 bereit 6 Takt 210 Nachrichten 1 letzte 262152
+SDIO: … Abbrueche 3 Ergebnis 0
+SDIO-Folge: 812345r1/40992/4=8 …
+```
+
 Die Zähler beginnen nach dem Speichern der Konfiguration neu, die der SDIO-Zeile erst nach einem Neustart.
 
 | Angabe | Bedeutung |
@@ -21,3 +29,28 @@ Die Zähler beginnen nach dem Speichern der Konfiguration neu, die der SDIO-Zeil
 | wiederholt, verworfen | erneut gesendete Befehle, unlesbare Rahmen |
 | SDIO zuletzt | erster Fehler der letzten Fehlerfolge |
 | Code | 1 Prüfsumme Befehl, 2 Prüfsumme Daten, 4 keine Antwort auf Befehl, 8 Frist Daten, 16 Sendepuffer leer, 32 Empfangspuffer voll, ab 16 777 216 Fehlerantwort des Chips, ab 33 554 432 DMA, ab 2 147 483 648 eigene Frist |
+
+## Erholung des Busses (ab 0.5.2)
+
+Scheitert das Lesen eines Statusregisters, sendet der Treiber einen Abbruchbefehl an den Chip, lässt den Bus mindestens 2 ms ruhen und liest noch einmal. Nach zwei erfolglosen Wiederholungen startet er den Chip neu wie bisher. In der Ruhezeit warten auch Senderahmen. Datenrahmen und Schreibzugriffe werden nicht wiederholt. Brauchen acht Abfragen in Folge eine Wiederholung und scheitert auch die nächste, startet der Chip ebenfalls neu.
+
+| Angabe | Bedeutung |
+|---|---|
+| erholt | Lesen gelang mit der ersten Wiederholung. Kein Neustart, zählt nicht zur WLAN-Sperre |
+| beim zweiten Mal | erst die zweite Wiederholung half. Vor ihr setzt der Treiber zusätzlich das Adressfenster neu |
+| nicht erholt | keine Wiederholung half, Neustart des Chips |
+| Abbruch gescheitert | so oft hat der Chip den Abbruchbefehl nicht bestätigt |
+| Register | 1 Interruptstatus, 2 Nachricht der Chip-Firmware |
+| bereit | Bereitschaft der Funktionen nach dem ersten Abbruch. 6 = normal, 0 = der Chip hat sich selbst zurückgesetzt, 256 = nicht lesbar |
+| Takt | Taktregister danach. 128 und mehr = schneller Takt läuft, 256 = nicht lesbar |
+| Nachrichten, letzte | Nachrichten der Chip-Firmware an den Treiber und Inhalt der letzten. Eine kommt bei jedem Start |
+| Abbrueche, Ergebnis | Abbruchbefehle an Funktion 1 und Ergebnis des letzten: 0 angenommen, sonst Code wie oben |
+| SDIO-Folge | die letzten sechs Busfehler, ältester zuerst: Millisekunden seit dem Start, `r` lesen oder `w` schreiben mit Funktion, dann Adresse, Länge und Code |
+
+| Bild | Deutung |
+|---|---|
+| erholt steigt, keine Ausfälle | kurzer Aussetzer der Übertragung, die Maßnahme wirkt |
+| Ergebnis 0, trotzdem nicht erholt | Chip nimmt Befehle an, liefert aber keine Registerdaten |
+| Ergebnis 4 | Chip oder Befehlsleitung reagiert nicht, starker Hinweis auf einen Hänger, kein Beweis |
+| Ergebnis 1 | eher Signal- oder Taktproblem |
+| Ergebnis ab 16 777 216 | Chip lebt, lehnt den Befehl aber ab |

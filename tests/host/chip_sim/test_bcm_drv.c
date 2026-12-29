@@ -156,6 +156,7 @@ static void clear_faults(void)
 {
     g_s.no_card = g_s.card_silent = g_s.no_fn1 = g_s.no_alp = g_s.wrong_chip = g_s.arm_dead = 0;
     g_s.no_fn2 = g_s.no_ht = g_s.corrupt_ram_write = g_s.irq_dead = g_s.no_credit = g_s.hang = 0;
+    g_s.stall = g_s.abort_refused = 0;
     g_s.bus_fail_n = g_s.drop_n = g_s.slow_at = g_s.bad_cmd = 0;
     g_s.bad_name = NULL;
     g_s.ap_silent = g_s.dup_answers = 0;
@@ -1920,6 +1921,145 @@ static void s30_net_lock(void)
     violations("S30");
 }
 
+/* Ein Schritt, danach laeuft die Uhr um die Zeit vor, die gescheiterte Lesezugriffe verbraucht haben */
+static void rec_run(uint32_t ms, const uint8_t *eth, uint32_t *held)
+{
+    uint32_t i;
+
+    while (ms-- != 0u) {
+        g_now++;
+        chip_sim_time(&g_s, g_now);
+        for (i = 0; i < 4u; i++) {
+            one_step();
+            g_now += g_s.lag;
+            g_s.lag = 0u;
+            chip_sim_time(&g_s, g_now);
+            if (eth != NULL) {                          /* Sendelast: nach jedem Schritt ein Rahmen, wie von lwIP */
+                uint32_t ops = g_s.ops;
+                int      waiting = g_d.rec_wait != 0u;
+                int      rc = bcm_drv_send(&g_d, eth, 100);
+
+                if (waiting) {
+                    CHECK("S33", rc == BCM_E_CREDIT && g_s.ops == ops);
+                    (*held)++;
+                }
+            }
+        }
+    }
+}
+
+static void rec_begin(int stall)
+{
+    fresh();
+    CHECK("S33", connect_now(5000));
+    run(20);
+    g_s.stall = stall;
+    g_s.stall_ms = 50u;                                 /* Frist der Daten auf dem Board */
+}
+
+/* Aussetzer beim Lesen eines Statusregisters, wie am Board gemessen: abbrechen, warten, wiederholen */
+static void s33_recovery(void)
+{
+    uint8_t  eth[100];
+    uint32_t i, held = 0u, acks, ups;
+
+    for (i = 0; i < sizeof eth; i++) {
+        eth[i] = (uint8_t)i;
+    }
+    for (i = 0; i < 2u; i++) {                          /* ohne und mit Sendelast */
+        rec_begin(1);
+        rec_run(400, i != 0u ? eth : NULL, &held);
+        CHECK("S33", bcm_drv_is_up(&g_d) && g_s.power_ups == 1u && g_d.fail_total == 0u && g_d.fails == 0u);
+        CHECK("S33", g_s.stall_reads == 1u && g_s.aborts1 == 1u && g_d.rec_ok[0] == 1u && g_d.rec_ok[1] == 0u);
+        CHECK("S33", g_d.rec_fail == 0u && g_d.rec_abort_fail == 0u && g_d.rec_reg == 1u);
+        CHECK("S33", g_d.rec_ready == 6u && (g_d.rec_clock & 0x80u) != 0u && g_d.rec_clock < 256u);
+        CHECK("S33", g_s.quiet_min >= BCM_REC_WAIT_MS && g_s.quiet_min < 10u);
+        violations("S33 Aussetzer");
+    }
+    CHECK("S33", held >= 8u && g_s.data_frames > 50u);
+
+    rec_begin(2);                                       /* erst das neue Fenster hilft */
+    rec_run(400, NULL, &held);
+    CHECK("S33", bcm_drv_is_up(&g_d) && g_s.power_ups == 1u && g_s.stall_reads == 2u && g_s.aborts1 == 2u);
+    CHECK("S33", g_d.rec_ok[0] == 0u && g_d.rec_ok[1] == 1u && g_d.fail_total == 0u && g_s.quiet_min >= BCM_REC_WAIT_MS);
+    violations("S33 Fenster");
+
+    rec_begin(3);                                       /* nichts hilft: begrenzt wiederholen, dann neu starten */
+    rec_run(400, eth, &held);
+    CHECK("S33", g_d.state == BCM_ST_FAILED && g_d.err == BCM_ERR_BUS && g_d.fail_total == 1u && g_d.fails == 1u);
+    CHECK("S33", g_s.stall_reads == 1u + BCM_REC_TRIES && g_s.aborts1 == BCM_REC_TRIES && g_d.rec_fail == 1u && g_d.rec_ok[0] + g_d.rec_ok[1] == 0u);
+    g_s.stall = 0;
+    CHECK("S33", connect_now(8000) && g_d.rec_fail == 1u && g_s.power_ups == 2u);
+    violations("S33 toter Chip");
+
+    rec_begin(1);                                       /* Nachricht der Chip-Firmware: geht beim Aussetzer nicht verloren */
+    acks = g_s.mail_acks;
+    ups = g_d.mail_n;
+    g_s.stall_reg = 0x1800204Cu;
+    g_s.intstatus |= 0x80u;
+    rec_run(400, NULL, &held);
+    CHECK("S33", bcm_drv_is_up(&g_d) && g_s.stall_reads == 1u && g_d.rec_reg == 2u && g_d.rec_ok[0] == 1u);
+    CHECK("S33", g_d.mail_n == ups + 1u && g_d.mail == 0x00040008u && g_s.mail_acks == acks + 1u && g_d.mail_due == 0u);
+    violations("S33 Nachricht");
+
+    rec_begin(1);                                       /* Abbruchbefehl scheitert: gezaehlt, trotzdem wiederholt */
+    g_s.abort_refused = 1;
+    rec_run(400, NULL, &held);
+    CHECK("S33", bcm_drv_is_up(&g_d) && g_d.rec_abort_fail == 1u && g_d.rec_ok[0] == 1u && g_s.quiet_min >= BCM_REC_WAIT_MS);
+    violations("S33 Abbruch");
+
+    rec_begin(1);                                       /* Steuerbefehl in der Ruhezeit: wartet und geht danach hinaus */
+    for (i = 0; i < 1000u && g_d.rec_wait == 0u; i++) {
+        rec_run(1, NULL, &held);
+    }
+    CHECK("S33", g_d.rec_wait != 0u && bcm_drv_join(&g_d, SSID, PSK) == 0);
+    rec_run(3000, NULL, &held);
+    CHECK("S33", bcm_drv_is_up(&g_d) && g_s.power_ups == 1u && g_d.rec_ok[0] == 1u && g_s.quiet_min >= BCM_REC_WAIT_MS);
+    violations("S33 Befehl");
+
+    rec_begin(0);                                       /* einzelne Aussetzer mit guten Abfragen dazwischen: nie eine Sperre */
+    for (i = 0; i < 40u; i++) {
+        g_s.stall = 1;
+        rec_run(350, NULL, &held);
+    }
+    CHECK("S33", bcm_drv_is_up(&g_d) && g_d.rec_ok[0] == 40u && g_d.fail_total == 0u && g_s.power_ups == 1u);
+
+    rec_begin(0);                                       /* jede Abfrage setzt aus: nach BCM_REC_ROW_MAX Neustart */
+    for (i = 0; i < 60000u && g_d.state == BCM_ST_UP; i++) {
+        if (g_d.rec_wait == 0u) {
+            g_s.stall = 1;
+        }
+        rec_run(1, NULL, &held);
+    }
+    CHECK("S33", g_d.state == BCM_ST_FAILED && g_d.rec_ok[0] == BCM_REC_ROW_MAX && g_d.rec_fail == 1u);
+
+    rec_begin(1);                                       /* Ausschalten beendet die Erholung sofort */
+    for (i = 0; i < 1000u && g_d.rec_wait == 0u; i++) {
+        rec_run(1, NULL, &held);
+    }
+    CHECK("S33", g_d.rec_wait != 0u);
+    bcm_drv_off(&g_d);
+    i = g_s.ops;
+    rec_run(200, NULL, &held);
+    CHECK("S33", g_d.state == BCM_ST_OFF && g_s.ops == i && g_d.rec_wait == 0u && g_d.rec_tries == 0u);
+    CHECK("S33", connect_now(8000) && g_d.fail_total == 0u);
+    violations("S33 Aus");
+
+    for (i = 0; i < 120u; i++) {                        /* Ueberlauf der Uhr waehrend der Erholung */
+        fresh();
+        g_now = 0xFFFFFFFFu - 1500u - i;
+        chip_sim_time(&g_s, g_now);
+        CHECK("S33", connect_now(5000));
+        while (g_now >= 0x80000000u && g_now < 0xFFFFFFFFu - i) {
+            run(1);
+        }
+        g_s.stall = 1;
+        g_s.stall_ms = 50u;
+        rec_run(300, NULL, &held);
+        CHECK("S33", bcm_drv_is_up(&g_d) && g_d.rec_ok[0] == 1u && g_s.quiet_min >= BCM_REC_WAIT_MS && g_s.quiet_min < 10u);
+    }
+}
+
 int main(void)
 {
     uint32_t i;
@@ -1930,6 +2070,12 @@ int main(void)
     for (i = 0; i < NV_LEN; i++) {
         g_nv[i] = (uint8_t)rnd();
     }
+#ifdef EDGE_ONLY_REC                                     /* Gegenprobe: nur die Erholung */
+    g_net = 1u;
+    s33_recovery();
+    printf("bcm_drv: %d bestanden, %d fehlgeschlagen\n", g_pass, g_fail);
+    return g_fail != 0;
+#endif
     for (g_cores_running = 1; g_cores_running >= 0; g_cores_running--) {
         s01_boot();
         s02_options();
@@ -1973,6 +2119,7 @@ int main(void)
     s30_net_lock();
     s31_silent_net();
     s32_long_psk();
+    s33_recovery();
     s15_credit();
     g_net = 0u;
     g_answer_ms = 3u;                                   /* Gegenfall: der Treiber muss auf jede Antwort warten */

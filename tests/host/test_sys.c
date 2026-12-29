@@ -446,6 +446,7 @@ static void t_sdio_diag(void)                                                /* 
     sys_sdio_hw_t     h = k_shw;
     bcm_bus_t         b;
     uint8_t           d[64] = { 0 };
+    uint32_t          i;
 
     g_case = "SDIO-Diagnose";
     h.cmd52 = bad52; h.cmd53 = bad53; h.last_error = bad_code;
@@ -461,6 +462,16 @@ static void t_sdio_diag(void)                                                /* 
     CHECK(b.read(b.ctx, 1u, 9u, d, 1u) == 0 && s.err_code == 2u);            /* bleibt lesbar */
     g_bad = 8;
     CHECK(b.read(b.ctx, 1u, 9u, d, 1u) == -1 && s.err_wr == 0u && s.err_fn == 1u && s.err_addr == 9u && s.err_len == 1u && s.err_code == 8u && s.errors == 3u);
+    /* Folge der Fehler: jeder einzeln, auch der gescheiterte Abbruchbefehl */
+    CHECK(s.hist_n == 3u && s.hist[0].code == 2u && s.hist[0].len == 64u && s.hist[0].wr == 1u && s.hist[1].fn == 0u && s.hist[1].addr == 6u && s.hist[1].code == 4u && s.hist[2].code == 8u && s.hist[2].wr == 0u);
+    CHECK(s.abort_n == 0u);                                                  /* Abbruch an Funktion 2 gehoert zum Datenweg */
+    d[0] = 1u; g_bad = 4;
+    CHECK(b.write(b.ctx, 0u, 6u, d, 1u) == -1 && s.abort_n == 1u && s.abort_code == 4u);
+    g_bad = 0;
+    CHECK(b.write(b.ctx, 0u, 6u, d, 1u) == 0 && s.abort_n == 2u && s.abort_code == 0u && s.errors == 4u);
+    g_bad = 16;
+    for (i = 0; i < SYS_SDIO_HIST; i++) (void)b.read(b.ctx, 1u, i, d, 1u);
+    CHECK(s.hist_n == 4u + SYS_SDIO_HIST && s.hist[(s.hist_n - 1u) % SYS_SDIO_HIST].addr == SYS_SDIO_HIST - 1u && s.hist[s.hist_n % SYS_SDIO_HIST].addr == 0u);
     g_bad = 0;
 }
 
@@ -943,6 +954,9 @@ static void t_leds(void)
     CHECK(out_is(1, 1) && g_rgb_c[0] == 10u && until_online(200000) < 80000u);
     app_run(4000);
     CHECK(out_is(1, 1) && led_topic("user", "ON") && led_topic("farbe", "10,20,30"));
+    g_out[0] = '\0';
+    g_s.stall = 1; app_run(2000);                                            /* Aussetzer: einmal gemeldet, die Verbindung bleibt */
+    CHECK(online() && g_s.stall == 0 && count_of("Bus: erholt 1 beim zweiten Mal 0 nicht erholt 0 Abbruch gescheitert 0 Register 1 bereit 6 Takt ") == 1);
     g_out[0] = '\0';
     chip_sim_lose(&g_s, 5u, 7u); app_run(2000);
     CHECK(count_of("WLAN: Ausfaelle gesamt 0 Grund 0 Schritt 0 Zustand 0 Abmeldungen 1 Ereignis 5 Status 0 Grund 7 ") == 1 && count_of("SDIO: Test") == 1);   /* genau einmal gemeldet */

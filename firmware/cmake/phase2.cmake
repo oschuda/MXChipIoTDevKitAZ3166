@@ -68,6 +68,10 @@ if(EDGE_NET_PORT)
     endforeach()
     list(TRANSFORM LWIP_FILES PREPEND ${LWIP_DIR}/)
     set_source_files_properties(${LWIP_FILES} PROPERTIES COMPILE_OPTIONS "-Wno-unused-parameter")
+    # Nur Texte und Pruefregeln, nichts Zeitkritisches: klein uebersetzen. Das Abbild muss unter 131072 Byte bleiben,
+    # in Sektor 5 (ab 0x08020000) liegen auf dem Board noch Herstellerdaten.
+    set_source_files_properties(${SYS_DIR}/sys_netapp.c ${PHASE2_DIR}/discovery.c
+        ${CMAKE_CURRENT_SOURCE_DIR}/app/config/edge_config.c PROPERTIES COMPILE_OPTIONS "-Os")
 
     target_sources(phase2.elf PRIVATE
         ${PLATFORM_DIR}/sys_flash_stm32.c

@@ -150,3 +150,13 @@ Gleiche Einstellungen wie M-4, `arm-none-eabi-gcc` auf dem CM4. Nur gebaut und g
 - Das Abbild bleibt unter 128 KB (131 072 Byte) und belegt damit weiter nur die Sektoren 0 bis 4. Frei sind dort noch rund 3 700 Byte. Die Grenze im Linkerskript liegt bei 262 144 Byte, Sektor 5 ist unbenutzt.
 - **RAM-Zuwachs:** zwei weitere Anmeldungen samt Topics und zwei Plätze in der MQTT-Warteschlange (rund 3 KB), Modbus-Verbindungen (rund 600 Byte), mehr lwIP-Verbindungen und Segmente.
 - **lwIP-Heap** (8 192 Byte) im Host-Test: höchstens 2 496 Byte bei Volllast mit Wiederverbindungen, höchstens 4 704 Byte bei Dauerlast ohne ausreichendes Sendeguthaben. Empfangspuffer: höchstens 1 von 8 belegt, `PBUF_POOL_SIZE` bleibt deshalb bei 8. Die Werte am Board zeigt `status` in der Zeile `Netzpuffer:`.
+
+### M-6: Firmware 0.5.2 mit Erholung des SDIO-Busses (2026-12-29)
+
+| Größe | 0.5.0 | 0.5.2 |
+|---|---|---|
+| Abbild (`text`) | 127 268 Byte | 124 596 Byte |
+| `.bss` samt Stapelreserve | 43 508 Byte | 43 708 Byte |
+
+- **Das Abbild muss unter 131 072 Byte bleiben:** In Sektor 5 (ab `0x08020000`) liegen auf dem Board noch Herstellerdaten. Das Linkerskript verhindert ein größeres Abbild nicht.
+- Mit den bisherigen Einstellungen wäre 0.5.2 auf 132 304 Byte gekommen. Deshalb werden `sys_netapp.c`, `discovery.c` und `edge_config.c` (Texte und Prüfregeln, nichts Zeitkritisches) mit `-Os` übersetzt. Treiber und SDIO-Schicht bleiben bei `-O3`. Frei sind jetzt rund 6 400 Byte.

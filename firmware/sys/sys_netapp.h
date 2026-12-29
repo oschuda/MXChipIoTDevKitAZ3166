@@ -71,6 +71,7 @@ typedef struct {
     uint8_t            halt;                  /* 1 = Abschalten verlangt, gilt bis zum Neustart */
     uint8_t            halt_phase;
     uint8_t            halt_sent;
+    uint32_t           seen_rec;              /* schon gemeldete Erholungen des Busses */
     uint32_t           seen_fail, seen_lost;  /* schon gemeldete Ausfaelle und Abmeldungen */
     uint8_t            options;               /* CFG_OPT_* der gueltigen Konfiguration, sonst 0 */
     uint32_t           t_halt, t_phase;

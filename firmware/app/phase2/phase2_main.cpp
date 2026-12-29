@@ -115,6 +115,18 @@ void port_bus_status(void *, void (*puts)(void *, const char *), void *ctx)
     port_u32(puts, ctx, " Adresse ", g_sdio.err_addr);
     port_u32(puts, ctx, " Laenge ", g_sdio.err_len);
     port_u32(puts, ctx, " Code ", g_sdio.err_code);
+    port_u32(puts, ctx, " Abbrueche ", g_sdio.abort_n);
+    port_u32(puts, ctx, " Ergebnis ", g_sdio.abort_code);
+    puts(ctx, "\r\nSDIO-Folge:");
+    /* aeltester zuerst: ms seit Start, r/w, Funktion, Adresse, Laenge, Code */
+    for (uint32_t i = g_sdio.hist_n > SYS_SDIO_HIST ? g_sdio.hist_n - SYS_SDIO_HIST : 0u; i != g_sdio.hist_n; i++) {
+        const auto &h = g_sdio.hist[i % SYS_SDIO_HIST];
+        port_u32(puts, ctx, " ", h.t);
+        port_u32(puts, ctx, h.wr != 0u ? "w" : "r", h.fn);
+        port_u32(puts, ctx, "/", h.addr);
+        port_u32(puts, ctx, "/", h.len);
+        port_u32(puts, ctx, "=", h.code);
+    }
     puts(ctx, "\r\n");
 }
 

@@ -33,6 +33,9 @@
 #define BCM_CTRL_TIMEOUT_MS   3000u   /* eigene Wahl; NuttX wartet 10000 */
 #define BCM_POLL_MS           100u    /* Nachsehen auch ohne Interrupt */
 #define BCM_BUS_ERR_MAX       3u      /* Busfehler in Folge im Betrieb */
+#define BCM_REC_TRIES         2u      /* Netzbetrieb: so oft wird ein gescheitertes Lesen eines Statusregisters wiederholt */
+#define BCM_REC_WAIT_MS       2u      /* Ruhe auf dem Bus nach dem Abbruchbefehl, wird nie unterschritten */
+#define BCM_REC_ROW_MAX       8u      /* so viele Abfragen in Folge duerfen eine Wiederholung brauchen, dann Neustart des Chips */
 #define BCM_RX_ERR_MAX        8u      /* unlesbare Rahmen in Folge */
 #define BCM_SCAN_DWELL_MS     150u    /* passive Suche: so lange je Kanal zuhoeren */
 #define BCM_SCAN_TIMEOUT_MS   4000u   /* bis dahin muss die Firmware das Ende der Suche melden */
@@ -213,6 +216,19 @@ typedef struct {
     uint32_t     t_alive;                     /* letzter gueltiger Rahmen */
     uint32_t     checks;                      /* Nachfragen bei stiller Verbindung oder fehlendem Guthaben */
     uint8_t      tx_wait;                     /* 1 = ein Datenrahmen wartet auf Sendeguthaben */
+    /* Erholung nach gescheitertem Lesen eines Statusregisters. Solange rec_wait gesetzt ist, geht nichts auf den Bus. */
+    uint8_t      rec_wait;                    /* 1 = Abbruchbefehl gesendet, 2 = Wartezeit laeuft */
+    uint8_t      rec_tries;                   /* Wiederholungen der laufenden Erholung */
+    uint8_t      rec_row;                     /* Abfragen in Folge, die eine Wiederholung brauchten */
+    uint8_t      mail_due;                    /* Nachricht der Chip-Firmware angezeigt, aber noch nicht gelesen */
+    uint32_t     t_rec;
+    /* Diagnose, bleibt ueber einen Neustart des Chips erhalten */
+    uint32_t     rec_ok[BCM_REC_TRIES];       /* erholt mit der ersten bzw. zweiten Wiederholung */
+    uint32_t     rec_fail;                    /* nicht erholt: Neustart des Chips */
+    uint32_t     rec_abort_fail;              /* gescheiterte Abbruchbefehle */
+    uint8_t      rec_reg;                     /* zuletzt betroffen: 1 = Interruptstatus, 2 = Nachricht */
+    uint16_t     rec_ready, rec_clock;        /* Bereitschaft der Funktionen und Takt danach, 256 = nicht lesbar */
+    uint32_t     mail_n, mail;                /* Nachrichten der Chip-Firmware: Zahl und letzter Inhalt */
 #endif
     uint8_t      buf[BCM_BUF_SIZE];
 } bcm_drv_t;

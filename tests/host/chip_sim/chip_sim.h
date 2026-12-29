@@ -40,6 +40,11 @@ typedef struct {
     uint32_t bus_fail_at;           /* ab diesem Zugriff (ab 1) ... */
     uint32_t bus_fail_n;            /* ... schlagen so viele Zugriffe fehl */
     int      irq_dead;
+    /* Aussetzer: Lesen von Registern des inneren Busses scheitert, Schreiben und Einzelbyte gehen (Board: Zeitablauf der Daten) */
+    int      stall;                 /* 1 = bis zum Abbruchbefehl an Funktion 1, 2 = erst wenn danach auch das Fenster neu gesetzt ist, 3 = fuer immer */
+    uint32_t stall_reg;             /* ungleich 0: nur dieses Register */
+    uint32_t stall_ms;              /* so lange dauert jedes gescheiterte Lesen; der Test stellt seine Uhr um lag vor */
+    int      abort_refused;         /* Abbruchbefehl an Funktion 1 scheitert, wirkt aber */
     int      no_credit;
     uint8_t  credit_window;         /* 0 = Vorgabe 6 */
     uint32_t drop_at;               /* ab dieser Anfrage (ab 1) ... */
@@ -91,6 +96,12 @@ typedef struct {
     uint32_t violations;
     char     what[96];              /* erster Verstoss */
     uint32_t ops;                   /* Buszugriffe */
+    uint32_t lag;                   /* durch stall_ms verbrauchte Zeit, holt der Test ab */
+    uint32_t aborts1;               /* Abbruchbefehle an Funktion 1 */
+    uint32_t stall_reads;           /* daran gescheiterte Lesezugriffe */
+    uint32_t quiet_min;             /* kuerzeste Ruhe auf dem Bus nach einem solchen Abbruch, Vorgabe 0xFFFFFFFF */
+    uint32_t t_abort;
+    int      quiet;                 /* 1 = seit dem Abbruch noch kein Zugriff */
     uint32_t power_ups;             /* Einschaltvorgaenge */
     uint32_t boots;                 /* erfolgreich gestartete Firmware */
     uint32_t requests;

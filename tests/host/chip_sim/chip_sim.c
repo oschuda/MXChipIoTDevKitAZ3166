@@ -46,6 +46,7 @@ void chip_sim_init(chip_sim_t *s)
 
     memset(s, 0, sizeof *s);
     memcpy(s->mac, mac, sizeof mac);
+    s->quiet_min = 0xFFFFFFFFu;
 }
 
 /* --- Ausgangsrahmen --- */
@@ -581,6 +582,14 @@ int chip_sim_enumerate(void *ctx)
 static int access_ok(chip_sim_t *s, uint32_t len)
 {
     s->ops++;
+    if (s->quiet) {
+        s->quiet = 0;
+        if ((int32_t)(s->now - s->t_abort) <= 0) {      /* noch im selben Schritt */
+            s->quiet_min = 0u;
+        } else if (s->now - s->t_abort < s->quiet_min) {
+            s->quiet_min = s->now - s->t_abort;
+        }
+    }
     if (s->bus_fail_n != 0u && s->ops >= s->bus_fail_at && s->ops - s->bus_fail_at < s->bus_fail_n) {
         return 0;
     }
@@ -646,6 +655,11 @@ static int backplane(chip_sim_t *s, int write, uint32_t addr, uint8_t *rd, const
 
     if (!s->alp_seen) {
         bad(s, "innerer Bus ohne Takt", a);
+    }
+    if (s->stall != 0 && !write && a >= 0x18000000u && (s->stall_reg == 0u || s->stall_reg == a)) {
+        s->stall_reads++;
+        s->lag += s->stall_ms;
+        return -1;
     }
     if (s->bus_needs_alp && (clock_now(s) & 0xC0u) == 0u) {
         return -1;
@@ -783,6 +797,15 @@ int chip_sim_write(void *ctx, uint8_t fn, uint32_t addr, const uint8_t *buf, uin
         } else if (addr < 256u) {
             s->f0[addr] = buf[0];
         }
+        if (addr == 6u && buf[0] == 1u) {
+            s->aborts1++;
+            s->quiet = 1;
+            s->t_abort = s->now + s->lag;
+            if (s->stall == 1) {
+                s->stall = 0;
+            }
+            return s->abort_refused ? -1 : 0;
+        }
         if (addr == 6u && s->q_pos != 0u) {
             q_pop(s);                           /* angefangener Rahmen ist verloren */
         }
@@ -807,7 +830,12 @@ int chip_sim_write(void *ctx, uint8_t fn, uint32_t addr, const uint8_t *buf, uin
             return -1;
         }
         switch (addr) {
-        case 0x1000Au: case 0x1000Bu: case 0x1000Cu: s->win[addr - 0x1000Au] = buf[0]; break;
+        case 0x1000Au: case 0x1000Bu: case 0x1000Cu: 
+            s->win[addr - 0x1000Au] = buf[0];
+            if (s->stall == 2 && s->aborts1 != 0u) {
+                s->stall = 0;
+            }
+            break;
         case 0x1000Eu:
             s->alp_held = alp_now(s);
             s->clk = buf[0] & 0x3Fu;
