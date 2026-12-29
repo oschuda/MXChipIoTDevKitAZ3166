@@ -199,6 +199,12 @@ Quelltext: `firmware/app/phase2/modbus_pdu.c` (Protokoll), `firmware/net/modbus_
 | Speicher nach dieser Stunde | Heap höchstens 1 848 von 8 192 Byte, Empfangspuffer 2 von 8, keine fehlgeschlagene Anforderung |
 | Speichern der Konfiguration | Flash-Löschen 0,89 s, Budget eingehalten. Danach ist das Board rund 10 bis 20 s nicht erreichbar |
 
+**Alle Verluste dieser Stunde fallen in drei Verbindungsabbrüche.** Dazwischen ging nichts verloren.
+
+- Der Treiber zählte dabei 2 Ausfälle des WLAN-Chips, die SDIO-Fehler stiegen von 4 auf 16. Ursache: `[UNBEKANNT]`.
+- **Die Abbrüche sind nicht neu.** Nach dem Protokoll des Testbrokers gab es sie vom 25. bis 28.12. mit älterer Firmware 0,7- bis 1,3-mal je Stunde, höchstens 5-mal innerhalb von 60 Minuten `[BEWIESEN]`. Am WLAN-Treiber hat 0.5.0 nichts geändert. Ob die Modbus-Last sie häufiger macht, lässt eine einzelne Stunde nicht erkennen `[UNBEKANNT]`.
+- **Folge für den Betrieb:** Steuerungen müssen Ausfälle von rund 10 s vertragen und danach neu verbinden. Ein LED-Befehl über MQTT während eines Abbruchs geht verloren. Der gemeldete Zustand zeigt, ob er angekommen ist.
+
 ### Maßstab für die Freigabe
 
 Festgelegt am 2026-12-29 vor dem Ergebnis des 8-Stunden-Laufs mit Firmware 0.5.1 (je 4 h ohne und mit Modbus-Last, stündlich wechselnd). Es gilt die schlechteste zutreffende Stufe.
@@ -207,18 +213,13 @@ Festgelegt am 2026-12-29 vor dem Ergebnis des 8-Stunden-Laufs mit Firmware 0.5.1
 |---|---|
 | **A: Freigabe** für Messwerte und Anzeige | höchstens 1 Lücke in 8 h, keine über 15 s; kein Ausfall des WLAN-Chips; keine Warnung zu Netzpuffern |
 | **B: eingeschränkt**, nur für Anlagen, die solche Ausfälle vertragen | höchstens 2 Lücken/h in jeder Phase, keine über 30 s, jede ohne Eingriff beendet; Ursache geklärt; höchstens ein Ausfall des WLAN-Chips |
-| **C: nur Demo und Test** | alles andere, immer bei: WLAN-Sperre, unerwartetem Neustart, mindestens zwei Chip-Ausfällen mit steigenden SDIO-Fehlern ohne wirksame Gegenmaßnahme, ungeklärter Ursache, fehlgeschlagener Pufferanforderung, deutlich mehr Lücken unter Last |
+| **C: nur Demo und Test** | alles andere, immer bei: WLAN-Sperre, unerwartetem Neustart, mindestens zwei Chip-Ausfällen mit steigenden SDIO-Fehlern ohne wirksame Gegenmaßnahme, ungeklärter Ursache einer Lücke, einer Lücke über 30 s, fehlgeschlagener Pufferanforderung, deutlich mehr Lücken unter Last |
 
 - Lücke: mehr als 4,5 s zwischen zwei MQTT-Messwerten (Takt 3 s).
 - Steigt der Heap-Höchststand nach der ersten Laststunde weiter, ist das eine Warnung und schließt Stufe A aus, bis sie erklärt ist.
 - Ereignisse an einem Phasenwechsel werden getrennt ausgewiesen und keiner Phase zugeschlagen.
-- Bei rund fünf Lücken je Phase fällt erst etwa das Dreifache sicher auf. Ein kleinerer Unterschied heißt „nicht trennscharf“, nicht „kein Einfluss“.
+- **„Deutlich mehr Lücken unter Last“** heißt: mindestens die doppelte Rate je Stunde **und** bei gleicher Rate mit weniger als 5 % Wahrscheinlichkeit durch Zufall zu erklären (einseitiger Binomialtest über die Messdauer). Trifft nur eines zu, lautet das Ergebnis „nicht trennscharf“, nicht „kein Einfluss“. Bei rund fünf Lücken je Phase fällt erst etwa das Dreifache sicher auf.
+- **Eine einzige Lücke über 30 s ergibt Stufe C**, auch wenn sie an einem Phasenwechsel liegt oder die Rate niedrig ist.
 - Antwortzeiten von Modbus gelten nur für beantwortete Anfragen. Zeitüberschreitungen zählen getrennt.
 - **Keine Stufe gilt für sicherheitsrelevante Steuerungen.** Modbus hat keine Anmeldung, WLAN keine garantierte Verfügbarkeit.
 - Der Fernneustart (0.6.0) ersetzt keine Ursachenbehebung und folgt erst nach dieser Bewertung.
-
-**Alle Verluste dieser Stunde fallen in drei Verbindungsabbrüche.** Dazwischen ging nichts verloren.
-
-- Der Treiber zählte dabei 2 Ausfälle des WLAN-Chips, die SDIO-Fehler stiegen von 4 auf 16. Ursache: `[UNBEKANNT]`.
-- **Die Abbrüche sind nicht neu.** Nach dem Protokoll des Testbrokers gab es sie vom 25. bis 28.12. mit älterer Firmware 0,7- bis 1,3-mal je Stunde, höchstens 5-mal innerhalb von 60 Minuten `[BEWIESEN]`. Am WLAN-Treiber hat 0.5.0 nichts geändert. Ob die Modbus-Last sie häufiger macht, lässt eine einzelne Stunde nicht erkennen `[UNBEKANNT]`.
-- **Folge für den Betrieb:** Steuerungen müssen Ausfälle von rund 10 s vertragen und danach neu verbinden. Ein LED-Befehl über MQTT während eines Abbruchs geht verloren. Der gemeldete Zustand zeigt, ob er angekommen ist.
