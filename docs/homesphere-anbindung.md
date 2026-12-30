@@ -41,6 +41,8 @@ Diese Angaben braucht HomeSphere:
 - **Für MQTT:** Adresse und Port des Brokers und ein **eigenes** Konto für HomeSphere.
 - **Für Modbus:** Adresse des Boards. Feste IP einstellen oder im Router reservieren. Der Port ist immer 502.
 
+**Die Reservierung im Router hängt an der MAC-Adresse.** Wer die MAC-Adresse des Boards ändert (Konsole `mac` oder MXFlash), bekommt per DHCP eine neue IP-Adresse, und HomeSphere fragt ins Leere. Deshalb bei einem Board die MAC-Adresse beibehalten und die Adresse in HomeSphere einstellbar machen.
+
 ## 3. MQTT
 
 ### 3.1 Topics
@@ -201,6 +203,25 @@ public sealed class EdgeNodeMqttReader(string host, int port, string user, strin
 }
 ```
 
+### 3.7 Discovery für Home Assistant
+
+Das Board meldet seine Sensoren und LEDs zusätzlich nach dem Discovery-Schema von Home Assistant an (retained, QoS 1). HomeSphere braucht das nicht, kann es aber nutzen, um neue Boards samt Einheiten zu erkennen.
+
+| Topic | Inhalt |
+|---|---|
+| `homeassistant/sensor/<id>/hts_temp/config`, `…/hts_hum/config` | Temperatur, Luftfeuchte |
+| `homeassistant/sensor/<id>/sgp30_eco2/config`, `…/sgp30_tvoc/config` | nur mit SGP30 |
+| `homeassistant/sensor/<id>/mgas_no2/config`, `…/mgas_eth/config`, `…/mgas_voc/config`, `…/mgas_co/config` | nur mit Multichannel-Gassensor |
+| `homeassistant/light/<id>/led_user/config`, `…/led_rgb/config` | LEDs |
+
+```json
+{"name":"Temperatur","uniq_id":"<id>_hts_temp","stat_t":"homesphere/edge/<id>/telemetry","val_tpl":"{{value_json.t}}","unit_of_meas":"°C","dev_cla":"temperature","stat_cla":"measurement","avty_t":"homesphere/edge/<id>/availability","dev":{"ids":"<id>","name":"EdgeNode <id>"}}
+```
+
+- Die Schlüssel sind die Kurzformen von Home Assistant, zum Beispiel `stat_t` für `state_topic`.
+- Nach einer Änderung der Knotenkennung bleiben die Anmeldungen der alten Kennung im Broker stehen, bis jemand sie löscht.
+- Zum Mitlesen braucht das Konto zusätzlich `topic read homeassistant/#`.
+
 ## 4. Modbus TCP
 
 ### 4.1 Eckdaten
@@ -261,7 +282,7 @@ Antwort:  00 01  00 00  00 35  01  03  32  <50 Byte Registerinhalt>
 ```
 
 - Alle 3 s abfragen. Öfter gibt es keine neuen Werte.
-- Die Verbindung offen halten und wiederverwenden, nicht je Abfrage neu aufbauen.
+- Die Verbindung offen halten und wiederverwenden. Bei Abständen über 10 s ist es besser, je Abfrage neu zu verbinden und danach zu trennen.
 - Zeitgrenze für die Antwort: mindestens 5 s. Bei schwachem Funk dauert es manchmal länger als üblich.
 - Nach Zeitüberschreitung oder Abbruch die Verbindung schließen, 5 s warten und neu aufbauen.
 - Höchstens **zwei** Gegenstellen gleichzeitig. Eine dritte kommt erst zum Zug, wenn eine der beiden 10 s lang nichts gesendet hat, und verdrängt sie dann. Mit einer Abfrage alle 3 s behält HomeSphere seinen Platz.
@@ -294,7 +315,7 @@ Das Board antwortet mit Funktion + `0x80` und einem Code:
 
 ### 4.7 Beispiel in C#
 
-Kommt ohne zusätzliches Paket aus. Geprüft unter .NET 10 gegen ein Testprogramm mit dem Protokollkern der Firmware, noch nicht gegen ein Board.
+Kommt ohne zusätzliches Paket aus. Geprüft unter .NET 10 gegen ein Testprogramm mit dem Protokollkern der Firmware, noch nicht gegen ein Board. Dieselbe Anfrage (Start 0, Anzahl 25) beantwortet ein Board mit 0.7.2 wie beschrieben.
 
 ```csharp
 using System.Buffers.Binary;
@@ -455,7 +476,9 @@ Das Display des Boards zeigt rechts zwei Kürzel: in der ersten Zeile, was einge
 | `online`, aber keine Messwerte | Schreibrecht des Board-Kontos auf `telemetry` fehlt, oder der Klimasensor ist gestört |
 | Board verliert immer wieder die Verbindung zum Broker | Zweiter Client mit derselben Client-ID |
 | Modbus: Verbindung abgelehnt | Modbus ist ausgeschaltet, oder zwei andere Gegenstellen sind verbunden |
-| Modbus: Zeitüberschreitung | Falsche Adresse, Firewall oder Board ohne WLAN |
+| Modbus: Zeitüberschreitung, MQTT läuft weiter | **Die IP-Adresse des Boards hat sich geändert** (Abschnitt 2). Neue Adresse im Router nachsehen |
+| Modbus: Zeitüberschreitung, auch MQTT `offline` | Board ohne WLAN oder ohne Strom |
+| Windows-`ping` meldet „Empfangen“, aber nichts geht | „Zielhost nicht erreichbar“ zählt Windows als empfangen. Nur Zeilen mit `Zeit=` und `TTL=` sind Antworten des Boards |
 | Display zeigt `ABBRUCH E…` | Dauerhafter Sensorfehler. Beide Protokolle sind aus, bis das Board neu startet |
 
 ## 8. Prüfliste für die Umsetzung
