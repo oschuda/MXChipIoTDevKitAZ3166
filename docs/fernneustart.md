@@ -1,6 +1,6 @@
 # Neustart über MQTT, Modbus und Konsole
 
-Ab Firmware 0.6.0. Das Board lässt sich neu starten, ohne die Reset-Taste zu drücken. Marken: `[BEWIESEN]` (am Host geprüft), `[UNBEKANNT]`.
+Ab Firmware 0.6.0. Das Board lässt sich neu starten, ohne die Reset-Taste zu drücken. Marken: `[BEWIESEN]` (am Host oder am Board geprüft), `[UNBEKANNT]`.
 
 **Nur für Demo und Test** (Stufe C, siehe [modbus.md](modbus.md)). Der Fernneustart ist keine Maßnahme gegen die Ausfälle des WLAN-Chips: Während eines Ausfalls erreicht der Befehl das Board nicht.
 
@@ -77,6 +77,19 @@ Die Quelle merkt sich das Board in einem Register, das den Neustart übersteht. 
 - **Nach einem Sensorabbruch und bei gesperrtem WLAN** ist das Board aus der Ferne nicht erreichbar. Dann helfen nur Konsole oder Reset-Taste.
 - Hängt das Programm selbst, startet der Watchdog das Board nach rund 2 s neu. Der Fernneustart ist dafür nicht nötig.
 - Firmware vor 0.6.0 lehnt eine Konfiguration mit eingeschaltetem Fernneustart als ungültig ab.
-- Am Board: `[UNBEKANNT]`, Test steht aus.
+- `Reset-Taste` steht auch nach dem Flashen über das USB-Laufwerk: Der Programmieradapter zieht dieselbe Leitung.
+
+## Am Board geprüft (2026-12-30, Firmware 0.6.0)
+
+| Prüfung | Ergebnis |
+|---|---|
+| Aufspielen über 0.5.3 | Konfiguration erhalten, Fernneustart aus, Register 110 und 111 ergeben Ausnahme 02 `[BEWIESEN]` |
+| `neustart` an der Konsole | `Start: Neustart ueber Konsole` `[BEWIESEN]` |
+| Modbus | in der Sperrzeit abgelehnt, falscher Code 03, richtiger Code angenommen. Register 110 liest danach 0, die Verbindung endet nach 0,5 s, `Start: Neustart ueber Modbus` `[BEWIESEN]` |
+| MQTT | in der Sperrzeit und mit falschem Inhalt abgelehnt, danach `Start: Neustart ueber MQTT` `[BEWIESEN]` |
+| retained gespeichertes `RESET` | keine Neustartschleife, auch nicht beim erneuten Verbinden nach Ablauf der Sperrzeit `[BEWIESEN]` |
+| Kaltstart nach einem Fernneustart | `[UNBEKANNT]`, Test steht aus: Der Startgrund muss dann `Einschalten` lauten |
+
+Wer versehentlich **mit** retained sendet, löst beim Senden einen Neustart aus, denn der Broker stellt die Nachricht einem verbundenen Board ohne die Kennzeichnung zu. Erst die spätere Zustellung beim Verbinden ignoriert das Board.
 
 Quelltext: `firmware/app/phase2/restart_ctl.c` (Annahme, Startgrund), `firmware/sys/sys_netapp.c` (Ablauf), `firmware/platform/stm32f412rg/sys_reset.c` (Reset). Tests: `test_restart_ctl.c`, `test_modbus_pdu.c`, `test_edge_net.c` (n21), `test_sys.c`, `test_hw.c`.
