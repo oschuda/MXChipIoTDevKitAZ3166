@@ -176,6 +176,10 @@ modbus:
 ```
 `[UNBEKANNT]`: Das Beispiel lief noch nicht gegen eine Home-Assistant-Instanz. Für die LEDs ist MQTT bequemer, weil Home Assistant dort den Farbwähler von selbst anlegt.
 
+## SPS
+
+Anleitung für Bosch Rexroth MLC und XM: [sps-rexroth-mlc-xm.md](sps-rexroth-mlc-xm.md).
+
 ## Prüfen
 
 `tools/modbus_probe.py` braucht nur Python 3:
