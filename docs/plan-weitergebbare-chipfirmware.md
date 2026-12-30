@@ -1,6 +1,6 @@
 # Plan: Weitergebbare Chip-Firmware und eigene WPA2-Anmeldung
 
-Stand 2026-12-30. Status: **Reihenfolge freigegeben am 2026-12-30** (8-Stunden-Lauf, Teil A, Teil B). Zugriffe auf das Board brauchen weiterhin je eine eigene Freigabe. Grundlage ist Firmware 0.7.2.
+Stand 2026-12-30. Status: **Reihenfolge freigegeben am 2026-12-30** (8-Stunden-Lauf, Teil A, Teil B). Am selben Abend auch die Freigaben für Teil A und Teil B im Voraus erteilt (Boardzugriffe in A2, A4 und B4, Testwerkzeuge in B2). Die Bedingungen zwischen den Stufen gelten unverändert: Ist eine nicht erfüllt, wird angehalten. Nicht umfasst ist Stufe B5. Grundlage ist Firmware 0.7.2.
 
 > **Kurzfassung:** Die Suche nach Vorarbeiten hat den Plan geändert. Für das EMW3166 gibt es eine Chip-Firmware unter einer Lizenz, die Weitergabe erlaubt (Mbed OS). Die passenden Kalibrierdaten liegen ab Werk im Flash des Boards und müssen nicht mitgeliefert werden. Das Projekt wird damit voraussichtlich **ohne** WPA2-Umbau weitergebbar (Teil A). Die eigene WPA2-Anmeldung folgt danach als eigener Schritt (Teil B) und wird gegen Referenzen getestet.
 
@@ -289,9 +289,8 @@ Nur wenn B4 an der Chip-Firmware scheitert oder die Fassung von 2019 Vorteile ve
 | Wann | Was |
 |---|---|
 | erledigt | Reihenfolge und 8-Stunden-Lauf freigegeben (2026-12-30) |
-| nach Teil A | Bestätigung, dass Teil B beginnen darf |
-| Stufe A2, A4, B4 | je eine Freigabe für das Board, in A2 voraussichtlich Umstecken an den CM4 |
-| Stufe B2 | Zustimmung zu `hostapd` und der virtuellen Funkkarte auf dem CM4 |
+| Stufe A2, A4, B4 | Freigabe für das Board erteilt (2026-12-30). Umstecken an den CM4 nur, falls der Weg über den PC nicht geht |
+| Stufe B2 | `hostapd` und virtuelle Funkkarte auf dem CM4: Zustimmung erteilt (2026-12-30) |
 | Stufe B3 | Entscheidung nur, falls das Tor „No-Go“ ergibt |
 | Stufe B4 bis B6 | Schlüsselwechsel am Router verkürzen, falls er das zulässt |
 
