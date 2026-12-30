@@ -264,3 +264,27 @@ Festgelegt am 2026-12-29 vor dem Ergebnis des 8-Stunden-Laufs mit Firmware 0.5.1
 - **Häufiger als mit 0.5.1:** Der Unterschied ist größer, als Zufall erwarten lässt (p = 0,0003, wenn die Ausfälle unabhängig sind; sie treten aber gehäuft auf). Ob das an 0.5.2 liegt oder an der Tageszeit, ist `[UNBEKANNT]`, denn die Läufe fanden nacheinander statt.
 - **Last:** Nach dem Maßstab ein Lastsprung (5,0 gegen 2,0 Lücken je Stunde, p = 0,018; ohne die Zeit der Sperre p = 0,006).
 - **Verdacht `[PLAUSIBEL]`:** Der Treiber sieht alle 100 ms im Empfangskanal nach, auch wenn der Chip nichts gemeldet hat. NuttX tut das nur nach einem Interrupt, Linux nur bei gemeldetem Rahmen. Nach einem gescheiterten Empfang wartet Linux außerdem, bis der Chip den Rahmen verworfen hat. Ob dem gescheiterten Lesen eine Meldung vorausging, zeichnet 0.5.2 nicht auf.
+
+### Ergebnis 0.5.3: Stufe C, Störung liegt im WLAN-Chip (1 h unter Last, 2026-12-30, 08:22 bis 09:22 Uhr)
+
+Drei Chip-Ausfälle, Lücken 8,1 bis 11,6 s, keine WLAN-Sperre. Modbus: 7 164 Anfragen, 6 Zeitüberschreitungen. Heap höchstens 1 232 Byte. Ablauf bei allen drei gleich:
+
+| Schritt | Beobachtung |
+|---|---|
+| Chip meldet einen Rahmen | Interruptstatus 0x00800040 |
+| Treiber liest den Rahmenkopf | keine Daten innerhalb von 50 ms, der Chip hält dabei die Datenleitung DAT0 auf 0 |
+| Abbruch | angenommen, der Chip meldet Restlänge 0 |
+| Statusregister mit Datenphase lesen | keine Daten, alle Leitungen in Ruhe |
+| Statusregister einzeln lesen, ohne Datenphase | **Chip antwortet mit „allgemeiner Fehler“** (R5, Bit 11) |
+| Bereitschaft und Takt lesen | in Ordnung |
+
+- **Verdacht aus 0.5.2 widerlegt `[BEWIESEN]`:** Alle drei Fehler folgten auf eine Meldung des Chips (3 von 19 284 Lesezugriffen), keiner der 175 Lesezugriffe ohne Meldung scheiterte. Der Chip meldete jeden Rahmen von selbst.
+- **Ort der Störung `[BEWIESEN]`:** Die SDIO-Schnittstelle des Chips antwortet weiter, erreicht aber die Register dahinter nicht mehr. Ein Fehler auf der Leitung oder im Prozessor erklärt das nicht. Mit Abbruch und Wiederholung ist der Chip nicht zurückzuholen, nur mit einem Neustart.
+- **Auslöser `[UNBEKANNT]`:** möglich sind ein Absturz der Chip-Firmware, Übersteuerung durch den Access Point in 50 cm Abstand oder die Versorgung des Chips.
+- **Häufigkeit:** 3 je Stunde unter Last. Ob 0.5.3 etwas verbessert, lässt sich daraus nicht ablesen. **Einschränkung aller Vergleiche:** Die Läufe fanden zu verschiedenen Tageszeiten statt, einen Wechsellauf gibt es bewusst nicht.
+
+### Einstufung und Fernneustart
+
+- **Es bleibt bei Stufe C: nur Demo und Test,** bis der Auslöser gefunden ist oder die Ausfälle nachweislich selten genug sind.
+- Der **Fernneustart (Firmware 0.6.0)** darf auf dieser Grundlage nur für Demo und Test gebaut und benutzt werden. Er ist keine Freigabe für einen kritischen Betrieb und ändert die Einstufung nicht.
+- Er hilft nicht gegen diese Ausfälle: Während eines Ausfalls und bei gesperrtem WLAN erreicht der Befehl das Board nicht.

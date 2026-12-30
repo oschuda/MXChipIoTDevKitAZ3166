@@ -4,6 +4,8 @@ Schema: Semantic Versioning, siehe [docs/versionierung.md](docs/versionierung.md
 
 ## 0.5.3
 
+Am Board: drei Ausfälle in 1 h unter Last, eine Verbesserung ist nicht belegt. Die Diagnose zeigt, dass die Störung im WLAN-Chip liegt, siehe [docs/modbus.md](docs/modbus.md).
+
 Geändert
 - WLAN-Treiber: Bei stehender Verbindung liest er den Empfangskanal nur noch, wenn der Chip etwas gemeldet hat, und sonst einmal je Sekunde zur Sicherheit (bisher zehnmal je Sekunde).
 - Nach einem gescheiterten Empfang wartet er, bis der Chip den Rahmen verworfen hat, und liest dann zuerst den Status.
