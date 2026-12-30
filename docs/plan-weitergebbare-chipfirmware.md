@@ -1,17 +1,23 @@
-# Plan: Chip-Firmware aus linux-firmware mit eigener WPA2-Anmeldung
+# Plan: Weitergebbare Chip-Firmware und eigene WPA2-Anmeldung
 
-Stand 2026-12-30. Status: **Entwurf mit eingearbeiteter Gegenprüfung (Abschnitt 8), noch nicht freigegeben.** Grundlage ist Firmware 0.7.2. Marken wie im übrigen Projekt: `[BEWIESEN]`, `[PLAUSIBEL]`, `[UNBEKANNT]`.
+Stand 2026-12-30. Status: **Entwurf, noch nicht freigegeben.** Grundlage ist Firmware 0.7.2.
+
+> **Kurzfassung:** Die Suche nach Vorarbeiten hat den Plan geändert. Für das EMW3166 gibt es eine Chip-Firmware unter einer Lizenz, die Weitergabe erlaubt (Mbed OS). Die passenden Kalibrierdaten liegen ab Werk im Flash des Boards und müssen nicht mitgeliefert werden. Das Projekt wird damit voraussichtlich **ohne** WPA2-Umbau weitergebbar (Teil A). Die eigene WPA2-Anmeldung folgt danach als eigener Schritt (Teil B) und wird gegen Referenzen getestet.
+
+Marken wie im übrigen Projekt: `[BEWIESEN]`, `[PLAUSIBEL]`, `[UNBEKANNT]`.
 
 ## 1. Ziel
 
 Das AZ3166-Projekt soll sich an andere weitergeben lassen, ohne dass eine Datei mit ungeklärter Lizenz beiliegt.
 
-| Baustein | heute | Ziel |
-|---|---|---|
-| Treiber auf dem STM32 | eigener Code, MIT | unverändert |
-| Firmware im WLAN-Chip | `43362A2`, 5.90.230.38, Lizenz ungeklärt | `cyfmac43362-sdio.bin`, 5.90.254, Weitergabe erlaubt |
-| WPA2-Anmeldung | im Chip | **eigener Code auf dem STM32** |
-| Kalibrierdaten (NVRAM) | Herstellerdatei, Lizenz widersprüchlich | **offen, siehe Abschnitt 3** |
+| Baustein | heute | nach Teil A | nach Teil B |
+|---|---|---|---|
+| Treiber auf dem STM32 | eigener Code, MIT | unverändert | unverändert |
+| Firmware im WLAN-Chip | `43362A2`, 5.90.230.38, Lizenz ungeklärt | 5.90.230.24 aus Mbed OS, Weitergabe erlaubt | unverändert |
+| Kalibrierdaten (NVRAM) | Datei von MXCHIP, als proprietär gekennzeichnet | aus dem Werksbestand des jeweiligen Boards gelesen, **nicht mitgeliefert** | unverändert |
+| WPA2-Anmeldung | im Chip | im Chip | **eigener Code auf dem STM32** |
+
+**Grundsatz (Vorgabe):** Was sich selbst schreiben lässt, schreiben wir selbst und testen es gegen eine unabhängige Referenz. Das betrifft Treiber, WPA2-Anmeldung, Krypto und Werkzeuge. Nicht selbst schreiben lassen sich die Firmware im Chip (keine Unterlagen zum Funkteil) und die Kalibrierwerte (Messwerte des Moduls, nur im HF-Labor zu ermitteln).
 
 **Nicht Teil des Plans:** WPA3, geschützte Verwaltungsrahmen (PMF), TKIP, eigene Chip-Firmware, Funkzulassung.
 
@@ -21,19 +27,21 @@ Das AZ3166-Projekt soll sich an andere weitergeben lassen, ohne dass eine Datei 
 
 | Aussage | Marke | Beleg |
 |---|---|---|
-| Die Datei gehört zum offiziellen Paket linux-firmware: 202 623 Byte, SHA-256 `24e9c2eb18628f855e8d9453cdef2cf66ba06ee0dcfa9c664adce144e7ca2c5f` | `[BEWIESEN]` | geladen und geprüft 2026-12-30 |
+| Chip-Firmware 5.90.230.24 aus Mbed OS passt samt Kalibrierdaten in den Flash-Bereich (262 144 Byte) und in das RAM des Chips (245 760 Byte) | `[BEWIESEN]` (Rechnung) | 215 312 + 1 066 Byte |
+| Die Kalibrierdaten liegen im Werksinhalt unseres Boards in Sektor 8 | `[BEWIESEN]` | Vergleich mit der Originalsicherung |
+| Rückfallweg: `cyfmac43362-sdio.bin` gehört zum offiziellen Paket linux-firmware: 202 623 Byte, SHA-256 `24e9c2eb18628f855e8d9453cdef2cf66ba06ee0dcfa9c664adce144e7ca2c5f` | `[BEWIESEN]` | geladen und geprüft 2026-12-30 |
 | `LICENCE.cypress` erlaubt Vervielfältigung und Verteilung in Binärform, „solely for use in connection with Cypress integrated circuit products“. Ändern und Zurückentwickeln sind verboten | `[BEWIESEN]` (Text) | `WHENCE` und Lizenztext |
-| Ihre Kennung lautet `43362a2-roml/sdio-g-cdc-11n-p2p-pno-nosupwpa`: gleicher Chip, gleicher Protokollstil (CDC), **ohne WPA2-Anmeldung** | `[BEWIESEN]` (Kennung) | Versionstext in der Datei |
-| Sie passt in den vorhandenen Flash-Bereich (Sektoren 6 und 7) und in das RAM des Chips | `[BEWIESEN]` (Rechnung) | 202 623 < 213 732 Byte |
+| Kennung der Datei aus linux-firmware: `43362a2-roml/sdio-g-cdc-11n-p2p-pno-nosupwpa`: gleicher Chip, gleicher Protokollstil (CDC), **ohne WPA2-Anmeldung** | `[BEWIESEN]` (Kennung) | Versionstext in der Datei |
+| Die Datei aus linux-firmware passt in den vorhandenen Flash-Bereich (Sektoren 6 und 7) und in das RAM des Chips | `[BEWIESEN]` (Rechnung) | 202 623 < 213 732 Byte |
 | Linux betreibt den Chip so: Anmeldung auf dem Host, Schlüssel per `wsec_key` an den Chip | `[BEWIESEN]` (Quelltext) | `brcmfmac`, v6.6, ISC-Lizenz, nur gelesen |
 | Der Kryptoteil braucht rund 1,8 KB Programm und 0,5 KB RAM (`-Os`) | `[BEWIESEN]` für einen Versuch | Cortex-M4-Übersetzung; PBKDF2 und Key Unwrap rechnen je ein bekanntes Prüfbeispiel richtig |
 | Frei bis zur Grenze von 131 072 Byte: 8 528 Byte | `[BEWIESEN]` | 0.7.2 hat 122 544 Byte |
 | Reserve: Nur lwIP mit `-Os` statt `-O3` übersetzt (23 Dateien) spart im fertigen Abbild 14 680 Byte | `[BEWIESEN]` (Größe), Verhalten am Board ungeprüft | Probe-Build 2026-12-30: 122 480 → 107 800 Byte |
 | Bereits im Abbild: SHA-256 und Hardware-Zufall. Nicht vorhanden: SHA-1, HMAC, AES | `[BEWIESEN]` | Symboltabelle von 0.7.2 |
 | Für den BCM43362 führt linux-firmware keine eigene Datei mit Regulierungsdaten (CLM) | `[BEWIESEN]` | `WHENCE` |
-| Die Sende- und Kanaltabellen stecken daher in der Chip-Firmware und können von 5.90.230.38 abweichen | `[PLAUSIBEL]` | Folgerung, Prüfung in Stufe 5 |
+| Die Sende- und Kanaltabellen stecken daher in der Chip-Firmware und können von 5.90.230.38 abweichen | `[PLAUSIBEL]` | Folgerung, Prüfung in Stufe A2 |
 | Eine Sicherung des heutigen Chip-Bereichs liegt vor. Firmware und Kalibrierdaten darin haben die erwarteten Prüfsummen | `[BEWIESEN]` | geprüft 2026-12-30, 262 144 Byte auf dem CM4 |
-| Die Datei läuft auf dem EMW3166 des AZ3166 | `[UNBEKANNT]` | erst am Board prüfbar |
+| Eine der beiden Dateien läuft auf dem EMW3166 des AZ3166 | `[UNBEKANNT]` | erst am Board prüfbar |
 
 ### Byte-Budget
 
@@ -48,35 +56,46 @@ Das AZ3166-Projekt soll sich an andere weitergeben lassen, ohne dass eine Datei 
 | **bleibt mit lwIP auf `-Os`** | **etwa 18 000** | aus gemessener Einsparung |
 
 - Der Bedarf ist kleiner als bei einem üblichen Supplicant, weil AES-CCM für die Daten in der Hardware des Chips bleibt und TKIP, WPA3, EAP-Verfahren und Zertifikate entfallen.
-- 8 KB reichen voraussichtlich, aber mit wenig Luft. Deshalb entscheidet ein festes Tor (Stufe 3) und nicht die Schätzung.
+- 8 KB reichen voraussichtlich, aber mit wenig Luft. Deshalb entscheidet ein festes Tor (Stufe B3) und nicht die Schätzung.
 - Der STM32F412RG hat 1 MB Flash. Die nächste harte Grenze ist der Chip-Bereich ab `0x08040000` (262 144 Byte). Sektor 5 ließe sich freigeben, das wäre aber eine eigene Entscheidung.
 - Einen Bootloader oder Wiederherstellungsbereich gibt es nicht. Wiederhergestellt wird über ST-LINK, dafür muss kein Platz frei bleiben.
 
-## 3. Vorab zu klären: Das Ziel hängt auch an den Kalibrierdaten
+## 3. Lizenz und Kalibrierdaten: was andere Projekte liefern
 
-**Die neue Chip-Firmware allein macht das Projekt noch nicht weitergebbar.** Der Chip braucht zusätzlich 1 066 Byte Kalibrierdaten (NVRAM). Für die vorhandene Datei gibt es zwei widersprüchliche Lizenzangaben (ADR-08, E4). Die NVRAM-Dateien in linux-firmware gehören zu anderen Platinen und passen nicht: Falsche Werte können Sendeleistung und Frequenz verfälschen.
+| Quelle | Inhalt | Ergebnis |
+|---|---|---|
+| **Mbed OS**, `TARGET_WICED`, Ziel `WIO_EMW3166` | Chip-Firmware `43362A2`, Version 5.90.230.24, 215 312 Byte, SHA-256 `bf861ab4a3fcae44…` | **Verwendbar.** Permissive Binary License 1.0, 2018 von Arm eingebracht. Weitergabe in Binärform erlaubt, **ohne** Beschränkung auf Cypress-Chips `[BEWIESEN]` (Lizenztext) |
+| dieselbe Bibliothek | Kalibrierdaten, 965 Byte | **Nicht verwenden.** Es sind die Werte des Broadcom-Referenzboards WCD4, nicht die des EMW3166. 13 Funkwerte weichen ab, darunter Leistungskurve und Antennenschalter `[BEWIESEN]` (Vergleich) |
+| **MXCHIP-for-WICED**, `EMW3166` | Kalibrierdaten | Gleiche Werte wie heute, aber als „unpublished proprietary“ gekennzeichnet. Nicht mitliefern `[BEWIESEN]` |
+| **Werksinhalt des AZ3166** | Kalibrierdaten bei `0x080942AA`, Sektor 8, 1 066 Byte | **Byte für Byte gleich** mit den heute benutzten `[BEWIESEN]` für unser Board (Originalsicherung) |
+| **linux-firmware** | Chip-Firmware 5.90.254 ohne WPA2-Anmeldung | Rückfallweg, Lizenz auf Cypress-Produkte beschränkt |
+| Kalibrierdaten in linux-firmware | Cubietruck, WC121 und andere | andere Platinen, nicht verwenden |
 
-| Weg | Bewertung |
-|---|---|
-| **A: Nicht mitliefern.** Der Empfänger lädt die Datei selbst aus dem öffentlichen Quellpaket des Herstellers. Ein Werkzeug prüft die Prüfsumme und baut den Flash-Bereich auf seinem Rechner | **Empfohlen.** Technisch klein, kein Funkrisiko, denn es sind dieselben Werte wie heute. Ein Einrichtungsschritt bleibt beim Empfänger. Ob er die Datei nutzen darf, bleibt rechtlich offen |
-| B: Beim Hersteller (MXCHIP, Infineon) schriftlich anfragen | Einzige Lösung, mit der sich alles beilegen lässt. Hebt die Entscheidung D12 auf |
-| C: Eigene Werte messen (Variante B) | Braucht ein HF-Labor, heute nicht verfügbar |
+**Lösung für die Chip-Firmware:** die Fassung aus Mbed OS. Sie stammt aus derselben Versionsreihe wie die heutige. Der Mbed-Treiber schaltet ihre eingebaute WPA2-Anmeldung über `sup_wpa` ein, also genau wie unserer. Dass sie auf unserem Board läuft, ist `[PLAUSIBEL]` und wird in Stufe A2 geprüft.
 
-Weg A und B schließen sich nicht aus. Die technischen Schritte unten sind für beide gleich.
+**Lösung für die Kalibrierdaten:** Unsere Firmware sucht sie im Werksbestand des Boards und nimmt sie nur bei passender Prüfsumme an. Wir verteilen sie nicht, der Besitzer nutzt die Daten, die mit dem Gerät gekommen sind.
+
+- Unsere Werkzeuge beschreiben Sektor 8 nicht. Ob der Bereich auf dem heutigen Board noch unverändert ist, wird vorher nur lesend geprüft.
+- Andere Lieferungen oder früher aktualisierte Boards können einen anderen Werksinhalt haben `[UNBEKANNT]`, denn es gibt nur ein Testboard.
+- Werden keine passenden Daten gefunden, bleibt der Funk aus und `status` nennt den Grund. Dann kann der Empfänger die Datei selbst aus der öffentlichen Quelle von MXCHIP laden, MXFlash prüft die Prüfsumme und setzt den Bereich lokal zusammen.
+
+**Offen bleibt rechtlich:**
+
+- Die Lizenz verlangt Weitergabe „ohne Änderung“ und verbietet Zurückentwickeln. Damit wir auf der sicheren Seite sind, liefern wir die **unveränderte Bibliotheksdatei** samt Lizenztext. MXFlash entnimmt die Chip-Firmware erst auf dem Rechner des Empfängers.
+- Ob Arm die Rechte in vollem Umfang weitergeben durfte, können wir nicht prüfen. Das README nennt „Cypress WICED SDK … released under Permissive Binary License“.
+- Dies ist keine Rechtsberatung. Vor einem Verkauf bleibt eine fachkundige Prüfung nötig.
 
 **Stand je Bestandteil:**
 
 | Bestandteil | Weitergabe kostenlos | Verkauf |
 |---|---|---|
-| Eigener Code samt WPA2-Anmeldung (MIT) | frei | frei |
-| `cyfmac43362-sdio.bin` mit Lizenztext | nach Lizenztext erlaubt, Zuordnung zum Chip offen | **blockiert** bis zur rechtlichen Prüfung |
-| Kalibrierdaten (NVRAM) | **blockiert**, nur Weg A oder B | **blockiert** bis zur Antwort des Herstellers |
-| Heutige Chip-Firmware `43362A2` | **blockiert** | **blockiert** |
-| Regulierungsdaten (CLM) | keine eigene Datei | keine eigene Datei |
+| Eigener Code (MIT) | frei | frei |
+| Chip-Firmware aus Mbed OS mit Lizenztext | nach Lizenztext erlaubt | nach Lizenztext erlaubt, vorher prüfen lassen |
+| Kalibrierdaten | werden nicht mitgeliefert | werden nicht mitgeliefert, Nutzung vorher prüfen lassen |
+| Heutige Chip-Firmware 5.90.230.38 | **blockiert** | **blockiert** |
+| Regulierungsdaten (CLM) | keine eigene Datei gefunden | keine eigene Datei gefunden |
 
-**Weitere Rechtsfrage:** Der BCM43362 stammt von Broadcom, das Geschäft ging 2016 an Cypress und später an Infineon. Ob jeder verbaute Chip als „Cypress integrated circuit product“ zählt, muss vor einem **Verkauf** fachkundig geprüft werden. Dieser Plan ist keine Rechtsberatung.
-
-## 4. Lösung im Überblick
+## 4. Eigene WPA2-Anmeldung im Überblick (Teil B)
 
 ```
 WLAN-Kennwort ──► PMK (einmal, etwa 2 s Rechenzeit, in kleinen Stücken)
@@ -106,18 +125,22 @@ Verschlüsselt werden die Daten weiterhin von der Hardware im Chip. Auf dem STM3
 | Datei | Änderung |
 |---|---|
 | `bcm_drv.c/.h` | Beim Join Anmeldung im Chip abschalten, Netzbeschreibung `wpaie` setzen, kein `J_PMK` mehr. EAPOL-Rahmen (Typ `0x888E`) auch während des Join annehmen und senden. Schlüssel setzen. „Verbunden“ erst, wenn beide Schlüssel im Chip sind |
-| `sys_blob.c/.h` | Zwei erlaubte Fassungen der Chip-Firmware, jede mit Länge und SHA-256. Alles andere bleibt gesperrt |
 | `sys_netapp.c`, `phase2_main.cpp` | Zufallsgenerator an `wpa2` anbinden, Statuszeile `WPA2:` |
-| `tools/blob_area.py` | neue Fassung als bekannte Datei |
 | `tests/host/chip_sim`, `build.sh`, `gegenprobe_sys.py` | Simulierter Router mit echter WPA2-Aushandlung, neue Tests |
 
 ### Festlegungen
 
-1. **Ein Anmeldeweg für beide Chip-Firmwares.** Zwei Wege würden doppelt Speicher und Tests kosten. Der alte Weg bleibt in 0.7.2 erhalten, das ist zugleich die Rückfallversion.
+1. **Am Ende gibt es einen Anmeldeweg.** Im Abbild für die Auslieferung steckt nur die eigene Anmeldung. Für den Vergleich am Board bleibt die Version aus Teil A der Bezugspunkt und zugleich die Rückfallversion.
 2. **Der PMK wird vor dem Verbinden berechnet**, denn der Router wartet nur kurz auf Nachricht 2. Der Prozessor läuft mit 16 MHz. 16 384 Rechenblöcke dauern geschätzt 1,5 bis 2,6 s `[PLAUSIBEL]`. Deshalb rechnet jeder Schritt der Hauptschleife nur wenige Runden (Ziel: unter 5 ms). Das Ergebnis bleibt bis zur nächsten Änderung der WLAN-Daten im RAM. Wiederverbinden kostet dann nichts.
 3. **Nur WPA2-PSK mit AES (CCMP).** Router im Mischbetrieb mit TKIP als Gruppenschlüssel werden mit klarer Meldung abgelehnt.
 4. **Texte in `status` bleiben, wie sie sind**, weil MXFlash sie auswertet. `WPA2:` kommt als neue Zeile dazu.
 5. **Register, Topics und Konfigurationssatz ändern sich nicht.** HomeSphere merkt vom Umbau nichts.
+
+### Warum sich Teil B trotzdem lohnt
+
+- Die Anmeldung im Chip lässt sich weder prüfen noch aktualisieren. Ob 5.90.230.24 oder 5.90.230.38 gegen den KRACK-Angriff von 2017 geschützt ist, ist `[UNBEKANNT]`.
+- Mit eigener Anmeldung ließe sich auch die Chip-Firmware aus linux-firmware von 2019 einsetzen.
+- Er kostet Speicher und bringt neue Risiken. Deshalb kommt er erst, wenn Teil A stabil läuft.
 
 ### Sicherheitsregeln für die Anmeldung
 
@@ -136,17 +159,55 @@ Fehler wären hier Sicherheitslücken. Jede Regel bekommt deshalb einen eigenen 
 
 Jede Stufe endet mit einem prüfbaren Ergebnis. Bei „Freigabe“ warte ich auf deine ausdrückliche Zustimmung.
 
-### Stufe 0: Ausgangslage sichern
+### Teil A: Weitergebbar machen
+
+#### Stufe 0: Ausgangslage sichern
 
 - 8-Stunden-Lauf mit 0.7.2 abschließen. **Er läuft noch nicht**, sondern startet auf dein Zeichen. Bis zum Ende bleibt das Board unverändert.
 - Nachweis: Protokoll über volle 8 Stunden, getrennt nach WLAN-Ausfällen, gescheiterten Verbindungsversuchen und Modbus-Fehlern.
 - MXFlash mit 0.7.2 bauen. Damit gibt es eine fertige Rückfallversion.
-- Entscheidung zu den Kalibrierdaten (Abschnitt 3).
-- ADR-08 um die neue Chip-Firmware ergänzen: Herkunft, Lizenz, Prüfsumme. Die Datei selbst kommt nicht ins MIT-Repository.
+- ADR-08 ergänzen: Chip-Firmware aus Mbed OS mit Herkunft, Lizenz und Prüfsumme, dazu der Weg für die Kalibrierdaten. Die Datei selbst kommt nicht ins MIT-Repository.
 
 **Ergebnis:** bekannte, wiederherstellbare Grundlage.
 
-### Stufe 1: Kryptobausteine (nur Host)
+#### Stufe A1: Werkzeuge und Suche nach den Kalibrierdaten (nur Host)
+
+- `sys_blob`: die neue Chip-Firmware mit Länge und SHA-256 zulassen. Enthält der Bereich keine Kalibrierdaten, durchsucht die Firmware die übrigen Sektoren und prüft die Prüfsumme. Statuszeile nennt die Herkunft.
+- Eigenes Werkzeug, das die Chip-Firmware aus der unveränderten Bibliotheksdatei entnimmt.
+- Tests: Werksabbild als Eingabe (nur lokal, nie im Repository), verschobene, beschädigte, doppelte und fehlende Daten, jeweils mit Gegenprobe.
+
+**Weiter, wenn:** die Suche in der Originalsicherung genau die bekannten 1 066 Byte findet und sonst nichts annimmt.
+
+#### Stufe A2: Neue Chip-Firmware am Board · **Freigabe 1**
+
+1. Nur lesen: Sektor 8 mit der Originalsicherung vergleichen, ebenso den heutigen Chip-Bereich mit seiner Sicherung.
+2. Schreibweg festlegen. Vorhanden ist `tools/write-blob-area.sh` (OpenOCD), dafür muss das Board voraussichtlich an den CM4.
+3. **Abfragemodus:** SDIO-Start, Laden und Rücklesen, Version und Adresse. Funk bleibt aus.
+4. **Suchmodus:** einmal passiv suchen, kein Senden.
+5. Land und Sendeleistung setzen und zurücklesen, Kanalliste mit der alten Fassung vergleichen. **Bestätigt der Chip die Begrenzung nicht, bleibt der Funk aus.**
+6. Verbinden, falsches Kennwort, Router aus und ein.
+
+**Rückweg:** alten Bereich und 0.7.2 zurückspielen, beides liegt geprüft vor.
+
+#### Stufe A3: Dauerprüfung
+
+- Eine Stunde Last, dann 8 Stunden unter denselben Bedingungen wie der Vergleichslauf.
+- 5.90.230.24 ist **älter** als die heutige Fassung. Fehler, die dazwischen behoben wurden, können wieder auftreten.
+
+**Bestanden, wenn:** nicht schlechter als 0.7.2.
+
+#### Stufe A4: Weitergabe · **Freigabe 2** für den Versuch am Board
+
+- MXFlash bekommt „Board vollständig einrichten“: ein Abbild aus eigener Firmware und Chip-Firmware für die Sektoren 0 bis 7, lokal zusammengesetzt. Sektor 8 (Kalibrierdaten) sowie 10 und 11 (Einstellungen) bleiben dabei unberührt.
+- Sektor 5 wird überschrieben. Vorher klären, ob dort bei anderen Boards Kalibrierdaten liegen könnten.
+- Gegenprobe am Board: Werksabbild herstellen, dann nur mit MXFlash einrichten. Das entspricht dem Weg eines Empfängers.
+- Bibliotheksdatei, Lizenztext und Herkunftsangabe liegen dem Installer bei, als Fremdbestandteil gekennzeichnet. `THIRD-PARTY-NOTICES`, Hilfe, README und Changelog nachziehen.
+
+**Ergebnis:** Installer, dem keine Datei mit ungeklärter Lizenz beiliegt.
+
+### Teil B: Eigene WPA2-Anmeldung
+
+#### Stufe B1: Kryptobausteine (nur Host)
 
 - SHA-1, HMAC, PBKDF2, PRF, AES und Key Unwrap schreiben, eigener Code nach den Normen.
 - Prüfen gegen veröffentlichte Beispiele: FIPS 180, RFC 2202, RFC 3394, FIPS 197 und die PBKDF2-Beispiele aus IEEE 802.11.
@@ -154,7 +215,7 @@ Jede Stufe endet mit einem prüfbaren Ergebnis. Bei „Freigabe“ warte ich auf
 
 **Weiter, wenn:** alle Beispiele stimmen und der Code unter 2,5 KB bleibt.
 
-### Stufe 2: Aushandlung (nur Host)
+#### Stufe B2: Aushandlung (nur Host)
 
 - `wpa2.c` mit allen Regeln aus Abschnitt 4.
 - Gegenstelle: ein im Test selbst geschriebener Router, der `wpa2.c` nicht mitbenutzt.
@@ -163,7 +224,7 @@ Jede Stufe endet mit einem prüfbaren Ergebnis. Bei „Freigabe“ warte ich auf
 
 **Weiter, wenn:** Anmeldung und Schlüsselwechsel fehlerfrei laufen und jede Sicherheitsregel ihre Gegenprobe erkennt.
 
-### Stufe 3: Einbau in den Treiber (nur Host)
+#### Stufe B3: Einbau in den Treiber (nur Host)
 
 - Join-Folge umbauen, Simulator erweitern: Chip mit und ohne eigene Anmeldung, verlorene und doppelte Nachrichten, falsches Kennwort, Schlüsselwechsel unter Last, Ausfall mitten in der Aushandlung.
 - Alle bisherigen Tests und Gegenproben, Crossbuild, Größe und RAM messen.
@@ -176,62 +237,45 @@ Jede Stufe endet mit einem prüfbaren Ergebnis. Bei „Freigabe“ warte ich auf
 | weniger, oder zu groß | lwIP auf `-Os`. Das ändert den zeitlichen Ablauf, deshalb **eigene Version** ohne WPA2-Umbau und eigene Laststunde am Board (mit Freigabe), erst danach weiter |
 | auch mit `-Os` unter 4 096 Byte | **No-Go.** Kein stilles Streichen von Funktionen. Dann entscheidest du zwischen Sektor 5, weniger Umfang und Zielmodul |
 
-Dazu die Rechenzeit: höchstens 5 ms je Schritt der Hauptschleife. Am Host geht das nur über die Zahl der Runden je Schritt, der echte Wert kommt in Stufe 4.
+Dazu die Rechenzeit: höchstens 5 ms je Schritt der Hauptschleife. Am Host geht das nur über die Zahl der Runden je Schritt, der echte Wert kommt in Stufe B4.
 
-### Stufe 4: Am Board mit der heutigen Chip-Firmware · **Freigabe 1**
+#### Stufe B4: Am Board · **Freigabe 3**
 
-Hier ändert sich nur unser Code. Die eingebaute Anmeldung des Chips wird mit `sup_wpa = 0` abgeschaltet.
+Hier ändert sich nur unser Code, die Chip-Firmware bleibt die aus Teil A. **Referenz ist die Anmeldung im Chip:** gleiche Prüfungen, gleiche Last, einmal mit ihr und einmal mit unserer. Die eingebaute Anmeldung des Chips wird mit `sup_wpa = 0` abgeschaltet.
 
-1. Firmware 0.8.0 aufspielen, Konfiguration bleibt erhalten.
+1. Neue Firmware aufspielen, Konfiguration bleibt erhalten.
 2. Verbinden, falsches Kennwort, Router aus und ein, Rechenzeit des PMK messen.
 3. Schlüsselwechsel des Routers abwarten oder auslösen.
 4. Rechenzeit je Schritt (Grenze 5 ms) und Zeit von Nachricht 1 bis Nachricht 2 messen.
 5. Eine Stunde Last wie bei 0.7.2.
 
-**Weiter, wenn:** keine Ausfälle, kein Messwertverlust durch die Anmeldung und mindestens ein überstandener Schlüsselwechsel. **Rückweg:** 0.7.2 aufspielen.
+**Weiter, wenn:** keine Ausfälle, kein Messwertverlust durch die Anmeldung und mindestens ein überstandener Schlüsselwechsel. **Rückweg:** Version aus Teil A aufspielen.
 
-**Unsicher:** Ob die heutige Chip-Firmware EAPOL-Rahmen nach dem Abschalten an den STM32 weiterreicht, ist `[UNBEKANNT]`. Tut sie das nicht, entfällt Stufe 4, und der erste Test findet in Stufe 5 statt.
+**Unsicher:** Ob diese Chip-Firmware EAPOL-Rahmen nach dem Abschalten an den STM32 weiterreicht, ist `[UNBEKANNT]`. Tut sie das nicht, bleibt für die eigene Anmeldung nur die Chip-Firmware aus linux-firmware (Stufe B5).
 
-### Stufe 5: Neue Chip-Firmware am Board · **Freigabe 2**
+#### Stufe B5: Chip-Firmware aus linux-firmware · nur bei Bedarf, eigene Freigabe
 
-Hier ändert sich nur der Flash-Bereich in den Sektoren 6 und 7.
+Nur wenn B4 an der Chip-Firmware scheitert oder die Fassung von 2019 Vorteile verspricht. Ablauf und Abbruchregeln wie in Stufe A2. Vorher ist die Lizenzbeschränkung auf Cypress-Produkte zu klären.
 
-1. Vorher: Sicherung des heutigen Bereichs erneut gegen das Board vergleichen (nur lesend). Die Datei selbst ist geprüft.
-2. Schreibweg festlegen. Vorhanden ist `tools/write-blob-area.sh` (OpenOCD). Das Board hängt zurzeit am PC und müsste dafür voraussichtlich an den CM4.
-3. **Abfragemodus:** SDIO-Start, Laden und Rücklesen, Version und Adresse abfragen. Funk bleibt aus. Hier zeigt sich, ob Startfolge und Kalibrierdaten zur neuen Fassung passen.
-4. **Suchmodus:** einmal passiv suchen, kein Senden.
-5. Land und Sendeleistung setzen und zurücklesen, Kanalliste mit der alten Fassung vergleichen. **Bestätigt der Chip die Begrenzung nicht, bleibt der Funk aus** (vorhandene Sperre).
-6. Verbinden, danach dieselben Prüfungen wie in Stufe 4.
+#### Stufe B6: Dauerprüfung
 
-**Abbruch, wenn:** Kalibrierdaten nicht angenommen werden, Land oder Leistung nicht bestätigt werden oder der Empfang deutlich schlechter ist als vorher. **Rückweg:** alten Bereich und 0.7.2 zurückspielen.
-
-### Stufe 6: Dauerprüfung
-
-- Eine Stunde Last, dann 8 Stunden unter denselben Bedingungen wie der Vergleichslauf aus Stufe 0.
+- Eine Stunde Last, dann 8 Stunden unter denselben Bedingungen wie der Vergleichslauf aus Teil A.
 - Verglichen werden Ausfälle, SDIO-Fehler, Modbus-Antwortzeiten, verlorene Messwerte und die Zahl der Schlüsselwechsel.
 
-**Bestanden, wenn:** nicht schlechter als 0.7.2 und jeder Schlüsselwechsel ohne Verbindungsabbruch.
-
-### Stufe 7: Weitergabe
-
-- MXFlash bekommt „Board vollständig einrichten“: ein Abbild aus Firmware und Chip-Bereich, auf dem Rechner des Empfängers zusammengesetzt. Bei Weg A wählt oder lädt er die Kalibrierdaten selbst, MXFlash prüft die Prüfsumme.
-- **Zu prüfen:** Ein zusammenhängendes Abbild überschreibt auch Sektor 5 mit alten Herstellerdaten. Vorher klären, dass dort nichts gebraucht wird. Die Einstellungen (Sektoren 10 und 11) müssen erhalten bleiben. **Freigabe 3** für den Versuch am Board.
-- `LICENCE.cypress` und Herkunftsangabe liegen dem Installer bei. Die Datei bleibt unverändert und wird als Fremdbestandteil gekennzeichnet, nicht als MIT.
-- `THIRD-PARTY-NOTICES`, Clean-Room-Nachweis (Vergleich mit `brcmfmac` und `hostapd`), Hilfe, README und Changelog nachziehen.
-
-**Ergebnis:** Installer, dem keine Datei mit ungeklärter Lizenz beiliegt.
+**Bestanden, wenn:** nicht schlechter als Teil A und jeder Schlüsselwechsel ohne Verbindungsabbruch.
 
 ## 6. Risiken
 
 | Risiko | Einschätzung | Gegenmaßnahme |
 |---|---|---|
-| Neue Chip-Firmware läuft mit unseren Kalibrierdaten nicht oder schlecht | mittel | Stufe 5 beginnt ohne Senden, Rückweg liegt bereit |
+| Neue Chip-Firmware läuft mit unseren Kalibrierdaten nicht oder schlecht | gering bis mittel, gleiche Versionsreihe | Stufe A2 beginnt ohne Senden, Rückweg liegt bereit |
 | Einzelne Befehle verhalten sich anders als bei 5.90.230.38 | mittel | jede Antwort wird schon heute geprüft, Fehler nennen den Schritt |
 | Alte WLAN-Ausfälle kehren zurück, weil sich das Zeitverhalten ändert | mittel | gleiche Messung wie bei 0.7.2, Auslesen des Chip-Speichers ist eingebaut |
 | Sicherheitsfehler in der eigenen Anmeldung | gering, aber folgenschwer | Regeln aus Abschnitt 4, unabhängige Gegenstelle, Gegenproben |
 | Schlüsselwechsel scheitert erst nach Stunden | mittel | kurzer Wechselabstand am Testrouter, danach Dauerlauf |
-| Speicher reicht nicht | mittel ohne `-Os`, gering mit | Entscheidungstor in Stufe 3, gemessene Reserve von 14 680 Byte |
-| Kalibrierdaten bleiben ungeklärt | **hoch** | Weg A, bei Verkaufsabsicht Weg B |
+| Speicher reicht nicht | mittel ohne `-Os`, gering mit | Entscheidungstor in Stufe B3, gemessene Reserve von 14 680 Byte |
+| Andere Boards haben einen anderen Werksinhalt | `[UNBEKANNT]`, nur ein Testboard | Prüfsumme, Funk bleibt sonst aus, Datei von Hand nachladbar |
+| Lizenz von Mbed OS trägt rechtlich nicht | gering | unveränderte Datei mit Lizenztext, vor Verkauf prüfen lassen |
 
 **Grenze des Plans:** Auch danach fehlt für ein verkaufbares Gerät die Funk- und EMV-Zulassung. Das WLAN-Modul ist beim Händler Seeed als eingestellt geführt, der Chip wird für Neuentwicklungen nicht mehr empfohlen. Für ein Produkt bleibt ein zugelassenes ESP32-Modul die bessere Grundlage.
 
@@ -239,12 +283,12 @@ Hier ändert sich nur der Flash-Bereich in den Sektoren 6 und 7.
 
 | Wann | Was |
 |---|---|
-| vor Stufe 1 | Kalibrierdaten: Weg A (Empfehlung) oder Weg B |
+| jetzt | Reihenfolge bestätigen: erst Teil A, dann Teil B (Empfehlung) |
 | Stufe 0 | „Lauf starten“ für den 8-Stunden-Lauf |
-| Stufe 2 | Zustimmung zu `hostapd` und der virtuellen Funkkarte auf dem CM4 |
-| Stufe 3 | Entscheidung nur, falls das Tor „No-Go“ ergibt |
-| Stufe 4, 5, 7 | je eine Freigabe für das Board; in Stufe 5 gegebenenfalls Umstecken an den CM4 |
-| Stufe 4 bis 6 | Schlüsselwechsel am Router verkürzen, falls er das zulässt |
+| Stufe A2, A4, B4 | je eine Freigabe für das Board, in A2 voraussichtlich Umstecken an den CM4 |
+| Stufe B2 | Zustimmung zu `hostapd` und der virtuellen Funkkarte auf dem CM4 |
+| Stufe B3 | Entscheidung nur, falls das Tor „No-Go“ ergibt |
+| Stufe B4 bis B6 | Schlüsselwechsel am Router verkürzen, falls er das zulässt |
 
 Reihenfolge: Alle Stufen beginnen **nach** dem 8-Stunden-Lauf. Auf dem CM4 laufen Broker und Messung, Übersetzen und Testen würden den Vergleich verfälschen.
 
@@ -254,13 +298,17 @@ Reihenfolge: Alle Stufen beginnen **nach** dem 8-Stunden-Lauf. Auf dem CM4 laufe
 |---|---|---|
 | 8 KB sind zu knapp für WPA2 | **Teilweise richtig.** Die Krypto braucht gemessen 1,8 KB, AES-CCM und TKIP entfallen auf dem STM32. Die Luft ist aber gering | Byte-Budget, Entscheidungstor |
 | Einsparung bei lwIP wird zu spät eingerechnet | **Berechtigt.** Jetzt am fertigen Abbild gemessen: 14 680 Byte | fester Teil des Tors, eigene Version |
-| Neue Datei ist kein einfacher Tausch | **Richtig.** Startfolge, Kalibrierdaten und Regulierungstabellen sind am Board ungeprüft | Stufe 5 in Teilschritten, Funk zuerst aus |
-| Kalibrierdaten sind das eigentliche Hindernis | **Richtig** | Abschnitt 3, Tabelle je Bestandteil |
+| Neue Datei ist kein einfacher Tausch | **Richtig.** Startfolge, Kalibrierdaten und Regulierungstabellen sind am Board ungeprüft | Stufe A2 in Teilschritten, Funk zuerst aus |
+| Kalibrierdaten sind das eigentliche Hindernis | **Richtig**, aber lösbar: Sie liegen ab Werk auf dem Board | Abschnitt 3, Stufe A1 |
+| „Nur für Cypress-Chips“ bleibt ein Blocker | **Entfällt** mit der Fassung aus Mbed OS, deren Lizenz diese Beschränkung nicht hat | Abschnitt 3 |
 | Für den privaten Stand unnötig, für den Verkauf besser ein fertiges Funkmodul | **Richtig** | Abschnitte 1 und 6 |
 | Erst den laufenden 8-Stunden-Lauf beenden | **Richtig**, der Lauf ist aber noch nicht gestartet | Stufe 0, alle Arbeiten danach |
-| Handshake zuerst am Host, dann Tor vor dem Flashen | **Übernommen** | Stufen 1 bis 3 |
+| Handshake zuerst am Host, dann Tor vor dem Flashen | **Übernommen** | Stufen B1 bis B3 |
 
 ## 9. Quellen
+
+- Mbed OS 6.17.0: `https://github.com/ARMmbed/mbed-os/tree/mbed-os-6.17.0/connectivity/drivers/wifi/TARGET_WICED` (README, `LICENSE-permissive-binary-license-1.0.txt`, `libwiced_drivers.a` für `WIO_EMW3166`, SHA-256 `aad283f694c5e6d120ff7f1f9b6842f93f091912736b19a1a855ef5ef790965c`)
+- MXCHIP: `https://github.com/MXCHIP/MXCHIP-for-WICED` (`patchs/EMW3166/wifi_nvram_image.h`, nur verglichen)
 
 - linux-firmware: `https://gitlab.com/kernel-firmware/linux-firmware` (`WHENCE`, `LICENSES/LICENCE.cypress`, `cypress/cyfmac43362-sdio.bin`)
 - Linux `brcmfmac` v6.6, `cfg80211.c` und `fwil_types.h` (ISC, nur gelesen)
