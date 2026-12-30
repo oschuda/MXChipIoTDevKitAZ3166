@@ -1,6 +1,6 @@
 # Plan: Weitergebbare Chip-Firmware und eigene WPA2-Anmeldung
 
-Stand 2026-12-30. Status: **Entwurf, noch nicht freigegeben.** Grundlage ist Firmware 0.7.2.
+Stand 2026-12-30. Status: **Reihenfolge freigegeben am 2026-12-30** (8-Stunden-Lauf, Teil A, Teil B). Zugriffe auf das Board brauchen weiterhin je eine eigene Freigabe. Grundlage ist Firmware 0.7.2.
 
 > **Kurzfassung:** Die Suche nach Vorarbeiten hat den Plan geändert. Für das EMW3166 gibt es eine Chip-Firmware unter einer Lizenz, die Weitergabe erlaubt (Mbed OS). Die passenden Kalibrierdaten liegen ab Werk im Flash des Boards und müssen nicht mitgeliefert werden. Das Projekt wird damit voraussichtlich **ohne** WPA2-Umbau weitergebbar (Teil A). Die eigene WPA2-Anmeldung folgt danach als eigener Schritt (Teil B) und wird gegen Referenzen getestet.
 
@@ -163,7 +163,7 @@ Jede Stufe endet mit einem prüfbaren Ergebnis. Bei „Freigabe“ warte ich auf
 
 #### Stufe 0: Ausgangslage sichern
 
-- 8-Stunden-Lauf mit 0.7.2 abschließen. **Er läuft noch nicht**, sondern startet auf dein Zeichen. Bis zum Ende bleibt das Board unverändert.
+- 8-Stunden-Lauf mit 0.7.2 abschließen. Gestartet am 2026-12-30 um 19:27 Uhr. Bis zum Ende bleibt das Board unverändert.
 - Nachweis: Protokoll über volle 8 Stunden, getrennt nach WLAN-Ausfällen, gescheiterten Verbindungsversuchen und Modbus-Fehlern.
 - MXFlash mit 0.7.2 bauen. Damit gibt es eine fertige Rückfallversion.
 - ADR-08 ergänzen: Chip-Firmware aus Mbed OS mit Herkunft, Lizenz und Prüfsumme, dazu der Weg für die Kalibrierdaten. Die Datei selbst kommt nicht ins MIT-Repository.
@@ -206,6 +206,11 @@ Jede Stufe endet mit einem prüfbaren Ergebnis. Bei „Freigabe“ warte ich auf
 **Ergebnis:** Installer, dem keine Datei mit ungeklärter Lizenz beiliegt.
 
 ### Teil B: Eigene WPA2-Anmeldung
+
+**Teil B beginnt erst, wenn beides erfüllt ist:**
+
+1. Teil A ist auf der Hardware belegt: Stufen A2 und A3 bestanden, Ergebnis dokumentiert.
+2. Das lwIP-Budget steht fest: Die Größe ist mit der Firmware aus Teil A neu gemessen, und es ist entschieden, ob lwIP auf `-Os` umgestellt wird. Falls ja, ist das als eigene Version am Board unter Last geprüft.
 
 #### Stufe B1: Kryptobausteine (nur Host)
 
@@ -283,8 +288,8 @@ Nur wenn B4 an der Chip-Firmware scheitert oder die Fassung von 2019 Vorteile ve
 
 | Wann | Was |
 |---|---|
-| jetzt | Reihenfolge bestätigen: erst Teil A, dann Teil B (Empfehlung) |
-| Stufe 0 | „Lauf starten“ für den 8-Stunden-Lauf |
+| erledigt | Reihenfolge und 8-Stunden-Lauf freigegeben (2026-12-30) |
+| nach Teil A | Bestätigung, dass Teil B beginnen darf |
 | Stufe A2, A4, B4 | je eine Freigabe für das Board, in A2 voraussichtlich Umstecken an den CM4 |
 | Stufe B2 | Zustimmung zu `hostapd` und der virtuellen Funkkarte auf dem CM4 |
 | Stufe B3 | Entscheidung nur, falls das Tor „No-Go“ ergibt |
@@ -302,7 +307,7 @@ Reihenfolge: Alle Stufen beginnen **nach** dem 8-Stunden-Lauf. Auf dem CM4 laufe
 | Kalibrierdaten sind das eigentliche Hindernis | **Richtig**, aber lösbar: Sie liegen ab Werk auf dem Board | Abschnitt 3, Stufe A1 |
 | „Nur für Cypress-Chips“ bleibt ein Blocker | **Entfällt** mit der Fassung aus Mbed OS, deren Lizenz diese Beschränkung nicht hat | Abschnitt 3 |
 | Für den privaten Stand unnötig, für den Verkauf besser ein fertiges Funkmodul | **Richtig** | Abschnitte 1 und 6 |
-| Erst den laufenden 8-Stunden-Lauf beenden | **Richtig**, der Lauf ist aber noch nicht gestartet | Stufe 0, alle Arbeiten danach |
+| Erst den laufenden 8-Stunden-Lauf beenden | **Richtig**, gestartet am 2026-12-30 | Stufe 0, alle Arbeiten danach |
 | Handshake zuerst am Host, dann Tor vor dem Flashen | **Übernommen** | Stufen B1 bis B3 |
 
 ## 9. Quellen
