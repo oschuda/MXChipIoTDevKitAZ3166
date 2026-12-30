@@ -247,3 +247,20 @@ Festgelegt am 2026-12-29 vor dem Ergebnis des 8-Stunden-Laufs mit Firmware 0.5.1
 - **Offen `[UNBEKANNT]`:** warum der Chip aufhört zu antworten. Der Treiber gibt nach drei gezählten Fehlern auf, es sind aber immer vier. Ein Fehler geht also voraus, den er nicht zählt oder nach dem noch einmal ein Zugriff gelang.
 
 **Folge:** Firmware 0.5.2 bricht die hängende Übertragung ab und wiederholt das Lesen, bevor sie den Chip neu startet, und zeichnet die letzten Busfehler einzeln auf. Ob das hilft, zeigt derselbe 8-Stunden-Lauf mit 0.5.2.
+
+### Ergebnis 0.5.2: Stufe C, die Erholung wirkt nicht (2026-12-29, 22:05 Uhr bis 2026-12-30, 06:05 Uhr)
+
+| | 0.5.1 | 0.5.2 |
+|---|---|---|
+| Chip-Ausfälle | 10 in 8 h (1,3/h) | 31 in 7,4 h bis zur WLAN-Sperre (4,2/h) |
+| davon ohne Neustart erholt | – | **0 von 31** |
+| Lücken in Ruhe / unter Last | 4 / 6 | 8 / 20, dazu 2 an einem Phasenwechsel |
+| längste Lücke, die von selbst endete | 13,7 s | 11,0 s |
+| WLAN-Sperre | nein | **ja, um 05:29 Uhr** nach fünf Ausfällen in 20 min. Danach bis zum Messende keine Verbindung, Freigabe von Hand |
+| Heap höchstens | 1 848 Byte | 2 456 Byte |
+
+- **Reihenfolge der Fehler, in allen 31 Fällen gleich `[BEWIESEN]`:** Zuerst scheitert das Lesen eines Rahmenkopfs im Empfangskanal (Funktion 2, 4 Byte, Code 8), danach dreimal das Statusregister. Das ist der vierte Fehler aus 0.5.1. Die Erholung setzt also eine Stufe zu spät an.
+- **Der Chip lebt dabei `[BEWIESEN]`:** Er nimmt alle 62 Abbruchbefehle an, meldet beide Funktionen als bereit und den schnellen Takt als vorhanden. Er liefert nur keine Registerdaten mehr.
+- **Häufiger als mit 0.5.1:** Der Unterschied ist größer, als Zufall erwarten lässt (p = 0,0003, wenn die Ausfälle unabhängig sind; sie treten aber gehäuft auf). Ob das an 0.5.2 liegt oder an der Tageszeit, ist `[UNBEKANNT]`, denn die Läufe fanden nacheinander statt.
+- **Last:** Nach dem Maßstab ein Lastsprung (5,0 gegen 2,0 Lücken je Stunde, p = 0,018; ohne die Zeit der Sperre p = 0,006).
+- **Verdacht `[PLAUSIBEL]`:** Der Treiber sieht alle 100 ms im Empfangskanal nach, auch wenn der Chip nichts gemeldet hat. NuttX tut das nur nach einem Interrupt, Linux nur bei gemeldetem Rahmen. Nach einem gescheiterten Empfang wartet Linux außerdem, bis der Chip den Rahmen verworfen hat. Ob dem gescheiterten Lesen eine Meldung vorausging, zeichnet 0.5.2 nicht auf.

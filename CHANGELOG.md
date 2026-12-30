@@ -5,7 +5,7 @@ Schema: Semantic Versioning, siehe [docs/versionierung.md](docs/versionierung.md
 ## 0.5.2
 
 Behoben
-- WLAN-Verbindung: Antwortet der Chip beim Lesen eines Statusregisters nicht, bricht der Treiber die Übertragung ab und wiederholt das Lesen bis zu zweimal, statt den Chip neu zu starten. **Die Wirkung am Board ist noch nicht belegt**, siehe [docs/modbus.md](docs/modbus.md).
+- WLAN-Verbindung: Antwortet der Chip beim Lesen eines Statusregisters nicht, bricht der Treiber die Übertragung ab und wiederholt das Lesen bis zu zweimal, statt den Chip neu zu starten. **Am Board wirkungslos: 0 von 31 Aussetzern erholt**, siehe [docs/modbus.md](docs/modbus.md).
 - Ein Fehler beim Lesen einer Nachricht der Chip-Firmware wurde bisher übergangen. Er löst jetzt dieselbe Erholung aus.
 
 Neu
