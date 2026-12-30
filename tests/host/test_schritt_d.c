@@ -92,16 +92,16 @@ static uint32_t number(const char *key, int n)
     }
     return p != NULL ? (uint32_t)strtoul(p, NULL, 10) : ~0u;
 }
-/* Ausgabe des Board-Laufs ab [2] bis auf die Zeiten. Von der MAC-Adresse ist nur der Herstellerteil bekannt. */
+/* Ausgabe des Board-Laufs ab [2] bis auf die Zeiten und den Startschritt: am Board 47, seit 0.7.1 hat der Start einen Schritt mehr. Von der MAC-Adresse ist nur der Herstellerteil bekannt. */
 static void board_run(void)
 {
     static const char *const line[] = {
         "[2] Treiber startet den Chip",
         "  Kartensuche rc=0x00000000 ms=4",
-        "  Treiber: Zustand 2 Fehler 0 Startschritt 47 nach ms ",
+        "  Treiber: Zustand 2 Fehler 0 Startschritt 48 nach ms ",
         "  OK    Firmware geladen, geprueft und bereit",
         "[3] Kontrollabfragen",
-        "  Treiber: Zustand 3 Fehler 0 Startschritt 47 nach ms ",
+        "  Treiber: Zustand 3 Fehler 0 Startschritt 48 nach ms ",
         "  OK    drei Abfragen beantwortet",
         "  Version: wl0: Aug 12 2020 08:18:58 version 5.90.230.38 FWID 01-0",
         "  OK    Version lesbar",

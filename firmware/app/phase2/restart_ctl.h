@@ -14,9 +14,10 @@
 #include <stdint.h>
 
 #define RS_LOCK_S 60u                         /* so lange nach dem Start wird aus der Ferne nichts angenommen */
+#define RS_POWER_MS 10000u                    /* so lange nach dem Einschalten gilt ein Reset ueber die Leitung noch als Einschalten */
 #define RS_MARK   0x52535400u                 /* Kennung im Backup-Register, unterstes Byte: restart_src_t */
 
-typedef enum { RS_NONE = 0, RS_CONSOLE, RS_MQTT, RS_MODBUS } restart_src_t;
+typedef enum { RS_NONE = 0, RS_CONSOLE, RS_MQTT, RS_MODBUS, RS_POWER } restart_src_t;       /* RS_POWER nur als Kennung */
 typedef enum { RS_OK = 0, RS_BAD, RS_LOCKED } restart_rc_t;
 
 typedef struct {
@@ -35,5 +36,8 @@ const char  *restart_src_name(uint32_t src);
 /* Startgrund als Text. flags wie RCC_CSR (Bit 25 bis 31), marker aus dem Backup-Register. Die Kennung zaehlt nur nach einem
  * reinen Software-Reset, nie nach Einschalten, Unterspannung oder Watchdog. */
 const char  *restart_cause(uint32_t flags, uint32_t marker);
+/* 1 = eingeschaltet. Auch, wenn der Programmieradapter kurz nach dem Einschalten noch einen Reset ausgeloest hat: Der erste
+ * Anlauf hinterlaesst dafuer RS_MARK | RS_POWER und loescht das nach RS_POWER_MS. */
+int          restart_power_on(uint32_t flags, uint32_t marker);
 
 #endif

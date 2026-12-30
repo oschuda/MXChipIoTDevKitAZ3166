@@ -81,6 +81,7 @@ if(EDGE_NET_PORT)
         ${PLATFORM_DIR}/sys_reset.c
         ${PLATFORM_DIR}/sys_rng_stm32.c
         ${PLATFORM_DIR}/sys_sdio_stm32.c
+        ${PLATFORM_DIR}/sys_supply_stm32.c
         ${PLATFORM_DIR}/sys_uart_rx.c
         ${SYS_DIR}/sys_blob.c
         ${SYS_DIR}/sys_flash.c
@@ -91,6 +92,7 @@ if(EDGE_NET_PORT)
         ${SYS_DIR}/sys_rng.c
         ${SYS_DIR}/sys_sdio.c
         ${SYS_DIR}/sys_sha256.c
+        ${SYS_DIR}/sys_supply.c
         ${CMAKE_CURRENT_SOURCE_DIR}/app/config/edge_config.c
         ${CMAKE_CURRENT_SOURCE_DIR}/app/config/config_store.c
         ${CMAKE_CURRENT_SOURCE_DIR}/app/config/config_console.c

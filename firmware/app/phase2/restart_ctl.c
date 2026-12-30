@@ -38,9 +38,14 @@ const char *restart_src_name(uint32_t src)
     return src == RS_CONSOLE ? "Konsole" : src == RS_MQTT ? "MQTT" : src == RS_MODBUS ? "Modbus" : "?";
 }
 
+int restart_power_on(uint32_t flags, uint32_t marker)
+{
+    return (flags & 1u << 27) != 0u || ((flags & 0xFE000000u) == 1u << 26 && marker == (RS_MARK | RS_POWER));
+}
+
 const char *restart_cause(uint32_t flags, uint32_t marker)
 {
-    if ((flags & 1u << 27) != 0u) {
+    if (restart_power_on(flags, marker)) {
         return "Einschalten";
     }
     if ((flags & 1u << 25) != 0u) {

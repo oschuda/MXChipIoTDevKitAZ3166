@@ -12,7 +12,7 @@ CC_BIN="${CC:-gcc}"
 CXX_BIN="${CXX:-g++}"
 # langsame zuerst, damit am Ende nicht einer allein laeuft
 PARTS="schritt_f sys edge_net bcm_drv schritt_e schritt_d schritt_c schritt_b schritt_a modbus_probe modbus_pdu edge_config hw phase2_main
-    app_logic wifi_step mqtt_step net_step port_contract discovery bcm_frame sgp30 mgas led_ctl restart_ctl sys_mem phase2_slots"
+    app_logic wifi_step mqtt_step net_step port_contract discovery bcm_frame sgp30 mgas led_ctl restart_ctl sys_mem sys_supply phase2_slots"
 
 if [ "${1:-}" != "--teil" ]; then
     OUT=$(mktemp -d)
@@ -121,20 +121,20 @@ sys)
 hw)
     INC="-I$HW -I$SYS -I$CFG -I$DRV"
     MOCK="-std=gnu99 -Wall -Wextra -Werror $O -DSYS_HW_MOCK"
-    for f in sys_flash_stm32 sys_sdio_stm32 sys_uart_rx sys_rng_stm32 sys_led sys_reset; do
+    for f in sys_flash_stm32 sys_sdio_stm32 sys_uart_rx sys_rng_stm32 sys_led sys_reset sys_supply_stm32; do
         "$CC_BIN" $MOCK -include "$HERE/hw_mock/mock_hw.h" $INC -c "$HW/$f.c" -o "$WORK/$f.o"
     done
     # dieselbe Datei mit umgekehrter Polaritaet, unter anderen Namen
     "$CC_BIN" $MOCK -DLED_USER_ACTIVE_LOW=1 -DLED_RGB_ACTIVE_LOW=1 -Dsys_led_init=low_led_init -Dsys_led_set=low_led_set \
         -Dsys_led_rgb=low_led_rgb -include "$HERE/hw_mock/mock_hw.h" $INC -c "$HW/sys_led.c" -o "$WORK/sys_led_low.o"
-    "$CC_BIN" -std=c99 -Wall -Wextra -Werror $O $INC "$HERE/test_hw.c" "$SYS/sys_flash.c" "$SYS/sys_sdio.c" "$SYS/sys_ring.c" \
+    "$CC_BIN" -std=c99 -Wall -Wextra -Werror $O $INC "$HERE/test_hw.c" "$SYS/sys_flash.c" "$SYS/sys_sdio.c" "$SYS/sys_ring.c" "$SYS/sys_supply.c" \
         "$CFG/edge_config.c" "$CFG/config_store.c" "$WORK"/*.o -o "$WORK/t"
     "$WORK/t" ;;
 # Hauptschleife von phase2_main.cpp
 phase2_main)
     INC="-I$HERE/phase2_stub -I$ROOT/firmware -I$HW -I$P2 -I$SYS -I$CFG -I$DRV -I$ROOT/firmware/net -I$ROOT/firmware/third_party/lwip/src/include -I$ROOT/firmware/third_party/st-mems"
     DEF="-DEDGE_NET_ENABLE=1 -DEDGE_NET_PORT=1 -DEDGE_IWDG_ENABLE=1"
-    for f in "$SYS/sys_ring.c" "$SYS/sys_flash.c" "$SYS/sys_sdio.c" "$P2/sgp30.c" "$P2/mgas.c" "$P2/restart_ctl.c"; do
+    for f in "$SYS/sys_ring.c" "$SYS/sys_flash.c" "$SYS/sys_sdio.c" "$SYS/sys_supply.c" "$P2/sgp30.c" "$P2/mgas.c" "$P2/restart_ctl.c"; do
         "$CC_BIN" -std=c99 -Wall -Wextra -Werror $O $DEF $INC -c "$f" -o "$WORK/$(basename "$f" .c).o"
     done
     "$CXX_BIN" -std=gnu++17 -Wall $O $DEF $INC -Dmain=phase2_entry -c "$P2/phase2_main.cpp" -o "$WORK/phase2_main.o"
@@ -146,6 +146,7 @@ phase2_main)
 sys_mem)
     "$CC_BIN" $STRICT -I"$SYS" "$SYS/sys_mem.c" "$HERE/test_sys_mem.c" -o "$WORK/t"
     "$WORK/t" ;;
+sys_supply) cc_run -I"$SYS" "$SYS/sys_supply.c" "$HERE/test_sys_supply.c" ;;
 # Displayzeilen aus phase2_slots.c mit nachgestellten Sensoren und nachgestelltem Display
 phase2_slots)
     "$CC_BIN" -std=gnu99 -Wall -Wextra -Werror $O -DEDGE_NET_ENABLE=1 -DEDGE_NET_PORT=1 -I"$HERE/phase2_stub" -I"$P2" -I"$ROOT/firmware/net" -I"$DRV" -I"$CFG" \

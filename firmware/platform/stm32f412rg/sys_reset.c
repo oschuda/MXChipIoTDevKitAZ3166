@@ -1,7 +1,7 @@
 /*
- * sys_reset.c - Software-Reset mit Kennung im Backup-Register RTC_BKP0R (RM0402: PWR_CR DBP, RTC_BKPxR; Cortex-M4: AIRCR).
+ * sys_reset.c - Software-Reset mit Kennung im Backup-Register RTC_BKP0R, dazu RTC_BKP1R und 2R fuer die Diagnose (RM0402: PWR_CR DBP, RTC_BKPxR; Cortex-M4: AIRCR).
  *
- * Das Register ueberlebt einen Reset, nicht aber den Verlust der Versorgung (und VBAT). Es wird sonst nirgends benutzt.
+ * Die Register ueberleben einen Reset, nicht aber den Verlust der Versorgung (und VBAT). Sie werden sonst nirgends benutzt.
  * Schreiben braucht den Takt von PWR und DBP = 1. DBP bleibt nur fuer den Zugriff gesetzt.
  */
 #include "sys_hw.h"
@@ -18,28 +18,32 @@
 #define AIRCR       0xE000ED0Cu
 #define DBP         (1u << 8)
 
-static void put(uint32_t v)
+static void put(uint32_t reg, uint32_t v)
 {
     R(RCC_APB1ENR) |= 1u << 28;
     (void)R(RCC_APB1ENR);
     R(PWR_CR) |= DBP;
     (void)R(PWR_CR);
-    R(BKP0R) = v;
-    (void)R(BKP0R);
+    R(reg) = v;
+    (void)R(reg);
     R(PWR_CR) &= ~DBP;
 }
+
+void     sys_reset_marker_put(uint32_t v) { put(BKP0R, v); }
+void     sys_reset_keep(uint32_t i, uint32_t v) { put(BKP0R + 4u + 4u * i, v); }
+uint32_t sys_reset_kept(uint32_t i) { return R(BKP0R + 4u + 4u * i); }
 
 uint32_t sys_reset_marker_take(void)
 {
     uint32_t v = R(BKP0R);
 
-    put(0u);
+    sys_reset_marker_put(0u);
     return v;
 }
 
 void sys_reset_now(uint32_t marker)
 {
-    put(marker);
+    sys_reset_marker_put(marker);
     BARRIER();
     R(AIRCR) = 0x05FA0000u | (R(AIRCR) & 0x700u) | 1u << 2;            /* SYSRESETREQ, Prioritaetsgruppen bleiben */
     BARRIER();

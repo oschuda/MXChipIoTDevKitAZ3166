@@ -10,6 +10,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "sys_hw.h"
+#include "sys_supply.h"
 
 static int g_fail, g_pass;
 static const char *g_case = "";
@@ -17,6 +18,8 @@ static const char *g_case = "";
 
 void USART6_IRQHandler(void);
 void SDIO_IRQHandler(void);
+void ADC_IRQHandler(void);
+void PVD_IRQHandler(void);
 
 /* ---------------------------------------------------------------- Registermodell */
 #define A_FL_ACR  0x40023C00u
@@ -378,6 +381,7 @@ static void t_sdio(void)
     g_case = "SDIO Aus mitten in der Suche";
     mock_reset(); m.ready_after = 100000; sys_hw_cycles_init(); h->power(h->ctx, 1);
     for (i = 0; i < 5u; i++) (void)h->enum_step(h->ctx, 0u);
+    m.pa9 = 7u; CHECK(h->power(h->ctx, 2) == 0); settle(); CHECK(m.pa9 == 7u && V(A_SDIO) == 3u);           /* Reset-Leitung des Chips bleibt unberuehrt */
     CHECK(h->power(h->ctx, 0) == 0);
     settle();
     CHECK(m.pa9 == 0u && V(A_SDIO) == 0u);
@@ -601,7 +605,31 @@ static void t_reset(void)
     CHECK(V(0x40002850u) == 0u && (V(0x40023840u) & 0x3u) == 0x3u && V(0x40007000u) == 0xC000u);      /* geloescht, Schutz wieder an, Takte bleiben */
     CHECK(sys_reset_marker_take() == 0u);
     sys_reset_now(0x52535403u); settle();
+    sys_reset_marker_put(0x52535404u); settle(); CHECK(V(0x40002850u) == 0x52535404u && V(0x40007000u) == 0xC000u);
+    sys_reset_keep(0u, 5u); sys_reset_keep(1u, 9u); settle();
+    CHECK(sys_reset_kept(0u) == 5u && sys_reset_kept(1u) == 9u && V(0x40002854u) == 5u && V(0x40002858u) == 9u && V(0x40002850u) == 0x52535404u && V(0x40007000u) == 0xC000u);
+    sys_reset_now(0x52535403u); settle();
     CHECK(V(0x40002850u) == 0x52535403u && V(0xE000ED0Cu) == 0x05FA0304u && m.viol == 0u);
+}
+
+static void t_supply(void)
+{
+    static sys_supply_t s;
+
+    g_case = "Versorgung";
+    mock_reset();
+    V(0x1FFF7A28u) = 0x05DC1234u; V(0x40023844u) = 1u << 5; V(0x40023840u) = 3u; V(0x40007000u) = 0xC120u; V(0x40013C00u) = 2u; V(0x40013C08u) = 4u;
+    sys_supply_init(&s); settle();
+    CHECK(s.cal == 1500u && V(0x40023844u) == (1u << 5 | 1u << 8) && V(0x40023840u) == (3u | 1u << 28));
+    CHECK(V(0x40012304u) == 1u << 23 && V(0x4001200Cu) == 4u << 21 && V(0x4001202Cu) == 0u && V(0x40012034u) == 17u);
+    CHECK(V(0x40012004u) == (1u << 23 | 1u << 9 | 1u << 6 | 17u) && V(0x40012008u) == (1u << 30 | 3u) && V(0x40012024u) == 0u && V(0x40012028u) == 0u);
+    CHECK(V(0x40007000u) == 0xC1F0u && V(0x40013C00u) == (2u | 1u << 16) && V(0x40013C08u) == (4u | 1u << 16) && V(0xE000E100u) == (1u << 18 | 1u << 1));
+    V(0x4001204Cu) = 0xF000u | 1500u; V(0x40012000u) = 0x13u; ADC_IRQHandler(); settle();
+    CHECK(s.top == 1500u && V(0x40012024u) == 1500u && V(0x40012000u) == ~1u);
+    V(0x4001204Cu) = 1400u; ADC_IRQHandler(); CHECK(V(0x40012024u) == 1500u);
+    V(0x4001204Cu) = 1650u; ADC_IRQHandler(); CHECK(V(0x40012024u) == 1650u && supply_recent(&s) == 3000u);
+    sys_supply_tick(); CHECK(V(0x40012024u) == 0u && s.all == 1650u && s.t == 1u);
+    V(0x40013C14u) = 0u; PVD_IRQHandler(); CHECK(s.dips == 1u && V(0x40013C14u) == 1u << 16 && m.viol == 0u);
 }
 
 int main(void)
@@ -612,6 +640,7 @@ int main(void)
     t_rng_led();
     t_rgb();
     t_reset();
+    t_supply();
     printf("test_hw: %d Pruefungen, %d Fehler\n", g_pass + g_fail, g_fail);
     return g_fail != 0;
 }

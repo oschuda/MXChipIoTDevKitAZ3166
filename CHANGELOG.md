@@ -2,6 +2,18 @@
 
 Schema: Semantic Versioning, siehe [docs/versionierung.md](docs/versionierung.md). Neueste Version oben.
 
+## 0.7.1
+
+**Nur für Demo und Test** (Stufe C). Reine Diagnose für die WLAN-Ausfälle, am Ablauf im Normalbetrieb ändert sich nichts.
+
+Behoben
+- `Start:` meldet nach dem Einschalten am USB-Anschluss eines Rechners `Einschalten` statt `Reset-Taste` (am Board geprüft, 2026-12-30). Folge der Lösung: Wer in den ersten 10 Sekunden nach dem Einschalten die Reset-Taste drückt, liest ebenfalls `Einschalten`. Siehe [docs/fernneustart.md](docs/fernneustart.md).
+
+Neu
+- `status` zeigt die Rohwerte zum Startgrund, die Zahl der Starts seit dem Einschalten und die Laufzeit davor (`Startwerte:`).
+- `status` zeigt den Tiefststand der 3,3-V-Versorgung und zählt Einbrüche (`Versorgung mV:`).
+- Nach einem Ausfall des WLAN-Chips liest das Board dessen Speicher aus, bevor es ihn ausschaltet (höchstens 300 ms), und meldet Absturzdaten und das Ende des Chipprotokolls auf der Konsole (`Chipspeicher:`, `Chip>`). Siehe [docs/wlan-diagnose.md](docs/wlan-diagnose.md).
+
 ## 0.7.0
 
 **Nur für Demo und Test** (Stufe C), wie 0.6.0. Am Board geprüft (2026-12-30): Konfiguration bleibt erhalten, Kürzel in allen vier Fällen, Speicherwerte.

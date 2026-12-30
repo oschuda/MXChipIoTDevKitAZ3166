@@ -20,12 +20,17 @@ int main(void)
         { 1u << 25 | 1u << 26 | 1u << 27, RS_MARK | RS_MQTT, "Einschalten" }, { 1u << 27 | 1u << 28, RS_MARK | RS_MQTT, "Einschalten" },
         { 1u << 25 | 1u << 28, RS_MARK | RS_MQTT, "Unterspannung" }, { 1u << 29 | 1u << 28 | 1u << 26, RS_MARK | RS_MQTT, "Watchdog" },
         { 1u << 30 | 1u << 28, RS_MARK | RS_MQTT, "Watchdog" }, { 1u << 31 | 1u << 28, RS_MARK | RS_MQTT, "Stromsparfehler" },
-        { 1u << 26, RS_MARK | RS_MQTT, "Reset-Taste" }, { 0u, RS_MARK | RS_MQTT, "unbekannt" }
+        { 1u << 26, RS_MARK | RS_MQTT, "Reset-Taste" }, { 1u << 26, 0u, "Reset-Taste" }, { 1u << 26, RS_POWER, "Reset-Taste" },
+        /* Reset ueber die Leitung kurz nach dem Einschalten (Programmieradapter) */
+        { 1u << 26, RS_MARK | RS_POWER, "Einschalten" }, { 1u << 25 | 1u << 26, RS_MARK | RS_POWER, "Unterspannung" },
+        { 1u << 29 | 1u << 26, RS_MARK | RS_POWER, "Watchdog" }, { 1u << 28 | 1u << 26, RS_MARK | RS_POWER, "Software-Reset (z. B. nach dem Flashen)" }, { 0u, RS_MARK | RS_MQTT, "unbekannt" }
     };
     restart_ctl_t r;
     uint32_t      i;
 
     for (i = 0; i < sizeof c / sizeof c[0]; i++) CHECK(strcmp(restart_cause(c[i].flags, c[i].marker), c[i].text) == 0);
+
+    CHECK(restart_power_on(1u << 27, 0u) && restart_power_on(1u << 26, RS_MARK | RS_POWER) && !restart_power_on(1u << 26, 0u) && !restart_power_on(1u << 28 | 1u << 26, RS_MARK | RS_POWER));
 
     r = fresh(); r.on = 0u;                                    /* ausgeschaltet: nichts aus der Ferne, lokal schon */
     CHECK(restart_code(&r) == 0u && restart_modbus(&r, 100u, 0x1234u) == RS_BAD && restart_mqtt(&r, 100u, RESET, 5u) == RS_BAD && r.src == RS_NONE && r.rejected == 2u);

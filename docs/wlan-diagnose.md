@@ -49,6 +49,35 @@ Empfang: gemeldet 512 Fehler 0 Folge 498 Fehler 0 ohne Meldung 3420 Fehler 1 Inh
 
 Zusätzlich in anderen Zeilen: `Statusbyte` (Zeile `Bus:`) ist der Interruptstatus, einzeln und ohne Datenphase gelesen. Ist er lesbar, obwohl das normale Lesen scheitert, liegt die Störung auf dem Datenweg und nicht im Inneren des Chips. 256 = nicht lesbar. Bei Datenfehlern enthält `Code` ab Bit 16 die Datenleitungen, die auf 0 lagen (65 536 = DAT0, 131 072 = DAT1, 262 144 = DAT2, 524 288 = DAT3). Code 8 allein heißt: Frist abgelaufen, alle Leitungen in Ruhe.
 
+## Versorgung und Speicher des Chips (ab 0.7.1)
+
+```
+Versorgung mV: zuletzt 3291 Mittel 3299 tiefster 3244 bei s 2 Einbrueche 0
+Chipspeicher: Stand 0 Zeiger 0 Merker 0 Zeile 0 Absturz Art 0 Stelle 0 von 0 Stapel 0 Zeichen 0 Schritt 0
+```
+
+| Angabe | Bedeutung |
+|---|---|
+| zuletzt | tiefster Wert der letzten ein bis zwei Sekunden |
+| Mittel | Mittel der Tiefstwerte je Sekunde |
+| tiefster, bei s | Tiefststand seit dem Start und wann er auftrat |
+| Einbrueche | so oft fiel die Versorgung unter die Schwelle des Prozessors (nominell 2,9 V) |
+
+**Ein gemessener Einbruch belegt etwas, ein fehlender schließt nichts aus:** Gemessen wird die Versorgung des Prozessors rund alle 12 µs. Kürzere Einbrüche und Einbrüche nur an den Anschlüssen des WLAN-Chips bleiben unsichtbar.
+
+Fällt der laufende Chip aus, setzt der Treiber dessen SDIO-Seite zurück, hält den Prozessor des Chips an, liest dessen Speicher und schaltet ihn erst dann aus. Das dauert höchstens 300 ms. Der Umweg ist nötig, weil der Speicher das Ausschalten nicht übersteht `[BEWIESEN]`. Führt der Ausfall zur WLAN-Sperre, schaltet der Treiber sofort aus und liest nichts.
+
+| Angabe | Bedeutung |
+|---|---|
+| Stand | 0 noch kein Ausfall, 1 Speicher lesbar, aber kein Datenblock der Chipfirmware, 2 gelesen, 3 Speicher nicht lesbar, 4 Chip auch nach dem Zurücksetzen nicht erreichbar |
+| Merker | Bits der Chipfirmware: 512 = Annahme im Programm verletzt, 1 024 = Absturz |
+| Zeile | Programmzeile der verletzten Annahme |
+| Absturz Art, Stelle, von, Stapel | Art der Ausnahme, Programmzähler, Rücksprungadresse und Stapelzeiger des Chips |
+| Zeichen | Länge des ausgelesenen Protokolls (höchstens 1 024) |
+| Schritt | bei Stand 3 und 4: Lese- oder Startschritt, an dem es scheiterte |
+
+Direkt nach dem Ausfall folgen auf der Konsole die verletzte Annahme (`Chip!`) und das Protokoll (`Chip>`). `status` zeigt beides nicht. **Das Protokoll kann den Namen des WLANs enthalten**, vor dem Weitergeben prüfen.
+
 ## Erholung des Busses (ab 0.5.2)
 
 Scheitert das Lesen eines Statusregisters, sendet der Treiber einen Abbruchbefehl an den Chip, lässt den Bus mindestens 2 ms ruhen und liest noch einmal. Nach zwei erfolglosen Wiederholungen startet er den Chip neu wie bisher. In der Ruhezeit warten auch Senderahmen. Datenrahmen und Schreibzugriffe werden nicht wiederholt. Brauchen acht Abfragen in Folge eine Wiederholung und scheitert auch die nächste, startet der Chip ebenfalls neu.

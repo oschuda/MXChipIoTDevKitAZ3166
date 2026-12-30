@@ -7,6 +7,7 @@
 #define F0_IORDY       0x03u
 #define F0_INTEN       0x04u
 #define F0_ABORT       0x06u
+#define F0_RES         0x08u         /* in F0_ABORT: SDIO-Seite des Chips zuruecksetzen */
 #define F0_SEPINT      0xF2u
 /* Funktion 1 */
 #define F1_WATERMARK   0x10008u
@@ -44,7 +45,11 @@
 
 enum {
     OP_POWER, OP_ENUM, OP_F0, OP_F1, OP_F0_WAIT, OP_F1_WAIT, OP_CHIP, OP_SB, OP_SB8,
-    OP_SKIP, OP_IMAGE, OP_FW, OP_VERIFY, OP_NVRAM, OP_TOKEN, OP_CORE_UP, OP_OOB, OP_DONE
+    OP_SKIP, OP_IMAGE, OP_FW, OP_VERIFY, OP_NVRAM, OP_TOKEN, OP_CORE_UP, OP_OOB,
+#if BCM_NET
+    OP_DUMP,
+#endif
+    OP_DONE
 };
 
 typedef struct {
@@ -66,6 +71,8 @@ typedef struct {
     { OP_SB,   0, 1,  (c) + CORE_RESET, 0u }, \
     { OP_SB,   0, 1,  (c) + CORE_IOCTL, 1u }
 
+#define BOOT_ON 2u             /* Zeile "Einschalten" */
+
 static const op_t k_boot[] = {
     { OP_IMAGE,   BCM_ERR_IMAGE, 0,    0, 0 },
     { OP_POWER,   0,             10,   0, 0 },
@@ -83,6 +90,9 @@ static const op_t k_boot[] = {
     { OP_F1,      0, 0, F1_PULLUP, 0u },
     { OP_CHIP,    BCM_ERR_CHIP,  0,    SB_CHIPID, CHIP_43362 },
     CORE_STOP(CORE_ARM),
+#if BCM_NET
+    { OP_DUMP,    0,             0,    0, 0 },                          /* nur nach einem Ausfall, sonst ohne Wirkung */
+#endif
     CORE_START(CORE_RAM),
     { OP_FW,      0,             0,    0, 0 },
     { OP_VERIFY,  BCM_ERR_VERIFY, 0,   0, 0 },
@@ -169,10 +179,9 @@ static void wipe_psk(bcm_drv_t *d) { memset(d->psk, 0, sizeof d->psk); }
 
 static int failed(const bcm_drv_t *d) { return d->state >= BCM_ST_FAILED; }
 
-/* Chip aus, Auftraege verwerfen */
-static void stop(bcm_drv_t *d, bcm_state_t st, bcm_err_t e)
+/* Auftraege verwerfen */
+static void rest(bcm_drv_t *d, bcm_state_t st, bcm_err_t e)
 {
-    (void)d->bus.power(d->bus.ctx, 0);
     d->state = st;
     d->err = e;
     d->cmd = C_NONE;
@@ -182,13 +191,57 @@ static void stop(bcm_drv_t *d, bcm_state_t st, bcm_err_t e)
 #if BCM_NET
     d->rec_wait = d->rec_tries = d->rec_row = d->mail_due = 0u;
     d->flush = d->look = 0u;
+    d->post = 0u;
 #endif
     wipe_psk(d);
 }
 
+/* ... und Chip aus */
+static void stop(bcm_drv_t *d, bcm_state_t st, bcm_err_t e)
+{
+    (void)d->bus.power(d->bus.ctx, 0);
+    rest(d, st, e);
+}
+
+#if BCM_NET
+/* Der Chip lief und ist ausgefallen: noch nicht ausschalten, sondern seine SDIO-Seite zuruecksetzen und neu anmelden. Danach
+ * laeuft die Starttabelle ab "Einschalten" bis OP_DUMP. Ein Fehler dabei zaehlt nicht als weiterer Ausfall. */
+static void post_begin(bcm_drv_t *d)
+{
+    uint8_t res = F0_RES;
+
+    memset(&d->dump, 0, sizeof d->dump);
+    (void)d->bus.write(d->bus.ctx, 0u, F0_ABORT, &res, 1u);     /* ohne Antwort geht es trotzdem weiter */
+    d->post = 1u;
+    d->pc = BOOT_ON;
+    d->fresh = 1u;
+    d->hold = 0u;
+    d->window_ok = 0u;
+}
+
+static void post_end(bcm_drv_t *d)
+{
+    if (d->dump.fresh == 0u) {
+        d->dump.st = 4u;
+        d->dump.step = d->pc;
+        d->dump.fresh = 1u;
+    }
+    (void)d->bus.power(d->bus.ctx, 0);
+    d->post = 0u;
+}
+#endif
+
 /* Ausfall des Chips: zaehlen und entscheiden, ob ein weiterer Start erlaubt bleibt */
 static void fail(bcm_drv_t *d, bcm_err_t e)
 {
+#if BCM_NET
+    uint8_t ran = (uint8_t)(d->cfg.net && d->state > BCM_ST_BOOT);
+
+    if (d->post != 0u) {
+        post_end(d);
+        return;
+    }
+#endif
     d->fail_step = d->cmd != C_NONE ? d->cmd : d->ans_step;
     d->fail_total++;
     d->fail_err = e;
@@ -202,6 +255,13 @@ static void fail(bcm_drv_t *d, bcm_err_t e)
     } else if (d->fails >= BCM_LOCK_FAILS) {
         d->lock = BCM_LOCK_UNSTABLE;
     }
+#if BCM_NET
+    if (ran && d->lock == BCM_LOCK_NONE) {
+        rest(d, BCM_ST_FAILED, e);
+        post_begin(d);
+        return;
+    }
+#endif
     stop(d, d->lock != BCM_LOCK_NONE ? BCM_ST_LOCKED : BCM_ST_FAILED, e);
 }
 
@@ -288,6 +348,9 @@ static void boot_begin(bcm_drv_t *d)
     d->ans_status = d->ans_value = d->scan_status = 0u;
     memset(d->scan_n, 0, sizeof d->scan_n);
     d->starts++;
+#if BCM_NET
+    d->post = 0u;
+#endif
     memset(d->version, 0, sizeof d->version);
 }
 
@@ -359,6 +422,127 @@ static int nvram_chunk(bcm_drv_t *d)
     return d->pos >= size ? 1 : 0;
 }
 
+#if BCM_NET
+/* n Byte aus dem RAM des Chips, n hoechstens 64 oder auf 64 ausgerichtet hoechstens 128. Liest ganze Bloecke. */
+static int ram_get(bcm_drv_t *d, uint32_t addr, uint8_t *dst, uint32_t n)
+{
+    while (n != 0u) {
+        uint32_t base = addr & ~63u;
+        uint32_t part = 64u - (addr - base);
+
+        if (part > n) {
+            part = n;
+        }
+        if (sb_window(d, base) != 0 || d->bus.read(d->bus.ctx, 1u, base & SB_OFFSET, d->buf, 64u) != 0) {
+            return -1;
+        }
+        memcpy(dst, d->buf + (addr - base), part);
+        dst += part;
+        addr += part;
+        n -= part;
+    }
+    return 0;
+}
+
+static int ram_has(uint32_t addr, uint32_t n) { return addr != 0u && addr < BCM_RAM_SIZE && n <= BCM_RAM_SIZE - addr; }
+
+static void ram_words(uint32_t *w, const uint8_t *b, uint32_t n)
+{
+    for (; n != 0u; n--, b += 4) {
+        *w++ = rd32(b);
+    }
+}
+
+static char log_char(uint8_t c) { return c >= 32u && c < 127u ? (char)c : c == (uint8_t)'\n' ? '\n' : '.'; }
+
+/* Hinterlassenschaft des Chips lesen, je Aufruf ein Stueck. 0 weiter, 1 fertig */
+static int dump_step(bcm_drv_t *d)
+{
+    bcm_dump_t *u = &d->dump;
+    uint8_t     b[80];
+    uint32_t    i, n, at;
+    int         rc = 0;
+
+    switch (d->pos++) {
+    case 0u:
+        rc = ram_get(d, BCM_RAM_SIZE - 4u, b, 4u);
+        u->ptr = rc == 0 ? rd32(b) : 0u;
+        /* Nach dem Laden steht dort das Laengenwort des NVRAM (groesser als das RAM), erst die laufende Firmware ersetzt es */
+        if (rc == 0 && ((u->ptr & 3u) != 0u || !ram_has(u->ptr, 24u))) {
+            u->st = 1u;
+        }
+        break;
+    case 1u:
+        rc = ram_get(d, u->ptr, b, 24u);
+        if (rc == 0) {
+            ram_words(u->sh, b, 6u);
+            if ((u->sh[0] & 0xFFu) > 3u || (u->sh[0] >> 16) != 0u) {
+                u->st = 1u;                     /* kein solcher Datenblock */
+            }
+        }
+        break;
+    case 2u:
+        if ((u->sh[0] & 0x400u) != 0u && ram_has(u->sh[1], 80u)) {
+            rc = ram_get(d, u->sh[1], b, 80u);
+            if (rc == 0) {
+                ram_words(u->trap, b, 20u);
+            }
+        }
+        break;
+    case 3u:
+        if ((u->sh[0] & 0x200u) != 0u && ram_has(u->sh[2], sizeof u->expr)) {
+            rc = ram_get(d, u->sh[2], b, sizeof u->expr);
+            for (i = 0u; rc == 0 && i + 1u < sizeof u->expr && b[i] != 0u; i++) {
+                u->expr[i] = log_char(b[i]);
+            }
+        }
+        break;
+    case 4u:
+        if (ram_has(u->sh[5], 20u)) {
+            rc = ram_get(d, u->sh[5] + 8u, b, 12u);
+            if (rc == 0) {
+                ram_words(u->log, b, 3u);
+            }
+        }
+        if (u->log[1] < 64u || !ram_has(u->log[0], u->log[1]) || u->log[2] > u->log[1]) {
+            u->log[1] = 0u;                     /* kein Protokoll */
+        }
+        break;
+    default:
+        n = u->log[1] < BCM_DUMP_LOG ? u->log[1] : BCM_DUMP_LOG;
+        if (u->got >= n) {
+            u->st = 2u;
+            break;
+        }
+        at = (u->log[2] + u->log[1] - n + u->got) % u->log[1];                 /* aeltestes Zeichen zuerst */
+        n -= u->got;
+        if (n > u->log[1] - at) {
+            n = u->log[1] - at;
+        }
+        if (n > 64u) {
+            n = 64u;
+        }
+        rc = ram_get(d, u->log[0] + at, b, n);
+        for (i = 0u; rc == 0 && i < n; i++) {
+            if (b[i] != 0u && b[i] != (uint8_t)'\r') {
+                u->text[u->n++] = log_char(b[i]);
+            }
+        }
+        u->got += n;
+        break;
+    }
+    if (rc != 0) {
+        u->st = 3u;
+        u->step = d->pos;
+    }
+    if (u->st == 0u) {
+        return 0;
+    }
+    u->fresh = 1u;
+    return 1;
+}
+#endif
+
 static void boot_step(bcm_drv_t *d, uint32_t now)
 {
     const op_t *o = &k_boot[d->pc];
@@ -391,6 +575,12 @@ static void boot_step(bcm_drv_t *d, uint32_t now)
         }
         break;
     case OP_POWER:
+#if BCM_NET
+        if (d->post != 0u) {
+            rc = d->bus.power(d->bus.ctx, 2);
+            break;
+        }
+#endif
         rc = d->bus.power(d->bus.ctx, (int)o->val);
         break;
     case OP_ENUM:
@@ -444,6 +634,16 @@ static void boot_step(bcm_drv_t *d, uint32_t now)
             skip = o->val;
         }
         break;
+#if BCM_NET
+    case OP_DUMP:
+        if (d->post != 0u) {
+            if (dump_step(d) != 0) {
+                post_end(d);
+            }
+            return;
+        }
+        break;
+#endif
     case OP_FW:
         if (d->pos == 0u) {
             d->uploads++;
@@ -1343,6 +1543,20 @@ void bcm_drv_step(bcm_drv_t *d, uint32_t now_ms)
     if (d == NULL) {
         return;
     }
+#if BCM_NET
+    if (d->post != 0u) {
+        if (d->post == 1u) {
+            d->post = 2u;
+            d->t_post = now_ms;
+        }
+        if (now_ms - d->t_post > BCM_POST_MS) {
+            post_end(d);
+        } else {
+            boot_step(d, now_ms);
+        }
+        return;
+    }
+#endif
     if (d->state == BCM_ST_BOOT) {
         boot_step(d, now_ms);
         return;

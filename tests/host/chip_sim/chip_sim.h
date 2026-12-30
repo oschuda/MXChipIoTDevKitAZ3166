@@ -88,6 +88,8 @@ typedef struct {
     uint32_t short_answers;         /* ungleich 0: Antworten enthalten hoechstens so viele Datenbyte */
     int      pad_zero;              /* hinter dem Rahmen stehen Nullen statt 0xA5 */
     uint32_t run_ms;                /* Zeit vom Start des ARM-Kerns bis bereit, 0 = Vorgabe 240 */
+    int      res_dead;              /* Zuruecksetzen der SDIO-Seite holt den inneren Bus nicht zurueck */
+    uint32_t resets;                /* so oft zurueckgesetzt */
     uint32_t shared;                /* ungleich 0: Firmware schreibt beim Start diese Adresse ans RAM-Ende */
     uint32_t shared_flags;          /* ... und diesen Wert dorthin */
 

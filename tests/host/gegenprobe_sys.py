@@ -161,7 +161,7 @@ M = [
     ("neustart-code-egal", "firmware/app/phase2/restart_ctl.c", "code != 0u && code == r->code", "code != 0u", "sys"),
     ("neustart-code-null", "firmware/app/phase2/restart_ctl.c", "code != 0u && code == r->code", "code == r->code", "restart"),
     ("neustart-code-bleibt", "firmware/app/phase2/restart_ctl.c", "r->on && r->src == RS_NONE ? r->code", "r->on ? r->code", "restart"),
-    ("neustart-kennung-immer", "firmware/app/phase2/restart_ctl.c", "if ((flags & 1u << 27) != 0u)", "if ((flags & 1u << 27) != 0u && marker == 0u)", "restart"),
+    ("neustart-kennung-immer", "firmware/app/phase2/restart_ctl.c", "return (flags & 1u << 27) != 0u ||", "return ((flags & 1u << 27) != 0u && marker == 0u) ||", "restart"),
     ("neustart-watchdog", "firmware/app/phase2/restart_ctl.c", "(1u << 29 | 1u << 30)", "(1u << 30)", "restart"),
     ("neustart-code-je-netzstart", SY + "sys_netapp.c", "if (a->shared.restart.code == 0u) a->shared", "a->shared", "sys"),
     ("neustart-ohne-frist", SY + "sys_netapp.c", "now_ms - a->t_restart >= SYS_RESTART_MS", "1", "sys"),
@@ -172,10 +172,40 @@ M = [
     ("neustart-abo-immer", "firmware/net/edge_net.c", "shared->restart.on ? n->restart_topic : NULL", "n->restart_topic", "sys"),
     ("neustart-kein-abo", "firmware/net/edge_net.c", "shared->restart.on ? n->restart_topic : NULL", "NULL", "sys"),
     ("neustart-ohne-dbp", HW + "sys_reset.c", "R(PWR_CR) |= DBP;", ";", "hw"),
-    ("neustart-kennung-bleibt", HW + "sys_reset.c", "    put(0u);\n", "", "hw"),
+    ("neustart-kennung-bleibt", HW + "sys_reset.c", "    sys_reset_marker_put(0u);\n", "", "hw"),
     ("neustart-schluessel", HW + "sys_reset.c", "0x05FA0000u", "0x05AF0000u", "hw"),
     ("neustart-nicht-verdrahtet", P2, "ports.reset = port_reset;", "", "p2"),
-    ("neustart-grund-fehlt", P2, "restart_cause(reset_flags, sys_reset_marker_take())", "restart_cause(0u, sys_reset_marker_take())", "p2"),
+    ("neustart-grund-fehlt", P2, "restart_cause(g_reset_flags, g_marker)", "restart_cause(0u, g_marker)", "p2"),
+    ("startgrund-ohne-merker", "firmware/app/phase2/restart_ctl.c", " || ((flags & 0xFE000000u) == 1u << 26 && marker == (RS_MARK | RS_POWER))", "", "restart"),
+    ("startgrund-merker-immer", "firmware/app/phase2/restart_ctl.c", "(flags & 0xFE000000u) == 1u << 26 && ", "", "restart"),
+    ("startgrund-nicht-gemerkt", P2, "        sys_reset_marker_put(RS_MARK | RS_POWER);\n", "", "p2"),
+    ("startgrund-bleibt", P2, "            sys_reset_marker_put(0u);\n", "", "p2"),
+    ("startgrund-zu-frueh", P2, "board::millis() >= RS_POWER_MS", "board::millis() >= RS_POWER_MS - 1u", "p2"),
+    ("startgrund-kennung-zu-spaet", P2, "    g_marker = sys_reset_marker_take();\n    if (restart_power_on(g_reset_flags, g_marker)) {", "    board::clock_init();\n    g_marker = sys_reset_marker_take();\n    if (restart_power_on(g_reset_flags, g_marker)) {", "p2"),
+    ("startgrund-laufzeit-steht", P2, "            sys_reset_keep(1u, g_t_keep);\n", "", "p2"),
+    # Versorgung
+    ("versorgung-tiefst", SY + "sys_supply.c", "raw > s->top", "raw != s->top", "supply"),
+    ("versorgung-zeitpunkt", SY + "sys_supply.c", "top > s->all", "top >= s->all", "supply"),
+    ("versorgung-ueberlauf", SY + "sys_supply.c", "s->n >= 0x80000u", "0", "supply"),
+    ("versorgung-takt", P2, "            sys_supply_tick();\n", "", "p2"),
+    ("versorgung-schwelle-bleibt", HW + "sys_supply_stm32.c", "    ADC_HTR = 0u;                                                                /* neue", "                                                                    /* neue", "hw"),
+    ("versorgung-watchdog-aus", HW + "sys_supply_stm32.c", "1u << 9 | 1u << 6 | 17u", "1u << 9 | 17u", "hw"),
+    ("versorgung-pvd-quittung", HW + "sys_supply_stm32.c", "    EXTI_PR = PVD_LINE;\n    g_s->dips++;", "    g_s->dips++;", "hw"),
+    # Hinterlassenschaft des WLAN-Chips
+    ("dump-umlauf", DRV + "bcm_drv.c", "u->log[2] + u->log[1] - n + u->got", "u->log[1] - n + u->got", "drv"),
+    ("dump-ueber-das-ende", DRV + "bcm_drv.c", "        if (n > u->log[1] - at) {\n            n = u->log[1] - at;\n        }\n", "", "drv"),
+    ("dump-fehler-haelt-auf", DRV + "bcm_drv.c", "        u->st = 3u;\n", "", "drv"),
+    ("dump-zeiger", DRV + "bcm_drv.c", "addr < BCM_RAM_SIZE && n <=", "n <=", "drv"),
+    ("dump-fassung", DRV + "bcm_drv.c", "(u->sh[0] & 0xFFu) > 3u || ", "", "drv"),
+    ("dump-schreibstelle", DRV + "bcm_drv.c", " || u->log[2] > u->log[1]", "", "drv"),
+    ("dump-ohne-netz", DRV + "bcm_drv.c", "(uint8_t)(d->cfg.net && d->state > BCM_ST_BOOT)", "(uint8_t)(d->state > BCM_ST_BOOT)", "drv"),
+    ("dump-ohne-ruecksetzen", DRV + "bcm_drv.c", "(void)d->bus.write(d->bus.ctx, 0u, F0_ABORT, &res, 1u);", "(void)res;", "drv"),
+    ("dump-ohne-frist", DRV + "bcm_drv.c", "now_ms - d->t_post > BCM_POST_MS", "0", "drv"),
+    ("dump-chip-bleibt-an", DRV + "bcm_drv.c", "    (void)d->bus.power(d->bus.ctx, 0);\n    d->post = 0u;", "    d->post = 0u;", "drv"),
+    ("dump-zaehlt-als-ausfall", DRV + "bcm_drv.c", "        post_end(d);\n        return;\n    }\n#endif\n    d->fail_step", "        post_end(d);\n    }\n#endif\n    d->fail_step", "drv"),
+    ("dump-schaltet-ab", HW + "sys_sdio_stm32.c", "if (on == 2) { host_on(); return 0; }", "", "hw"),
+    ("dump-meldung-wiederholt", SY + "sys_netapp.c", "a->net.drv.dump.fresh = 0u; ", "", "sys"),
+    ("dump-status-mit-text", SY + "sys_netapp.c", "    put_dump(a, 0);\n", "    put_dump(a, 1);\n", "sys"),
     # Flash-Layout
     ("layout-grenze", HW + "linker/STM32F412RGHx_FLASH.ld", "<= 0x08040000", "<= 0x08060000", "layout"),
     ("layout-blob", SY + "sys_blob.h", "0x08040000u", "0x08050000u", "layout"),
@@ -200,25 +230,26 @@ BUILD = {
     "sys": """gcc -std=c99 -w -O2 -DEDGE_FAIL_FAST -DEDGE_LWIP_STATS $NET_INC -I$SY -I$CF -I$H/chip_sim -I$H/net_sim $NET_SRC $APP_SRC \
   $SY/sys_ring.c $SY/sys_rng.c $SY/sys_sha256.c $SY/sys_flash.c $SY/sys_lock_view.c $SY/sys_blob.c $SY/sys_sdio.c $SY/sys_netapp.c \
   $CF/config_store.c $CF/config_console.c $H/chip_sim/chip_sim.c $H/net_sim/net_sim.c $H/test_sys.c "$LWIP"/*.o -o t""",
-    "hw": """for f in sys_flash_stm32 sys_sdio_stm32 sys_uart_rx sys_rng_stm32 sys_led sys_reset; do
+    "hw": """for f in sys_flash_stm32 sys_sdio_stm32 sys_uart_rx sys_rng_stm32 sys_led sys_reset sys_supply_stm32; do
   gcc -std=gnu99 -w -O2 -DSYS_HW_MOCK -include $H/hw_mock/mock_hw.h $INC -c $HW/$f.c -o $f.o || exit 1; done
 gcc -std=gnu99 -w -O2 -DSYS_HW_MOCK -DLED_USER_ACTIVE_LOW=1 -DLED_RGB_ACTIVE_LOW=1 -Dsys_led_init=low_led_init -Dsys_led_set=low_led_set -Dsys_led_rgb=low_led_rgb \
   -include $H/hw_mock/mock_hw.h $INC -c $HW/sys_led.c -o sys_led_low.o || exit 1
-gcc -std=c99 -w -O2 $INC $H/test_hw.c $SY/sys_flash.c $SY/sys_sdio.c $SY/sys_ring.c $CF/edge_config.c $CF/config_store.c sys_*.o -o t""",
+gcc -std=c99 -w -O2 $INC $H/test_hw.c $SY/sys_flash.c $SY/sys_sdio.c $SY/sys_ring.c $SY/sys_supply.c $CF/edge_config.c $CF/config_store.c sys_*.o -o t""",
     "p2": """D="-DEDGE_NET_ENABLE=1 -DEDGE_NET_PORT=1 -DEDGE_IWDG_ENABLE=1"
 I="-I$H/phase2_stub -Ifirmware $INC -Ifirmware/app/phase2 -Ifirmware/net -Ifirmware/third_party/lwip/src/include -Ifirmware/third_party/st-mems"
-for f in $SY/sys_ring.c $SY/sys_flash.c $SY/sys_sdio.c firmware/app/phase2/sgp30.c firmware/app/phase2/mgas.c firmware/app/phase2/restart_ctl.c; do gcc -std=c99 -w -O2 $D $I -c $f -o $(basename $f .c).o || exit 1; done
+for f in $SY/sys_ring.c $SY/sys_flash.c $SY/sys_sdio.c $SY/sys_supply.c firmware/app/phase2/sgp30.c firmware/app/phase2/mgas.c firmware/app/phase2/restart_ctl.c; do gcc -std=c99 -w -O2 $D $I -c $f -o $(basename $f .c).o || exit 1; done
 g++ -std=gnu++17 -w -O2 $D $I -Dmain=phase2_entry -c firmware/app/phase2/phase2_main.cpp -o m.o &&
 g++ -std=gnu++17 -w -O2 $D $I $H/test_phase2_main.cpp firmware/core/log.cpp m.o sys_*.o sgp30.o mgas.o restart_ctl.o -o t""",
     "slots": """I="-I$H/phase2_stub -Ifirmware/app/phase2 -Ifirmware/net -Ifirmware/drivers/bcm43362 -Ifirmware/app/config -Ifirmware/third_party/lwip/src/include -Ifirmware/third_party/st-mems"; A=firmware/app/phase2
 gcc -std=gnu99 -w -O2 -DEDGE_NET_ENABLE=1 -DEDGE_NET_PORT=1 $I $A/phase2_slots.c $A/app_logic.c $A/net_step.c $A/wifi_step.c $A/mqtt_step.c $H/test_phase2_slots.c -o t""",
     "layout": "true",
+    "supply": "gcc -std=c99 -w -O2 -Ifirmware/sys firmware/sys/sys_supply.c $H/test_sys_supply.c -o t",
     "mem": "gcc -std=c99 -w -O2 -Ifirmware/sys firmware/sys/sys_mem.c $H/test_sys_mem.c -o t",
     "restart": "gcc -std=c99 -w -O2 -Ifirmware/app/phase2 firmware/app/phase2/restart_ctl.c $H/test_restart_ctl.c -o t",
     "drv": """D=firmware/drivers/bcm43362; gcc -std=c99 -w -O2 -DEDGE_ONLY_REC -I$D -I$H/chip_sim -I$H/port_contract -Ifirmware/app/phase2 $D/bcm_frame.c $D/bcm_drv.c \
   $H/chip_sim/chip_sim.c $H/chip_sim/test_bcm_drv.c $H/port_contract/port_adapter.c firmware/app/phase2/wifi_step.c -o t""",
 }
-RUN = {"mem": "timeout 60 ./t", "restart": "timeout 60 ./t", "drv": "timeout 120 ./t", "sys": "timeout 120 ./t", "hw": "timeout 120 ./t", "p2": "timeout 60 ./t", "slots": "timeout 60 ./t", "layout": "python3 tests/host/test_layout.py ."}
+RUN = {"supply": "timeout 60 ./t", "mem": "timeout 60 ./t", "restart": "timeout 60 ./t", "drv": "timeout 120 ./t", "sys": "timeout 120 ./t", "hw": "timeout 120 ./t", "p2": "timeout 60 ./t", "slots": "timeout 60 ./t", "layout": "python3 tests/host/test_layout.py ."}
 
 
 def one(base, lwip, mut):

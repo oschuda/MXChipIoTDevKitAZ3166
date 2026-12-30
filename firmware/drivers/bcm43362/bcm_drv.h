@@ -43,6 +43,8 @@
 #define BCM_SCAN_TIMEOUT_MS   4000u   /* bis dahin muss die Firmware das Ende der Suche melden */
 #define BCM_IDLE_CHECK_MS     30000u  /* Netzbetrieb: so lange nichts gehoert, dann nachfragen, ob der Chip noch lebt */
 #define BCM_CREDIT_CHECK_MS   1000u   /* Netzbetrieb: Senden wartet so lange auf Guthaben, dann nachfragen; die Antwort erneuert es */
+#define BCM_POST_MS            300u    /* so lange darf das Auslesen nach einem Ausfall dauern, danach wird der Chip ausgeschaltet */
+#define BCM_DUMP_LOG           1024u   /* so viel vom Ende des Chipprotokolls wird aufgehoben */
 #define BCM_COUNTRY_TRIES     3u      /* Ruecklesen des Landes; der Chip darf kurz nach dem Setzen ablehnen */
 #define BCM_INIT_COUNTRY      (-2)    /* bcm_drv_init(): Laendercode fehlt oder ist ungueltig */
 #define BCM_INIT_TXPOWER      (-3)    /* bcm_drv_init(): Sendeleistung fehlt oder ist ungueltig */
@@ -61,7 +63,7 @@
 /* Bus zum Chip. Alle Funktionen kehren sofort zurueck. 0 = ok, sonst Fehler. */
 typedef struct {
     void *ctx;
-    int (*power)(void *ctx, int on);          /* 0: aus und Reset aktiv, 1: an und Reset frei */
+    int (*power)(void *ctx, int on);          /* 0: aus und Reset aktiv, 1: an und Reset frei, 2: Chip bleibt an, nur die Seite des Mikrocontrollers neu (Netzbetrieb) */
     int (*enumerate)(void *ctx);              /* SDIO-Karte suchen, 4 Bit, Takt. 0 fertig, 1 laeuft, -1 Fehler */
     int (*write)(void *ctx, uint8_t fn, uint32_t addr, const uint8_t *buf, uint32_t len);
     int (*read)(void *ctx, uint8_t fn, uint32_t addr, uint8_t *buf, uint32_t len);
@@ -145,6 +147,25 @@ typedef enum {
     BCM_JOIN_CHIP,                            /* Chip lehnt eine Einstellung ab */
     BCM_JOIN_LOST                             /* Verbindung stand und ging verloren */
 } bcm_join_err_t;
+
+#if BCM_NET
+/* Was die Firmware des Chips beim letzten Ausfall hinterlassen hat. Nur im Netzbetrieb und nur, wenn der Chip schon lief: Der
+ * Treiber setzt die SDIO-Seite des Chips zurueck, haelt dessen Prozessor an, liest und schaltet erst dann aus. Am Board
+ * geprueft: Nach dem Aus- und Einschalten ist das RAM verloren. Aufbau: Linux brcmfmac v6.6, sdio.c (sdpcm_shared_le, rte_log_le, brcmf_trap_info). */
+typedef struct {
+    uint8_t      st;                          /* 0 noch kein Ausfall, 1 RAM lesbar, aber ohne Datenblock, 2 gelesen, 3 RAM nicht lesbar, 4 Chip nicht erreichbar */
+    uint8_t      fresh;                       /* 1 = neu; der Leser setzt zurueck */
+    uint32_t     step;                        /* bei 3 und 4: Lese- bzw. Startschritt (k_boot), an dem es scheiterte */
+    uint32_t     ptr;                         /* letztes Wort des RAM: Adresse des Datenblocks */
+    uint32_t     sh[6];                       /* Merker (512 Annahme verletzt, 1024 Absturz), Adressen, Zeile, Konsole */
+    uint32_t     trap[20];                    /* Art, epc, cpsr, spsr, r0 bis r15; nur bei Absturz */
+    char         expr[64];                    /* verletzte Annahme */
+    uint32_t     log[3];                      /* Ringpuffer: Adresse, Groesse, Schreibstelle */
+    uint32_t     got;                         /* davon schon gelesen */
+    uint32_t     n;                           /* Zeichen in text */
+    char         text[BCM_DUMP_LOG + 1u];
+} bcm_dump_t;
+#endif
 
 typedef struct {
     uint32_t     magic;                       /* gesetzt, sobald bcm_drv_init() gelaufen ist */
@@ -242,6 +263,9 @@ typedef struct {
     uint32_t     flush_ok, flush_open;        /* Aufraeumen beendet bzw. nach BCM_FLUSH_MS aufgegeben */
     uint32_t     rx_f_st;                     /* letzter Interruptstatus vor dem letzten Fehler */
     uint32_t     rx_f_left;                   /* Restlaenge laut Chip nach dem Abbruch, 65535 = nicht lesbar */
+    bcm_dump_t   dump;
+    uint32_t     t_post;
+    uint8_t      post;                        /* 1, 2 = Auslesen nach dem Ausfall laeuft, der Zustand ist schon BCM_ST_FAILED */
     uint32_t     mail_n, mail;                /* Nachrichten der Chip-Firmware: Zahl und letzter Inhalt */
 #endif
     uint8_t      buf[BCM_BUF_SIZE];

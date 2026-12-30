@@ -7,6 +7,8 @@
 #include <csetjmp>
 #include <cstdio>
 #include <cstring>
+#include <sys/wait.h>
+#include <unistd.h>
 
 #include "board.h"
 
@@ -21,6 +23,7 @@ extern "C" {
 #include "sys_hw.h"
 #include "sys_netapp.h"
 #include "sgp30.h"
+#include "sys_supply.h"
 }
 
 int phase2_entry();
@@ -43,6 +46,9 @@ static char         g_text[64];
 static uint32_t     g_reset;
 static int          g_gas;                 /* Konfiguration schaltet den Gassensor zu */
 static uint32_t     g_gas_writes, g_gas_reads;
+static int          g_cold;                /* 1 = Kaltstart statt Neustart */
+static uint32_t     g_puts, g_put, g_ticks, g_keep[2] = { 6u, 350u }, g_setup;
+static sys_supply_t *g_sup;
 
 static void type(const char *s) { while (*s) (void)sys_ring_put(g_ring, static_cast<uint8_t>(*s++)); }
 
@@ -68,6 +74,12 @@ static void scenario()
         g_p->hts_ok = 1;
         g_mark_steps = g_steps; g_mark_chars = g_chars; g_mark_measures = g_measures; g_mark_samples = g_samples;
     }
+    /* Kennung "eingeschaltet": nur nach dem Einschalten, nach 10 s einmal geloescht */
+    if (g_loop < 13u) CHECK(g_puts == (g_cold ? 1u : 0u) && g_ticks == 0u);
+    if (g_loop == 9u) CHECK(g_keep[1] == 1u);
+    if (g_loop == 13u) { CHECK(g_keep[1] == 100u); g_ms = RS_POWER_MS - 1u; }
+    if (g_loop == 14u) { CHECK(g_puts == (g_cold ? 1u : 0u) && g_ticks == 1u); g_ms = RS_POWER_MS; }
+    if (g_loop == 20u) CHECK(g_puts == (g_cold ? 2u : 0u) && g_put == 0u && g_ticks == 7u && g_keep[0] == 7u && g_keep[1] >= RS_POWER_MS - 1u);
     if (g_loop == 12u) type("entsperren\r");
     if (g_loop == 15u) g_p->app.frames++;
     if (g_loop == 16u) {
@@ -86,11 +98,11 @@ static void scenario()
 }
 
 namespace board {
-void     clock_init() {}
+void     clock_init() { g_setup++; CHECK(g_puts == (g_cold ? 1u : 0u) && g_keep[0] == 7u && g_keep[1] == 1u); }        /* die Kennung steht vor allem anderen */
 void     uart_init() {}
 bool     uart_putc(char) { return true; }
 uint32_t millis() { return g_ms; }
-uint32_t reset_flags_read_and_clear() { return 1u << 28 | 1u << 26; }
+uint32_t reset_flags_read_and_clear() { CHECK(g_setup == 0u); return g_cold ? 1u << 27 | 1u << 26 : 1u << 28 | 1u << 26; }
 WatchdogStatus watchdog_start(uint32_t ms) { CHECK(ms == SYS_WDG_TIMEOUT_MS); return WatchdogStatus::Ok; }
 void     watchdog_kick() { g_kicks++; }
 }  // namespace board
@@ -120,7 +132,12 @@ extern "C" void sys_mem_init(void) { g_mem_init++; }
 extern "C" void sys_mem_read(sys_mem_t *m) { m->flash_used = 1u; m->flash_size = 2u; m->ram_fixed = 3u; m->ram_size = 4u; m->stack_max = 5u; m->stack_size = 6u; }
 static void st_puts(void *, const char *s) { strncat(g_st, s, sizeof g_st - strlen(g_st) - 1u); }
 void sys_led_set(int) {}
-uint32_t sys_reset_marker_take(void) { return RS_MARK | RS_MODBUS; }
+uint32_t sys_reset_marker_take(void) { return g_cold ? 0u : RS_MARK | RS_MODBUS; }
+void sys_reset_marker_put(uint32_t marker) { g_puts++; g_put = marker; }
+void sys_reset_keep(uint32_t i, uint32_t v) { g_keep[i] = v; }
+uint32_t sys_reset_kept(uint32_t i) { return g_keep[i]; }
+void sys_supply_init(sys_supply_t *s) { g_sup = s; }
+void sys_supply_tick(void) { g_ticks++; }
 void sys_reset_now(uint32_t marker) { g_reset = marker; }
 void sys_led_rgb(int, const uint8_t *) {}
 void sys_netapp_sample(sys_netapp_t *, const sys_sample_t *s) { g_samples++; g_sample = *s; }
@@ -135,13 +152,20 @@ sys_blob_err_t sys_blob_check(const uint8_t *, uint32_t, const uint8_t **, uint3
 void sys_netapp_init(sys_netapp_t *, const sys_netapp_ports_t *p)
 {
     g_init++;
-    CHECK(p->start != nullptr && strcmp(p->start, "Neustart ueber Modbus") == 0);
+    CHECK(p->start != nullptr && strcmp(p->start, g_cold ? "Einschalten" : "Neustart ueber Modbus") == 0);
+    CHECK(g_put == (g_cold ? RS_MARK | RS_POWER : 0u) && g_sup != nullptr);
     CHECK(g_reset == 0u && p->reset != nullptr);
     p->reset(p->ctx, 77u);
     CHECK(g_reset == 77u);
     CHECK(g_mem_init == 1u);                                                    /* vor allem anderen, genau einmal */
     p->extra_status(p->ctx, st_puts, nullptr);
-    CHECK(strstr(g_st, "Speicher: Programm 1 von 2 fest 3 von 4 Stapel max 5 von 6\r\nFlash: ") == g_st && strstr(g_st, "\r\nKonsole: ") != nullptr);
+    CHECK(strstr(g_st, g_cold ? "Speicher: Programm 1 von 2 fest 3 von 4 Stapel max 5 von 6\r\nStartwerte: Flags 12 Kennung 0 Start 7 davor ms 350\r\nFlash: "
+                              : "Speicher: Programm 1 von 2 fest 3 von 4 Stapel max 5 von 6\r\nStartwerte: Flags 20 Kennung 3 Start 7 davor ms 350\r\nFlash: ") == g_st && strstr(g_st, "\r\nKonsole: ") != nullptr);
+    g_sup->cal = 1500u; g_sup->prev = 1500u; g_sup->all = 1650u; g_sup->t_low = 9u; g_sup->sum = 6400u; g_sup->n = 2u; g_sup->dips = 4u;
+    g_st[0] = '\0';
+    p->bus_status(p->ctx, st_puts, nullptr);
+    CHECK(strstr(g_st, "\r\nVersorgung mV: zuletzt 3300 Mittel 3200 tiefster 3000 bei s 9 Einbrueche 4\r\n") != nullptr);
+    *g_sup = sys_supply_t{};
 }
 void sys_netapp_char(sys_netapp_t *, char c) { if (g_chars < sizeof g_text - 1u) g_text[g_chars] = c; g_chars++; }
 void sys_netapp_step(sys_netapp_t *, uint32_t) { g_steps++; }
@@ -156,6 +180,11 @@ int  i2c1_poll_read(uint8_t, uint8_t *, size_t) { g_gas_reads++; return I2C1_POL
 
 int main()
 {
+    int   st = 0;
+    pid_t child = fork();                                                       /* die Hauptschleife laeuft je Prozess nur einmal */
+
+    if (child == 0) g_cold = 1;
+    else if (child < 0 || waitpid(child, &st, 0) != child || st != 0) { g_fail++; printf("FAIL Kaltstart\n"); }
     if (setjmp(g_end) == 0) {
         (void)phase2_entry();
         CHECK(!"Hauptschleife beendet");
@@ -163,6 +192,6 @@ int main()
     CHECK(g_init == 1u && g_loop == 20u);
     CHECK(g_kicks >= 20u + g_chars);                                            /* je Durchlauf und je Zeichen getreten */
     CHECK(strncmp(g_text, "status\rentsperren\r", 18u) == 0);
-    printf("test_phase2_main: %d Pruefungen, %d Fehler\n", g_pass + g_fail, g_fail);
+    printf("test_phase2_main (%s): %d Pruefungen, %d Fehler\n", g_cold ? "Kaltstart" : "Neustart", g_pass + g_fail, g_fail);
     return g_fail != 0;
 }

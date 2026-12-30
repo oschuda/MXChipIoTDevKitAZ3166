@@ -522,6 +522,14 @@ int chip_sim_power(void *ctx, int on)
     chip_sim_t *s = ctx;
     uint32_t    i;
 
+    if (on == 2) {                              /* nur der Host faengt neu an, der Chip laeuft weiter */
+        if (!s->powered) {
+            bad(s, "Neuanmeldung ohne Strom", 0u);
+        }
+        s->t_power = s->now;
+        s->present = 0;
+        return 0;
+    }
     if (on && !s->powered) {
         s->power_ups++;
         s->t_power = s->now;
@@ -803,6 +811,18 @@ int chip_sim_write(void *ctx, uint8_t fn, uint32_t addr, const uint8_t *buf, uin
                                           : (uint16_t)((s->blk[k] & 0xFF00u) | buf[0]);
         } else if (addr < 256u) {
             s->f0[addr] = buf[0];
+        }
+        if (addr == 6u && buf[0] == 8u) {       /* SDIO-Seite zurueck auf Anfang, RAM und Kerne bleiben (angenommen) */
+            s->resets++;
+            s->present = 0;
+            memset(s->f0, 0, sizeof s->f0);
+            memset(s->blk, 0, sizeof s->blk);
+            memset(s->win, 0, sizeof s->win);
+            s->clk = 0u;
+            s->alp_seen = s->alp_held = s->fn2_seen = 0;
+            s->q_pos = s->flush_left = 0u;
+            s->stall = s->res_dead ? 3 : 0;
+            return 0;
         }
         if (addr == 6u && buf[0] == 1u) {
             s->aborts1++;

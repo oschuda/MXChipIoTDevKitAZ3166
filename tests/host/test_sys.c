@@ -284,7 +284,7 @@ static void t_flash(void)
 }
 
 /* ------------------------------------------------------------------ Sperranzeige */
-static char g_out[4096];
+static char g_out[8192];
 static void out_puts(void *c, const char *s) { (void)c; if (strlen(g_out) + strlen(s) < sizeof g_out) strcat(g_out, s); }
 static int count_of(const char *s) { const char *p = g_out; int n = 0; while ((p = strstr(p, s)) != NULL) { n++; p += strlen(s); } return n; }
 static void t_lock_view(void)
@@ -976,7 +976,8 @@ static void t_leds(void)
     net_sim_mc_open(&g_l, 0u, NS_BROKER); app_run(500);
     CHECK(link_is("BI"));                              /* und eine Gegenstelle */
     g_l.tcp_reset = 1; net_sim_close(&g_l); app_run(500);                    /* Broker weg, Modbus steht: oben BI, unten MB */
-    CHECK(tag_is("BI") && link_is("MB"));
+    g_out[0] = '\0'; typ("status");
+    CHECK(tag_is("BI") && link_is("MB") && strstr(g_out, "\r\nVerbunden: MB\r\n") != NULL);
     g_l.tcp_reset = 0;
     CHECK(until_online(200000) < 80000u && link_is("BI"));
     CHECK(mb_read(0u, 1u) == 0u && mb_read(0u, 21u) == 0xFFFFu && mb_read(0u, 4u) == 0x8000u);
@@ -1176,6 +1177,28 @@ static void t_restart(void)
     CHECK(until_reset(10000) <= SYS_RESTART_MS + 100u && g_resets == 1u);
 }
 
+static void ram32(uint32_t a, uint32_t v) { le(g_s.ram + a, v); }
+static void t_dump(void)                                                     /* Hinterlassenschaft des Chips auf der Konsole */
+{
+    stored_and_online("Chipspeicher");
+    CHECK(g_app.net.drv.dump.st == 0u && count_of("Chipspeicher") == 0);
+    ram32(SIM_RAM - 4u, 0x30000u);
+    memset(g_s.ram + 0x30000u, 0, 0x4000u);
+    ram32(0x30000u, 0x603u); ram32(0x30004u, 0x31000u); ram32(0x30008u, 0x31100u); ram32(0x30010u, 77u); ram32(0x30014u, 0x31200u);
+    ram32(0x31000u, 4u); ram32(0x31044u, 17u); ram32(0x31048u, 18u); ram32(0x3104Cu, 19u);
+    strcpy((char *)g_s.ram + 0x31100u, "x < y");
+    ram32(0x31208u, 0x32000u); ram32(0x3120Cu, 512u); ram32(0x31210u, 15u);
+    memcpy(g_s.ram + 0x32000u, "erste\r\nzweite\r", 15u);
+    g_out[0] = '\0';
+    g_s.stall = 3;                                                           /* Register nicht mehr lesbar */
+    app_run(5000);
+    CHECK(count_of("Chipspeicher: Stand 2 Zeiger 196608 Merker 1539 Zeile 77 Absturz Art 4 Stelle 19 von 18 Stapel 17 Zeichen 12 Schritt 0\r\nChip! x < y\r\nChip> erste\r\nChip> zweite\r\n") == 1);
+    CHECK(count_of("Chip> ") == 2 && !leaked());
+    g_out[0] = '\0';
+    typ("status");                                                           /* status nennt nur die Kennzahlen */
+    CHECK(count_of("Chipspeicher: Stand 2 ") == 1 && count_of("Chip> ") == 0 && count_of("Chip! ") == 0 && !leaked());
+}
+
 int main(void)
 {
     r_reset();
@@ -1192,6 +1215,7 @@ int main(void)
     t_halt();
     t_leds();
     t_restart();
+    t_dump();
     printf("test_sys: %d Pruefungen, %d Fehler\n", g_pass + g_fail, g_fail);
     return g_fail != 0;
 }

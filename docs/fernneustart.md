@@ -68,6 +68,7 @@ mqtt:
 | Zeile | Bedeutung |
 |---|---|
 | `Start:` | Grund des letzten Starts: `Einschalten`, `Reset-Taste`, `Watchdog`, `Unterspannung`, `Software-Reset`, `Neustart ueber Konsole`, `… MQTT` oder `… Modbus` |
+| `Startwerte:` (ab 0.7.1) | Rohwerte dazu. `Flags`: Bits 24 bis 31 des Registers `RCC_CSR` als Zahl, 2 Unterspannung, 4 Reset-Leitung, 8 Einschalten, 16 Software, 32 und 64 Watchdog, 128 Stromsparfehler (Summe). `Kennung`: 1 Konsole, 2 MQTT, 3 Modbus, 4 kurz zuvor eingeschaltet, 0 keine. `Start`: der wievielte Start seit dem Einschalten. `davor ms`: Laufzeit davor, 1 = noch vor der Hauptschleife |
 | `Fernneustart:` | `aus`, `Sperrzeit` oder `bereit`, Zustand des MQTT-Abonnements, Zahl der abgelehnten Anforderungen seit dem Start |
 
 Die Quelle merkt sich das Board in einem Register, das den Neustart übersteht. Sie zählt nur nach einem reinen Software-Reset und wird beim Start gelöscht.
@@ -90,7 +91,15 @@ Die Quelle merkt sich das Board in einem Register, das den Neustart übersteht. 
 | retained gespeichertes `RESET` | keine Neustartschleife, auch nicht beim erneuten Verbinden nach Ablauf der Sperrzeit `[BEWIESEN]` |
 | Kaltstart nach einem Fernneustart (USB-Kabel gezogen) | Kein veralteter Grund, das Board läuft normal an `[BEWIESEN]`. Gemeldet wird aber `Reset-Taste` statt `Einschalten`, siehe unten |
 
-**Bekannte Grenze:** Am USB-Anschluss eines Rechners meldet `Start:` auch nach dem Einschalten `Reset-Taste`. Vermutlich zieht der Programmieradapter kurz nach dem Anlegen der Spannung die Reset-Leitung. Die Firmware ist dann schon einmal angelaufen und hat das Kennzeichen für das Einschalten gelöscht `[PLAUSIBEL]`. Ob an einem reinen Netzteil `Einschalten` erscheint, ist `[UNBEKANNT]`. Verlässlich sind die Angaben `Neustart ueber …`.
+**Bekannte Grenze bis 0.7.0:** Am USB-Anschluss eines Rechners meldet `Start:` auch nach dem Einschalten `Reset-Taste`. Vermutlich zieht der Programmieradapter kurz nach dem Anlegen der Spannung die Reset-Leitung. Die Firmware ist dann schon einmal angelaufen und hat das Kennzeichen für das Einschalten gelöscht `[PLAUSIBEL]`. Ob an einem reinen Netzteil `Einschalten` erscheint, ist `[UNBEKANNT]`. Verlässlich sind die Angaben `Neustart ueber …`.
+
+**Ab 0.7.1 behoben, Ursache belegt `[BEWIESEN]`:** Nach dem Einstecken am Board (2026-12-30) meldet `status` `Start: Einschalten` und `Startwerte: Flags 4 Kennung 4 Start 3 davor ms 1`. Seit dem Einschalten gab es also zwei weitere Resets über die Leitung, der letzte noch während der Initialisierung. Dass der Programmieradapter sie auslöst, ist `[PLAUSIBEL]`.
+
+Die Firmware liest die Kennzeichen als Erstes, legt eine Kennung im Backup-Register ab und löscht sie nach 10 s. Kommt in dieser Zeit ein Reset über die Leitung, gilt er noch als Einschalten. Das Zeitfenster ist eine Annahme, kein Nachweis der Hardware:
+
+- Auch ein Druck auf die Reset-Taste in den ersten 10 s wird als `Einschalten` gemeldet.
+- Die Kennung muss den Stromausfall nicht überstehen. Sie entsteht erst nach dem Einschalten und muss nur bis zum Reset durch den Adapter halten.
+- Ein erster Versuch schrieb die Kennung erst nach dem Start von Display und Sensoren. Das war zu spät, es blieb bei `Reset-Taste`.
 
 Wer versehentlich **mit** retained sendet, löst beim Senden einen Neustart aus, denn der Broker stellt die Nachricht einem verbundenen Board ohne die Kennzeichnung zu. Erst die spätere Zustellung beim Verbinden ignoriert das Board.
 

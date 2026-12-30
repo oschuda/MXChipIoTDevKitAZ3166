@@ -2125,6 +2125,128 @@ static void s34_rx_fail(void)
     CHECK("S34", g_d.state == BCM_ST_OFF && g_s.ops == n && g_d.flush == 0u);
 }
 
+/* --- Was der Chip vor seinem Reset hinterlassen hat --- */
+
+#define DS 0x30000u             /* Datenblock */
+#define DC 0x31000u             /* Konsole */
+#define DB 0x32010u             /* Protokoll, liegt quer zu den Bloecken */
+#define DT 0x33030u             /* Absturzwerte */
+#define DE 0x34020u             /* verletzte Annahme */
+
+static void ram32(uint32_t a, uint32_t v)
+{
+    uint32_t i;
+
+    for (i = 0; i < 4u; i++) g_s.ram[a + i] = (uint8_t)(v >> (8u * i));
+}
+
+static void left_behind(uint32_t flags, uint32_t base, uint32_t size, uint32_t idx)
+{
+    uint32_t i;
+
+    fresh();
+    CHECK("S35", connect_now(8000));
+    ram32(SIM_RAM - 4u, DS);
+    ram32(DS, flags); ram32(DS + 4u, DT); ram32(DS + 8u, DE); ram32(DS + 12u, 0u); ram32(DS + 16u, 4711u); ram32(DS + 20u, DC);
+    ram32(DC + 8u, base); ram32(DC + 12u, size); ram32(DC + 16u, idx);
+    for (i = 0; i < 20u; i++) ram32(DT + 4u * i, 0x100u + i);
+    memset(g_s.ram + DE, 0, 64u);
+    memcpy(g_s.ram + DE, "a->b\x01 != 0", 11u);
+}
+
+static void break_down(void)                            /* Register nicht mehr lesbar, bis zum Ausfall */
+{
+    g_s.stall = 3;
+    CHECK("S35", run_until(BCM_ST_FAILED, 3000) < 3000u && g_d.post != 0u && g_s.powered);
+}
+
+static int dumped(uint8_t st)
+{
+    uint32_t t;
+
+    break_down();
+    for (t = 0; t < 400u && g_d.post != 0u; t++) run(1);
+    return t < 400u && g_d.dump.fresh == 1u && g_d.dump.st == st && !g_s.powered && g_s.violations == 0u && g_s.resets == 1u &&
+           g_d.state == BCM_ST_FAILED && g_d.err == BCM_ERR_BUS && g_d.fail_total == 1u && g_d.fails == 1u && g_d.starts == 1u;
+}
+
+static void s35_dump(void)
+{
+    static const uint32_t bad[] = { 0u, 3u, DS + 2u, SIM_RAM - 4u, SIM_RAM, 0xFFFFFFFCu, 0xFF3F00C0u };
+    static const uint32_t bad_log[][3] = { { DB, 0u, 0u }, { DB, 63u, 0u }, { 0u, 1024u, 0u }, { SIM_RAM - 64u, 1024u, 0u }, { 0xFFFFFF00u, 1024u, 0u },
+                                           { DB, 0xFFFFFFFFu, 0u }, { DB, 1024u, 1025u } };
+    const bcm_dump_t *u = &g_d.dump;
+    uint32_t i, k, begin, end, good, ready;
+
+    left_behind(3u, DB, 2048u, 100u);                   /* Umlauf: das Ende zaehlt, aeltestes Zeichen zuerst */
+    CHECK("S35", u->st == 0u && u->fresh == 0u);
+    for (i = 0; i < 2048u; i++) g_s.ram[DB + i] = (uint8_t)('0' + i % 71u);
+    CHECK("S35", dumped(2u) && u->n == BCM_DUMP_LOG && u->text[BCM_DUMP_LOG] == '\0' && u->sh[4] == 4711u && u->trap[0] == 0u && u->expr[0] == '\0');
+    for (i = good = 0; i < BCM_DUMP_LOG; i++) good += (uint32_t)(u->text[i] == (char)('0' + (100u + 2048u - BCM_DUMP_LOG + i) % 2048u % 71u));
+    CHECK("S35", good == BCM_DUMP_LOG);
+    CHECK("S35", connect_now(8000) && u->st == 2u && g_s.power_ups == 2u && g_s.violations == 0u);   /* danach geht es wie gewohnt weiter */
+
+    left_behind(3u, DB, 100u, 100u);                    /* kleiner Puffer, Schreibstelle am Ende, halb leer */
+    memset(g_s.ram + DB, 0, 100u);
+    memcpy(g_s.ram + DB, "eins\r\nzw\x07i\xFF\n", 13u);
+    CHECK("S35", dumped(2u) && strcmp(u->text, "eins\nzw.i.\n") == 0 && u->n == 11u);
+
+    left_behind(0x403u, DB, 0u, 0u);                    /* Absturz */
+    CHECK("S35", dumped(2u) && u->trap[0] == 0x100u && u->trap[17] == 0x111u && u->trap[19] == 0x113u && u->expr[0] == '\0' && u->n == 0u);
+    left_behind(0x203u, DB, 0u, 0u);                    /* verletzte Annahme */
+    CHECK("S35", dumped(2u) && strcmp(u->expr, "a->b. != 0") == 0 && u->trap[0] == 0u);
+    left_behind(0x603u, DB, 0u, 0u);
+    ram32(DS + 4u, SIM_RAM - 76u); ram32(DS + 8u, 0xFFFFFFF0u);       /* Zeiger ins Leere */
+    CHECK("S35", dumped(2u) && u->trap[0] == 0u && u->expr[0] == '\0');
+
+    for (i = 0; i < sizeof bad / sizeof bad[0]; i++) {
+        left_behind(3u, DB, 100u, 0u);
+        ram32(SIM_RAM - 4u, bad[i]);
+        CHECK("S35", dumped(1u) && u->ptr == bad[i] && u->n == 0u);
+    }
+    left_behind(4u, DB, 100u, 0u); CHECK("S35", dumped(1u) && u->n == 0u);           /* unbekannte Fassung */
+    left_behind(0x10003u, DB, 100u, 0u); CHECK("S35", dumped(1u) && u->n == 0u);
+    for (i = 0; i < sizeof bad_log / sizeof bad_log[0]; i++) {
+        left_behind(3u, bad_log[i][0], bad_log[i][1], bad_log[i][2]);
+        CHECK("S35", dumped(2u) && u->n == 0u && u->log[1] == 0u);
+    }
+    left_behind(3u, DB, 100u, 0u); ram32(DS + 20u, 0xFFFFFFF8u); CHECK("S35", dumped(2u) && u->n == 0u);
+
+    left_behind(3u, DB, 100u, 0u); g_s.res_dead = 1;    /* innerer Bus bleibt tot */
+    CHECK("S35", dumped(4u) && u->step != 0u && u->n == 0u);
+    g_s.res_dead = 0; g_s.stall = 0;
+    CHECK("S35", connect_now(8000));
+    left_behind(3u, DB, 100u, 0u); break_down();        /* Karte meldet sich nicht: Frist */
+    g_s.card_silent = 1; k = g_now;
+    while (g_d.post != 0u && g_now - k < 1000u) run(1);
+    CHECK("S35", g_now - k >= BCM_POST_MS && g_now - k <= BCM_POST_MS + 5u && u->st == 4u && !g_s.powered && g_s.violations == 0u);
+    left_behind(3u, DB, 100u, 0u); break_down(); run(20);                    /* Ausschalten und neuer Join brechen es ab */
+    bcm_drv_off(&g_d); end = g_s.ops; run(500);
+    CHECK("S35", !g_s.powered && g_s.ops == end && g_d.state == BCM_ST_OFF && u->fresh == 0u);
+    left_behind(3u, DB, 100u, 0u); break_down(); run(20);
+    CHECK("S35", connect_now(8000) && u->fresh == 0u && g_s.violations == 0u);
+
+    left_behind(0x603u, DB, 1024u, 7u); break_down();   /* Busfehler an jeder Stelle: Chip aus, danach neuer Start */
+    begin = g_s.ops;
+    while (g_d.post != 0u) run(1);
+    end = g_s.ops;
+    for (k = begin + 1u, ready = good = 0; k <= end; k++) {
+        left_behind(0x603u, DB, 1024u, 7u); break_down();
+        g_s.bus_fail_at = g_s.ops + k - begin;
+        g_s.bus_fail_n = 1u;
+        for (i = 0; i < 400u && g_d.post != 0u; i++) run(1);
+        good += (uint32_t)(g_d.dump.fresh == 1u && g_d.dump.st >= 3u && !g_s.powered && g_d.fail_total == 1u);
+        ready += (uint32_t)(connect_now(8000) && g_s.violations == 0u);
+    }
+    printf("  Auslesen nach dem Ausfall: %lu Zugriffe, %lu Fehlerstellen sauber beendet\n", (unsigned long)(end - begin), (unsigned long)good);
+    CHECK("S35", end - begin >= 50u && good == end - begin && ready == good);
+
+    left_behind(0x403u, DB, 1024u, 7u);                 /* ohne Netzbetrieb bleibt der Ablauf, wie er war */
+    g_d.cfg.net = 0u;
+    g_s.bus_fail_at = g_s.ops + 1u; g_s.bus_fail_n = 1000u;
+    CHECK("S35", run_until(BCM_ST_FAILED, 20000) < 20000u && g_d.post == 0u && !g_s.powered && g_d.dump.st == 0u && g_s.resets == 0u);
+}
+
 int main(void)
 {
     uint32_t i;
@@ -2139,6 +2261,7 @@ int main(void)
     g_net = 1u;
     s33_recovery();
     s34_rx_fail();
+    s35_dump();
     printf("bcm_drv: %d bestanden, %d fehlgeschlagen\n", g_pass, g_fail);
     return g_fail != 0;
 #endif
@@ -2187,6 +2310,7 @@ int main(void)
     s32_long_psk();
     s33_recovery();
     s34_rx_fail();
+    s35_dump();
     s15_credit();
     g_net = 0u;
     g_answer_ms = 3u;                                   /* Gegenfall: der Treiber muss auf jede Antwort warten */

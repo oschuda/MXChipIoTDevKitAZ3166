@@ -39,6 +39,10 @@ void sys_led_rgb(int on, const uint8_t color[3]);
 
 /* Kennung aus dem Backup-Register lesen und dort loeschen. Einmal nach dem Start rufen (restart_cause). */
 uint32_t sys_reset_marker_take(void);
+void     sys_reset_marker_put(uint32_t marker);
+/* Zwei Werte, die einen Reset ueberstehen, nicht aber den Verlust der Versorgung: 0 Zahl der Starts, 1 Laufzeit in ms */
+void     sys_reset_keep(uint32_t i, uint32_t v);
+uint32_t sys_reset_kept(uint32_t i);
 /* Kennung ablegen und den Prozessor zuruecksetzen. Kehrt nicht zurueck. */
 void     sys_reset_now(uint32_t marker);
 

@@ -140,6 +140,7 @@ static int h_power(void *c, int on)
     (void)c;
     g_en.st = 0u; g_en.n = 0u;                                                  /* abgebrochene Suche nicht fortsetzen */
     if (!on) { host_off(); chip_reset(1); return 0; }
+    if (on == 2) { host_on(); return 0; }                                       /* Chip bleibt an: Auslesen nach einem Ausfall */
     R(RCC + 0x30u) |= 0xFu;
     R(GPIO(PA) + 0x18u) = 1u << 25;                                              /* PA9 low (Reset aktiv), dann Ausgang */
     pin(PA, 9u, 1u, 0u, 0u);

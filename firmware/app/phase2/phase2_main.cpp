@@ -19,6 +19,7 @@ extern "C" {
 #include "i2c1_poll.h"
 #include "phase2_slots.h"
 #include "sys_mem.h"
+#include "sys_supply.h"
 #if EDGE_NET_ENABLE
 #include "discovery.h"
 #endif
@@ -70,6 +71,11 @@ sys_sdio_t   g_sdio;
 sys_flash_t  g_flash;
 sys_rng_t    g_rng;
 sys_ring_t   g_rx;
+sys_supply_t g_supply;
+uint32_t     g_reset_flags, g_marker;         /* Rohwerte zum Startgrund */
+bool         g_power_mark = false;            /* Kennung "eingeschaltet" liegt noch im Backup-Register */
+uint32_t     g_t_supply;
+uint32_t     g_starts, g_before, g_t_keep;    /* Starts seit dem Einschalten, Laufzeit des vorigen in ms */
 bcm_bus_t    g_bus;
 char         g_lock_lines[3][SYS_LV_LINE];
 
@@ -129,6 +135,11 @@ void port_bus_status(void *, void (*puts)(void *, const char *), void *ctx)
         port_u32(puts, ctx, "/", h.len);
         port_u32(puts, ctx, "=", h.code);
     }
+    port_u32(puts, ctx, "\r\nVersorgung mV: zuletzt ", supply_recent(&g_supply));
+    port_u32(puts, ctx, " Mittel ", g_supply.n != 0u ? g_supply.sum / g_supply.n : 0u);
+    port_u32(puts, ctx, " tiefster ", supply_mv(&g_supply, g_supply.all));
+    port_u32(puts, ctx, " bei s ", g_supply.t_low);
+    port_u32(puts, ctx, " Einbrueche ", g_supply.dips);
     puts(ctx, "\r\n");
 }
 
@@ -143,6 +154,10 @@ void port_status(void *, void (*puts)(void *, const char *), void *ctx)
     port_u32(puts, ctx, " von ", m.ram_size);
     port_u32(puts, ctx, " Stapel max ", m.stack_max);
     port_u32(puts, ctx, " von ", m.stack_size);
+    port_u32(puts, ctx, "\r\nStartwerte: Flags ", g_reset_flags >> 24);
+    port_u32(puts, ctx, " Kennung ", (g_marker & ~0xFFu) == RS_MARK ? g_marker & 0xFFu : g_marker);
+    port_u32(puts, ctx, " Start ", g_starts);
+    port_u32(puts, ctx, " davor ms ", g_before);
     puts(ctx, "\r\n");
     port_u32(puts, ctx, "Flash: Loeschen zuletzt us ", g_flash.last_erase_us);
     port_u32(puts, ctx, " laengstes us ", g_flash.max_erase_us);
@@ -195,7 +210,7 @@ void port_status_gas(void (*puts)(void *, const char *), void *ctx)
     puts(ctx, "\r\n");
 }
 
-void net_port_start(uint32_t reset_flags)
+void net_port_start()
 {
     sys_hw_cycles_init();
     sys_led_init();
@@ -223,7 +238,8 @@ void net_port_start(uint32_t reset_flags)
     ports.bus_status = port_bus_status;
     ports.extra_status = port_status;
     ports.reset = port_reset;
-    ports.start = restart_cause(reset_flags, sys_reset_marker_take());
+    ports.start = restart_cause(g_reset_flags, g_marker);
+    sys_supply_init(&g_supply);
     core::log::write("Start: ");
     core::log::line(ports.start);
     g_p.view = &g_app.net.net;
@@ -255,6 +271,19 @@ int main()
 {
 #if EDGE_NET_PORT
     sys_mem_init();                           /* zuerst, damit der Hoechststand des Stapels ab dem Start gilt */
+    /* Sofort danach: Der Programmieradapter kann kurz nach dem Einschalten noch einen Reset ausloesen. Bis dahin muss die
+     * Kennung stehen, denn das Kennzeichen des Prozessors ist dann schon geloescht. */
+    const uint32_t reset_flags = board::reset_flags_read_and_clear();
+    g_reset_flags = reset_flags;
+    g_marker = sys_reset_marker_take();
+    if (restart_power_on(g_reset_flags, g_marker)) {
+        sys_reset_marker_put(RS_MARK | RS_POWER);
+        g_power_mark = true;
+    }
+    g_starts = sys_reset_kept(0u) + 1u;
+    g_before = sys_reset_kept(1u);
+    sys_reset_keep(0u, g_starts);
+    sys_reset_keep(1u, 1u);                   /* bis zur Hauptschleife */
 #endif
     board::clock_init();
     board::uart_init();
@@ -262,7 +291,9 @@ int main()
 
     core::log::line("PHASE2 start (EDGE_PHASE2, app_step, 3-s-Rahmen, I2C1 100 kHz)");
 
+#if !EDGE_NET_PORT
     const uint32_t reset_flags = board::reset_flags_read_and_clear();
+#endif
     core::log::write("reset flags=0x");
     core::log::write_hex32(reset_flags);
     core::log::line("");
@@ -297,7 +328,7 @@ int main()
     core::log::line("");
 
 #if EDGE_NET_PORT
-    net_port_start(reset_flags);
+    net_port_start();
 #endif
 
     uint32_t last_frames = g_p.app.frames;
@@ -343,6 +374,18 @@ int main()
             sys_netapp_char(&g_app, static_cast<char>(c));
         }
         sys_netapp_step(&g_app, board::millis());
+        if (board::millis() - g_t_keep >= 100u) {
+            g_t_keep = board::millis();
+            sys_reset_keep(1u, g_t_keep);
+        }
+        if (g_power_mark && board::millis() >= RS_POWER_MS) {
+            g_power_mark = false;
+            sys_reset_marker_put(0u);
+        }
+        if (board::millis() - g_t_supply >= 1000u) {
+            g_t_supply += 1000u;
+            sys_supply_tick();
+        }
         g_p.tag = sys_netapp_mode_tag(&g_app);
         g_p.link = sys_netapp_link_tag(&g_app);
 #elif EDGE_NET_ENABLE

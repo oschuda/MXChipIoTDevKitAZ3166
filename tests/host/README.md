@@ -36,11 +36,12 @@ Host-Tests für die Phase-2-Anwendungslogik (`firmware/app/phase2/app_logic.h/.c
 | `test_phase2_main.cpp`, `phase2_stub/` | Die unveränderte Hauptschleife aus `phase2_main.cpp`: Konsole, Netzschritt, Messwerte, Verhalten bei `ABBRUCH E…` |
 | `test_phase2_slots.c` | Die vier Displayzeilen aus dem unveränderten `phase2_slots.c`: Messwerte an den Grenzen, Kürzel `MQ`/`MB`/`BI`/`--`, verbundene Protokolle in Zeile 2, Sensorausfall, WLAN-Sperre, Abbruch. Keine Zeile länger als 21 Zeichen, nichts invertiert. 57 Prüfungen |
 | `test_restart_ctl.c` | Neustart auf Anforderung: Code, Sperrzeit, Startgrund |
+| `test_sys_supply.c` | Rechenteil der Versorgungsmessung |
 | `test_sys_mem.c` | Höchststand des Stapels (Füllmuster) an einem nachgestellten Bereich |
 | `test_led_ctl.c`, `test_modbus_pdu.c` | LED-Zustand und Modbus-Protokollkern: jede Funktion, Grenzen, Ausnahmen, Zufallseingaben |
 | `test_modbus_probe.sh`, `modbus_socket.c` | Abnahmewerkzeug `tools/modbus_probe.py` gegen denselben Protokollkern hinter einem Linux-Socket |
 | `test_layout.py` | Flash-Aufteilung und Watchdog-Budget aus den Quellen |
-| `gegenprobe_sys.py` | baut 146 Fehler ein und erwartet je einen roten Test. Läuft **nicht** in `build.sh`. Ein Namensteil als Angabe wählt aus |
+| `gegenprobe_sys.py` | baut 174 Fehler ein und erwartet je einen roten Test. Läuft **nicht** in `build.sh`. Ein Namensteil als Angabe wählt aus |
 | `nuttx_ref/` | Differenztest desselben Codecs gegen unveränderten NuttX-Code. Braucht `NUTTX_DIR`, läuft **nicht** in `build.sh`. Siehe `nuttx_ref/README.md` |
 | `build.sh` | baut und startet alle Tests zweimal: mit ASan/UBSan (`-O1`) und ohne Sanitizer (`-O2`), unabhängige Teile gleichzeitig (`JOBS`, Vorgabe 3), rund 5 Minuten. Einzelne Teile als Angabe: `sh tests/host/build.sh sys edge_net` |
 

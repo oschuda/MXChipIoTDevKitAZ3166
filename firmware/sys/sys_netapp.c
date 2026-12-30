@@ -162,6 +162,8 @@ static void status_net(sys_netapp_t *a)
     }
 }
 
+static void put_dump(sys_netapp_t *a, int text);
+
 /* Warum die Verbindung zuletzt endete. Die Zahlen erklaert docs/wlan-diagnose.md. */
 static void put_wlan(sys_netapp_t *a)
 {
@@ -183,6 +185,30 @@ static void put_wlan(sys_netapp_t *a)
     PAIRS(a, r);
     PAIRS(a, e);
     if (a->p.bus_status != 0) a->p.bus_status(a->p.ctx, a->p.puts, a->p.ctx);
+    put_dump(a, 0);
+}
+
+/* Was der Chip beim letzten Ausfall hinterlassen hat (bcm_dump_t). text = 1: mit seinem Protokoll, sonst nur die Kennzahlen. */
+static void put_dump(sys_netapp_t *a, int text)
+{
+    const bcm_dump_t *u = &a->net.drv.dump;
+    const pair_t      t[] = { { "Chipspeicher: Stand ", u->st }, { " Zeiger ", u->ptr }, { " Merker ", u->sh[0] }, { " Zeile ", u->sh[4] },
+                              { " Absturz Art ", u->trap[0] }, { " Stelle ", u->trap[19] }, { " von ", u->trap[18] }, { " Stapel ", u->trap[17] },
+                              { " Zeichen ", u->n }, { " Schritt ", u->step } };
+    char              c[2] = { '\0', '\0' };
+    uint32_t          i;
+    int               start = 1;
+
+    PAIRS(a, t);
+    if (!text) return;
+    if (u->expr[0] != '\0') { say(a, "Chip! "); say(a, u->expr); say(a, "\r\n"); }
+    for (i = 0u; i < u->n; i++) {
+        if (start) say(a, "Chip> ");
+        start = u->text[i] == '\n';
+        c[0] = u->text[i];
+        say(a, start ? "\r\n" : c);
+    }
+    if (!start) say(a, "\r\n");
 }
 
 /* Meldet jeden Ausfall, jede Abmeldung, jede Erholung des Busses und jeden gescheiterten Empfang einmal von selbst, damit ein Mitschnitt den Zeitpunkt zeigt */
@@ -192,6 +218,7 @@ static void report_wlan(sys_netapp_t *a)
 
     uint32_t         rec = d->rec_ok[0] + d->rec_ok[1] + d->rx_f[0] + d->rx_f[1] + d->rx_f[2] + d->rx_pay_f;
 
+    if (d->dump.fresh != 0u) { a->net.drv.dump.fresh = 0u; put_dump(a, 1); }
     if (d->flush != 0u) return;                         /* erst melden, wenn feststeht, ob der Chip den Rahmen verworfen hat */
     if (d->fail_total > a->seen_fail || d->link_lost > a->seen_lost || rec > a->seen_rec) put_wlan(a);
     a->seen_rec = rec;

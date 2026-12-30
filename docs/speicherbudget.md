@@ -178,3 +178,11 @@ Frei bis zur Grenze von 131 072 Byte (Sektor 5) sind rund 3 500 Byte.
 | `.bss` | 43 888 Byte | 43 888 Byte |
 
 Kleiner wurde das Abbild, weil `phase2_main.cpp` und `config_console.c` jetzt mit `-Os` übersetzt werden. Frei bis zur Grenze sind damit rund 11 900 Byte. Den Verbrauch auf dem Board zeigt `status` in der Zeile `Speicher:`: Abbild, feste Daten und Höchststand des Stapels seit dem Start (`sys_mem.c`). Am Board gemessen (2026-12-30): Stapel höchstens 2 072 von 86 616 Byte nach Start, Speichern der Konfiguration und kurzer Last über Modbus und MQTT `[BEWIESEN]`, ein längerer Betrieb kann mehr brauchen.
+
+### M-9: Firmware 0.7.1 mit Diagnose für WLAN-Ausfälle (2026-12-30)
+
+| Größe | 0.7.0 | 0.7.1 |
+|---|---|---|
+| `phase2.bin` | 119 148 Byte | 121 984 Byte |
+
+Der Zuwachs im RAM (rund 1 300 Byte) ist vor allem der Puffer für das Chipprotokoll. Frei bis zur Grenze sind 9 088 Byte. Reserven: Die meisten Dateien werden mit `-O3` übersetzt, darunter lwIP. Ein Wechsel auf `-Os` ist bewusst zurückgestellt, bis die Messungen zu den WLAN-Ausfällen fertig sind, denn er ändert den zeitlichen Ablauf.
