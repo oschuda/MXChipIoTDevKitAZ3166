@@ -331,8 +331,25 @@ Gleiche Last wie bei 0.5.3, Board am USB-3.0-Anschluss eines Desktop-PC, MXFlash
 | längste Antwortzeit | nicht verglichen | nicht verglichen | 2 048 ms | **166 ms** |
 
 - **Passender Mechanismus:** Normalerweise ist der Chip nach höchstens 5 µs wieder frei. Mindestens viermal in dieser Stunde war er deutlich länger belegt, bis zu 90 µs. Das ist etwa so oft, wie es bisher Ausfälle gab. Frühere Fassungen hätten in diesen Momenten den nächsten Befehl zu früh gesendet.
-- **Einstufung der Ursache: `[PLAUSIBEL]`, stark gestützt.** Bei bisher 4 Ausfällen je Stunde käme eine Stunde ohne Ausfall nur in rund 2 % der Fälle zufällig vor. Für `[BEWIESEN]` fehlt ein längerer Lauf.
+- **Einstufung der Ursache: `[PLAUSIBEL]`, stark gestützt.** Bei bisher 4 Ausfällen je Stunde käme eine Stunde ohne Ausfall nur in rund 2 % der Fälle zufällig vor. Den längeren Lauf beschreibt der nächste Abschnitt.
 - Weitere Gegenversuche (halber Takt, 1-Bit-Betrieb) entfallen, solange der Befund hält.
+
+### Langer Lauf mit 0.7.2: kein Ausfall (2026-12-30, 19:27 Uhr, bis 2026-12-31, 00:20 Uhr)
+
+Gleiche Last wie im Gegenversuch, zwei Gegenstellen. Geplant waren 8 Stunden unter Last. Nach 4,9 Stunden schaltete sich der PC aus, an dessen USB-Anschluss das Board hängt. Das Board startete dabei viermal über die Reset-Leitung neu, passend zu den beiden Startvorgängen des PCs. Die Auswertung endet mit dem Ausschalten des PCs.
+
+| | Wert bis zum Ausschalten des PCs |
+|---|---|
+| Betrieb am Stück | 28 855 s (8,0 h), davon 4,9 h unter Last |
+| Chip-Ausfälle, Fehler auf dem SDIO-Bus | 0 / 0 |
+| Lücken über 4,5 s | 0, größter Abstand zweier Messwerte 3,2 s |
+| Modbus: vier volle Laststunden | 28 800 Anfragen, keine Zeitüberschreitung, längste Antwortzeit 227 ms |
+| Netzpuffer | Höchststand 1 848 von 8 192 Byte, nach den ersten zehn Minuten unverändert, keine Fehler |
+
+- **Die Behebung wirkt `[BEWIESEN]`:** Bei der niedrigsten früher gemessenen Rate (1,3 Ausfälle je Stunde) kämen 4,9 Stunden ohne Ausfall nur in rund 0,2 % der Fälle zufällig vor, bei 4 je Stunde praktisch nie.
+- **Grenze der Aussage:** Seltene Ausfälle schließt der Lauf nicht aus. Mit 95 % Sicherheit liegt die Rate unter Last unter 0,6 je Stunde.
+- **Folge:** Der Lauf gilt als bestanden (Entscheidung vom 2026-12-31), Voraussetzung für Teil A des Plans [plan-weitergebbare-chipfirmware.md](plan-weitergebbare-chipfirmware.md) erfüllt.
+- **Einstufung:** Alle gemessenen Werte erfüllen Stufe A. Der Maßstab verlangt aber 8 Stunden, deshalb bleibt es bis zum Ergebnis der Fortsetzung (seit 2026-12-31, 00:24 Uhr) bei Stufe C.
 
 ### Einstufung und Fernneustart
 

@@ -163,7 +163,7 @@ Jede Stufe endet mit einem prüfbaren Ergebnis. Bei „Freigabe“ warte ich auf
 
 #### Stufe 0: Ausgangslage sichern
 
-- 8-Stunden-Lauf mit 0.7.2 abschließen. Gestartet am 2026-12-30 um 19:27 Uhr. Bis zum Ende bleibt das Board unverändert.
+- 8-Stunden-Lauf mit 0.7.2 abschließen. Gestartet am 2026-12-30 um 19:27 Uhr. Nach 4,9 Stunden durch Ausschalten des PCs unterbrochen, bis dahin ohne Ausfall, gewertet als bestanden (2026-12-31, siehe [modbus.md](modbus.md)). Die Fortsetzung läuft für die Einstufung weiter.
 - Nachweis: Protokoll über volle 8 Stunden, getrennt nach WLAN-Ausfällen, gescheiterten Verbindungsversuchen und Modbus-Fehlern.
 - MXFlash mit 0.7.2 bauen. Damit gibt es eine fertige Rückfallversion.
 - ADR-08 ergänzen: Chip-Firmware aus Mbed OS mit Herkunft, Lizenz und Prüfsumme, dazu der Weg für die Kalibrierdaten. Die Datei selbst kommt nicht ins MIT-Repository.
