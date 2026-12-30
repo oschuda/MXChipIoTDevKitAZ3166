@@ -23,7 +23,14 @@ Eine Einstellung ist nicht nötig. Die LEDs sind schaltbar, sobald MQTT oder Mod
 
 ## Kürzel auf dem Display
 
-Die letzten beiden Stellen der ersten Zeile zeigen dauerhaft, was eingeschaltet ist, zum Beispiel `T 21.5C H 45.0%    MQ`.
+Ab Firmware 0.7.0 zeigen zwei Zeilen rechts je ein Kürzel, beide in normaler Schrift:
+
+```
+T 21.5C H 45.0%    BI     eingeschaltet: MQTT und Modbus TCP
+ACC -12 30 1001    MQ     verbunden: nur MQTT
+```
+
+**Erste Zeile, eingeschaltete Protokolle:**
 
 | Kürzel | Bedeutung | RGB-LED nach dem Start |
 |---|---|---|
@@ -33,11 +40,26 @@ Die letzten beiden Stellen der ersten Zeile zeigen dauerhaft, was eingeschaltet 
 | `--` | das Netz läuft nicht (keine gültige Konfiguration, Chipfirmware fehlt, Zufallsquelle gestört) | dunkel |
 
 - Kürzel und LED kommen aus derselben Funktion (`mode_index()` in `sys_netapp.c`) und können sich nicht widersprechen. Die Buchstaben zeigen die Einstellung.
-- **Invertiert (dunkle Schrift auf hellem Feld) heißt: Die Verbindung steht.** `MQ`: mit dem Broker verbunden. `MB`: mindestens eine Gegenstelle verbunden. `BI`: je Buchstabe, `B` = MQTT verbunden, `I` = Modbus verbunden. Farben kann das Display nicht, es ist einfarbig.
-- Trennt eine Steuerung nach jeder Abfrage, wechselt die Anzeige für Modbus entsprechend.
 - Bei WLAN-Sperre steht es hinter `WLAN GESPERRT`. Bei Sensorabbruch (`ABBRUCH E…`) fehlt es, das Netz ist dann aus.
 - Das Display zeichnet alle 3 s neu, so lange kann das Kürzel nach dem Speichern nachhängen.
 - Die Zeile hat 21 Zeichen. Der Text davor braucht im Messbereich des HTS221 höchstens 17. Liefert der Sensor Unsinn mit mehr als 18 Zeichen, entfällt das Kürzel, der Text bleibt vollständig `[BEWIESEN]` im Host-Test.
+
+**Zweite Zeile, tatsächlich verbundene Protokolle:**
+
+| Kürzel | Bedeutung |
+|---|---|
+| `MQ` | mit dem Broker verbunden |
+| `MB` | mindestens eine Modbus-Gegenstelle verbunden |
+| `BI` | beides |
+| `--` | keine Verbindung |
+
+Sind beide Protokolle eingeschaltet, aber nur eines verbunden, steht oben `BI` und unten `MQ` oder `MB`. Dasselbe Kürzel nennt `status` in der Zeile `Verbunden:`.
+
+- Trennt eine Steuerung nach jeder Abfrage, wechselt die Anzeige entsprechend. Sie folgt mit bis zu 3 s Verzögerung.
+- Sind die Beschleunigungswerte zu lang (starke Bewegung), steht `A-1999 …` statt `ACC -1999 …`. So bleiben alle Werte und das Kürzel vollständig, auch im längsten Fall `[BEWIESEN]` im Host-Test.
+- Bei WLAN-Sperre und Sensorabbruch stehen dort Meldungen und kein Kürzel. Eine Verbindung gibt es dann nicht.
+- Am Board geprüft (2026-12-30, Firmware 0.7.0): `BI`, `MQ`, `MB` und `--` folgen beim Verbinden und Trennen einer Gegenstelle und beim Ein- und Ausschalten von MQTT (`status`), das Display hat der Nutzer angesehen `[BEWIESEN]`. Broker weg bei stehender Modbus-Verbindung: nur im Host-Test.
+- Firmware vor 0.7.0 zeigte die Verbindung durch invertierte Zeichen in der ersten Zeile.
 
 ## MQTT
 

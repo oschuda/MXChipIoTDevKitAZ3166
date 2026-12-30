@@ -14,6 +14,7 @@ extern "C" {
 #include "app_logic.h"
 #include "i2c1_poll.h"
 #include "phase2_slots.h"
+#include "sys_mem.h"
 #include "discovery.h"
 #include "sensor_port_i2c1.h"
 #include "ssd1306.h"
@@ -52,7 +53,7 @@ static void scenario()
     g_ms += 10u;
     if (g_loop == 2u) { type("status\r"); CHECK(g_gas_writes == 0u && g_gas_reads == 0u); }   /* ohne Option kein Buszugriff */
     if (g_loop == 2u) CHECK(g_p->tag != nullptr && strcmp(g_p->tag, "--") == 0);
-    if (g_loop == 6u) CHECK(strcmp(g_p->tag, "BI") == 0 && g_p->tag_inv == 2u);                       /* Kuerzel folgt in jedem Durchlauf */
+    if (g_loop == 6u) CHECK(strcmp(g_p->tag, "BI") == 0 && strcmp(g_p->link, "MB") == 0);                       /* Kuerzel folgt in jedem Durchlauf */
     if (g_loop == 3u) g_gas = 1;                                                 /* Option an: Suche, Sensor antwortet nicht */
     if (g_loop == 5u) { g_p->hts_ok = 1; g_p->temp_tenth_c = 215; g_p->hum_tenth_pct = 450u; g_p->lsm_ok = 1; g_p->acc_mg[2] = 1000; g_p->mag_mG[1] = -7; g_p->app.frames++; }
     if (g_loop == 6u) CHECK(g_samples == 1u && g_sample.hts_ok == 1 && g_sample.lsm_ok == 1 && g_sample.lis_ok == 0 && g_sample.temp_tenth_c == 215 && g_sample.acc_mg[2] == 1000 && g_sample.mag_mG[1] == -7 && !g_sample.gas.has_sgp30);
@@ -113,6 +114,11 @@ int  sys_netapp_quiet(const sys_netapp_t *) { return g_quiet; }
 
 void sys_hw_cycles_init(void) {}
 void sys_led_init(void) {}
+static uint32_t g_mem_init;
+static char     g_st[1024];
+extern "C" void sys_mem_init(void) { g_mem_init++; }
+extern "C" void sys_mem_read(sys_mem_t *m) { m->flash_used = 1u; m->flash_size = 2u; m->ram_fixed = 3u; m->ram_size = 4u; m->stack_max = 5u; m->stack_size = 6u; }
+static void st_puts(void *, const char *s) { strncat(g_st, s, sizeof g_st - strlen(g_st) - 1u); }
 void sys_led_set(int) {}
 uint32_t sys_reset_marker_take(void) { return RS_MARK | RS_MODBUS; }
 void sys_reset_now(uint32_t marker) { g_reset = marker; }
@@ -133,13 +139,16 @@ void sys_netapp_init(sys_netapp_t *, const sys_netapp_ports_t *p)
     CHECK(g_reset == 0u && p->reset != nullptr);
     p->reset(p->ctx, 77u);
     CHECK(g_reset == 77u);
+    CHECK(g_mem_init == 1u);                                                    /* vor allem anderen, genau einmal */
+    p->extra_status(p->ctx, st_puts, nullptr);
+    CHECK(strstr(g_st, "Speicher: Programm 1 von 2 fest 3 von 4 Stapel max 5 von 6\r\nFlash: ") == g_st && strstr(g_st, "\r\nKonsole: ") != nullptr);
 }
 void sys_netapp_char(sys_netapp_t *, char c) { if (g_chars < sizeof g_text - 1u) g_text[g_chars] = c; g_chars++; }
 void sys_netapp_step(sys_netapp_t *, uint32_t) { g_steps++; }
 int  sys_netapp_measure(sys_netapp_t *, int32_t t, uint32_t) { g_measures++; g_temp = t; return 0; }
 int  sys_netapp_measure_gases(sys_netapp_t *, int32_t t, uint32_t, const sys_gas_t *) { g_measures++; g_temp = t; return 0; }
 const char *sys_netapp_mode_tag(const sys_netapp_t *) { return g_steps < 4u ? "--" : "BI"; }
-unsigned sys_netapp_mode_links(const sys_netapp_t *) { return g_steps < 4u ? 0u : 2u; }
+const char *sys_netapp_link_tag(const sys_netapp_t *) { return g_steps < 4u ? "--" : "MB"; }
 unsigned sys_netapp_options(const sys_netapp_t *) { return g_gas; }
 int  i2c1_poll_write(uint8_t, const uint8_t *, size_t, const uint8_t *, size_t) { g_gas_writes++; return I2C1_POLL_ERR_NACK; }
 int  i2c1_poll_read(uint8_t, uint8_t *, size_t) { g_gas_reads++; return I2C1_POLL_ERR_NACK; }

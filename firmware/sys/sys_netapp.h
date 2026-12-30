@@ -119,9 +119,9 @@ unsigned sys_netapp_options(const sys_netapp_t *a);
 /* Zwei Zeichen fuer das Display: "MQ" nur MQTT, "MB" nur Modbus, "BI" beide, "--" Netz laeuft nicht. Dieselbe Quelle wie die
  * Farbe der RGB-LED nach dem Start. */
 const char *sys_netapp_mode_tag(const sys_netapp_t *a);
-/* Welche Zeichen des Kuerzels eine bestehende Verbindung melden (Bit 0 erstes, Bit 1 zweites Zeichen). MQ und MB: beide oder
- * keines. BI: erstes Zeichen MQTT, zweites Modbus (mindestens eine Gegenstelle). */
-unsigned sys_netapp_mode_links(const sys_netapp_t *a);
+/* Dieselben Kuerzel fuer das, was tatsaechlich verbunden ist: "MQ" Broker, "MB" mindestens eine Gegenstelle, "BI" beides,
+ * "--" nichts. */
+const char *sys_netapp_link_tag(const sys_netapp_t *a);
 const char *sys_netapp_state_name(sys_na_state_t s);
 
 /* Netz geordnet beenden und WLAN-Chip ausschalten. Darf in jedem Durchlauf gerufen werden. */

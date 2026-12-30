@@ -923,7 +923,9 @@ static int led_topic(const char *name, const char *text)
     return d != NULL && n == strlen(text) && memcmp(d, text, n) == 0;
 }
 static int out_is(int user, int rgb) { return g_led == user && g_rgb == rgb && g_app.shared.led.user == user && g_app.shared.led.rgb == rgb; }
+static uint32_t status_uptime(void) { const char *p = strstr(g_out, "Laufzeit: "); return p != NULL ? (uint32_t)strtoul(p + 10, NULL, 10) : 0u; }
 static int tag_is(const char *t) { return strcmp(sys_netapp_mode_tag(&g_app), t) == 0; }
+static int link_is(const char *t) { return strcmp(sys_netapp_link_tag(&g_app), t) == 0; }
 static int mode_is(int r, int g, int b) { return tag_is(b ? "MQ" : r ? "MB" : "BI") && g_rgb == 1 && g_rgb_c[0] == r && g_rgb_c[1] == g && g_rgb_c[2] == b; }     /* Protokollanzeige */
 static uint32_t mb_read(uint32_t i, uint32_t at)                             /* ein Register, 0x10000 = keine Antwort */
 {
@@ -951,7 +953,7 @@ static void t_leds(void)
     CHECK(strstr(g_out, "Netzpuffer:") < strstr(g_out, "Flash-Loeschzeit") && !leaked());
     typ("modbus ein"); typ("speichern");                                     /* Speichern aendert die LEDs nicht */
     app_run(20);
-    CHECK(sys_netapp_mode_links(&g_app) == 0u);                              /* noch keine Verbindung */
+    CHECK(link_is("--"));                              /* noch keine Verbindung */
     CHECK(mode_is(0, 255, 0) && g_app.shared.led.color[0] == 10u);           /* beide Protokolle: gruen, der Zustand bleibt */
     app_run(SYS_MODE_MS);
     CHECK(out_is(1, 1) && g_rgb_c[0] == 10u && until_online(200000) < 80000u);
@@ -966,13 +968,17 @@ static void t_leds(void)
     g_out[0] = '\0';
     chip_sim_lose(&g_s, 5u, 7u); app_run(2000);
     CHECK(count_of("WLAN: Ausfaelle gesamt 0 Grund 0 Schritt 0 Zustand 0 Abmeldungen 1 Ereignis 5 Status 0 Grund 7 ") == 1 && count_of("SDIO: Test") == 1);   /* genau einmal gemeldet */
-    CHECK(sys_netapp_mode_links(&g_app) == 0u);
+    CHECK(link_is("--"));
     CHECK(!online() && out_is(1, 1) && until_online(200000) < 80000u && out_is(1, 1));
 
     /* Messwerte: ungueltig bis zum ersten Rahmen, dann je Rahmen, einzelne Ausfaelle nur am Gueltig-Bit */
-    CHECK(sys_netapp_mode_links(&g_app) == 1u);                              /* BI: nur MQTT verbunden */
+    CHECK(link_is("MQ"));                              /* BI: nur MQTT verbunden */
     net_sim_mc_open(&g_l, 0u, NS_BROKER); app_run(500);
-    CHECK(sys_netapp_mode_links(&g_app) == 3u);                              /* und eine Gegenstelle */
+    CHECK(link_is("BI"));                              /* und eine Gegenstelle */
+    g_l.tcp_reset = 1; net_sim_close(&g_l); app_run(500);                    /* Broker weg, Modbus steht: oben BI, unten MB */
+    CHECK(tag_is("BI") && link_is("MB"));
+    g_l.tcp_reset = 0;
+    CHECK(until_online(200000) < 80000u && link_is("BI"));
     CHECK(mb_read(0u, 1u) == 0u && mb_read(0u, 21u) == 0xFFFFu && mb_read(0u, 4u) == 0x8000u);
     memset(&s, 0, sizeof s);
     s.hts_ok = s.lsm_ok = s.lis_ok = 1; s.temp_tenth_c = -12; s.hum_tenth_pct = 456u; s.acc_mg[0] = -40000; s.acc_mg[1] = 40000; s.acc_mg[2] = -5; s.mag_mG[0] = -70000;
@@ -1025,12 +1031,12 @@ static void t_leds(void)
 
     stored_and_online("Blinken der Sperre hat Vorrang");
     app_up(); app_run(20);
-    CHECK(mode_is(0, 0, 255) && sys_netapp_mode_links(&g_app) == 0u);        /* nur MQTT: blau */
-    CHECK(until_online(200000) < 80000u && sys_netapp_mode_links(&g_app) == 3u);
+    CHECK(mode_is(0, 0, 255) && link_is("--"));        /* nur MQTT: blau */
+    CHECK(until_online(200000) < 80000u && link_is("MQ"));
     app_run(1000);
     led_cmd("user", "ON"); led_cmd("rgb", "ON");
     for (i = 0; i < BCM_LOCK_FAILS; i++) { CHECK(until_online(200000) < 80000u); g_s.hang = 1; for (t = 0; t < 60000u && bcm_drv_is_up(&g_app.net.drv); t += 10u) app_run(10); g_s.hang = 0; }
-    CHECK(g_app.net.drv.state == BCM_ST_LOCKED && tag_is("MQ") && sys_netapp_mode_links(&g_app) == 0u && strcmp(g_oled[0], "WLAN GESPERRT") == 0);
+    CHECK(g_app.net.drv.state == BCM_ST_LOCKED && tag_is("MQ") && link_is("--") && strcmp(g_oled[0], "WLAN GESPERRT") == 0);
     g_led_edges = 0u; app_run(20000);
     CHECK(g_led_edges >= 29u && g_led_edges <= 31u && g_rgb == 1 && g_app.shared.led.user);
     typ("entsperren"); app_run(100);
@@ -1041,19 +1047,19 @@ static void t_leds(void)
     app_run(20);
     CHECK(mode_is(255, 80, 0));                                              /* nur Modbus: orange */
     app_run(8000);
-    CHECK(sys_netapp_mode_links(&g_app) == 0u);
+    CHECK(link_is("--"));
     net_sim_mc_open(&g_l, 0u, NS_BROKER); app_run(500);
-    CHECK(sys_netapp_mode_links(&g_app) == 3u);
+    CHECK(link_is("MB"));
     chip_sim_lose(&g_s, 5u, 7u);
     for (i = 0; i < 2000u && net_wifi_state(&g_app.net.net) == WIFI_ST_CONNECTED; i += 10u) app_run(10);
     app_run(10);                                                             /* WLAN weg: Die Gegenstelle ist sofort abgemeldet */
-    CHECK(net_wifi_state(&g_app.net.net) != WIFI_ST_CONNECTED && modbus_tcp_stats()->conns == 0u && sys_netapp_mode_links(&g_app) == 0u);
+    CHECK(net_wifi_state(&g_app.net.net) != WIFI_ST_CONNECTED && modbus_tcp_stats()->conns == 0u && link_is("--"));
     for (i = 0; i < 80000u && net_wifi_state(&g_app.net.net) != WIFI_ST_CONNECTED; i += 10u) app_run(10);
     app_run(3000);
     net_sim_mc_open(&g_l, 0u, NS_BROKER); app_run(500);
-    CHECK(sys_netapp_mode_links(&g_app) == 3u);                              /* nach der Rueckkehr wieder erreichbar */
+    CHECK(link_is("MB"));                              /* nach der Rueckkehr wieder erreichbar */
     net_sim_mc_rst(&g_l, 0u); app_run(500);                                  /* Gegenstelle weg */
-    CHECK(sys_netapp_mode_links(&g_app) == 0u);
+    CHECK(link_is("--"));
     net_sim_mc_open(&g_l, 0u, NS_BROKER); app_run(500);
     CHECK(g_app.st == NA_ON && mb_read(0u, 0u) == 1u && !leaked());
     CHECK(sys_netapp_measure(&g_app, 215, 450u) == 0);
@@ -1089,7 +1095,7 @@ static void t_restart(void)
 
     stored_and_online("Neustart an der Konsole");                            /* auch ohne Schalter und in der Sperrzeit */
     typ("status");
-    CHECK(strstr(g_out, "Start: Einschalten\r\nNetz: an\r\n") != NULL && strstr(g_out, "Fernneustart: aus\r\n") != NULL && g_l.subs == 1u);
+    CHECK(strstr(g_out, "Start: Einschalten\r\nNetz: an\r\nVerbunden: MQ\r\nLaufzeit: ") != NULL && status_uptime() == g_app.shared.values.uptime_s && strstr(g_out, "Fernneustart: aus\r\n") != NULL && g_l.subs == 1u);
     typ("neustart jetzt"); app_run(5000);
     CHECK(g_resets == 0u && online());
     g_out[0] = '\0'; g_assoc_at_off = -1;

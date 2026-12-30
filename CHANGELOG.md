@@ -2,6 +2,19 @@
 
 Schema: Semantic Versioning, siehe [docs/versionierung.md](docs/versionierung.md). Neueste Version oben.
 
+## 0.7.0
+
+**Nur für Demo und Test** (Stufe C), wie 0.6.0. Am Board geprüft (2026-12-30): Konfiguration bleibt erhalten, Kürzel in allen vier Fällen, Speicherwerte.
+
+Neu
+- `status` nennt den Speicherverbrauch (`Speicher:`), die verbundenen Protokolle (`Verbunden:`) und die Sekunden seit dem Start (`Laufzeit:`). MXFlash 0.9.0 zeigt das in einem Fenster.
+- Der Höchststand des Stapelspeichers wird seit dem Start gemessen.
+
+Geändert
+- **Display ohne invertierte Zeichen.** Die letzten beiden Stellen der ersten Zeile zeigen weiter die eingeschalteten Protokolle. Neu zeigen die letzten beiden Stellen der zweiten Zeile, was tatsächlich verbunden ist: `MQ`, `MB`, `BI` oder `--`. Siehe [docs/leds.md](docs/leds.md).
+- Zweite Zeile: Bei mehr als 18 Zeichen (starke Bewegung) steht `A-1999 …` statt `ACC -1999 …`, damit das Kürzel Platz hat. Bei Ausfall des Sensors steht `ACC --- LSM6DSL`.
+- Textausgabe und Hauptschleife werden klein übersetzt. Das Abbild ist dadurch kleiner als bei 0.6.0, siehe [docs/speicherbudget.md](docs/speicherbudget.md).
+
 ## 0.6.0
 
 **Nur für Demo und Test** (Stufe C), siehe [docs/modbus.md](docs/modbus.md). Am Verhalten der WLAN-Verbindung ändert sich nichts.

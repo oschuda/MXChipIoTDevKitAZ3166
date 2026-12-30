@@ -127,16 +127,26 @@ M = [
     ("anzeige-bleibt", SY + "sys_netapp.c", "now_ms - a->t_mode >= SYS_MODE_MS", "0", "sys"),
     ("anzeige-verdeckt-befehl", SY + "sys_netapp.c", "(1u << LED_IT_RGB | 1u << LED_IT_COLOR)", "0u", "sys"),
     ("anzeige-farben", SY + "sys_netapp.c", "(a->options & CFG_OPT_MQTT_OFF) != 0u ? 1u : 2u", "(a->options & CFG_OPT_MQTT_OFF) != 0u ? 2u : 1u", "sys"),
-    ("kuerzel-netz-aus", SY + "sys_netapp.c", 'a->st != NA_ON ? "--" : tag', "tag", "sys"),
-    ("kuerzel-vertauscht", SY + "sys_netapp.c", '"MQ", "MB", "BI"', '"MB", "MQ", "BI"', "sys"),
+    ("kuerzel-netz-aus", SY + "sys_netapp.c", 'a->st != NA_ON ? "--" : tag[mode_index(a)]', "tag[mode_index(a)]", "sys"),
+    ("kuerzel-vertauscht", SY + "sys_netapp.c", 'tag[3][3] = { "MQ", "MB", "BI"', 'tag[3][3] = { "MB", "MQ", "BI"', "sys"),
     ("kuerzel-nicht-verdrahtet", P2, "g_p.tag = sys_netapp_mode_tag(&g_app);", ";", "p2"),
-    ("kuerzel-ueberschreibt", SL, "if (app_fmt_tag(l0, sizeof l0, p->tag) != 0) {", "l0[19] = p->tag[0]; l0[20] = p->tag[1]; l0[21] = 0; {", "slots"),
+    ("kuerzel-ueberschreibt", SL, "(void)app_fmt_tag(l0, sizeof l0, p->tag);", "l0[19] = p->tag[0]; l0[20] = p->tag[1]; l0[21] = 0;", "slots"),
     ("kuerzel-im-abbruch", SL, "if (p->app.abort_code == APP_ABORT_NONE && p->tag != 0)", "if (p->tag != 0)", "slots"),
     ("kuerzel-ohne-luecke", AL, "len + 1u + tl + 1u > n", "len + tl + 1u > n", "slots"),
-    ("verbindung-vertauscht", SY + "sys_netapp.c", "return mq | mb << 1;", "return mb | mq << 1;", "sys"),
-    ("verbindung-nur-modbus", SY + "sys_netapp.c", "return mb ? 3u : 0u;", "return mq ? 3u : 0u;", "sys"),
-    ("verbindung-nicht-verdrahtet", P2, "g_p.tag_inv = static_cast<uint8_t>(sys_netapp_mode_links(&g_app));", ";", "p2"),
-    ("verbindung-falsche-stelle", SL, "inv >> (i + 3u - P2_LINE_N)", "inv >> (P2_LINE_N - 2u - i)", "slots"),
+    ("verbindung-vertauscht", SY + "sys_netapp.c", "tag[mq | mb << 1]", "tag[mb | mq << 1]", "sys"),
+    ("verbindung-zeigt-einstellung", SY + "sys_netapp.c", "tag[mq | mb << 1]", "sys_netapp_mode_tag(a)", "sys"),
+    ("verbindung-nicht-verdrahtet", P2, "g_p.link = sys_netapp_link_tag(&g_app);", ";", "p2"),
+    ("verbindung-ohne-kurzform", SL, "for (pos = 1u; (l1[pos] = l1[pos + 3u])", "for (pos = 21u; (l1[pos])", "slots"),
+    ("verbindung-kurzform-frisst-ziffer", SL, "l1[pos + 3u]", "l1[pos + 4u]", "slots"),
+    ("verbindung-in-der-sperre", SL, "} else if (p->app.abort_code == APP_ABORT_NONE && p->link != 0 &&", "}\n    if (p->app.abort_code == APP_ABORT_NONE && p->link != 0 &&", "slots"),
+    ("verbindung-im-abbruch", SL, "} else if (p->app.abort_code == APP_ABORT_NONE && p->link != 0 &&", "} else if (p->link != 0 &&", "slots"),
+    ("anzeige-invertiert", SL, "ssd1306_WriteString(l1, Font_6x8, White);", "ssd1306_WriteString(l1, Font_6x8, Black);", "slots"),
+    ("speicher-zaehlt-alles", SY + "sys_mem.c", "while (p < hi && *p == FILL)", "while (p < hi)", "mem"),
+    ("speicher-fuellt-zu-weit", SY + "sys_mem.c", "while (lo < hi)", "while (lo <= hi)", "mem"),
+    ("speicher-ohne-start", P2, "    sys_mem_init(); ", "    ", "p2"),
+    ("speicher-vertauscht", P2, '" Stapel max ", m.stack_max', '" Stapel max ", m.stack_size', "p2"),
+    ("status-verbunden-ist-einstellung", SY + "sys_netapp.c", 'say(a, "Verbunden: "); say(a, sys_netapp_link_tag(a));', 'say(a, "Verbunden: "); say(a, sys_netapp_mode_tag(a));', "sys"),
+    ("status-laufzeit", SY + "sys_netapp.c", "put_u32(a, a->shared.values.uptime_s); say", "put_u32(a, a->starts); say", "sys"),
     ("led-polaritaet", HW + "sys_led.c", "LED_RGB_ACTIVE_LOW ? 0x22u : 0u", "0u", "hw"),
     ("led-farbe-vertauscht", HW + "sys_led.c", "R(TIM2 + 0x38u) = on ? color[1]", "R(TIM2 + 0x38u) = on ? color[2]", "hw"),
     ("led-aus-leuchtet", HW + "sys_led.c", "on ? color[0] : 0u", "color[0]", "hw"),
@@ -203,11 +213,12 @@ g++ -std=gnu++17 -w -O2 $D $I $H/test_phase2_main.cpp firmware/core/log.cpp m.o 
     "slots": """I="-I$H/phase2_stub -Ifirmware/app/phase2 -Ifirmware/net -Ifirmware/drivers/bcm43362 -Ifirmware/app/config -Ifirmware/third_party/lwip/src/include -Ifirmware/third_party/st-mems"; A=firmware/app/phase2
 gcc -std=gnu99 -w -O2 -DEDGE_NET_ENABLE=1 -DEDGE_NET_PORT=1 $I $A/phase2_slots.c $A/app_logic.c $A/net_step.c $A/wifi_step.c $A/mqtt_step.c $H/test_phase2_slots.c -o t""",
     "layout": "true",
+    "mem": "gcc -std=c99 -w -O2 -Ifirmware/sys firmware/sys/sys_mem.c $H/test_sys_mem.c -o t",
     "restart": "gcc -std=c99 -w -O2 -Ifirmware/app/phase2 firmware/app/phase2/restart_ctl.c $H/test_restart_ctl.c -o t",
     "drv": """D=firmware/drivers/bcm43362; gcc -std=c99 -w -O2 -DEDGE_ONLY_REC -I$D -I$H/chip_sim -I$H/port_contract -Ifirmware/app/phase2 $D/bcm_frame.c $D/bcm_drv.c \
   $H/chip_sim/chip_sim.c $H/chip_sim/test_bcm_drv.c $H/port_contract/port_adapter.c firmware/app/phase2/wifi_step.c -o t""",
 }
-RUN = {"restart": "timeout 60 ./t", "drv": "timeout 120 ./t", "sys": "timeout 120 ./t", "hw": "timeout 120 ./t", "p2": "timeout 60 ./t", "slots": "timeout 60 ./t", "layout": "python3 tests/host/test_layout.py ."}
+RUN = {"mem": "timeout 60 ./t", "restart": "timeout 60 ./t", "drv": "timeout 120 ./t", "sys": "timeout 120 ./t", "hw": "timeout 120 ./t", "p2": "timeout 60 ./t", "slots": "timeout 60 ./t", "layout": "python3 tests/host/test_layout.py ."}
 
 
 def one(base, lwip, mut):

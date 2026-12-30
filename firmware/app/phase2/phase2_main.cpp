@@ -18,6 +18,7 @@ extern "C" {
 #include "edge_config.h"
 #include "i2c1_poll.h"
 #include "phase2_slots.h"
+#include "sys_mem.h"
 #if EDGE_NET_ENABLE
 #include "discovery.h"
 #endif
@@ -133,6 +134,16 @@ void port_bus_status(void *, void (*puts)(void *, const char *), void *ctx)
 
 void port_status(void *, void (*puts)(void *, const char *), void *ctx)
 {
+    sys_mem_t m;
+
+    sys_mem_read(&m);
+    port_u32(puts, ctx, "Speicher: Programm ", m.flash_used);
+    port_u32(puts, ctx, " von ", m.flash_size);
+    port_u32(puts, ctx, " fest ", m.ram_fixed);
+    port_u32(puts, ctx, " von ", m.ram_size);
+    port_u32(puts, ctx, " Stapel max ", m.stack_max);
+    port_u32(puts, ctx, " von ", m.stack_size);
+    puts(ctx, "\r\n");
     port_u32(puts, ctx, "Flash: Loeschen zuletzt us ", g_flash.last_erase_us);
     port_u32(puts, ctx, " laengstes us ", g_flash.max_erase_us);
     port_u32(puts, ctx, " groesste Tritt-Luecke us ", g_flash.max_gap_us);
@@ -242,6 +253,9 @@ extern "C" void edge_net_assert(const char *msg)
 
 int main()
 {
+#if EDGE_NET_PORT
+    sys_mem_init();                           /* zuerst, damit der Hoechststand des Stapels ab dem Start gilt */
+#endif
     board::clock_init();
     board::uart_init();
     core::log::init(board::uart_putc);
@@ -330,7 +344,7 @@ int main()
         }
         sys_netapp_step(&g_app, board::millis());
         g_p.tag = sys_netapp_mode_tag(&g_app);
-        g_p.tag_inv = static_cast<uint8_t>(sys_netapp_mode_links(&g_app));
+        g_p.link = sys_netapp_link_tag(&g_app);
 #elif EDGE_NET_ENABLE
         /* Verbindungsschicht: im ABBRUCH pausiert (2.57 A, D). Ohne freigegebenen Funk-Port bleiben die Ports NULL. */
         if (g_p.app.abort_code == APP_ABORT_NONE) {

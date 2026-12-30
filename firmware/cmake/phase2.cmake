@@ -71,11 +71,13 @@ if(EDGE_NET_PORT)
     # Nur Texte und Pruefregeln, nichts Zeitkritisches: klein uebersetzen. Das Abbild muss unter 131072 Byte bleiben,
     # in Sektor 5 (ab 0x08020000) liegen auf dem Board noch Herstellerdaten.
     set_source_files_properties(${SYS_DIR}/sys_netapp.c ${PHASE2_DIR}/discovery.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/app/config/edge_config.c PROPERTIES COMPILE_OPTIONS "-Os")
+        ${CMAKE_CURRENT_SOURCE_DIR}/app/config/edge_config.c
+        ${CMAKE_CURRENT_SOURCE_DIR}/app/config/config_console.c ${PHASE2_DIR}/phase2_main.cpp PROPERTIES COMPILE_OPTIONS "-Os")
 
     target_sources(phase2.elf PRIVATE
         ${PLATFORM_DIR}/sys_flash_stm32.c
         ${PLATFORM_DIR}/sys_led.c
+        ${PLATFORM_DIR}/sys_mem_stm32.c
         ${PLATFORM_DIR}/sys_reset.c
         ${PLATFORM_DIR}/sys_rng_stm32.c
         ${PLATFORM_DIR}/sys_sdio_stm32.c
@@ -83,6 +85,7 @@ if(EDGE_NET_PORT)
         ${SYS_DIR}/sys_blob.c
         ${SYS_DIR}/sys_flash.c
         ${SYS_DIR}/sys_lock_view.c
+        ${SYS_DIR}/sys_mem.c
         ${SYS_DIR}/sys_netapp.c
         ${SYS_DIR}/sys_ring.c
         ${SYS_DIR}/sys_rng.c

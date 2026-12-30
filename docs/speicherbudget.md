@@ -169,3 +169,12 @@ Gleiche Einstellungen wie M-4, `arm-none-eabi-gcc` auf dem CM4. Nur gebaut und g
 | `.bss` samt Stapelreserve | nicht festgehalten | 43 888 Byte |
 
 Frei bis zur Grenze von 131 072 Byte (Sektor 5) sind rund 3 500 Byte.
+
+### M-8: Firmware 0.7.0 mit Speicheranzeige (2026-12-30)
+
+| Größe | 0.6.0 | 0.7.0 |
+|---|---|---|
+| `phase2.bin` | 127 544 Byte | 119 148 Byte |
+| `.bss` | 43 888 Byte | 43 888 Byte |
+
+Kleiner wurde das Abbild, weil `phase2_main.cpp` und `config_console.c` jetzt mit `-Os` übersetzt werden. Frei bis zur Grenze sind damit rund 11 900 Byte. Den Verbrauch auf dem Board zeigt `status` in der Zeile `Speicher:`: Abbild, feste Daten und Höchststand des Stapels seit dem Start (`sys_mem.c`). Am Board gemessen (2026-12-30): Stapel höchstens 2 072 von 86 616 Byte nach Start, Speichern der Konfiguration und kurzer Last über Modbus und MQTT `[BEWIESEN]`, ein längerer Betrieb kann mehr brauchen.

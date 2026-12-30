@@ -12,7 +12,7 @@ CC_BIN="${CC:-gcc}"
 CXX_BIN="${CXX:-g++}"
 # langsame zuerst, damit am Ende nicht einer allein laeuft
 PARTS="schritt_f sys edge_net bcm_drv schritt_e schritt_d schritt_c schritt_b schritt_a modbus_probe modbus_pdu edge_config hw phase2_main
-    app_logic wifi_step mqtt_step net_step port_contract discovery bcm_frame sgp30 mgas led_ctl restart_ctl phase2_slots"
+    app_logic wifi_step mqtt_step net_step port_contract discovery bcm_frame sgp30 mgas led_ctl restart_ctl sys_mem phase2_slots"
 
 if [ "${1:-}" != "--teil" ]; then
     OUT=$(mktemp -d)
@@ -141,6 +141,10 @@ phase2_main)
     "$CXX_BIN" -std=gnu++17 -Wall $O $DEF $INC -c "$HERE/test_phase2_main.cpp" -o "$WORK/test_phase2_main.o"
     "$CXX_BIN" -std=gnu++17 $O $DEF $INC -c "$ROOT/firmware/core/log.cpp" -o "$WORK/log.o"
     "$CXX_BIN" $O "$WORK"/*.o -o "$WORK/t"
+    "$WORK/t" ;;
+# Hoechststand des Stapels
+sys_mem)
+    "$CC_BIN" $STRICT -I"$SYS" "$SYS/sys_mem.c" "$HERE/test_sys_mem.c" -o "$WORK/t"
     "$WORK/t" ;;
 # Displayzeilen aus phase2_slots.c mit nachgestellten Sensoren und nachgestelltem Display
 phase2_slots)

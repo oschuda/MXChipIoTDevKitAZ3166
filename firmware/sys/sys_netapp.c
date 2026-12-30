@@ -206,6 +206,8 @@ static void on_status(void *ctx)
     say(a, "Firmware: " EDGE_VERSION_TAG "\r\n");
     if (a->p.start != 0) { say(a, "Start: "); say(a, a->p.start); say(a, "\r\n"); }
     say(a, "Netz: "); say(a, a->st >= NA_HALTING && a->halt == 2u ? "wird abgeschaltet (Neustart)" : sys_netapp_state_name(a->st)); say(a, "\r\n");
+    say(a, "Verbunden: "); say(a, sys_netapp_link_tag(a));
+    say(a, "\r\nLaufzeit: "); put_u32(a, a->shared.values.uptime_s); say(a, "\r\n");
     if (a->net.running) {
         say(a, "Treiber: "); say(a, bcm_state_name(a->net.drv.state));
         say(a, " Fehlstarts "); put_u32(a, a->net.drv.start_fails);
@@ -383,18 +385,13 @@ const char *sys_netapp_mode_tag(const sys_netapp_t *a)
     return a->st != NA_ON ? "--" : tag[mode_index(a)];
 }
 
-unsigned sys_netapp_mode_links(const sys_netapp_t *a)
+const char *sys_netapp_link_tag(const sys_netapp_t *a)
 {
-    unsigned mq, mb;
+    static const char tag[4][3] = { "--", "MQ", "MB", "BI" };
+    unsigned mq = net_mqtt_state(&a->net.net) == MQTT_ST_CONNECTED;
+    unsigned mb = modbus_tcp_stats()->conns != 0u;
 
-    if (a->st != NA_ON) return 0u;                      /* ohne WLAN sind beide Verbindungen schon beendet (ip_port.c) */
-    mq = net_mqtt_state(&a->net.net) == MQTT_ST_CONNECTED;
-    mb = modbus_tcp_stats()->conns != 0u;
-    switch (mode_index(a)) {
-    case 0u: return mq ? 3u : 0u;
-    case 1u: return mb ? 3u : 0u;
-    default: return mq | mb << 1;
-    }
+    return a->st != NA_ON ? "--" : tag[mq | mb << 1];   /* ohne WLAN sind beide Verbindungen schon beendet (ip_port.c) */
 }
 
 /* Nach jedem Start des Netzes zeigt die RGB-LED kurz, welche Protokolle eingeschaltet sind. Der gemeldete LED-Zustand bleibt
