@@ -88,7 +88,9 @@ Die Quelle merkt sich das Board in einem Register, das den Neustart übersteht. 
 | Modbus | in der Sperrzeit abgelehnt, falscher Code 03, richtiger Code angenommen. Register 110 liest danach 0, die Verbindung endet nach 0,5 s, `Start: Neustart ueber Modbus` `[BEWIESEN]` |
 | MQTT | in der Sperrzeit und mit falschem Inhalt abgelehnt, danach `Start: Neustart ueber MQTT` `[BEWIESEN]` |
 | retained gespeichertes `RESET` | keine Neustartschleife, auch nicht beim erneuten Verbinden nach Ablauf der Sperrzeit `[BEWIESEN]` |
-| Kaltstart nach einem Fernneustart | `[UNBEKANNT]`, Test steht aus: Der Startgrund muss dann `Einschalten` lauten |
+| Kaltstart nach einem Fernneustart (USB-Kabel gezogen) | Kein veralteter Grund, das Board läuft normal an `[BEWIESEN]`. Gemeldet wird aber `Reset-Taste` statt `Einschalten`, siehe unten |
+
+**Bekannte Grenze:** Am USB-Anschluss eines Rechners meldet `Start:` auch nach dem Einschalten `Reset-Taste`. Vermutlich zieht der Programmieradapter kurz nach dem Anlegen der Spannung die Reset-Leitung. Die Firmware ist dann schon einmal angelaufen und hat das Kennzeichen für das Einschalten gelöscht `[PLAUSIBEL]`. Ob an einem reinen Netzteil `Einschalten` erscheint, ist `[UNBEKANNT]`. Verlässlich sind die Angaben `Neustart ueber …`.
 
 Wer versehentlich **mit** retained sendet, löst beim Senden einen Neustart aus, denn der Broker stellt die Nachricht einem verbundenen Board ohne die Kennzeichnung zu. Erst die spätere Zustellung beim Verbinden ignoriert das Board.
 

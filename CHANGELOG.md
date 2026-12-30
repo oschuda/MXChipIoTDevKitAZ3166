@@ -6,7 +6,7 @@ Schema: Semantic Versioning, siehe [docs/versionierung.md](docs/versionierung.md
 
 **Nur für Demo und Test** (Stufe C), siehe [docs/modbus.md](docs/modbus.md). Am Verhalten der WLAN-Verbindung ändert sich nichts.
 
-Am Board geprüft (2026-12-30): Neustart über Konsole, Modbus und MQTT, Sperrzeit und Ablehnungen, gespeicherte MQTT-Nachricht ohne Neustartschleife. Offen ist der Kaltstart nach einem Fernneustart.
+Am Board geprüft (2026-12-30): Neustart über Konsole, Modbus und MQTT, Sperrzeit und Ablehnungen, gespeicherte MQTT-Nachricht ohne Neustartschleife. Nach dem Einschalten am USB-Anschluss eines Rechners meldet `Start:` `Reset-Taste` statt `Einschalten` (bekannte Grenze, ohne Folgen für den Betrieb).
 
 Neu
 - **Neustart über MQTT und Modbus**, Vorgabe: aus. Siehe [docs/fernneustart.md](docs/fernneustart.md). MQTT: `RESET` an `homesphere/edge/<knoten>/sys/reboot/set`. Modbus: Code aus Register 110 lesen und mit Funktion 06 in Register 111 schreiben. Frühestens 60 s nach dem Start.
