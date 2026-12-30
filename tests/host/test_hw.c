@@ -82,6 +82,7 @@ static struct {
     uint32_t last_m0ar, last_dctrl, last_dmacr, last_dlen, last_par, last_fcr;
     uint32_t pa9, pc13, bkp;
     int pll_never;
+    uint32_t wr_cyc, wr_err; uint64_t wr_until; int wr_run;          /* Karte nach dem Schreiben belegt, Quittung schlecht */
     /* Verstoesse */
     uint32_t viol; char what[96];
 } m;
@@ -106,6 +107,7 @@ static void mock_reset(void)
     m.step = 16u;
     V(A_FL_CR) = 1u << 31;                              /* gesperrt */
     V(A_FL_ACR) = (1u << 9) | (1u << 10);               /* Caches an */
+    V(0x40020810u) = 7u << 8; V(0x40020410u) = 1u << 5;      /* Datenleitungen in Ruhe */
 }
 
 static void flash_settle(void)
@@ -212,6 +214,13 @@ static void sdio_settle(void)
         if (m.data_never) { /* nichts */ }
         else if (m.data_err) m.sta |= m.data_err;
         else { m.sta |= 0x100u; m.dma_flags |= m.dma_err ? (1u << 25) : (1u << 27); V(A_DCR) = dcr & ~1u; }
+        if (!(dctrl & 2u) && !m.data_never && !m.data_err) { m.wr_run = 1; m.wr_until = m.cyc + 128u + m.wr_cyc; m.sta |= 0x1000u; }
+    }
+    if (m.wr_run) {                                      /* Quittung nach 8 us (TXACT so lange an), danach belegt */
+        if (m.cyc + 16u >= m.wr_until - m.wr_cyc) m.sta &= ~0x1000u;
+        if (m.cyc + 16u >= m.wr_until - m.wr_cyc && m.wr_cyc != 0u) V(0x40020810u) = 6u << 8;
+        if (m.cyc + 16u >= m.wr_until - m.wr_cyc && m.wr_err != 0u) { m.sta |= m.wr_err; m.wr_run = 0; }
+        else if (m.cyc >= m.wr_until) { V(0x40020810u) = 7u << 8; m.wr_run = 0; }
     }
     V(A_STA) = m.sta;
     V(A_LISR) = m.dma_flags;
@@ -453,6 +462,18 @@ static void t_sdio(void)
     CHECK(h->cmd53(h->ctx, 1, 2u, 0u, buf, 64u, 1) == -1 && (h->last_error(h->ctx) >> 24) == 1u && (h->last_error(h->ctx) & 0xCB00u) != 0u);
     settle();
     CHECK((V(A_DCR) & 1u) == 0u);
+
+    g_case = "SDIO Ende des Schreibens";
+    mock_reset(); sys_hw_cycles_init(); h->power(h->ctx, 1); s.wr_busy = s.wr_max = s.wr_fail = s.low_n = 0u;
+    CHECK(h->cmd53(h->ctx, 1, 2u, 0u, buf, 64u, 1) == 0 && s.wr_busy == 0u && s.wr_fail == 0u);
+    m.wr_cyc = 16u * 300u; { uint64_t t0 = m.cyc; CHECK(h->cmd53(h->ctx, 1, 2u, 0u, buf, 64u, 1) == 0 && m.cyc - t0 >= 16u * 300u); }
+    CHECK(s.wr_busy == 1u && s.wr_max >= 295u && s.wr_max < 330u && s.wr_fail == 0u && s.low_n == 0u && V(0x40020810u) == 7u << 8);
+    m.wr_cyc = 0u; m.wr_err = 2u;                                                /* Block abgelehnt */
+    CHECK(h->cmd53(h->ctx, 1, 2u, 0u, buf, 64u, 1) == -1 && (h->last_error(h->ctx) & 0xFFFFu) == 2u && s.wr_fail == 1u);
+    settle(); CHECK((V(A_DCR) & 1u) == 0u && V(A_DCTRL) == (1u << 11));
+    m.wr_err = 0u; m.wr_cyc = 16u * 1000u * 200u; m.step = 160u;                 /* Karte wird nicht frei */
+    CHECK(h->cmd53(h->ctx, 1, 2u, 0u, buf, 64u, 1) == -1 && h->last_error(h->ctx) == (1u << 26 | 1u << 16) && s.wr_fail == 2u);
+    CHECK(h->cmd53(h->ctx, 0, 2u, 0u, buf, 4u, 0) == 0 && s.low_n == 1u && m.viol == 0u);
 
     g_case = "SDIO Karteninterrupt";
     mock_reset(); sys_hw_cycles_init(); h->power(h->ctx, 1);

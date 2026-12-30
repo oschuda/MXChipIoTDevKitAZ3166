@@ -186,3 +186,5 @@ Kleiner wurde das Abbild, weil `phase2_main.cpp` und `config_console.c` jetzt mi
 | `phase2.bin` | 119 148 Byte | 121 984 Byte |
 
 Der Zuwachs im RAM (rund 1 300 Byte) ist vor allem der Puffer für das Chipprotokoll. Frei bis zur Grenze sind 9 088 Byte. Reserven: Die meisten Dateien werden mit `-O3` übersetzt, darunter lwIP. Ein Wechsel auf `-Os` ist bewusst zurückgestellt, bis die Messungen zu den WLAN-Ausfällen fertig sind, denn er ändert den zeitlichen Ablauf.
+
+Firmware 0.7.2: `phase2.bin` 122 544 Byte, frei 8 528 Byte.

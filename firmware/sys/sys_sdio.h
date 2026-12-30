@@ -42,6 +42,11 @@ typedef struct {
     /* die letzten Fehler einzeln, hist_n - 1 ist der juengste (Stelle: Nummer modulo SYS_SDIO_HIST) */
     struct { uint32_t t, addr, code; uint16_t len; uint8_t wr, fn; } hist[SYS_SDIO_HIST];
     uint32_t      hist_n;
+    uint8_t       last_wr, last_fn, prev_wr, prev_fn;         /* letzte Uebertragung und die vor dem ersten Fehler der Folge */
+    uint16_t      last_len, prev_len;
+    /* fuellt die Hardwareschicht: nach dem Schreiben mindestens 10 us belegt, laengste Zeit in us, abgelehnt oder nicht frei,
+     * DAT0 schon vor einem Befehl auf 0 */
+    uint32_t      wr_busy, wr_max, wr_fail, low_n;
     uint32_t      abort_n, abort_code;        /* Abbruchbefehle an Funktion 1: Zahl und Ergebnis des letzten, 0 = angenommen */
 } sys_sdio_t;
 

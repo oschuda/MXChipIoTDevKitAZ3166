@@ -458,10 +458,11 @@ static void t_sdio_diag(void)                                                /* 
     g_bad = 4;
     CHECK(b.write(b.ctx, 0u, 6u, d, 1u) == -1);
     CHECK(s.errors == 2u && s.err_wr == 1u && s.err_fn == 2u && s.err_addr == 0x8000u && s.err_len == 64u && s.err_code == 2u);
+    CHECK(s.prev_wr == 0u && s.prev_fn == 2u && s.prev_len == 4u);           /* was dem ersten Fehler vorausging */
     g_bad = 0;
     CHECK(b.read(b.ctx, 1u, 9u, d, 1u) == 0 && s.err_code == 2u);            /* bleibt lesbar */
     g_bad = 8;
-    CHECK(b.read(b.ctx, 1u, 9u, d, 1u) == -1 && s.err_wr == 0u && s.err_fn == 1u && s.err_addr == 9u && s.err_len == 1u && s.err_code == 8u && s.errors == 3u);
+    CHECK(b.read(b.ctx, 1u, 9u, d, 1u) == -1 && s.err_wr == 0u && s.err_fn == 1u && s.err_addr == 9u && s.err_len == 1u && s.err_code == 8u && s.errors == 3u && s.prev_fn == 1u && s.prev_len == 1u);
     /* Folge der Fehler: jeder einzeln, auch der gescheiterte Abbruchbefehl */
     CHECK(s.hist_n == 3u && s.hist[0].code == 2u && s.hist[0].len == 64u && s.hist[0].wr == 1u && s.hist[1].fn == 0u && s.hist[1].addr == 6u && s.hist[1].code == 4u && s.hist[2].code == 8u && s.hist[2].wr == 0u);
     CHECK(s.abort_n == 0u);                                                  /* Abbruch an Funktion 2 gehoert zum Datenweg */

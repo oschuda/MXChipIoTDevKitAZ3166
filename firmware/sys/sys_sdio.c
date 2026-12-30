@@ -86,10 +86,12 @@ static int s_xfer(sys_sdio_t *s, int wr, uint8_t fn, uint32_t addr, uint8_t *buf
         if (!s->in_error) {
             s->in_error = 1u; s->err_wr = (uint8_t)wr; s->err_fn = fn; s->err_addr = addr; s->err_len = len;
             s->err_code = code;
+            s->prev_wr = s->last_wr; s->prev_fn = s->last_fn; s->prev_len = s->last_len;
         }
         return -1;
     }
     s->in_error = 0u;
+    s->last_wr = (uint8_t)wr; s->last_fn = fn; s->last_len = (uint16_t)len;
     return 0;
 }
 
@@ -121,6 +123,8 @@ void sys_sdio_init(sys_sdio_t *s, const sys_sdio_hw_t *hw)
     s->n52 = 0u; s->n53 = 0u; s->errors = 0u; s->bad_len = 0u; s->enum_fail = 0u; s->max_len = 0u;
     s->in_error = 0u; s->err_wr = 0u; s->err_fn = 0u; s->err_addr = 0u; s->err_len = 0u; s->err_code = 0u;
     s->hist_n = 0u; s->abort_n = 0u; s->abort_code = 0u;
+    s->last_wr = 0u; s->last_fn = 0u; s->last_len = 0u; s->prev_wr = 0u; s->prev_fn = 0u; s->prev_len = 0u;
+    s->wr_busy = 0u; s->wr_max = 0u; s->wr_fail = 0u; s->low_n = 0u;
 }
 
 void sys_sdio_bus(sys_sdio_t *s, bcm_bus_t *bus)

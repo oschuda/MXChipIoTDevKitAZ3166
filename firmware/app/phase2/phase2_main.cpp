@@ -135,6 +135,12 @@ void port_bus_status(void *, void (*puts)(void *, const char *), void *ctx)
         port_u32(puts, ctx, "/", h.len);
         port_u32(puts, ctx, "=", h.code);
     }
+    port_u32(puts, ctx, "\r\nSDIO-Schreiben: belegt ", g_sdio.wr_busy);
+    port_u32(puts, ctx, " max us ", g_sdio.wr_max);
+    port_u32(puts, ctx, " gescheitert ", g_sdio.wr_fail);
+    port_u32(puts, ctx, " belegt vor Befehl ", g_sdio.low_n);
+    port_u32(puts, ctx, g_sdio.prev_wr != 0u ? " vor dem Fehler w" : " vor dem Fehler r", g_sdio.prev_fn);
+    port_u32(puts, ctx, "/", g_sdio.prev_len);
     port_u32(puts, ctx, "\r\nVersorgung mV: zuletzt ", supply_recent(&g_supply));
     port_u32(puts, ctx, " Mittel ", g_supply.n != 0u ? g_supply.sum / g_supply.n : 0u);
     port_u32(puts, ctx, " tiefster ", supply_mv(&g_supply, g_supply.all));

@@ -2,6 +2,17 @@
 
 Schema: Semantic Versioning, siehe [docs/versionierung.md](docs/versionierung.md). Neueste Version oben.
 
+## 0.7.2
+
+**Nur für Demo und Test** (Stufe C), bis ein längerer Lauf das Ergebnis bestätigt.
+
+Behoben
+- **SDIO: Nach jedem Schreiben wartet das Board jetzt, bis der WLAN-Chip den Empfang quittiert und die Datenleitung freigibt.** Bisher kam der nächste Befehl gelegentlich zu früh. Das ist wahrscheinlich die Ursache der WLAN-Ausfälle: In 1 h unter Last kein Ausfall statt bisher 3 bis 5, siehe [docs/modbus.md](docs/modbus.md).
+- Ein vom Chip abgelehnter Block fällt jetzt auf und wird als Fehler behandelt.
+
+Neu
+- `status` zeigt die Zeile `SDIO-Schreiben:`, siehe [docs/wlan-diagnose.md](docs/wlan-diagnose.md).
+
 ## 0.7.1
 
 **Nur für Demo und Test** (Stufe C). Reine Diagnose für die WLAN-Ausfälle, am Ablauf im Normalbetrieb ändert sich nichts.

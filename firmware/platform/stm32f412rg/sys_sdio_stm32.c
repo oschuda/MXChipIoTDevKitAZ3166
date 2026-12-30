@@ -45,7 +45,9 @@
 #define CMDREND  0x040u
 #define CMDSENT  0x080u
 #define DATAEND  0x100u
+#define TXACT    0x1000u
 #define SDIOIT   0x400000u
+#define WR_MAX_MS 50u                          /* laengste Wartezeit nach dem Schreiben */
 #define DATAERR  (DCRCFAIL | DTIMEOUT | TXUNDERR | RXOVERR)
 #define R5_ERR   0xCB00u
 #define CYCCNT   R(0xE0001004u)
@@ -66,7 +68,7 @@
 #define D_ERRS   ((1u << 25) | (1u << 24))                                          /* TEIF, DMEIF */
 
 static uint32_t g_rca, g_resp;
-static uint32_t g_err;                        /* letzter Fehler: STA-Bits, Datenleitungen auf 0 (DAT0-3 ab Bit 16), 1u << 24 | R5-Fehlerbits, 1u << 25 | DMA-Bits, 1u << 31 = Frist */
+static uint32_t g_err;                        /* letzter Fehler: STA-Bits, Datenleitungen auf 0 (DAT0-3 ab Bit 16), 1u << 24 | R5-Fehlerbits, 1u << 25 | DMA-Bits, 1u << 26 = Karte nach dem Schreiben nicht frei, 1u << 31 = Frist */
 static uint32_t (*g_millis)(void);
 static struct { uint8_t st; uint16_t n; } g_en;          /* Stand der Kartensuche */
 static sys_sdio_t *g_sdio;
@@ -208,6 +210,26 @@ static uint32_t lines_low(void)
     return ~((R(GPIO(PC) + 0x10u) >> 8 & 7u) | (R(GPIO(PB) + 0x10u) >> 5 & 1u) << 3) & 15u;
 }
 
+/* Nach dem letzten Datenbyte ist ein Schreibvorgang nicht zu Ende: Die Karte quittiert die Pruefsumme und haelt DAT0 auf 0, bis
+ * sie wieder aufnehmen kann. Ohne diese Wartezeit bliebe ein abgelehnter Block unbemerkt, und der naechste Befehl kaeme zu frueh.
+ * Die ersten 2 us (16 Takte) zaehlen nicht als belegt, in ihnen liegt die Quittung. 0 = ok, sonst Fehler wie g_err. */
+static uint32_t write_done(void)
+{
+    uint32_t t = CYCCNT, s, d;
+
+    for (;;) {
+        s = S_STA;
+        d = CYCCNT - t;
+        if (s & DATAERR) { g_sdio->wr_fail++; return (s & DATAERR) | lines_low() << 16; }
+        if (d >= 2u * SYS_HW_CPU_MHZ && !(s & TXACT) && !(lines_low() & 1u)) break;
+        if (d > WR_MAX_MS * 1000u * SYS_HW_CPU_MHZ) { g_sdio->wr_fail++; return 1u << 26 | lines_low() << 16; }
+    }
+    d /= SYS_HW_CPU_MHZ;
+    if (d >= 10u) g_sdio->wr_busy++;
+    if (d > g_sdio->wr_max) g_sdio->wr_max = d;
+    return 0u;
+}
+
 /* CMD53, aufsteigende Adresse. buf ist auf 4 Byte ausgerichtet (sys_sdio.c). blocks: Bloecke zu 64 Byte, sonst Bytemodus. */
 static int h_cmd53(void *c, int wr, uint8_t fn, uint32_t addr, uint32_t *buf, uint32_t len, int blocks)
 {
@@ -219,6 +241,7 @@ static int h_cmd53(void *c, int wr, uint8_t fn, uint32_t addr, uint32_t *buf, ui
           ((blocks ? len / 64u : len) & 0x1FFu);
     dctrl = 1u << 11 | bs << 4 | (wr ? 0u : 2u) | 1u << 3 | 1u;                   /* SDIOEN, Blockgroesse, Richtung, DMAEN, DTEN */
 
+    if (lines_low() & 1u) g_sdio->low_n++;                                       /* Karte schon vor dem Befehl belegt */
     dma_off();
     D_PAR = S_FIFO_ADDR;
     D_M0AR = (uint32_t)(uintptr_t)buf;
@@ -249,6 +272,7 @@ static int h_cmd53(void *c, int wr, uint8_t fn, uint32_t addr, uint32_t *buf, ui
     }
     rc = D_LISR & D_ERRS;
     if (rc) g_err = 1u << 25 | rc >> 24;
+    else if (wr) { rc = write_done(); if (rc) g_err = rc; }
     data_off();
     return rc ? -1 : 0;
 }

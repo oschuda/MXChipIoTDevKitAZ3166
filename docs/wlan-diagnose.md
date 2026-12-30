@@ -49,6 +49,22 @@ Empfang: gemeldet 512 Fehler 0 Folge 498 Fehler 0 ohne Meldung 3420 Fehler 1 Inh
 
 Zusätzlich in anderen Zeilen: `Statusbyte` (Zeile `Bus:`) ist der Interruptstatus, einzeln und ohne Datenphase gelesen. Ist er lesbar, obwohl das normale Lesen scheitert, liegt die Störung auf dem Datenweg und nicht im Inneren des Chips. 256 = nicht lesbar. Bei Datenfehlern enthält `Code` ab Bit 16 die Datenleitungen, die auf 0 lagen (65 536 = DAT0, 131 072 = DAT1, 262 144 = DAT2, 524 288 = DAT3). Code 8 allein heißt: Frist abgelaufen, alle Leitungen in Ruhe.
 
+## Ende eines Schreibvorgangs (ab 0.7.2)
+
+```
+SDIO-Schreiben: belegt 0 max us 3 gescheitert 0 belegt vor Befehl 0 vor dem Fehler r0/0
+```
+
+Nach dem letzten Byte wartet das Board auf die Quittung des Chips und darauf, dass er die Datenleitung DAT0 freigibt, höchstens 50 ms.
+
+| Angabe | Bedeutung |
+|---|---|
+| belegt | so oft war der Chip nach dem Schreiben mindestens 10 µs belegt |
+| max us | längste Zeit bis zur Freigabe |
+| gescheitert | Block abgelehnt (Code 2) oder nicht freigegeben (Code ab 67 108 864) |
+| belegt vor Befehl | so oft lag DAT0 schon vor einem Datenbefehl auf 0 |
+| vor dem Fehler | letzte gelungene Übertragung vor dem ersten Fehler: `r` lesen oder `w` schreiben mit Funktion, dann Länge |
+
 ## Versorgung und Speicher des Chips (ab 0.7.1)
 
 ```

@@ -300,6 +300,36 @@ Gleiche Firmware, gleiche Last, Board nach Angabe des Betreibers 3 bis 5 m vom A
 - **Übersteuerung durch den nahen Access Point ist als alleinige Ursache widerlegt `[BEWIESEN]`:** Die Ausfälle bleiben auch mit Abstand. Dass sie dabei häufiger wurden, belegt nichts, der Unterschied (5 gegen 3) liegt im Bereich des Zufalls.
 - **Auslöser weiter `[UNBEKANNT]`.** Übrig bleiben ein Absturz der Chip-Firmware (`[PLAUSIBEL]`), die Versorgung des Chips oder ein Fehler im Umgang des Treibers mit dem Chip.
 
+### Ergebnis 0.7.1: Die Chipfirmware stürzt nicht ab (1 h unter Last, 2026-12-30, 13:26 bis 14:27 Uhr)
+
+Gleiche Last wie bei 0.5.3, Board am USB-3.0-Anschluss eines Desktop-PC, MXFlash geschlossen. Vier Ausfälle, Lücken 9,9 bis 16,0 s, keine WLAN-Sperre. Modbus: 7 142 Anfragen, 10 Zeitüberschreitungen.
+
+| Frage | Befund bei allen vier Ausfällen |
+|---|---|
+| Fehlerfolge | wie bei 0.5.3: Rahmenkopf nicht lesbar, DAT0 auf 0, danach Statusregister nicht lesbar |
+| Chipfirmware abgestürzt? | **Nein `[BEWIESEN]`:** Der Speicher ist lesbar, weder Absturz noch verletzte Annahme gemeldet |
+| Chipfirmware reagiert noch? | **Ja `[BEWIESEN]`:** Ihr Protokoll endet mit der Reaktion auf das Zurücksetzen der SDIO-Seite (`sdpcmd_dpc: Reset`), sonst enthält es nichts Auffälliges |
+| Versorgung | kein messbarer Einbruch, Tiefststand 3 237 mV vor dem ersten Ausfall. **Schließt die Versorgung nicht aus** |
+| Innerer Bus | nach dem Zurücksetzen der SDIO-Seite wieder lesbar, ohne den Chip auszuschalten `[BEWIESEN]` |
+
+- **Eingrenzung:** Übrig bleiben der Datenweg zwischen Prozessor und Chip samt Umgang des Treibers damit, und Störungen, die die Messung nicht sieht (Versorgung am Chip, Funkstörung durch USB 3.0).
+- **Nächster Schritt:** höchstens drei Gegenversuche von je einer Stunde. Ein zweites Board zum Vergleich gibt es nicht.
+
+### Gegenversuch 1 mit 0.7.2: kein Ausfall (1 h unter Last, 2026-12-30, 14:36 bis 15:36 Uhr)
+
+**Begründung:** Beim ersten Fehler hielt der Chip in jeder Aufzeichnung mit Leitungsangabe (ab 0.5.3) die Datenleitung DAT0 auf 0. So zeigt eine SDIO-Karte nach dem Schreiben an, dass sie noch belegt ist. Die Schreibroutine wartete darauf nicht. Ab 0.7.2 tut sie es. Alles andere blieb gleich: Last, Aufstellort, USB-3.0-Anschluss.
+
+| | 0.5.3 | 0.5.3, 3 bis 5 m | 0.7.1 | **0.7.2** |
+|---|---|---|---|---|
+| Chip-Ausfälle in 1 h | 3 | 5 | 4 | **0** |
+| Fehler auf dem SDIO-Bus | ja | ja | 20 | **0** |
+| Modbus: Anfragen / Zeitüberschreitungen | 7 164 / 6 | 7 142 / 10 | 7 142 / 10 | **7 200 / 0** |
+| längste Antwortzeit | nicht verglichen | nicht verglichen | 2 048 ms | **166 ms** |
+
+- **Passender Mechanismus:** Normalerweise ist der Chip nach höchstens 5 µs wieder frei. Mindestens viermal in dieser Stunde war er deutlich länger belegt, bis zu 90 µs. Das ist etwa so oft, wie es bisher Ausfälle gab. Frühere Fassungen hätten in diesen Momenten den nächsten Befehl zu früh gesendet.
+- **Einstufung der Ursache: `[PLAUSIBEL]`, stark gestützt.** Bei bisher 4 Ausfällen je Stunde käme eine Stunde ohne Ausfall nur in rund 2 % der Fälle zufällig vor. Für `[BEWIESEN]` fehlt ein längerer Lauf.
+- Weitere Gegenversuche (halber Takt, 1-Bit-Betrieb) entfallen, solange der Befund hält.
+
 ### Einstufung und Fernneustart
 
 - **Es bleibt bei Stufe C: nur Demo und Test,** bis der Auslöser gefunden ist oder die Ausfälle nachweislich selten genug sind.

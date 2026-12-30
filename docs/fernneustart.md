@@ -93,7 +93,7 @@ Die Quelle merkt sich das Board in einem Register, das den Neustart übersteht. 
 
 **Bekannte Grenze bis 0.7.0:** Am USB-Anschluss eines Rechners meldet `Start:` auch nach dem Einschalten `Reset-Taste`. Vermutlich zieht der Programmieradapter kurz nach dem Anlegen der Spannung die Reset-Leitung. Die Firmware ist dann schon einmal angelaufen und hat das Kennzeichen für das Einschalten gelöscht `[PLAUSIBEL]`. Ob an einem reinen Netzteil `Einschalten` erscheint, ist `[UNBEKANNT]`. Verlässlich sind die Angaben `Neustart ueber …`.
 
-**Ab 0.7.1 behoben, Ursache belegt `[BEWIESEN]`:** Nach dem Einstecken am Board (2026-12-30) meldet `status` `Start: Einschalten` und `Startwerte: Flags 4 Kennung 4 Start 3 davor ms 1`. Seit dem Einschalten gab es also zwei weitere Resets über die Leitung, der letzte noch während der Initialisierung. Dass der Programmieradapter sie auslöst, ist `[PLAUSIBEL]`.
+**Ab 0.7.1 behoben, Ursache belegt `[BEWIESEN]`:** Nach dem Einstecken am Board (2026-12-30) meldet `status` `Start: Einschalten` und `Startwerte: Flags 4 Kennung 4 Start 3 davor ms 1`. Seit dem Einschalten gab es also zwei weitere Resets über die Leitung, der letzte noch während der Initialisierung. Dass der Programmieradapter sie auslöst, ist `[PLAUSIBEL]`. Gegenprobe mit der Reset-Taste nach 82 Minuten Laufzeit: `Start: Reset-Taste`, Kennung 0 `[BEWIESEN]`.
 
 Die Firmware liest die Kennzeichen als Erstes, legt eine Kennung im Backup-Register ab und löscht sie nach 10 s. Kommt in dieser Zeit ein Reset über die Leitung, gilt er noch als Einschalten. Das Zeitfenster ist eine Annahme, kein Nachweis der Hardware:
 
