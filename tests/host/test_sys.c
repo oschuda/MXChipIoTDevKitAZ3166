@@ -537,7 +537,56 @@ static sys_flash_t    g_sf;
 static sys_rng_t      g_rng;
 static sys_sdio_t     g_sdio;
 static bcm_bus_t      g_bus;
+/* Chip-Bereich ohne Kalibrierdaten: Suche im nachgestellten Werksbestand, erfundene Daten */
+static void t_blob_factory(void)
+{
+    static uint8_t  flash[0x24000];
+    static uint8_t  nvf[NV_LEN];
+    sys_blob_ref_t  ref[2];
+    uint8_t         hnv[32], other[32];
+    const uint8_t  *fw = 0, *nv = 0;
+    uint32_t        fl = 0, nl = 0, n = (uint32_t)sizeof flash;
+
+    g_case = "Kalibrierdaten im Werksbestand";
+    memcpy(nvf, g_nv, NV_LEN); memcpy(nvf, "manfid=", 7u);
+    hash_of(nvf, NV_LEN, hnv); memset(other, 0x5A, sizeof other);
+    ref[0].fw_len = FW_LEN - 4u; ref[0].nv_len = NV_LEN; ref[0].h_fw = other; ref[0].h_nv = other;     /* andere bekannte Fassung zuerst */
+    ref[1].fw_len = FW_LEN; ref[1].nv_len = NV_LEN; ref[1].h_fw = g_hfw; ref[1].h_nv = hnv;
+#define LOAD() sys_blob_load_ref(g_area, sizeof g_area, flash, n, ref, 2u, &fw, &fl, &nv, &nl)
+#define PUT(o) memcpy(flash + (o), nvf, NV_LEN)
+    build_area(FW_LEN, 0u);
+    memset(flash, 0xFF, sizeof flash);
+    CHECK(LOAD() == SYS_BLOB_NO_NVRAM && fw == 0 && nv == 0 && fl == 0u && nl == 0u);                 /* fehlt */
+    PUT(0x142AAu);
+    CHECK(LOAD() == SYS_BLOB_OK && nv == flash + 0x142AAu && nl == NV_LEN && fw == g_area + 16 && fl == FW_LEN);
+    CHECK(sys_blob_check_ref(g_area, sizeof g_area, &ref[1], &fw, &fl, &nv, &nl) == SYS_BLOB_NO_NVRAM);  /* ohne Werksbestand */
+    memset(flash, 0xFF, sizeof flash); PUT(3u);
+    CHECK(LOAD() == SYS_BLOB_OK && nv == flash + 3u);                                                  /* verschoben */
+    memset(flash, 0xFF, sizeof flash); PUT(n - NV_LEN);
+    CHECK(LOAD() == SYS_BLOB_OK && nv == flash + n - NV_LEN);                                          /* genau am Ende */
+    n--; nv = 0; CHECK(LOAD() == SYS_BLOB_NO_NVRAM && nv == 0); n++;                                   /* ein Byte abgeschnitten */
+    memset(flash, 0xFF, sizeof flash); PUT(0x200u); flash[0x200u + NV_LEN - 1u] ^= 1u;
+    nv = 0; CHECK(LOAD() == SYS_BLOB_NO_NVRAM && nv == 0);                                             /* beschaedigt */
+    PUT(0x9001u); CHECK(LOAD() == SYS_BLOB_OK && nv == flash + 0x9001u);                               /* beschaedigt, danach heil */
+    PUT(0x200u); CHECK(LOAD() == SYS_BLOB_OK && nv == flash + 0x200u);                                 /* doppelt: die erste */
+    memset(flash, 0xFF, sizeof flash); memcpy(flash + 0x100u, nvf, 500u); PUT(0x100u + 500u);
+    CHECK(LOAD() == SYS_BLOB_OK && nv == flash + 0x100u + 500u);                                       /* heil mitten in einem Bruchstueck */
+    build_area(FW_LEN, 0u); g_area[16 + 7] ^= 1u; nv = 0;
+    CHECK(LOAD() == SYS_BLOB_HASH_FW && nv == 0);
+    build_area(FW_LEN, NV_LEN); memcpy(g_area + 16 + FW_LEN, nvf, NV_LEN);
+    CHECK(LOAD() == SYS_BLOB_OK && nv == g_area + 16 + FW_LEN);                                        /* eigene Daten im Bereich gehen vor */
+    g_area[16 + FW_LEN + 20] ^= 1u; nv = 0;
+    CHECK(LOAD() == SYS_BLOB_HASH_NVRAM && nv == 0);                                                   /* beschaedigt im Bereich: kein stiller Ersatz */
+    build_area(FW_LEN, 0u); memset(flash, 0xFF, sizeof flash);
+    g_kicks = 0u; sys_blob_set_kick(count_kick);
+    CHECK(LOAD() == SYS_BLOB_NO_NVRAM && g_kicks == (FW_LEN + 4095u) / 4096u + (n - NV_LEN) / 4096u + 1u);
+    sys_blob_set_kick(0);
+#undef LOAD
+#undef PUT
+}
+
 static sys_netapp_t   g_app;
+static int            g_blob_area;            /* 1: Kalibrierdaten liegen hinter der Firmware */
 static int            g_blob_err, g_led, g_oled_n;
 static char           g_oled[3][SYS_LV_LINE];
 static uint32_t       g_led_edges;
@@ -549,6 +598,7 @@ static int p_blob(void *c, const uint8_t **fw, uint32_t *fl, const uint8_t **nv,
     (void)c;
     if (g_blob_err != SYS_BLOB_OK) return g_blob_err;
     *fw = g_fw; *fl = FW_LEN; *nv = g_nv; *nl = NV_LEN;
+    if (g_blob_area) { *fw = g_area + 16; *nv = g_area + 16 + FW_LEN; }
     return SYS_BLOB_OK;
 }
 static void p_led(void *c, int on) { (void)c; if (on && !g_led) g_led_edges++; g_led = on; }
@@ -720,10 +770,19 @@ static void t_app(void)
     CHECK(g_app.st == NA_OFF_NOBLOB && !g_app.net.running);
     app_run(30000); CHECK(g_s.power_ups == 0u && g_s.ops == 0u);
     typ("status"); CHECK(strstr(g_out, "nicht verwendbar") != NULL);
+    CHECK(strstr(g_out, "Chipdaten: Firmware Byte 0 Kalibrierdaten ungeprueft\r\n") != NULL);
+    g_blob_err = SYS_BLOB_NO_NVRAM;
+    app_up(); CHECK(g_app.st == NA_OFF_NOBLOB); app_run(3000); CHECK(g_s.power_ups == 0u);
+    typ("status"); CHECK(strstr(g_out, "Chipdaten: Firmware Byte 0 Kalibrierdaten nicht gefunden\r\n") != NULL);
     g_blob_err = SYS_BLOB_EMPTY;
     app_up(); CHECK(g_app.st == NA_OFF_NOBLOB && g_s.power_ups == 0u);
     g_blob_err = SYS_BLOB_OK;
     app_up(); CHECK(g_app.st == NA_ON && until_online(200000) < 80000u);
+    typ("status"); CHECK(strstr(g_out, "Chipdaten: Firmware Byte 213732 Kalibrierdaten Werksbestand\r\n") != NULL);
+    build_area(FW_LEN, NV_LEN); g_blob_area = 1;
+    app_up(); CHECK(g_app.st == NA_ON && until_online(200000) < 80000u);
+    typ("status"); CHECK(strstr(g_out, "Kalibrierdaten Chipbereich\r\n") != NULL);
+    g_blob_area = 0;
 
     /* 10. Zufallsquelle faellt aus: laufendes Netz wird beendet, Neustart bleibt aus */
     g_case = "App Zufallsquelle";
@@ -1209,6 +1268,7 @@ int main(void)
     t_flash();
     t_lock_view();
     t_blob();
+    t_blob_factory();
     t_sdio_unit();
     t_sdio_diag();
     r_reset();

@@ -2,6 +2,16 @@
 
 Schema: Semantic Versioning, siehe [docs/versionierung.md](docs/versionierung.md). Neueste Version oben.
 
+## 0.8.0
+
+**Nur für Demo und Test** (Stufe C). Vorbereitung für die Weitergabe, siehe [docs/plan-weitergebbare-chipfirmware.md](docs/plan-weitergebbare-chipfirmware.md).
+
+Neu
+- **Zweite Chip-Firmware zugelassen:** 5.90.230.24 aus Mbed OS 6.17.0, deren Lizenz die Weitergabe erlaubt. Die bisherige 5.90.230.38 läuft weiter.
+- **Kalibrierdaten aus dem Werksbestand:** Enthält der Chip-Bereich keine, sucht das Board sie in seinem eigenen Flash und nimmt sie nur bei passender Prüfsumme an. Fehlen sie, bleibt der Funk aus.
+- `status` zeigt die Zeile `Chipdaten:` mit der Länge der Chip-Firmware und der Herkunft der Kalibrierdaten.
+- Werkzeug `tools/chipfw_from_lib.py` entnimmt die Chip-Firmware aus der unveränderten Bibliothek von Mbed OS.
+
 ## 0.7.2
 
 **Nur für Demo und Test** (Stufe C), bis ein längerer Lauf das Ergebnis bestätigt.

@@ -41,6 +41,13 @@ Externe Komponenten haben unterschiedliche Lizenzen. Das Referenzprojekt enthäl
 - **Schnittstelle:** Der Treiber `bcm_drv` bekommt Firmware und NVRAM nur als Zeiger. Die Geräteschicht holt sie über den Rückruf `blob` in `sys_netapp`. Im **Test** ersetzen erfundene Daten (`sys_blob_check_ref`, `chip_sim`) die Herstellerdatei. Alle Host-Tests laufen ohne die Datei. Einzelheiten: `docs/compliance/wlan-entkopplung.md`.
 - Die Lizenzfrage für die Herstellerdatei bleibt offen (DI-02, F1 bis F3). Option 1 beseitigt sie nicht, sie verhindert nur, dass die Datei im MIT-Repository landet.
 
+**Ergänzung 2026-12-31, weitergebbare Fassung:** Als zweite Chip-Firmware ist `43362A2` in Version 5.90.230.24 zugelassen (215 312 Byte, SHA-256 `bf861ab4a3fcae44abe44e78ab93b9f32b9cdb2fce5f720fa8c19cbc537f0174`).
+
+- **Herkunft:** `libwiced_drivers.a` für `TARGET_WIO_EMW3166` aus Mbed OS 6.17.0 (3 071 406 Byte, SHA-256 `aad283f694c5e6d120ff7f1f9b6842f93f091912736b19a1a855ef5ef790965c`), Permissive Binary License 1.0: Weitergabe in Binärform unverändert und mit Lizenztext erlaubt.
+- **Ablage:** auch diese Datei kommt nicht ins Repository. `tools/chipfw_from_lib.py` entnimmt sie auf dem Rechner des Anwenders aus der unveränderten Bibliothek.
+- **Kalibrierdaten:** werden nicht mitgeliefert. Das Board liest sie aus seinem eigenen Werksbestand (`sys_blob_load`) und prüft die Prüfsumme. Die Kalibrierdaten derselben Bibliothek gehören zu einem anderen Board und werden nicht verwendet.
+- **Stand:** am Host geprüft, am Board noch nicht. Einzelheiten: [Plan](../plan-weitergebbare-chipfirmware.md).
+
 ### E4: NVRAM, Variante B
 
 - Die widersprüchlich lizenzierte Vorlage (`wifi_nvram_image.h`: Apache-2.0 im Kopf, „proprietär“ für dieselben Werte) wird **nicht übernommen** und nicht als Grundlage kopiert.

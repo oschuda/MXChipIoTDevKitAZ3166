@@ -71,7 +71,9 @@ static void try_start(sys_netapp_t *a)
     if (e != CFG_OK || cfg_check(&cfg) != CFG_OK) { a->st = NA_OFF_NOCONFIG; goto out; }
     a->options = (uint8_t)(cfg.options & CFG_OPT_ALL);
     a->blob_err = (sys_blob_err_t)a->p.blob(a->p.ctx, &fw, &fl, &nv, &nl);
+    a->chip_fw_len = a->blob_err == SYS_BLOB_OK ? fl : 0u;
     if (a->blob_err != SYS_BLOB_OK) { a->st = NA_OFF_NOBLOB; goto out; }
+    a->nv_factory = nv != fw + ((fl + 3u) & ~3u);
     if (!sys_rng_ok(a->p.rng)) { a->st = NA_OFF_NORNG; goto out; }
     b.fw = fw; b.fw_len = fl; b.nvram = nv; b.nvram_len = nl;
     if (a->shared.restart.code == 0u) a->shared.restart.code = (uint16_t)(1u + edge_rand() % 0xFFFFu);     /* einmal je Startvorgang */
@@ -244,6 +246,9 @@ static void on_status(void *ctx)
     say(a, "Zufall: "); say(a, sys_rng_ok(a->p.rng) ? "ok" : "GESPERRT");
     say(a, " Fehler "); put_u32(a, a->p.rng->errors); say(a, "\r\n");
     say(a, "Chipfirmware: "); say(a, a->blob_err == SYS_BLOB_OK ? "geprueft" : "nicht verwendbar"); say(a, "\r\n");
+    say(a, "Chipdaten: Firmware Byte "); put_u32(a, a->chip_fw_len); say(a, " Kalibrierdaten ");
+    say(a, a->blob_err == SYS_BLOB_OK ? (a->nv_factory ? "Werksbestand" : "Chipbereich") :
+           a->blob_err == SYS_BLOB_NO_NVRAM ? "nicht gefunden" : "ungeprueft"); say(a, "\r\n");
     status_net(a);
     if (a->p.extra_status != 0) a->p.extra_status(a->p.ctx, a->p.puts, a->p.ctx);
 }

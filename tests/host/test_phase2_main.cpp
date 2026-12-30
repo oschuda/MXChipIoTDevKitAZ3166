@@ -148,7 +148,7 @@ const sys_rng_hw_t *sys_rng_stm32(void) { static const sys_rng_hw_t h = {}; retu
 int  sys_rng_init(sys_rng_t *, const sys_rng_hw_t *) { return 0; }
 const sys_sdio_hw_t *sys_sdio_stm32(sys_sdio_t *, uint32_t (*)(void)) { static const sys_sdio_hw_t h = {}; return &h; }
 void sys_blob_set_kick(void (*)(void)) {}
-sys_blob_err_t sys_blob_check(const uint8_t *, uint32_t, const uint8_t **, uint32_t *, const uint8_t **, uint32_t *) { return SYS_BLOB_EMPTY; }
+sys_blob_err_t sys_blob_load(const uint8_t *, uint32_t, const uint8_t *, uint32_t, const uint8_t **, uint32_t *, const uint8_t **, uint32_t *) { return SYS_BLOB_EMPTY; }
 void sys_netapp_init(sys_netapp_t *, const sys_netapp_ports_t *p)
 {
     g_init++;

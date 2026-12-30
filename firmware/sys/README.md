@@ -48,6 +48,7 @@ cmake --build build/port
 |---|---|---|
 | `0x08000000` | 0 bis 5 | Abbild. Das Linkerskript bricht ab, wenn es `0x08040000` erreicht |
 | `0x08040000` | 6, 7 | Firmware und NVRAM des WLAN-Chips, Kopf `WBLB` (`sys_blob.h`) |
+| `0x080942AA` | 8 | Kalibrierdaten ab Werk (auf unserem Board). Nur gelesen, gesucht in den Sektoren 5 bis 9, wenn der Chip-Bereich keine enthält |
 | `0x080C0000` | 10, 11 | Konfiguration, zwei Kopien (ADR-07) |
 
 Die Lage des Bereichs für die Chipfirmware ist ein Vorschlag aus diesem Stand. **Kein Werkzeug beschreibt ihn.** Die Dateien liegen weder im Repository noch im Abbild (Gate G-B unverändert offen). Ihn zu füllen braucht eine Lizenz- und eine Flash-Freigabe. Bis dahin meldet `status` „Chipfirmware: nicht verwendbar“ und das Netz bleibt aus.

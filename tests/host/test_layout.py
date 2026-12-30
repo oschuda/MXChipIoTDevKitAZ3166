@@ -57,6 +57,9 @@ def main():
     size = num(r"#define SYS_BLOB_SIZE\s+(0x[0-9A-Fa-f]+)u", blob)
     fw = num(r"#define SYS_BLOB_FW_LEN\s+(\d+)u", blob)
     nv = num(r"#define SYS_BLOB_NV_LEN\s+(\d+)u", blob)
+    fw2 = num(r"#define SYS_BLOB_FW2_LEN\s+(\d+)u", blob)
+    fbase = num(r"#define SYS_BLOB_FACT_BASE\s+(0x[0-9A-Fa-f]+)u", blob)
+    fsize = num(r"#define SYS_BLOB_FACT_SIZE\s+(0x[0-9A-Fa-f]+)u", blob)
     first = num(r"#define SYS_FLASH_SECTOR0\s+(\d+)u", flh)
     copy = num(r"#define SYS_FLASH_COPY_SIZE\s+(0x[0-9A-Fa-f]+)u", flh)
     bases = [int(x, 16) for x in re.search(r"k_base\[2\] = \{ (0x\w+)u, (0x\w+)u \}", drv).groups()]
@@ -66,6 +69,8 @@ def main():
     check(any(b == base + size for _, b in SECTORS), "Bereich endet an einer Sektorgrenze")
     check(sectors_of(base, base + size) == [6, 7], "Bereich sind genau die Sektoren 6 und 7")
     used = 16 + (fw + 3) // 4 * 4 + (nv + 3) // 4 * 4
+    check(16 + (fw2 + 3) // 4 * 4 + (nv + 3) // 4 * 4 <= size, "zweite Firmware passt samt NVRAM in den Bereich")
+    check(sectors_of(fbase, fbase + fsize) == [5, 6, 7, 8, 9], "Suche nach Kalibrierdaten laesst Abbild und Konfiguration aus")
     check(used <= size, "Kopf, Firmware und NVRAM passen in den Bereich")
     check(used > 128 * KIB, "Firmware braucht beide Sektoren")
     for i, a in enumerate(bases):

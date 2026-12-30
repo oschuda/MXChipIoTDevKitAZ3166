@@ -163,7 +163,7 @@ Jede Stufe endet mit einem prüfbaren Ergebnis. Bei „Freigabe“ warte ich auf
 
 #### Stufe 0: Ausgangslage sichern
 
-- 8-Stunden-Lauf mit 0.7.2 abschließen. Gestartet am 2026-12-30 um 19:27 Uhr. Nach 4,9 Stunden durch Ausschalten des PCs unterbrochen, bis dahin ohne Ausfall, gewertet als bestanden (2026-12-31, siehe [modbus.md](modbus.md)). Die Fortsetzung läuft für die Einstufung weiter.
+- 8-Stunden-Lauf mit 0.7.2 abschließen. Gestartet am 2026-12-30 um 19:27 Uhr. Nach 4,9 Stunden durch Ausschalten des PCs unterbrochen, bis dahin ohne Ausfall, gewertet als bestanden (2026-12-31, siehe [modbus.md](modbus.md)). Die Fortsetzung wurde am 2026-12-31 auf Wunsch beendet: Zuerst kommen Teil A und B, der 8-Stunden-Lauf folgt am Ende.
 - Nachweis: Protokoll über volle 8 Stunden, getrennt nach WLAN-Ausfällen, gescheiterten Verbindungsversuchen und Modbus-Fehlern.
 - MXFlash mit 0.7.2 bauen. Damit gibt es eine fertige Rückfallversion.
 - ADR-08 ergänzen: Chip-Firmware aus Mbed OS mit Herkunft, Lizenz und Prüfsumme, dazu der Weg für die Kalibrierdaten. Die Datei selbst kommt nicht ins MIT-Repository.
@@ -178,6 +178,8 @@ Jede Stufe endet mit einem prüfbaren Ergebnis. Bei „Freigabe“ warte ich auf
 
 **Weiter, wenn:** die Suche in der Originalsicherung genau die bekannten 1 066 Byte findet und sonst nichts annimmt.
 
+**Ergebnis (2026-12-31): bestanden, nur Host.** Firmware 0.8.0. Aus der echten Bibliothek entsteht die Chip-Firmware mit der erwarteten Prüfsumme. Die Suche in der Originalsicherung findet genau eine Stelle, `0x080942AA`. Mit einem gekippten Bit oder leerem Sektor 8 lehnt sie ab. Der heutige Chip-Bereich wird weiter angenommen. Am Board ist davon noch nichts geprüft.
+
 #### Stufe A2: Neue Chip-Firmware am Board · **Freigabe 1**
 
 1. Nur lesen: Sektor 8 mit der Originalsicherung vergleichen, ebenso den heutigen Chip-Bereich mit seiner Sicherung.
@@ -191,7 +193,7 @@ Jede Stufe endet mit einem prüfbaren Ergebnis. Bei „Freigabe“ warte ich auf
 
 #### Stufe A3: Dauerprüfung
 
-- Eine Stunde Last, dann 8 Stunden unter denselben Bedingungen wie der Vergleichslauf.
+- Eine Stunde Last. Der 8-Stunden-Lauf folgt erst nach Teil B in Stufe B6 (Entscheidung vom 2026-12-31).
 - 5.90.230.24 ist **älter** als die heutige Fassung. Fehler, die dazwischen behoben wurden, können wieder auftreten.
 
 **Bestanden, wenn:** nicht schlechter als 0.7.2.

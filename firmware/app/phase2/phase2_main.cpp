@@ -87,7 +87,8 @@ void port_puts(void *, const char *s)
 }
 int port_blob(void *, const uint8_t **fw, uint32_t *fw_len, const uint8_t **nv, uint32_t *nv_len)
 {
-    return static_cast<int>(sys_blob_check(reinterpret_cast<const uint8_t *>(SYS_BLOB_BASE), SYS_BLOB_SIZE, fw, fw_len, nv, nv_len));
+    return static_cast<int>(sys_blob_load(reinterpret_cast<const uint8_t *>(SYS_BLOB_BASE), SYS_BLOB_SIZE,
+                                          reinterpret_cast<const uint8_t *>(SYS_BLOB_FACT_BASE), SYS_BLOB_FACT_SIZE, fw, fw_len, nv, nv_len));
 }
 void port_reset(void *, uint32_t marker) { sys_reset_now(marker); }
 void port_led(void *, int on) { sys_led_set(on); }

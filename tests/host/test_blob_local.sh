@@ -64,6 +64,11 @@ $PY -I "$ROOT/tools/blob_area.py" --fw "$T/fw.bin" --nvram "$T/nv.bin" --out "$T
 cp "$T/fw.bin" "$T/fw2.bin"; printf 'X' | dd of="$T/fw2.bin" bs=1 seek=10 conv=notrunc 2>/dev/null
 $PY -I "$ROOT/tools/blob_area.py" --fw "$T/fw2.bin" --nvram "$T/nv.bin" --out "$T/area2.bin" --ref-header "$T/ref.h" >/dev/null 2>&1 \
     && ng "veraenderte Firmware wurde akzeptiert" || ok "veraenderte Firmware wird abgelehnt"
+# ohne NVRAM: Kopf mit Laenge 0, dahinter nichts
+$PY -I "$ROOT/tools/blob_area.py" --fw "$T/fw.bin" --out "$T/area3.bin" --ref-header "$T/ref.h" >/dev/null \
+    && $PY -I -c "import sys,struct; d=open(sys.argv[1],'rb').read(); sys.exit(not (struct.unpack('<4sIII',d[:16])==(b'WBLB',4097,0,0) and set(d[16+4100:])=={255} and len(d)==262144))" "$T/area3.bin" \
+    && ok "blob_area ohne NVRAM" || ng "blob_area ohne NVRAM"
+$PY -I "$ROOT/tests/host/test_chipfw_from_lib.py" && ok "chipfw_from_lib" || ng "chipfw_from_lib"
 mkdir -p "$T/fakerepo/.git"      # nachgestelltes Repository: Ausgabe darin muss abgelehnt werden
 $PY -I "$ROOT/tools/blob_area.py" --fw "$T/fw.bin" --nvram "$T/nv.bin" --out "$T/fakerepo/bereich.bin" --ref-header "$T/ref.h" >/dev/null 2>&1 \
     && ng "Ausgabe im Repository wurde akzeptiert" || ok "Ausgabe im Repository wird abgelehnt"

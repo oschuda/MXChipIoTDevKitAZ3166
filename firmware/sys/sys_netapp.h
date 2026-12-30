@@ -72,6 +72,8 @@ typedef struct {
     sys_lock_view_t    lv;
     sys_na_state_t     st;
     sys_blob_err_t     blob_err;
+    uint32_t           chip_fw_len;           /* Laenge der geprueften Chip-Firmware, 0: keine */
+    uint8_t            nv_factory;            /* 1: Kalibrierdaten aus dem Werksbestand statt aus dem Chip-Bereich */
     uint32_t           starts;
     uint8_t            oled_dirty;
     uint8_t            halt;                  /* 1 = Sensorabbruch, 2 = Neustart verlangt: Abschalten, gilt bis zum Neustart */

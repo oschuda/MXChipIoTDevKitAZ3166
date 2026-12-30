@@ -349,7 +349,7 @@ Gleiche Last wie im Gegenversuch, zwei Gegenstellen. Geplant waren 8 Stunden unt
 - **Die Behebung wirkt `[BEWIESEN]`:** Bei der niedrigsten früher gemessenen Rate (1,3 Ausfälle je Stunde) kämen 4,9 Stunden ohne Ausfall nur in rund 0,2 % der Fälle zufällig vor, bei 4 je Stunde praktisch nie.
 - **Grenze der Aussage:** Seltene Ausfälle schließt der Lauf nicht aus. Mit 95 % Sicherheit liegt die Rate unter Last unter 0,6 je Stunde.
 - **Folge:** Der Lauf gilt als bestanden (Entscheidung vom 2026-12-31), Voraussetzung für Teil A des Plans [plan-weitergebbare-chipfirmware.md](plan-weitergebbare-chipfirmware.md) erfüllt.
-- **Einstufung:** Alle gemessenen Werte erfüllen Stufe A. Der Maßstab verlangt aber 8 Stunden, deshalb bleibt es bis zum Ergebnis der Fortsetzung (seit 2026-12-31, 00:24 Uhr) bei Stufe C.
+- **Einstufung:** Alle gemessenen Werte erfüllen Stufe A. Der Maßstab verlangt aber 8 Stunden unter Last, deshalb bleibt es bei Stufe C. Der volle Lauf folgt nach dem Umbau der Chip-Firmware.
 
 ### Einstufung und Fernneustart
 
