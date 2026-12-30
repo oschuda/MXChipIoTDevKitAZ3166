@@ -656,8 +656,11 @@ static int backplane(chip_sim_t *s, int write, uint32_t addr, uint8_t *rd, const
     if (!s->alp_seen) {
         bad(s, "innerer Bus ohne Takt", a);
     }
+    if (s->flush_left != 0u && !write && a >= 0x18000000u) {
+        s->stall = 3;                           /* Register gelesen, bevor der Rahmen verworfen war */
+    }
     if (s->stall != 0 && !write && a >= 0x18000000u && (s->stall_reg == 0u || s->stall_reg == a)) {
-        s->stall_reads++;
+        s->stall_reads += (uint32_t)(len == 4u);
         s->lag += s->stall_ms;
         return -1;
     }
@@ -703,6 +706,10 @@ static int backplane(chip_sim_t *s, int write, uint32_t addr, uint8_t *rd, const
     }
     if (!write && a == 0x18000508u) {
         return -1;                              /* echter Chip: Pruefsummenfehler, danach geht es normal weiter */
+    }
+    if (!write && a == 0x18002020u && len == 1u) {
+        rd[0] = (uint8_t)s->intstatus;          /* angenommen: einzeln lesbar wie die Kennung */
+        return 0;
     }
     if (len != 4u || (addr & 0x8000u) == 0u || (a & 3u) != 0u) {
         bad(s, "Register nicht als 32-Bit-Wort angesprochen", a);
@@ -841,7 +848,12 @@ int chip_sim_write(void *ctx, uint8_t fn, uint32_t addr, const uint8_t *buf, uin
             s->clk = buf[0] & 0x3Fu;
             s->t_clk = s->now;
             break;
-        case 0x10008u: case 0x1000Du: case 0x1000Fu: break;
+        case 0x1000Du:
+            if (buf[0] == 1u) {
+                s->flush_left = s->flush_polls;
+            }
+            break;
+        case 0x10008u: case 0x1000Fu: break;
         default: bad(s, "unbekanntes Register", addr); break;
         }
         return 0;
@@ -891,6 +903,15 @@ int chip_sim_read(void *ctx, uint8_t fn, uint32_t addr, uint8_t *buf, uint32_t l
             return -1;
         }
         memset(buf, 0, len);
+        if (s->flush_left != 0u) {
+            s->stall = 3;                       /* zu frueh weitergelesen */
+        }
+        if (s->rx_stall != 0u && s->q_pos == 0u && len == 4u) {
+            s->rx_stall--;
+            s->lag += s->stall_ms;
+            return -1;
+        }
+        s->empty_reads += (uint32_t)(s->q_n == 0u || (int32_t)(s->now - s->q[0].due) < 0);
         if (s->hang || s->q_n == 0u || (int32_t)(s->now - s->q[0].due) < 0) {
             return 0;
         }
@@ -915,6 +936,10 @@ int chip_sim_read(void *ctx, uint8_t fn, uint32_t addr, uint8_t *buf, uint32_t l
     }
     if (addr >= 0x10000u) {
         buf[0] = addr == 0x1000Eu ? clock_now(s) : 0u;
+        if (addr == 0x1001Bu && s->flush_left != 0u) {
+            s->flush_left--;
+            buf[0] = 64u;
+        }
         if (addr == 0x1000Eu && (buf[0] & 0x40u) != 0u) {
             s->alp_seen = 1;
         }

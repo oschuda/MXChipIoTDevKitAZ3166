@@ -958,6 +958,9 @@ static void t_leds(void)
     g_s.stall = 1; app_run(2000);                                            /* Aussetzer: einmal gemeldet, die Verbindung bleibt */
     CHECK(online() && g_s.stall == 0 && count_of("Bus: erholt 1 beim zweiten Mal 0 nicht erholt 0 Abbruch gescheitert 0 Register 1 bereit 6 Takt ") == 1);
     g_out[0] = '\0';
+    g_s.rx_stall = 1u; app_run(2000);                                        /* gescheiterter Empfang: ebenso */
+    CHECK(online() && g_s.rx_stall == 0u && count_of("Empfang: gemeldet ") == 1 && count_of(" Inhalt Fehler 0 gefunden 0 verworfen 1 offen 0 ") == 1);
+    g_out[0] = '\0';
     chip_sim_lose(&g_s, 5u, 7u); app_run(2000);
     CHECK(count_of("WLAN: Ausfaelle gesamt 0 Grund 0 Schritt 0 Zustand 0 Abmeldungen 1 Ereignis 5 Status 0 Grund 7 ") == 1 && count_of("SDIO: Test") == 1);   /* genau einmal gemeldet */
     CHECK(sys_netapp_mode_links(&g_app) == 0u);

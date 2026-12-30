@@ -44,6 +44,8 @@ typedef struct {
     int      stall;                 /* 1 = bis zum Abbruchbefehl an Funktion 1, 2 = erst wenn danach auch das Fenster neu gesetzt ist, 3 = fuer immer */
     uint32_t stall_reg;             /* ungleich 0: nur dieses Register */
     uint32_t stall_ms;              /* so lange dauert jedes gescheiterte Lesen; der Test stellt seine Uhr um lag vor */
+    uint32_t rx_stall;              /* so viele Rahmenkoepfe sind nicht lesbar (Zeitablauf der Daten) */
+    uint32_t flush_polls;           /* so oft meldet der Chip nach dem Abbruch noch eine Restlaenge. Wer vorher weiterliest, verklemmt ihn (angenommen) */
     int      abort_refused;         /* Abbruchbefehl an Funktion 1 scheitert, wirkt aber */
     int      no_credit;
     uint8_t  credit_window;         /* 0 = Vorgabe 6 */
@@ -97,6 +99,8 @@ typedef struct {
     char     what[96];              /* erster Verstoss */
     uint32_t ops;                   /* Buszugriffe */
     uint32_t lag;                   /* durch stall_ms verbrauchte Zeit, holt der Test ab */
+    uint32_t flush_left;
+    uint32_t empty_reads;           /* Rahmenkoepfe gelesen, obwohl nichts bereitlag */
     uint32_t aborts1;               /* Abbruchbefehle an Funktion 1 */
     uint32_t stall_reads;           /* daran gescheiterte Lesezugriffe */
     uint32_t quiet_min;             /* kuerzeste Ruhe auf dem Bus nach einem solchen Abbruch, Vorgabe 0xFFFFFFFF */

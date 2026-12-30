@@ -30,6 +30,25 @@ Die Zähler beginnen nach dem Speichern der Konfiguration neu, die der SDIO-Zeil
 | SDIO zuletzt | erster Fehler der letzten Fehlerfolge |
 | Code | 1 Prüfsumme Befehl, 2 Prüfsumme Daten, 4 keine Antwort auf Befehl, 8 Frist Daten, 16 Sendepuffer leer, 32 Empfangspuffer voll, ab 16 777 216 Fehlerantwort des Chips, ab 33 554 432 DMA, ab 2 147 483 648 eigene Frist |
 
+## Empfang (ab 0.5.3)
+
+```
+Empfang: gemeldet 512 Fehler 0 Folge 498 Fehler 0 ohne Meldung 3420 Fehler 1 Inhalt Fehler 0 gefunden 0 verworfen 1 offen 0 Status 64 Rest 0
+```
+
+| Angabe | Bedeutung |
+|---|---|
+| gemeldet, Fehler | Rahmenköpfe gelesen, weil der Chip etwas gemeldet hatte, und davon gescheitert |
+| Folge, Fehler | gleich nach einem Rahmen auf einen weiteren nachgesehen |
+| ohne Meldung, Fehler | auf Verdacht nachgesehen: beim Start und Join laufend, danach einmal je Sekunde und nach jedem Aufräumen |
+| Inhalt Fehler | Rahmenkopf gelesen, Inhalt gescheitert |
+| gefunden | Rahmen, die ohne Meldung bereitlagen. Steigt der Wert im Betrieb, meldet der Chip nicht zuverlässig |
+| verworfen, offen | Der Chip hat den abgebrochenen Rahmen verworfen, bzw. nach 20 ms noch nicht |
+| Status | letzter Interruptstatus vor dem Fehler: 64 = Rahmen gemeldet, 128 = Nachricht |
+| Rest | Restlänge laut Chip direkt nach dem Abbruch, 65535 = nicht lesbar |
+
+Zusätzlich in anderen Zeilen: `Statusbyte` (Zeile `Bus:`) ist der Interruptstatus, einzeln und ohne Datenphase gelesen. Ist er lesbar, obwohl das normale Lesen scheitert, liegt die Störung auf dem Datenweg und nicht im Inneren des Chips. 256 = nicht lesbar. Bei Datenfehlern enthält `Code` ab Bit 16 die Datenleitungen, die auf 0 lagen (65 536 = DAT0, 131 072 = DAT1, 262 144 = DAT2, 524 288 = DAT3). Code 8 allein heißt: Frist abgelaufen, alle Leitungen in Ruhe.
+
 ## Erholung des Busses (ab 0.5.2)
 
 Scheitert das Lesen eines Statusregisters, sendet der Treiber einen Abbruchbefehl an den Chip, lässt den Bus mindestens 2 ms ruhen und liest noch einmal. Nach zwei erfolglosen Wiederholungen startet er den Chip neu wie bisher. In der Ruhezeit warten auch Senderahmen. Datenrahmen und Schreibzugriffe werden nicht wiederholt. Brauchen acht Abfragen in Folge eine Wiederholung und scheitert auch die nächste, startet der Chip ebenfalls neu.

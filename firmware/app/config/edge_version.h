@@ -15,8 +15,8 @@
 
 #define EDGE_VERSION_MAJOR 0
 #define EDGE_VERSION_MINOR 5
-#define EDGE_VERSION_PATCH 2
-#define EDGE_VERSION_STRING "0.5.2"
+#define EDGE_VERSION_PATCH 3
+#define EDGE_VERSION_STRING "0.5.3"
 #define EDGE_VERSION_TAG "EDGENODE-FW/" EDGE_VERSION_STRING
 
 /* Ausgabe von "version", eine Angabe je Zeile. Neue Funktionen werden hinten angefuegt. */

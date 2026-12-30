@@ -14,6 +14,8 @@
 #define F1_FRAMECTRL   0x1000Du
 #define F1_CLOCK       0x1000Eu
 #define F1_PULLUP      0x1000Fu
+#define F1_RXLEFT_LO   0x1001Bu
+#define F1_RXLEFT_HI   0x1001Cu
 #define CLK_ALP_REQ    0x29u         /* ALP erzwingen und anfordern, Hardware-Anforderung aus */
 #define CLK_ALP_OK     0x40u
 #define CLK_HT_REQ     0x12u
@@ -32,6 +34,7 @@
 #define CORE_IOCTL     0x408u
 #define CORE_RESET     0x800u
 #define INT_HOST       0x80u
+#define INT_ANY        0xF0u         /* alles, was SB_HOSTINTMASK freigibt */
 
 #define CHIP_43362     43362u
 
@@ -178,6 +181,7 @@ static void stop(bcm_drv_t *d, bcm_state_t st, bcm_err_t e)
     d->join_rc = -1;
 #if BCM_NET
     d->rec_wait = d->rec_tries = d->rec_row = d->mail_due = 0u;
+    d->flush = d->look = 0u;
 #endif
     wipe_psk(d);
 }
@@ -1014,6 +1018,57 @@ static void on_event(bcm_drv_t *d, const bcm_rx_t *rx)
 
 /* --- Empfang --- */
 
+#if BCM_NET
+static uint16_t rec_look(bcm_drv_t *d, uint8_t fn, uint32_t addr)
+{
+    uint8_t b = 0u;
+
+    return d->bus.read(d->bus.ctx, fn, addr, &b, 1u) != 0 ? 256u : b;
+}
+
+static uint32_t rx_left(bcm_drv_t *d)
+{
+    uint32_t hi = rec_look(d, 1u, F1_RXLEFT_HI);
+    uint32_t lo = rec_look(d, 1u, F1_RXLEFT_LO);
+
+    return hi > 255u || lo > 255u ? 0xFFFFu : hi << 8 | lo;
+}
+
+/* Rahmen abbrechen. Weiter geht es erst, wenn der Chip ihn verworfen hat (flush_step), wie bei Linux brcmfmac. */
+static void rx_abort(bcm_drv_t *d)
+{
+    int rc = f_write(d, 0u, F0_ABORT, 2u);
+
+    if (!d->abort_due) {
+        d->rx_f_st = d->st_last;
+        d->rx_f_left = rx_left(d);
+    }
+    d->abort_due = (uint8_t)(f_write(d, 1u, F1_FRAMECTRL, 1u) != 0 || rc != 0);
+    if (++d->rx_errs >= BCM_RX_ERR_MAX) {
+        fail(d, BCM_ERR_RX);
+        return;
+    }
+    d->flush = (uint8_t)!d->abort_due;
+}
+
+static void flush_step(bcm_drv_t *d, uint32_t now)
+{
+    if (d->flush == 1u) {
+        d->flush = 2u;
+        d->t_rec = now;
+    }
+    if (rx_left(d) == 0u) {
+        d->flush_ok++;
+    } else if (now - d->t_rec > BCM_FLUSH_MS) {
+        d->flush_open++;
+    } else {
+        return;
+    }
+    d->flush = 0u;
+    d->rx_more = 0u;                            /* erst der Status, dann der naechste Rahmen */
+    d->look = 2u;
+}
+#else
 static void rx_abort(bcm_drv_t *d)
 {
     /* Scheitert der Abbruch selbst, wird er vor dem naechsten Lesen wiederholt. */
@@ -1022,6 +1077,8 @@ static void rx_abort(bcm_drv_t *d)
         fail(d, BCM_ERR_RX);
     }
 }
+
+#endif
 
 static void rx_step(bcm_drv_t *d)
 {
@@ -1032,7 +1089,13 @@ static void rx_step(bcm_drv_t *d)
         rx_abort(d);
         return;
     }
+#if BCM_NET
+    d->rx_n[d->rx_cls]++;
+#endif
     if (d->bus.read(d->bus.ctx, 2u, 0u, d->buf, 4u) != 0) {
+#if BCM_NET
+        d->rx_f[d->rx_cls]++;
+#endif
         rx_abort(d);
         if (!failed(d)) {
             bus_error(d);
@@ -1051,6 +1114,9 @@ static void rx_step(bcm_drv_t *d)
         return;
     }
     if (d->bus.read(d->bus.ctx, 2u, 0u, d->buf + 4, bus_len((uint32_t)n - 4u)) != 0) {
+#if BCM_NET
+        d->rx_pay_f++;
+#endif
         rx_abort(d);
         if (!failed(d)) {
             bus_error(d);
@@ -1060,6 +1126,10 @@ static void rx_step(bcm_drv_t *d)
     d->rx_errs = 0u;
     d->bus_errs = 0u;
     d->alive = 1u;
+#if BCM_NET
+    d->rx_found += d->rx_cls == 2u;
+    d->rx_cls = 1u;
+#endif
     switch (bcm_rx_parse(&d->link, d->buf, (size_t)n, &rx)) {
     case BCM_RX_CONTROL:
         on_answer(d, &rx);
@@ -1129,13 +1199,6 @@ static void reg_ok(bcm_drv_t *d)
     }
 }
 
-static uint16_t rec_look(bcm_drv_t *d, uint8_t fn, uint32_t addr)
-{
-    uint8_t b = 0u;
-
-    return d->bus.read(d->bus.ctx, fn, addr, &b, 1u) != 0 ? 256u : b;
-}
-
 /* 1 = Wartezeit laeuft noch. Sie beginnt erst mit dem Schritt nach dem Abbruchbefehl: Die Zeit eines Schritts stammt von
  * seinem Anfang, und das gescheiterte Lesen hat selbst schon laenger gedauert als die Wartezeit. */
 static int rec_waiting(bcm_drv_t *d, uint32_t now)
@@ -1151,6 +1214,7 @@ static int rec_waiting(bcm_drv_t *d, uint32_t now)
     if (d->rec_tries == 1u) {
         d->rec_ready = rec_look(d, 0u, F0_IORDY);
         d->rec_clock = rec_look(d, 1u, F1_CLOCK);
+        d->rec_byte = rec_look(d, 1u, SB_INTSTATUS & SB_OFFSET);    /* geht es auch ohne Datenphase nicht? */
     } else {
         d->window_ok = 0u;                      /* zweite Wiederholung: auch das Adressfenster neu setzen */
     }
@@ -1176,6 +1240,10 @@ static void irq_step(bcm_drv_t *d, uint32_t now)
             return;
         }
         d->mail_due = (uint8_t)((st & INT_HOST) != 0u);
+        d->st_last = st;
+        if ((st & INT_ANY) != 0u) {
+            d->look = 1u;
+        }
     }
     if (d->mail_due) {
         if (sb_read(d, SB_MAILDATA, &st) != 0) {
@@ -1188,7 +1256,15 @@ static void irq_step(bcm_drv_t *d, uint32_t now)
         d->mail_n++;
         (void)sb_write(d, SB_MAILBOX, 2u);
     }
-    d->rx_more = 1u;                            /* immer nachsehen, auch ohne Rahmenmeldung */
+    /* Ohne Meldung nur selten nachsehen: Jedem Ausfall am Board ging ein gescheitertes Lesen des Empfangskanals voraus.
+     * Beim Start, beim Join und waehrend einer Anfrage weiter bei jeder Abfrage. */
+    if (d->look == 0u && d->state == BCM_ST_UP && d->cmd == C_NONE && now - d->t_look < BCM_LOOK_MS) {
+        return;
+    }
+    d->rx_cls = d->look == 1u ? 0u : 2u;
+    d->look = 0u;
+    d->t_look = now;
+    d->rx_more = 1u;
 }
 #else
 static void irq_step(bcm_drv_t *d, uint32_t now)
@@ -1279,6 +1355,12 @@ void bcm_drv_step(bcm_drv_t *d, uint32_t now_ms)
         if (!rec_waiting(d, now_ms)) {
             irq_step(d, now_ms);
         }
+    } else if (d->flush != 0u) {
+        flush_step(d, now_ms);
+        stable_step(d, now_ms);
+        return;
+    } else if (!d->rx_more && d->look == 2u) {
+        irq_step(d, now_ms);
     } else
 #endif
     if (!d->rx_more && (d->bus.irq(d->bus.ctx) != 0 || now_ms - d->t_poll >= BCM_POLL_MS)) {
@@ -1293,6 +1375,12 @@ void bcm_drv_step(bcm_drv_t *d, uint32_t now_ms)
     if (d->rx_more && !failed(d)) {
         rx_step(d);
     }
+#if BCM_NET
+    if (d->flush != 0u) {
+        stable_step(d, now_ms);
+        return;
+    }
+#endif
     if (!failed(d)) {
         cmd_step(d, now_ms);
     }
@@ -1374,7 +1462,7 @@ int bcm_drv_send(bcm_drv_t *d, const uint8_t *eth, uint16_t len)
         return BCM_E_ARG;
     }
 #if BCM_NET
-    if (d->rec_wait != 0u) {
+    if (d->rec_wait != 0u || d->flush != 0u) {
         return BCM_E_CREDIT;                    /* Bus erholt sich: der Rahmen bleibt in der Warteschlange */
     }
     if (d->cfg.net && (uint8_t)(d->link.tx_max - d->link.tx_seq) < 2u) {

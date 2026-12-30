@@ -161,20 +161,26 @@ static void put_wlan(sys_netapp_t *a)
 
     const pair_t     r[] = { { "Bus: erholt ", d->rec_ok[0] }, { " beim zweiten Mal ", d->rec_ok[1] }, { " nicht erholt ", d->rec_fail },
                              { " Abbruch gescheitert ", d->rec_abort_fail }, { " Register ", d->rec_reg }, { " bereit ", d->rec_ready },
-                             { " Takt ", d->rec_clock }, { " Nachrichten ", d->mail_n }, { " letzte ", d->mail } };
+                             { " Takt ", d->rec_clock }, { " Statusbyte ", d->rec_byte }, { " Nachrichten ", d->mail_n }, { " letzte ", d->mail } };
+
+    const pair_t     e[] = { { "Empfang: gemeldet ", d->rx_n[0] }, { " Fehler ", d->rx_f[0] }, { " Folge ", d->rx_n[1] }, { " Fehler ", d->rx_f[1] },
+                             { " ohne Meldung ", d->rx_n[2] }, { " Fehler ", d->rx_f[2] }, { " Inhalt Fehler ", d->rx_pay_f }, { " gefunden ", d->rx_found },
+                             { " verworfen ", d->flush_ok }, { " offen ", d->flush_open }, { " Status ", d->rx_f_st }, { " Rest ", d->rx_f_left } };
 
     PAIRS(a, t);
     PAIRS(a, r);
+    PAIRS(a, e);
     if (a->p.bus_status != 0) a->p.bus_status(a->p.ctx, a->p.puts, a->p.ctx);
 }
 
-/* Meldet jeden Ausfall, jede Abmeldung und jede Erholung des Busses einmal von selbst, damit ein Mitschnitt den Zeitpunkt zeigt */
+/* Meldet jeden Ausfall, jede Abmeldung jede Erholung des Busses und jeden gescheiterten Empfang einmal von selbst, damit ein Mitschnitt den Zeitpunkt zeigt */
 static void report_wlan(sys_netapp_t *a)
 {
     const bcm_drv_t *d = &a->net.drv;
 
-    uint32_t         rec = d->rec_ok[0] + d->rec_ok[1];
+    uint32_t         rec = d->rec_ok[0] + d->rec_ok[1] + d->rx_f[0] + d->rx_f[1] + d->rx_f[2] + d->rx_pay_f;
 
+    if (d->flush != 0u) return;                         /* erst melden, wenn feststeht, ob der Chip den Rahmen verworfen hat */
     if (d->fail_total > a->seen_fail || d->link_lost > a->seen_lost || rec > a->seen_rec) put_wlan(a);
     a->seen_rec = rec;
     a->seen_fail = d->fail_total;                       /* nach einem Neustart des Netzes beginnen die Zaehler bei 0 */

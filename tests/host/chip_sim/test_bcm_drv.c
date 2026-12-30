@@ -157,6 +157,7 @@ static void clear_faults(void)
     g_s.no_card = g_s.card_silent = g_s.no_fn1 = g_s.no_alp = g_s.wrong_chip = g_s.arm_dead = 0;
     g_s.no_fn2 = g_s.no_ht = g_s.corrupt_ram_write = g_s.irq_dead = g_s.no_credit = g_s.hang = 0;
     g_s.stall = g_s.abort_refused = 0;
+    g_s.rx_stall = g_s.flush_polls = g_s.flush_left = 0u;
     g_s.bus_fail_n = g_s.drop_n = g_s.slow_at = g_s.bad_cmd = 0;
     g_s.bad_name = NULL;
     g_s.ap_silent = g_s.dup_answers = 0;
@@ -1936,7 +1937,7 @@ static void rec_run(uint32_t ms, const uint8_t *eth, uint32_t *held)
             chip_sim_time(&g_s, g_now);
             if (eth != NULL) {                          /* Sendelast: nach jedem Schritt ein Rahmen, wie von lwIP */
                 uint32_t ops = g_s.ops;
-                int      waiting = g_d.rec_wait != 0u;
+                int      waiting = g_d.rec_wait != 0u || g_d.flush != 0u;
                 int      rc = bcm_drv_send(&g_d, eth, 100);
 
                 if (waiting) {
@@ -2060,6 +2061,70 @@ static void s33_recovery(void)
     }
 }
 
+/* Gescheiterter Empfang: abbrechen, warten bis der Chip den Rahmen verworfen hat, dann Status, dann weiter */
+static void s34_rx_fail(void)
+{
+    uint8_t  eth[100];
+    uint32_t i, held = 0u, n;
+
+    for (i = 0; i < sizeof eth; i++) {
+        eth[i] = (uint8_t)i;
+    }
+    rec_begin(0);                                       /* ohne Verkehr: nachsehen nur einmal je BCM_LOOK_MS */
+    n = g_s.empty_reads;
+    i = g_d.rx_n[2];
+    rec_run(20000, NULL, &held);
+    CHECK("S34", g_s.empty_reads - n >= 18u && g_s.empty_reads - n <= 22u && g_d.rx_n[2] - i >= 18u && bcm_drv_is_up(&g_d));
+
+    for (i = 0; i < 3u; i++) {                          /* ein Lesen scheitert: ohne Verkehr, mit Sendelast, langsames Verwerfen */
+        rec_begin(0);
+        g_s.rx_stall = 1u;
+        g_s.flush_polls = i == 2u ? 30u : 2u;
+        n = g_eth_n;
+        rec_run(3000, i == 1u ? eth : NULL, &held);
+        CHECK("S34", bcm_drv_is_up(&g_d) && g_s.power_ups == 1u && g_d.fail_total == 0u && g_s.rx_stall == 0u);
+        CHECK("S34", g_d.rx_f[0] + g_d.rx_f[1] + g_d.rx_f[2] == 1u && g_d.flush_ok == 1u && g_d.flush_open == 0u && g_s.stall == 0);
+        CHECK("S34", i != 1u || g_eth_n > n + 100u);    /* der Verkehr geht weiter */
+        violations("S34 Empfang");
+    }
+
+    rec_begin(0);                                       /* gemeldeter Rahmen: der Anlass wird richtig gezaehlt */
+    n = g_d.rx_n[0];
+    g_s.rx_stall = 1u;
+    CHECK("S34", chip_sim_eth(&g_s, eth, sizeof eth, 0u) == 0);
+    rec_run(300, NULL, &held);
+    CHECK("S34", g_d.rx_f[0] == 1u && g_d.rx_f[2] == 0u && g_d.rx_n[0] == n + 1u && (g_d.rx_f_st & 0x40u) != 0u && bcm_drv_is_up(&g_d));
+
+    rec_begin(0);                                       /* Rahmen ohne Meldung: wird trotzdem bald gefunden */
+    n = g_eth_n;
+    CHECK("S34", chip_sim_eth(&g_s, eth, sizeof eth, 0u) == 0);
+    chip_sim_time(&g_s, g_now);
+    g_s.intstatus = 0u;
+    rec_run(BCM_LOOK_MS + BCM_POLL_MS + 20u, NULL, &held);
+    CHECK("S34", g_eth_n == n + 1u && g_d.rx_found == 1u);
+
+    rec_begin(0);                                       /* der Chip verwirft nie: begrenzt warten, dann Neustart statt Stillstand */
+    g_s.rx_stall = 1u;
+    g_s.flush_polls = 0xFFFFFFFFu;
+    rec_run(3000, NULL, &held);
+    CHECK("S34", g_d.flush_open == 1u && g_d.flush_ok == 0u && g_d.state == BCM_ST_FAILED && g_d.err == BCM_ERR_BUS);
+    g_s.flush_polls = g_s.flush_left = 0u;
+    g_s.stall = 0;
+    CHECK("S34", connect_now(8000) && g_d.flush == 0u);
+
+    rec_begin(0);                                       /* Ausschalten beim Aufraeumen */
+    g_s.rx_stall = 1u;
+    g_s.flush_polls = 0xFFFFFFFFu;
+    for (i = 0; i < 3000u && g_d.flush == 0u; i++) {
+        rec_run(1, NULL, &held);
+    }
+    CHECK("S34", g_d.flush != 0u);
+    bcm_drv_off(&g_d);
+    n = g_s.ops;
+    rec_run(100, NULL, &held);
+    CHECK("S34", g_d.state == BCM_ST_OFF && g_s.ops == n && g_d.flush == 0u);
+}
+
 int main(void)
 {
     uint32_t i;
@@ -2073,6 +2138,7 @@ int main(void)
 #ifdef EDGE_ONLY_REC                                     /* Gegenprobe: nur die Erholung */
     g_net = 1u;
     s33_recovery();
+    s34_rx_fail();
     printf("bcm_drv: %d bestanden, %d fehlgeschlagen\n", g_pass, g_fail);
     return g_fail != 0;
 #endif
@@ -2120,6 +2186,7 @@ int main(void)
     s31_silent_net();
     s32_long_psk();
     s33_recovery();
+    s34_rx_fail();
     s15_credit();
     g_net = 0u;
     g_answer_ms = 3u;                                   /* Gegenfall: der Treiber muss auf jede Antwort warten */

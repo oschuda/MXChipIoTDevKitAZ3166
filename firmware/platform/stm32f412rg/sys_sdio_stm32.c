@@ -66,7 +66,7 @@
 #define D_ERRS   ((1u << 25) | (1u << 24))                                          /* TEIF, DMEIF */
 
 static uint32_t g_rca, g_resp;
-static uint32_t g_err;                        /* letzter Fehler: STA-Bits, 1u << 24 | R5-Fehlerbits, 1u << 25 | DMA-Bits, 1u << 31 = Frist */
+static uint32_t g_err;                        /* letzter Fehler: STA-Bits, Datenleitungen auf 0 (DAT0-3 ab Bit 16), 1u << 24 | R5-Fehlerbits, 1u << 25 | DMA-Bits, 1u << 31 = Frist */
 static uint32_t (*g_millis)(void);
 static struct { uint8_t st; uint16_t n; } g_en;          /* Stand der Kartensuche */
 static sys_sdio_t *g_sdio;
@@ -201,6 +201,12 @@ static void data_off(void)
     S_ICR = 0xFFFFFFFFu & ~SDIOIT;
 }
 
+/* Datenleitungen, die gerade auf 0 liegen. In Ruhe sind alle auf 1; DAT1 = 0 kann auch eine Meldung der Karte sein. */
+static uint32_t lines_low(void)
+{
+    return ~((R(GPIO(PC) + 0x10u) >> 8 & 7u) | (R(GPIO(PB) + 0x10u) >> 5 & 1u) << 3) & 15u;
+}
+
 /* CMD53, aufsteigende Adresse. buf ist auf 4 Byte ausgerichtet (sys_sdio.c). blocks: Bloecke zu 64 Byte, sonst Bytemodus. */
 static int h_cmd53(void *c, int wr, uint8_t fn, uint32_t addr, uint32_t *buf, uint32_t len, int blocks)
 {
@@ -232,7 +238,7 @@ static int h_cmd53(void *c, int wr, uint8_t fn, uint32_t addr, uint32_t *buf, ui
     t = CYCCNT;
     for (;;) {
         s = S_STA;
-        if (s & DATAERR) { g_err = s & DATAERR; data_off(); return -1; }
+        if (s & DATAERR) { g_err = (s & DATAERR) | lines_low() << 16; data_off(); return -1; }
         if (s & DATAEND) break;
         if (CYCCNT - t > 500000u * SYS_HW_CPU_MHZ) { g_err = 1u << 31; data_off(); return -1; }
     }

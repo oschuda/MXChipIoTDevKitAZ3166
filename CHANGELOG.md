@@ -2,6 +2,15 @@
 
 Schema: Semantic Versioning, siehe [docs/versionierung.md](docs/versionierung.md). Neueste Version oben.
 
+## 0.5.3
+
+Geändert
+- WLAN-Treiber: Bei stehender Verbindung liest er den Empfangskanal nur noch, wenn der Chip etwas gemeldet hat, und sonst einmal je Sekunde zur Sicherheit (bisher zehnmal je Sekunde).
+- Nach einem gescheiterten Empfang wartet er, bis der Chip den Rahmen verworfen hat, und liest dann zuerst den Status.
+
+Neu
+- `status` zählt die Lesezugriffe auf den Empfangskanal nach Anlass und nennt die Umstände des letzten Fehlers. Siehe [docs/wlan-diagnose.md](docs/wlan-diagnose.md).
+
 ## 0.5.2
 
 Behoben

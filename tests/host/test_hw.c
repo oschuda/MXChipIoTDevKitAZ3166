@@ -425,6 +425,7 @@ static void t_sdio(void)
             uint64_t t0;
 
             mock_reset(); sys_hw_cycles_init(); h->power(h->ctx, 1); m.data_err = e[i];
+            V(0x40020810u) = 7u << 8; V(0x40020410u) = 1u << 5;
             t0 = m.cyc;
             CHECK(h->cmd53(h->ctx, wr, 2u, 0u, buf, 64u, 1) == -1 && h->last_error(h->ctx) == e[i]);
             CHECK(m.cyc - t0 < 16u * 1000u);                                     /* sofort, nicht erst nach der eigenen Frist */
@@ -432,6 +433,9 @@ static void t_sdio(void)
             CHECK((V(A_DCR) & 1u) == 0u && V(A_DCTRL) == (1u << 11));
         }
     }
+    mock_reset(); sys_hw_cycles_init(); h->power(h->ctx, 1); m.data_err = 8u;     /* Datenleitungen: DAT0 = PC8 und DAT3 = PB5 auf 0 */
+    V(0x40020810u) = 6u << 8; V(0x40020410u) = 0u;
+    CHECK(h->cmd53(h->ctx, 0, 2u, 0u, buf, 64u, 1) == -1 && h->last_error(h->ctx) == (9u << 16 | 8u));
     mock_reset(); sys_hw_cycles_init(); h->power(h->ctx, 1); m.dma_err = 1u;
     CHECK(h->cmd53(h->ctx, 0, 2u, 0u, buf, 64u, 1) == -1);
     mock_reset(); sys_hw_cycles_init(); h->power(h->ctx, 1); m.data_never = 1; m.step = 1600u;

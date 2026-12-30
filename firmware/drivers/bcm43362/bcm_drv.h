@@ -36,6 +36,8 @@
 #define BCM_REC_TRIES         2u      /* Netzbetrieb: so oft wird ein gescheitertes Lesen eines Statusregisters wiederholt */
 #define BCM_REC_WAIT_MS       2u      /* Ruhe auf dem Bus nach dem Abbruchbefehl, wird nie unterschritten */
 #define BCM_REC_ROW_MAX       8u      /* so viele Abfragen in Folge duerfen eine Wiederholung brauchen, dann Neustart des Chips */
+#define BCM_LOOK_MS           1000u   /* Netzbetrieb, verbunden: so selten wird ohne Meldung nach Rahmen gesehen */
+#define BCM_FLUSH_MS          20u     /* so lange darf der Chip brauchen, einen abgebrochenen Rahmen zu verwerfen */
 #define BCM_RX_ERR_MAX        8u      /* unlesbare Rahmen in Folge */
 #define BCM_SCAN_DWELL_MS     150u    /* passive Suche: so lange je Kanal zuhoeren */
 #define BCM_SCAN_TIMEOUT_MS   4000u   /* bis dahin muss die Firmware das Ende der Suche melden */
@@ -228,6 +230,18 @@ typedef struct {
     uint32_t     rec_abort_fail;              /* gescheiterte Abbruchbefehle */
     uint8_t      rec_reg;                     /* zuletzt betroffen: 1 = Interruptstatus, 2 = Nachricht */
     uint16_t     rec_ready, rec_clock;        /* Bereitschaft der Funktionen und Takt danach, 256 = nicht lesbar */
+    uint16_t     rec_byte;                    /* unterstes Byte des Interruptstatus einzeln gelesen, 256 = nicht lesbar */
+    /* Empfang. Anlass eines Lesens: 0 = Chip hat etwas gemeldet, 1 = Folge nach einem Rahmen, 2 = ohne Meldung */
+    uint8_t      look;                        /* 1 = Meldung liegt vor, 2 = nach dem Aufraeumen noch einmal nachsehen */
+    uint8_t      rx_cls;
+    uint8_t      flush;                       /* 1 = Aufraeumen beginnt, 2 = laeuft. Solange geht sonst nichts auf den Bus */
+    uint32_t     t_look, st_last;
+    uint32_t     rx_n[3], rx_f[3];            /* gelesene Rahmenkoepfe je Anlass, davon gescheitert */
+    uint32_t     rx_pay_f;                    /* gescheiterte Rahmeninhalte */
+    uint32_t     rx_found;                    /* Rahmen, die ohne Meldung gefunden wurden */
+    uint32_t     flush_ok, flush_open;        /* Aufraeumen beendet bzw. nach BCM_FLUSH_MS aufgegeben */
+    uint32_t     rx_f_st;                     /* letzter Interruptstatus vor dem letzten Fehler */
+    uint32_t     rx_f_left;                   /* Restlaenge laut Chip nach dem Abbruch, 65535 = nicht lesbar */
     uint32_t     mail_n, mail;                /* Nachrichten der Chip-Firmware: Zahl und letzter Inhalt */
 #endif
     uint8_t      buf[BCM_BUF_SIZE];
