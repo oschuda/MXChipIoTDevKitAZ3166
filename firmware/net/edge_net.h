@@ -16,6 +16,7 @@
 #include "led_ctl.h"
 #include "modbus_tcp.h"
 #include "net_step.h"
+#include "restart_ctl.h"
 
 /* Firmware und NVRAM des WLAN-Chips kommen immer von aussen (ADR-08 Regel 5, Gate G-B). */
 typedef struct {
@@ -29,6 +30,7 @@ typedef struct {
 typedef struct {
     led_ctl_t   led;                /* schreiben MQTT und Modbus */
     mb_values_t values;             /* liest Modbus */
+    restart_ctl_t restart;          /* Neustart anfordern: MQTT und Modbus. Ausfuehren muss ihn die Anwendung */
 } edge_shared_t;
 
 typedef struct {
@@ -43,6 +45,7 @@ typedef struct {
     uint32_t    led_due;            /* Bit je led_item_t: Zustand noch einreihen */
     uint32_t    led_seen;           /* Verbindungszaehler, zu dem alle Zustaende eingereiht sind */
     char        led_filter[MQTT_TOPIC_MAX + 1u];
+    char        restart_topic[MQTT_TOPIC_MAX + 1u];     /* leer = Fernneustart aus, dann auch kein Abo */
 } edge_net_t;
 
 #define EDGE_NET_CONFIG (-1)        /* Konfiguration fehlt oder ist ungueltig: Der Chip bleibt aus */

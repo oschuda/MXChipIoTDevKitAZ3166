@@ -7,10 +7,12 @@
 
 #include <stdint.h>
 #include "led_ctl.h"
+#include "restart_ctl.h"
 
 #define MB_TABLE      1u                      /* Fassung der Registertabelle, Register 0 */
 #define MB_REGS       32u                     /* Register 0 bis 31, nur lesen (03, 04) */
 #define MB_COLOR      100u                    /* Register 100 bis 102: Farbe (03, 06, 16) */
+#define MB_RESTART    110u                    /* 110 Code lesen (03), 111 Code schreiben (06, liest 0). Nur mit CFG_OPT_RESTART */
 #define MB_COILS      2u                      /* 0 Benutzer-LED, 1 RGB-LED (01, 05, 15) */
 #define MB_PDU_MAX    253u
 
@@ -34,7 +36,8 @@ typedef struct {
 } mb_values_t;
 
 /* Beantwortet eine Anfrage (n >= 1 Byte ab dem Funktionscode). Schreibt nur in led, und nur, wenn die ganze Anfrage gilt.
+ * Eine Neustart-Anforderung geht an restart. NULL oder ausgeschaltet: Die Register 110 und 111 gibt es nicht.
  * Liefert die Laenge der Antwort in out (2 bis MB_PDU_MAX). Ausnahmen haben zwei Byte und das hoechste Bit gesetzt. */
-uint32_t modbus_pdu(const mb_values_t *v, led_ctl_t *led, const uint8_t *in, uint32_t n, uint8_t out[MB_PDU_MAX]);
+uint32_t modbus_pdu(const mb_values_t *v, led_ctl_t *led, restart_ctl_t *restart, const uint8_t *in, uint32_t n, uint8_t out[MB_PDU_MAX]);
 
 #endif

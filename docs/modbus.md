@@ -4,7 +4,7 @@ Ab Firmware 0.5.0. Das Board ist Modbus-**Server** (Slave) auf Port 502 über WL
 
 ## Sicherheit
 
-**Modbus TCP kennt weder Anmeldung noch Verschlüsselung.** Wer das Board im Netz erreicht, kann Messwerte lesen und die LEDs schalten.
+**Modbus TCP kennt weder Anmeldung noch Verschlüsselung.** Wer das Board im Netz erreicht, kann Messwerte lesen, die LEDs schalten und bei eingeschaltetem Fernneustart das Board neu starten.
 
 - Nur im vertrauenswürdigen Netz betreiben, möglichst in einem eigenen VLAN.
 - Port 502 nie ins Internet freigeben oder weiterleiten.
@@ -43,6 +43,7 @@ Adressen ab 0. Manche Programme zählen ab 1 oder schreiben 40001 für Register 
 | 22–24 | Firmware: Major, Minor, Patch | uint16 | |
 | 25–31 | reserviert, 0 | | |
 | 100–102 | Farbe der RGB-LED: Rot, Grün, Blau, je 0 bis 255. **Nur Funktion 03, 06 und 16** | uint16 | |
+| 110–111 | Neustart, nur bei eingeschaltetem Fernneustart, siehe [fernneustart.md](fernneustart.md). **Nur Funktion 03, 111 auch 06** | uint16 | |
 
 **Maßgeblich ist das Gültig-Bit in Register 1**, nicht der Ersatzwert. Ein Gas-Rohwert kann auch echt `0xFFFF` sein, dann steht sein Bit auf 1.
 
@@ -65,10 +66,10 @@ Erscheint statt 70000 der Wert 292552705, vertauscht die Gegenstelle die Wörter
 | Funktion | Zweck | Bereich |
 |---|---|---|
 | 01 | Coils lesen | 0–1 |
-| 03 | Register lesen | 0–31, 100–102 |
+| 03 | Register lesen | 0–31, 100–102, 110–111 |
 | 04 | Register lesen | 0–31 |
 | 05, 15 | Coils schreiben | 0–1 |
-| 06, 16 | Register schreiben | 100–102 |
+| 06, 16 | Register schreiben | 100–102 (111 nur mit 06) |
 
 Mit 16 wechselt die Farbe in einem Schritt, mit 06 Kanal für Kanal. Schreiben gilt ganz oder gar nicht. Die Unit-ID wird nicht ausgewertet, nur zurückgegeben. Wie sich die LEDs verhalten: [leds.md](leds.md).
 
@@ -77,7 +78,9 @@ Mit 16 wechselt die Farbe in einem Schritt, mit 06 Kanal für Kanal. Schreiben g
 1. Funktion unbekannt: **01**
 2. Aufbau nicht stimmig (Länge, Anzahl laut Norm, Bytezahl): **03**
 3. Adresse nicht vorhanden oder für diese Funktion nicht erlaubt: **02**
-4. Wert unzulässig (Coil weder `0xFF00` noch `0x0000`, Farbe über 255): **03**
+4. Wert unzulässig (Coil weder `0xFF00` noch `0x0000`, Farbe über 255, falscher Neustart-Code): **03**
+
+Einzige weitere Ausnahme ist **06** (beschäftigt): richtiger Neustart-Code, aber das Board läuft noch keine 60 s.
 
 | Beispiel, Funktion 16 | Antwort |
 |---|---|
@@ -282,6 +285,20 @@ Drei Chip-Ausfälle, Lücken 8,1 bis 11,6 s, keine WLAN-Sperre. Modbus: 7 164 An
 - **Ort der Störung `[BEWIESEN]`:** Die SDIO-Schnittstelle des Chips antwortet weiter, erreicht aber die Register dahinter nicht mehr. Ein Fehler auf der Leitung oder im Prozessor erklärt das nicht. Mit Abbruch und Wiederholung ist der Chip nicht zurückzuholen, nur mit einem Neustart.
 - **Auslöser `[UNBEKANNT]`:** möglich sind ein Absturz der Chip-Firmware, Übersteuerung durch den Access Point in 50 cm Abstand oder die Versorgung des Chips.
 - **Häufigkeit:** 3 je Stunde unter Last. Ob 0.5.3 etwas verbessert, lässt sich daraus nicht ablesen. **Einschränkung aller Vergleiche:** Die Läufe fanden zu verschiedenen Tageszeiten statt, einen Wechsellauf gibt es bewusst nicht.
+
+### Abstandstest mit 0.5.3: Der Abstand ist nicht die Ursache (1 h unter Last, 2026-12-30, 10:09 bis 11:09 Uhr)
+
+Gleiche Firmware, gleiche Last, Board nach Angabe des Betreibers 3 bis 5 m vom Access Point entfernt statt 50 cm.
+
+| | 50 cm | 3 bis 5 m |
+|---|---|---|
+| Chip-Ausfälle in 1 h | 3 | 5 |
+| Lücken / längste | 3 / 11,6 s | 4 / 17,9 s (zwei Ausfälle im Abstand von 8 s) |
+| Modbus: Anfragen / Zeitüberschreitungen | 7 164 / 6 | 7 142 / 10 |
+
+- **Gleiche Fehlerfolge bei allen fünf Ausfällen `[BEWIESEN]`.** Keine WLAN-Sperre, keine Pufferfehler.
+- **Übersteuerung durch den nahen Access Point ist als alleinige Ursache widerlegt `[BEWIESEN]`:** Die Ausfälle bleiben auch mit Abstand. Dass sie dabei häufiger wurden, belegt nichts, der Unterschied (5 gegen 3) liegt im Bereich des Zufalls.
+- **Auslöser weiter `[UNBEKANNT]`.** Übrig bleiben ein Absturz der Chip-Firmware (`[PLAUSIBEL]`), die Versorgung des Chips oder ein Fehler im Umgang des Treibers mit dem Chip.
 
 ### Einstufung und Fernneustart
 

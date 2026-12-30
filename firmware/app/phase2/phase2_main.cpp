@@ -82,6 +82,7 @@ int port_blob(void *, const uint8_t **fw, uint32_t *fw_len, const uint8_t **nv, 
 {
     return static_cast<int>(sys_blob_check(reinterpret_cast<const uint8_t *>(SYS_BLOB_BASE), SYS_BLOB_SIZE, fw, fw_len, nv, nv_len));
 }
+void port_reset(void *, uint32_t marker) { sys_reset_now(marker); }
 void port_led(void *, int on) { sys_led_set(on); }
 void port_rgb(void *, int on, const uint8_t color[3]) { sys_led_rgb(on, color); }
 void port_oled(void *, const char lines[3][SYS_LV_LINE])
@@ -183,7 +184,7 @@ void port_status_gas(void (*puts)(void *, const char *), void *ctx)
     puts(ctx, "\r\n");
 }
 
-void net_port_start()
+void net_port_start(uint32_t reset_flags)
 {
     sys_hw_cycles_init();
     sys_led_init();
@@ -210,6 +211,10 @@ void net_port_start()
     ports.oled = port_oled;
     ports.bus_status = port_bus_status;
     ports.extra_status = port_status;
+    ports.reset = port_reset;
+    ports.start = restart_cause(reset_flags, sys_reset_marker_take());
+    core::log::write("Start: ");
+    core::log::line(ports.start);
     g_p.view = &g_app.net.net;
     for (uint32_t i = 0u; i < 3u; ++i) {
         g_p.overlay[i] = g_lock_lines[i];
@@ -278,7 +283,7 @@ int main()
     core::log::line("");
 
 #if EDGE_NET_PORT
-    net_port_start();
+    net_port_start(reset_flags);
 #endif
 
     uint32_t last_frames = g_p.app.frames;

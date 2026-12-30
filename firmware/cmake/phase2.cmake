@@ -76,6 +76,7 @@ if(EDGE_NET_PORT)
     target_sources(phase2.elf PRIVATE
         ${PLATFORM_DIR}/sys_flash_stm32.c
         ${PLATFORM_DIR}/sys_led.c
+        ${PLATFORM_DIR}/sys_reset.c
         ${PLATFORM_DIR}/sys_rng_stm32.c
         ${PLATFORM_DIR}/sys_sdio_stm32.c
         ${PLATFORM_DIR}/sys_uart_rx.c
@@ -97,6 +98,7 @@ if(EDGE_NET_PORT)
         ${CMAKE_CURRENT_SOURCE_DIR}/net/modbus_tcp.c
         ${PHASE2_DIR}/led_ctl.c
         ${PHASE2_DIR}/modbus_pdu.c
+        ${PHASE2_DIR}/restart_ctl.c
         ${LWIP_FILES}
     )
     target_include_directories(phase2.elf PRIVATE

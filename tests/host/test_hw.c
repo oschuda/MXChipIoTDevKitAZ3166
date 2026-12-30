@@ -77,7 +77,7 @@ static struct {
     uint32_t cmd_log[64], arg_log[64], ncmd;
     int data_cmd_seen;
     uint32_t last_m0ar, last_dctrl, last_dmacr, last_dlen, last_par, last_fcr;
-    uint32_t pa9, pc13;
+    uint32_t pa9, pc13, bkp;
     int pll_never;
     /* Verstoesse */
     uint32_t viol; char what[96];
@@ -224,6 +224,10 @@ static void settle(void)
     if (b) { if (b & (1u << 9)) m.pa9 = 1u; if (b & (1u << 25)) m.pa9 = 0u; V(A_BSRR_A) = 0u; }
     b = V(A_BSRR_C);
     if (b) { if (b & (1u << 13)) m.pc13 = 1u; if (b & (1u << 29)) m.pc13 = 0u; V(A_BSRR_C) = 0u; }
+    if (V(0x40002850u) != m.bkp) {                       /* Backup-Register: Schreiben nur mit Takt von PWR und DBP */
+        if ((V(0x40023840u) & 1u << 28) != 0u && (V(0x40007000u) & 1u << 8) != 0u) m.bkp = V(0x40002850u);
+        else V(0x40002850u) = m.bkp;
+    }
     b = V(A_RCC_CR);
     if ((b & (1u << 24)) && !m.pll_never) V(A_RCC_CR) = b | (1u << 25);
 }
@@ -587,6 +591,19 @@ static void t_rgb(void)
     }
 }
 
+/* Kennung im Backup-Register und Reset. Das Modell laesst Schreiben nur mit Takt und DBP zu. */
+static void t_reset(void)
+{
+    g_case = "Reset";
+    mock_reset();
+    V(0x40023840u) = 0x3u; V(0xE000ED0Cu) = 0xFA050300u; V(0x40002850u) = m.bkp = 0x52535402u; V(0x40007000u) = 0xC000u;
+    CHECK(sys_reset_marker_take() == 0x52535402u); settle();
+    CHECK(V(0x40002850u) == 0u && (V(0x40023840u) & 0x3u) == 0x3u && V(0x40007000u) == 0xC000u);      /* geloescht, Schutz wieder an, Takte bleiben */
+    CHECK(sys_reset_marker_take() == 0u);
+    sys_reset_now(0x52535403u); settle();
+    CHECK(V(0x40002850u) == 0x52535403u && V(0xE000ED0Cu) == 0x05FA0304u && m.viol == 0u);
+}
+
 int main(void)
 {
     t_flash();
@@ -594,6 +611,7 @@ int main(void)
     t_uart();
     t_rng_led();
     t_rgb();
+    t_reset();
     printf("test_hw: %d Pruefungen, %d Fehler\n", g_pass + g_fail, g_fail);
     return g_fail != 0;
 }

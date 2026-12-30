@@ -773,6 +773,56 @@ static void n14_led(void)
     }
 }
 
+/* --- Neustart ueber MQTT: eigenes Abo, nur mit Schalter --- */
+#define REBOOT "homesphere/edge/edge-test1/sys/reboot/set"
+static int say_reboot(const char *text, int retain)
+{
+    int r = net_sim_publish(&g_l, REBOOT, text, (uint32_t)strlen(text), 1, retain);
+
+    run(500);
+    return r;
+}
+static void n21_restart(void)
+{
+    edge_config_t c = conf();
+
+    world("Fernneustart aus");
+    CHECK(start(&c) == 0 && until_online(20000) < 6000u);
+    good();
+    g_sh.values.uptime_s = 1000u;
+    CHECK(g_l.subs == 1u && g_l.filter2[0] == '\0' && !g_sh.restart.on && ip_port_stats()->sub2 == IP_SUB_NONE && say_reboot("RESET", 0) == 0);
+    CHECK(g_sh.restart.src == RS_NONE);
+    finish();
+
+    c.options = CFG_OPT_RESTART;
+    world("Fernneustart ein");
+    CHECK(start(&c) == 0 && until_online(20000) < 6000u);
+    good();
+    CHECK(g_l.subs == 2u && strcmp(g_l.filter, LED "+/set") == 0 && strcmp(g_l.filter2, REBOOT) == 0 && g_sh.restart.on);
+    CHECK(ip_port_stats()->sub == IP_SUB_OK && ip_port_stats()->sub2 == IP_SUB_OK);
+    g_sh.values.uptime_s = RS_LOCK_S - 1u;
+    CHECK(say_reboot("RESET", 0) == 1 && g_sh.restart.src == RS_NONE && g_sh.restart.rejected == 1u);           /* Sperrzeit */
+    g_sh.values.uptime_s = RS_LOCK_S;
+    CHECK(say_reboot("RESET", 1) == 1 && g_sh.restart.src == RS_NONE && g_sh.restart.rejected == 1u);           /* gespeichert: ignoriert */
+    CHECK(say_reboot("reset", 0) == 1 && say_reboot("", 0) == 1 && say_reboot("RESET1", 0) == 1 && g_sh.restart.src == RS_NONE && g_sh.restart.rejected == 4u);
+    CHECK(say_led("user/set", "ON", 1) && led_is(1, 0, 255u, 255u, 255u));                                      /* das erste Abo wirkt weiter */
+    CHECK(say_led("reboot/set", "RESET", 1) && g_sh.restart.src == RS_NONE);                                    /* falsches Topic */
+    net_sim_close(&g_l); run(200);
+    CHECK(until_online(20000) < 10000u);
+    good();
+    CHECK(g_l.subs == 4u && strcmp(g_l.filter2, REBOOT) == 0 && g_sh.restart.src == RS_NONE);
+    CHECK(say_reboot("RESET", 0) == 1 && g_sh.restart.src == RS_MQTT && online() && g_l.connects == 2u);        /* ausfuehren muss die Anwendung */
+    CHECK(say_reboot("RESET", 0) == 1 && g_sh.restart.src == RS_MQTT && g_sh.restart.rejected == 5u);
+    finish();
+
+    world("Fernneustart: Abo abgelehnt");                                                                       /* z. B. fehlendes Recht am Broker */
+    g_l.sub_refuse = 2;
+    CHECK(start(&c) == 0 && until_online(20000) < 6000u);
+    good(); run(30000);
+    CHECK(online() && g_l.connects == 1u && ip_port_stats()->sub == IP_SUB_OK && ip_port_stats()->sub2 == IP_SUB_REFUSED && say_led("user/set", "ON", 1) && g_sh.led.user);
+    finish();
+}
+
 /* --- Modbus --- */
 static uint8_t  g_a[300];           /* letzte Antwort, ab dem Funktionscode */
 static uint16_t g_tid;
@@ -1235,6 +1285,7 @@ int main(void)
     n12_queue();
     n13_mac();
     n14_led();
+    n21_restart();
     n15_modbus();
     n16_load();
     n17_split();

@@ -12,6 +12,9 @@
  * kleinen Schritten in sys_netapp_step, spaetestens nach SYS_HALT_MAX_MS. Bis zum Neustart startet das Netz nicht wieder,
  * die Konsole bleibt bedienbar. Beide LEDs gehen dabei aus: Der Prozessor laeuft weiter, sie blieben sonst stehen.
  *
+ * Neustart auf Anforderung (Konsole, MQTT, Modbus): SYS_RESTART_MS Zeit fuer die Antwort, dann derselbe Abschaltpfad, dann
+ * ports.reset. Kommt spaetestens nach SYS_RESTART_MS + SYS_HALT_MAX_MS, auch wenn Netz oder Chip nicht mehr antworten.
+ *
  * Der LED-Zustand und die Messwerte fuer Modbus liegen hier, nicht im Netzteil: Sie ueberleben WLAN-Abbruch und Speichern.
  */
 #ifndef SYS_NETAPP_H
@@ -25,6 +28,7 @@
 
 #define SYS_HALT_MAX_MS    3000u              /* danach Strom aus, gleich wie weit */
 #define SYS_HALT_SEND_MS    500u              /* nach dem Senden von "offline" auf den Draht warten */
+#define SYS_RESTART_MS      500u              /* Antwort an MQTT, Modbus und Konsole noch hinauslassen */
 #define SYS_MODE_MS        5000u              /* so lange zeigt die RGB-LED nach dem Start des Netzes das Protokoll */
 #define SYS_HALT_LEAVE_MS  1000u              /* hoechstens so lange auf die Abmeldung warten */
 
@@ -40,6 +44,8 @@ typedef struct {
     void     (*oled)(void *ctx, const char lines[3][SYS_LV_LINE]);                  /* NULL erlaubt */
     void     (*bus_status)(void *ctx, void (*puts)(void *, const char *), void *pctx);     /* letzter Busfehler, NULL erlaubt */
     void     (*extra_status)(void *ctx, void (*puts)(void *, const char *), void *pctx);   /* Flashzeiten usw., NULL erlaubt */
+    void     (*reset)(void *ctx, uint32_t marker);                                  /* Prozessor zuruecksetzen, Kennung aufheben */
+    const char *start;                                                              /* Startgrund (restart_cause), NULL erlaubt */
 } sys_netapp_ports_t;
 
 typedef enum {
@@ -49,14 +55,14 @@ typedef enum {
     NA_OFF_DRIVER,                            /* Treiber lehnt den Start ab */
     NA_ON,
     NA_SAVING,                                /* zwischen "vor dem Schreiben" und "gespeichert" */
-    NA_HALTING,                               /* Sensorabbruch: Netz wird beendet */
-    NA_HALTED                                 /* Sensorabbruch: Netz aus bis zum Neustart */
+    NA_HALTING,                               /* Sensorabbruch oder Neustart: Netz wird beendet */
+    NA_HALTED                                 /* Netz aus bis zum Neustart */
 } sys_na_state_t;
 
 typedef struct {
     sys_netapp_ports_t p;
     edge_net_t         net;
-    edge_shared_t      shared;                /* LED-Zustand und Messwerte fuer Modbus */
+    edge_shared_t      shared;                /* LED-Zustand, Messwerte fuer Modbus, Neustart-Anforderung */
     uint8_t            mode;                  /* Protokollanzeige: 0 aus, 1 angefordert, 2 laeuft */
     uint32_t           t_mode;
     led_ctl_t          mode_led;              /* LED-Zustand zu Beginn der Anzeige: Eine Aenderung beendet sie */
@@ -68,7 +74,9 @@ typedef struct {
     sys_blob_err_t     blob_err;
     uint32_t           starts;
     uint8_t            oled_dirty;
-    uint8_t            halt;                  /* 1 = Abschalten verlangt, gilt bis zum Neustart */
+    uint8_t            halt;                  /* 1 = Sensorabbruch, 2 = Neustart verlangt: Abschalten, gilt bis zum Neustart */
+    uint8_t            restart;               /* 0 nichts, 1 Antwortfrist, 2 schaltet ab, 3 letzte Zeichen der Konsole, 4 Reset gerufen */
+    uint32_t           t_restart;
     uint8_t            halt_phase;
     uint8_t            halt_sent;
     uint32_t           seen_rec;              /* schon gemeldete Erholungen des Busses und gescheiterte Empfaenge */

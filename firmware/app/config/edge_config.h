@@ -44,7 +44,8 @@ typedef struct {
 #define CFG_OPT_MGAS 0x02u           /* Grove Multichannel Gas Sensor V2 (Adresse 0x08) an I2C1 zuschalten */
 #define CFG_OPT_MODBUS   0x04u       /* Modbus TCP auf Port 502 anbieten */
 #define CFG_OPT_MQTT_OFF 0x08u       /* MQTT aus. Als "aus" kodiert, damit aeltere Datensaetze unveraendert MQTT bedeuten */
-#define CFG_OPT_ALL  (CFG_OPT_GAS | CFG_OPT_MGAS | CFG_OPT_MODBUS | CFG_OPT_MQTT_OFF)
+#define CFG_OPT_RESTART  0x10u       /* Neustart ueber MQTT und Modbus erlauben */
+#define CFG_OPT_ALL  (CFG_OPT_GAS | CFG_OPT_MGAS | CFG_OPT_MODBUS | CFG_OPT_MQTT_OFF | CFG_OPT_RESTART)
 
 #define CFG_IP_DHCP   1u
 #define CFG_IP_STATIC 2u

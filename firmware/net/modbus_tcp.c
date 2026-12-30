@@ -27,6 +27,7 @@ static struct {
     struct tcp_pcb    *lis;
     const mb_values_t *v;
     led_ctl_t         *led;
+    restart_ctl_t     *restart;
     conn_t             c[MB_TCP_CONNS];
     modbus_tcp_stats_t st;
 } m;
@@ -71,7 +72,7 @@ static int answer(conn_t *c)
         if ((uint32_t)TCP_SND_BUF - tcp_sndbuf(c->pcb) + MB_TCP_ADU_MAX > MB_TCP_UNACKED || tcp_sndqueuelen(c->pcb) >= MB_TCP_QUEUE) {
             return -1;
         }
-        k = modbus_pdu(m.v, m.led, c->buf + 7, len - 1u, r + 7);
+        k = modbus_pdu(m.v, m.led, m.restart, c->buf + 7, len - 1u, r + 7);
         m.st.requests++;
         if ((r[7] & 0x80u) != 0u) {
             m.st.exceptions++;
@@ -206,12 +207,13 @@ static void open_port(void)
     m.st.listening = 1u;
 }
 
-void modbus_tcp_start(const mb_values_t *v, led_ctl_t *led)
+void modbus_tcp_start(const mb_values_t *v, led_ctl_t *led, restart_ctl_t *restart)
 {
     modbus_tcp_stop();
     memset(&m, 0, sizeof m);
     m.v = v;
     m.led = led;
+    m.restart = restart;
     m.on = 1u;
 }
 

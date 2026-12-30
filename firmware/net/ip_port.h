@@ -43,7 +43,7 @@ typedef int (*ip_cmd_t)(void *ctx, const char *topic, const uint8_t *data, uint3
 typedef struct {
     uint32_t rx, rx_dropped, tx, tx_dropped, tx_queued;
     ip_mqtt_err_t mqtt_err;         /* warum der letzte Aufbau scheiterte oder die Verbindung endete */
-    ip_sub_t sub;
+    ip_sub_t sub, sub2;             /* erstes und zweites Abo */
     uint32_t cmd_ok, cmd_bad;       /* ausgefuehrte und ignorierte Befehle */
 } ip_stats_t;
 
@@ -55,10 +55,10 @@ typedef struct {
 /* Uebernimmt Adressen und Broker-Anmeldung aus c. client_id muss gueltig bleiben. Nach ip_port_stop() erneut erlaubt. */
 void ip_port_start(const edge_config_t *c, const char *client_id, ip_send_t send, void *ctx);
 
-/* Abonniert filter nach jedem Verbinden (QoS 1). Nach ip_port_start() rufen, gilt bis ip_port_stop(). filter und ctx muessen
+/* Abonniert filter und, wenn nicht NULL, filter2 nach jedem Verbinden (QoS 1). Nach ip_port_start() rufen, gilt bis ip_port_stop(). filter, filter2 und ctx muessen
  * so lange gueltig bleiben. Beim Broker gespeicherte Befehle (retained) werden ignoriert: Sie wuerden nach jedem Verbinden
  * einen alten Stand wiederherstellen. */
-void ip_port_commands(const char *filter, ip_cmd_t cb, void *ctx);
+void ip_port_commands(const char *filter, const char *filter2, ip_cmd_t cb, void *ctx);
 
 /* Empfangener Rahmen. Wird nur kopiert, die Verarbeitung folgt in ip_port_step(). */
 void ip_port_rx(const uint8_t *eth, uint16_t len);

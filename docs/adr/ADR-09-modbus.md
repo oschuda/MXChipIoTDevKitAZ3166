@@ -47,4 +47,5 @@ Die RGB-LED zeigt nach jedem Start des Netzes 5 s lang die Einstellung (Blau MQT
 - `MQTT_REQ_MAX_IN_FLIGHT` ist 16 (vorher 6). Nach dem Verbinden sind Abonnement, `online`, bis zu zehn Anmeldungen, drei LED-Zustände und ein Messwert zugleich unterwegs. Mit 8 brach die Verbindung im Host-Test ab.
 - Der MQTT-Client von lwIP trennte bei Nachrichten, die auf mehrere TCP-Segmente verteilt ankommen. Mit Befehlen an das Board wird das wichtig, deshalb die dritte Korrektur, siehe `firmware/third_party/lwip/NOTICE.md`.
 - Firmware vor 0.5.0 lehnt Datensätze mit den neuen Bits ab. Nach einem Rückschritt ist das Board neu einzurichten.
+- **Nachtrag 0.6.0:** Entscheidung 3 gilt mit einer Ausnahme weiter: Bei eingeschaltetem Schalter nehmen beide Protokolle auch einen Neustart an ([fernneustart.md](../fernneustart.md)). `MQTT_REQ_MAX_IN_FLIGHT` ist wegen des zweiten Abonnements 17.
 - Speicherbedarf: [speicherbudget.md](../speicherbudget.md), Messung M-5.

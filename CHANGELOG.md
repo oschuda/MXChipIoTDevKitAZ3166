@@ -2,6 +2,23 @@
 
 Schema: Semantic Versioning, siehe [docs/versionierung.md](docs/versionierung.md). Neueste Version oben.
 
+## 0.6.0
+
+**Nur für Demo und Test** (Stufe C), siehe [docs/modbus.md](docs/modbus.md). Am Verhalten der WLAN-Verbindung ändert sich nichts.
+
+Neu
+- **Neustart über MQTT und Modbus**, Vorgabe: aus. Siehe [docs/fernneustart.md](docs/fernneustart.md). MQTT: `RESET` an `homesphere/edge/<knoten>/sys/reboot/set`. Modbus: Code aus Register 110 lesen und mit Funktion 06 in Register 111 schreiben. Frühestens 60 s nach dem Start.
+- Konsolenbefehle `fernneustart ein|aus` und `neustart` (sofort, unabhängig vom Schalter). `version` nennt die Funktion `fernneustart`.
+- `status` nennt den Grund des letzten Starts (`Start:`) und den Zustand des Fernneustarts.
+- `config_record.py`: Name `fernneustart`.
+
+Geändert
+- Konfigurationssatz: Byte 22, Bit 4 = Fernneustart ein. Vorhandene Konfigurationen gelten unverändert weiter.
+
+Hinweis
+- **Das Konto des Boards am Broker braucht ein weiteres Recht:** `homesphere/edge/%c/sys/reboot/set` lesen. Ohne eingeschalteten Fernneustart ist es nicht nötig.
+- Firmware vor 0.6.0 lehnt eine Konfiguration mit eingeschaltetem Fernneustart als ungültig ab.
+
 ## 0.5.3
 
 Am Board: drei Ausfälle in 1 h unter Last, eine Verbesserung ist nicht belegt. Die Diagnose zeigt, dass die Störung im WLAN-Chip liegt, siehe [docs/modbus.md](docs/modbus.md).

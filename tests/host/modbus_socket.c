@@ -74,7 +74,7 @@ int main(int argc, char **argv)
 
                     if (k->b[2] != 0u || k->b[3] != 0u || len < 2u || len > 254u) { bad = 1; break; }
                     if (k->n < 6u + len) break;
-                    m = modbus_pdu(&v, &led, k->b + 7, len - 1u, o + 7);
+                    m = modbus_pdu(&v, &led, NULL, k->b + 7, len - 1u, o + 7);
                     memcpy(o, k->b, 4u);
                     o[4] = (uint8_t)((m + 1u) >> 8); o[5] = (uint8_t)(m + 1u); o[6] = k->b[6];
                     bad = send(k->fd, o, 7u + m, 0) != (ssize_t)(7u + m);

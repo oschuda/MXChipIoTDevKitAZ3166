@@ -3,12 +3,14 @@
  *
  * Feste Pruefkette, der erste Fehler entscheidet: 1 Funktion bekannt (01), 2 Aufbau, Anzahl und Bytezahl stimmig (03),
  * 3 Adressbereich ganz vorhanden und fuer die Funktion erlaubt (02), 4 Werte zulaessig (03).
+ * Einzige Ausnahme: Ein richtiger Neustart-Code innerhalb der Sperrzeit nach dem Start ergibt 06 (beschaeftigt).
  */
+#include <stddef.h>
 #include <string.h>
 #include "edge_version.h"
 #include "modbus_pdu.h"
 
-enum { EX_FUNCTION = 1, EX_ADDRESS = 2, EX_VALUE = 3 };
+enum { EX_FUNCTION = 1, EX_ADDRESS = 2, EX_VALUE = 3, EX_BUSY = 6 };
 
 static uint32_t get16(const uint8_t *p) { return (uint32_t)p[0] << 8 | p[1]; }
 static void put16(uint8_t *p, uint32_t v)
@@ -29,10 +31,13 @@ static int inside(uint32_t at, uint32_t count, uint32_t first, uint32_t size)
     return at >= first && count <= size && at - first <= size - count;
 }
 
-static uint32_t reg(const mb_values_t *v, const led_ctl_t *led, uint32_t a)
+static uint32_t reg(const mb_values_t *v, const led_ctl_t *led, const restart_ctl_t *restart, uint32_t a)
 {
     uint32_t w;
 
+    if (a >= MB_RESTART) {
+        return a == MB_RESTART ? restart_code(restart) : 0u;
+    }
     if (a >= MB_COLOR) {
         return led->color[a - MB_COLOR];
     }
@@ -65,9 +70,10 @@ static void set_coil(led_ctl_t *led, uint32_t a, uint32_t on)
     *(a == 0u ? &led->user : &led->rgb) = on != 0u ? 1u : 0u;
 }
 
-uint32_t modbus_pdu(const mb_values_t *v, led_ctl_t *led, const uint8_t *in, uint32_t n, uint8_t out[MB_PDU_MAX])
+uint32_t modbus_pdu(const mb_values_t *v, led_ctl_t *led, restart_ctl_t *restart, const uint8_t *in, uint32_t n, uint8_t out[MB_PDU_MAX])
 {
     uint32_t fn = in[0], at, cnt, i;
+    int      rs = restart != NULL && restart->on;
 
     /* Stufe 1 */
     if (fn != 1u && fn != 3u && fn != 4u && fn != 5u && fn != 6u && fn != 15u && fn != 16u) {
@@ -90,9 +96,9 @@ uint32_t modbus_pdu(const mb_values_t *v, led_ctl_t *led, const uint8_t *in, uin
     /* Stufe 3 */
     if (fn == 1u || fn == 15u ? !inside(at, cnt, 0u, MB_COILS) :
         fn == 5u ? at >= MB_COILS :
-        fn == 6u ? !inside(at, 1u, MB_COLOR, 3u) :
+        fn == 6u ? !inside(at, 1u, MB_COLOR, 3u) && !(rs && at == MB_RESTART + 1u) :
         fn == 16u ? !inside(at, cnt, MB_COLOR, 3u) :
-        !inside(at, cnt, 0u, MB_REGS) && !(fn == 3u && inside(at, cnt, MB_COLOR, 3u))) {
+        !inside(at, cnt, 0u, MB_REGS) && !(fn == 3u && (inside(at, cnt, MB_COLOR, 3u) || (rs && inside(at, cnt, MB_RESTART, 2u))))) {
         return fail(out, fn, EX_ADDRESS);
     }
     out[0] = (uint8_t)fn;
@@ -106,7 +112,7 @@ uint32_t modbus_pdu(const mb_values_t *v, led_ctl_t *led, const uint8_t *in, uin
     case 4u:
         out[1] = (uint8_t)(cnt * 2u);
         for (i = 0u; i < cnt; i++) {
-            put16(out + 2u + 2u * i, reg(v, led, at + i));
+            put16(out + 2u + 2u * i, reg(v, led, restart, at + i));
         }
         return 2u + 2u * cnt;
     case 5u:
@@ -116,6 +122,14 @@ uint32_t modbus_pdu(const mb_values_t *v, led_ctl_t *led, const uint8_t *in, uin
         set_coil(led, at, cnt);
         break;
     case 6u:
+        if (at > MB_RESTART) {
+            restart_rc_t rc = restart_modbus(restart, v->uptime_s, cnt);
+
+            if (rc != RS_OK) {
+                return fail(out, fn, rc == RS_LOCKED ? EX_BUSY : EX_VALUE);
+            }
+            break;
+        }
         if (cnt > 255u) {
             return fail(out, fn, EX_VALUE);
         }

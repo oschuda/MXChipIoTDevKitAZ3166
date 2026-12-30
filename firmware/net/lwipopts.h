@@ -51,7 +51,7 @@
 
 #define MQTT_OUTPUT_RINGBUF_SIZE   1024
 #define MQTT_VAR_HEADER_BUFFER_LEN 128
-#define MQTT_REQ_MAX_IN_FLIGHT     16      /* unbestaetigt nach dem Verbinden: Abo, "online", 10 Discovery, 3 LED-Zustaende, 1 Messwert */
+#define MQTT_REQ_MAX_IN_FLIGHT     17      /* unbestaetigt nach dem Verbinden: 2 Abos, "online", 10 Discovery, 3 LED-Zustaende, 1 Messwert */
 #define MQTT_CYCLIC_TIMER_INTERVAL 1
 #define MQTT_REQ_TIMEOUT           20      /* s bis zur Bestaetigung einer QoS-1-Nachricht */
 

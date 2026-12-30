@@ -28,8 +28,8 @@ typedef struct {
     uint32_t dropped;                         /* vom Board getrennt: Stille, Kopf ungueltig, nimmt nichts ab, verdraengt */
 } modbus_tcp_stats_t;
 
-/* v und led muessen gueltig bleiben, bis modbus_tcp_stop() gerufen wird. */
-void modbus_tcp_start(const mb_values_t *v, led_ctl_t *led);
+/* v, led und restart muessen gueltig bleiben, bis modbus_tcp_stop() gerufen wird. */
+void modbus_tcp_start(const mb_values_t *v, led_ctl_t *led, restart_ctl_t *restart);
 void modbus_tcp_step(uint32_t now_ms);
 void modbus_tcp_stop(void);                   /* schliesst Port und Verbindungen, ohne Wirkung, wenn nicht gestartet */
 const modbus_tcp_stats_t *modbus_tcp_stats(void);

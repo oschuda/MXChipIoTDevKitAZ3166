@@ -39,6 +39,7 @@ static uint32_t     g_mark_steps, g_mark_chars, g_mark_measures;
 static uint32_t     g_halts, g_first_halt, g_bus_off, g_bus_off_at;
 static int          g_quiet = 1;            /* 0 = Netz laeuft noch */
 static char         g_text[64];
+static uint32_t     g_reset;
 static int          g_gas;                 /* Konfiguration schaltet den Gassensor zu */
 static uint32_t     g_gas_writes, g_gas_reads;
 
@@ -88,7 +89,7 @@ void     clock_init() {}
 void     uart_init() {}
 bool     uart_putc(char) { return true; }
 uint32_t millis() { return g_ms; }
-uint32_t reset_flags_read_and_clear() { return 0u; }
+uint32_t reset_flags_read_and_clear() { return 1u << 28 | 1u << 26; }
 WatchdogStatus watchdog_start(uint32_t ms) { CHECK(ms == SYS_WDG_TIMEOUT_MS); return WatchdogStatus::Ok; }
 void     watchdog_kick() { g_kicks++; }
 }  // namespace board
@@ -113,6 +114,8 @@ int  sys_netapp_quiet(const sys_netapp_t *) { return g_quiet; }
 void sys_hw_cycles_init(void) {}
 void sys_led_init(void) {}
 void sys_led_set(int) {}
+uint32_t sys_reset_marker_take(void) { return RS_MARK | RS_MODBUS; }
+void sys_reset_now(uint32_t marker) { g_reset = marker; }
 void sys_led_rgb(int, const uint8_t *) {}
 void sys_netapp_sample(sys_netapp_t *, const sys_sample_t *s) { g_samples++; g_sample = *s; }
 void sys_uart_rx_init(sys_ring_t *r) { g_ring = r; }
@@ -123,7 +126,14 @@ int  sys_rng_init(sys_rng_t *, const sys_rng_hw_t *) { return 0; }
 const sys_sdio_hw_t *sys_sdio_stm32(sys_sdio_t *, uint32_t (*)(void)) { static const sys_sdio_hw_t h = {}; return &h; }
 void sys_blob_set_kick(void (*)(void)) {}
 sys_blob_err_t sys_blob_check(const uint8_t *, uint32_t, const uint8_t **, uint32_t *, const uint8_t **, uint32_t *) { return SYS_BLOB_EMPTY; }
-void sys_netapp_init(sys_netapp_t *, const sys_netapp_ports_t *) { g_init++; }
+void sys_netapp_init(sys_netapp_t *, const sys_netapp_ports_t *p)
+{
+    g_init++;
+    CHECK(p->start != nullptr && strcmp(p->start, "Neustart ueber Modbus") == 0);
+    CHECK(g_reset == 0u && p->reset != nullptr);
+    p->reset(p->ctx, 77u);
+    CHECK(g_reset == 77u);
+}
 void sys_netapp_char(sys_netapp_t *, char c) { if (g_chars < sizeof g_text - 1u) g_text[g_chars] = c; g_chars++; }
 void sys_netapp_step(sys_netapp_t *, uint32_t) { g_steps++; }
 int  sys_netapp_measure(sys_netapp_t *, int32_t t, uint32_t) { g_measures++; g_temp = t; return 0; }

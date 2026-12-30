@@ -52,7 +52,7 @@ typedef struct {
     int      connack_silent;
     uint8_t  connack;                   /* Antwort auf CONNECT, 0 = angenommen */
     int      no_puback;
-    int      sub_refuse, sub_silent;     /* Abo: abgelehnt (0x80) oder unbeantwortet */
+    int      sub_refuse, sub_silent;     /* Abo (sub_refuse 2: nur das zweite): abgelehnt (0x80) oder unbeantwortet */
     uint32_t mc_split;                  /* ungleich 0: Gegenstellen senden so viele Byte je Segment */
     uint32_t split;                     /* ungleich 0: Broker sendet so viele Byte je Segment */
     uint32_t loss;                      /* Prozent verlorener Rahmen, je Richtung */
@@ -66,6 +66,7 @@ typedef struct {
     uint32_t frames_in, frames_out;
     uint32_t subs, pubacks;             /* Abos und Bestaetigungen des Geraets */
     char     filter[65];                /* Abo der laufenden Verbindung, leer = keins */
+    char     filter2[65];               /* zweites Abo */
     struct { char topic[65]; uint8_t data[385]; uint32_t len; uint8_t retain, qos; } msg[NS_MSGS];      /* Ringpuffer, pubs zaehlt */
     char     will_topic[65], will_msg[17];
     int      raw;                       /* Broker hat beliebige Byte gesendet: Das Geraet darf darauf antworten */

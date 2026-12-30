@@ -37,4 +37,9 @@ void sys_led_init(void);
 void sys_led_set(int on);
 void sys_led_rgb(int on, const uint8_t color[3]);
 
+/* Kennung aus dem Backup-Register lesen und dort loeschen. Einmal nach dem Start rufen (restart_cause). */
+uint32_t sys_reset_marker_take(void);
+/* Kennung ablegen und den Prozessor zuruecksetzen. Kehrt nicht zurueck. */
+void     sys_reset_now(uint32_t marker);
+
 #endif

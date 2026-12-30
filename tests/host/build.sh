@@ -12,7 +12,7 @@ CC_BIN="${CC:-gcc}"
 CXX_BIN="${CXX:-g++}"
 # langsame zuerst, damit am Ende nicht einer allein laeuft
 PARTS="schritt_f sys edge_net bcm_drv schritt_e schritt_d schritt_c schritt_b schritt_a modbus_probe modbus_pdu edge_config hw phase2_main
-    app_logic wifi_step mqtt_step net_step port_contract discovery bcm_frame sgp30 mgas led_ctl phase2_slots"
+    app_logic wifi_step mqtt_step net_step port_contract discovery bcm_frame sgp30 mgas led_ctl restart_ctl phase2_slots"
 
 if [ "${1:-}" != "--teil" ]; then
     OUT=$(mktemp -d)
@@ -95,10 +95,11 @@ schritt_?)  cc_run -Wno-unused-function -I"$HERE" -I"$SIM" "$HERE/test_$PART.c" 
 sgp30|mgas) cc_run -I"$P2" "$P2/$PART.c" "$HERE/test_$PART.c" ;;
 # LED-Zustand und Modbus-Protokollkern
 led_ctl)    cc_run -I"$P2" "$P2/led_ctl.c" "$HERE/test_led_ctl.c" ;;
-modbus_pdu) cc_run -I"$P2" -I"$CFG" "$P2/led_ctl.c" "$P2/modbus_pdu.c" "$HERE/test_modbus_pdu.c" ;;
+restart_ctl) cc_run -I"$P2" "$P2/restart_ctl.c" "$HERE/test_restart_ctl.c" ;;
+modbus_pdu) cc_run -I"$P2" -I"$CFG" "$P2/led_ctl.c" "$P2/restart_ctl.c" "$P2/modbus_pdu.c" "$HERE/test_modbus_pdu.c" ;;
 # Abnahmewerkzeug tools/modbus_probe.py gegen denselben Protokollkern hinter einem Linux-Socket
 modbus_probe)
-    "$CC_BIN" $STRICT -I"$P2" -I"$CFG" "$P2/led_ctl.c" "$P2/modbus_pdu.c" "$HERE/modbus_socket.c" -o "$WORK/modbus_socket"
+    "$CC_BIN" $STRICT -I"$P2" -I"$CFG" "$P2/led_ctl.c" "$P2/restart_ctl.c" "$P2/modbus_pdu.c" "$HERE/modbus_socket.c" -o "$WORK/modbus_socket"
     sh "$HERE/test_modbus_probe.sh" "$WORK/modbus_socket" ;;
 # Konfiguration (Pruefung, Datensatz, Speicher, Konsole) und das Werkzeug, das den Datensatz fuer Schritt F baut
 edge_config)
@@ -120,7 +121,7 @@ sys)
 hw)
     INC="-I$HW -I$SYS -I$CFG -I$DRV"
     MOCK="-std=gnu99 -Wall -Wextra -Werror $O -DSYS_HW_MOCK"
-    for f in sys_flash_stm32 sys_sdio_stm32 sys_uart_rx sys_rng_stm32 sys_led; do
+    for f in sys_flash_stm32 sys_sdio_stm32 sys_uart_rx sys_rng_stm32 sys_led sys_reset; do
         "$CC_BIN" $MOCK -include "$HERE/hw_mock/mock_hw.h" $INC -c "$HW/$f.c" -o "$WORK/$f.o"
     done
     # dieselbe Datei mit umgekehrter Polaritaet, unter anderen Namen
@@ -133,7 +134,7 @@ hw)
 phase2_main)
     INC="-I$HERE/phase2_stub -I$ROOT/firmware -I$HW -I$P2 -I$SYS -I$CFG -I$DRV -I$ROOT/firmware/net -I$ROOT/firmware/third_party/lwip/src/include -I$ROOT/firmware/third_party/st-mems"
     DEF="-DEDGE_NET_ENABLE=1 -DEDGE_NET_PORT=1 -DEDGE_IWDG_ENABLE=1"
-    for f in "$SYS/sys_ring.c" "$SYS/sys_flash.c" "$SYS/sys_sdio.c" "$P2/sgp30.c" "$P2/mgas.c"; do
+    for f in "$SYS/sys_ring.c" "$SYS/sys_flash.c" "$SYS/sys_sdio.c" "$P2/sgp30.c" "$P2/mgas.c" "$P2/restart_ctl.c"; do
         "$CC_BIN" -std=c99 -Wall -Wextra -Werror $O $DEF $INC -c "$f" -o "$WORK/$(basename "$f" .c).o"
     done
     "$CXX_BIN" -std=gnu++17 -Wall $O $DEF $INC -Dmain=phase2_entry -c "$P2/phase2_main.cpp" -o "$WORK/phase2_main.o"

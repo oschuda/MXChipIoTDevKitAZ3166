@@ -44,7 +44,7 @@ static struct {
     uint32_t       gen;                 /* macht spaete Antworten der Namensaufloesung ungueltig */
     uint8_t        m;
 
-    const char    *filter;
+    const char    *filter, *filter2;
     ip_cmd_t       cmd;
     void          *cmd_ctx;
     char           cmd_topic[MQTT_TOPIC_MAX + 1u];
@@ -279,9 +279,8 @@ static void on_data(void *arg, const u8_t *data, u16_t len, u8_t flags)
 
 static void on_suback(void *arg, err_t e)
 {
-    (void)arg;
     if (g.m == M_UP) {
-        g.st.sub = e == ERR_OK ? IP_SUB_OK : IP_SUB_REFUSED;          /* kein Grund zu trennen */
+        *(ip_sub_t *)arg = e == ERR_OK ? IP_SUB_OK : IP_SUB_REFUSED;          /* kein Grund zu trennen */
     }
 }
 
@@ -295,7 +294,10 @@ static void on_mqtt(mqtt_client_t *c, void *arg, mqtt_connection_status_t s)
             g.cmd_skip = 1u;
             g.cmd_n = 0u;
             mqtt_set_inpub_callback(c, on_pub, on_data, NULL);
-            g.st.sub = mqtt_subscribe(c, g.filter, 1u, on_suback, NULL) == ERR_OK ? IP_SUB_WAIT : IP_SUB_REFUSED;
+            g.st.sub = mqtt_subscribe(c, g.filter, 1u, on_suback, &g.st.sub) == ERR_OK ? IP_SUB_WAIT : IP_SUB_REFUSED;
+            if (g.filter2 != NULL) {
+                g.st.sub2 = mqtt_subscribe(c, g.filter2, 1u, on_suback, &g.st.sub2) == ERR_OK ? IP_SUB_WAIT : IP_SUB_REFUSED;
+            }
         }
     } else if (g.m == M_UP) {
         failed(IP_MQTT_LOST);
@@ -410,7 +412,7 @@ static void mq_close(void *ctx)
         g.st.mqtt_err = g.m == M_ADDR ? IP_MQTT_NO_ADDR : g.m == M_DNS ? IP_MQTT_DNS : IP_MQTT_TCP;
     }
     g.m = M_IDLE;
-    g.st.sub = IP_SUB_NONE;
+    g.st.sub = g.st.sub2 = IP_SUB_NONE;
     g.gen++;
     mqtt_disconnect(&g.client);
 }
@@ -443,9 +445,10 @@ void ip_port_start(const edge_config_t *c, const char *client_id, ip_send_t send
     g.ctx = ctx;
 }
 
-void ip_port_commands(const char *filter, ip_cmd_t cb, void *ctx)
+void ip_port_commands(const char *filter, const char *filter2, ip_cmd_t cb, void *ctx)
 {
     g.filter = filter;
+    g.filter2 = filter2;
     g.cmd = cb;
     g.cmd_ctx = ctx;
 }
@@ -516,6 +519,6 @@ void ip_port_stop(void)
     cfg_wipe(g.frame, sizeof g.frame);
     wipe_heap();                                /* nach link_change(): alte Verbindungen halten dann nichts mehr fest */
     g.send = NULL;
-    g.filter = NULL;
+    g.filter = g.filter2 = NULL;
     g.cmd = NULL;
 }

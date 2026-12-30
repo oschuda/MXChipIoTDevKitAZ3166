@@ -26,12 +26,15 @@ static int send_eth(void *ctx, const uint8_t *eth, uint16_t len)
 typedef char node_len_matches[(DISCOVERY_NODE_MAX == CFG_NODE_MAX) ? 1 : -1];
 typedef char opt_bits_match[(DISC_OPT_SGP30 == CFG_OPT_GAS && DISC_OPT_MGAS == CFG_OPT_MGAS) ? 1 : -1];
 
-/* Topic ".../led/<name>/set" */
+/* Topic ".../led/<name>/set" oder ".../sys/reboot/set" */
 static int on_command(void *ctx, const char *topic, const uint8_t *data, uint32_t len)
 {
     edge_net_t *n = ctx;
     size_t      base = strlen(n->disc.led_base), t = strlen(topic);
 
+    if (n->restart_topic[0] != '\0' && strcmp(topic, n->restart_topic) == 0) {
+        return restart_mqtt(&n->shared->restart, n->shared->values.uptime_s, data, len) == RS_OK ? 0 : -1;
+    }
     if (t < base + 4u || memcmp(topic, n->disc.led_base, base) != 0 || memcmp(topic + t - 4u, "/set", 4u) != 0) {
         return -1;
     }
@@ -106,9 +109,14 @@ int edge_net_start(edge_net_t *n, const bcm_bus_t *bus, const edge_blob_t *blob,
     ip_port_start(c, n->disc.node, send_eth, &n->drv);
     strcpy(n->led_filter, n->disc.led_base);
     strcat(n->led_filter, "+/set");
-    ip_port_commands(n->led_filter, on_command, n);
+    shared->restart.on = (c->options & CFG_OPT_RESTART) != 0u;
+    if (shared->restart.on) {
+        strcpy(n->restart_topic, n->disc.led_base);                                 /* endet auf "led/" */
+        strcpy(n->restart_topic + strlen(n->restart_topic) - 4u, "sys/reboot/set");
+    }
+    ip_port_commands(n->led_filter, shared->restart.on ? n->restart_topic : NULL, on_command, n);
     if ((c->options & CFG_OPT_MODBUS) != 0u) {
-        modbus_tcp_start(&shared->values, &shared->led);
+        modbus_tcp_start(&shared->values, &shared->led, &shared->restart);
     }
     net_enable(&n->net);
     n->running = 1u;

@@ -9,6 +9,7 @@ static int g_fail, g_pass;
 
 static mb_values_t g_v;
 static led_ctl_t   g_l;
+static restart_ctl_t *g_rs;                  /* NULL = ohne Neustart-Register */
 static uint8_t     g_r[MB_PDU_MAX];
 static uint32_t    g_n;
 
@@ -20,7 +21,7 @@ static uint32_t ask(uint32_t fn, uint32_t at, uint32_t cnt, const void *extra, u
     q[0] = (uint8_t)fn; q[1] = (uint8_t)(at >> 8); q[2] = (uint8_t)at; q[3] = (uint8_t)(cnt >> 8); q[4] = (uint8_t)cnt;
     if (n != 0u) memcpy(q + 5, extra, n);
     memset(g_r, 0xEE, sizeof g_r);
-    return g_n = modbus_pdu(&g_v, &g_l, q, 5u + n, g_r);
+    return g_n = modbus_pdu(&g_v, &g_l, g_rs, q, 5u + n, g_r);
 }
 /* Ausnahme code, und der LED-Zustand blieb gleich */
 static int ex(uint32_t fn, uint32_t at, uint32_t cnt, const void *extra, uint32_t n, uint32_t code)
@@ -128,6 +129,40 @@ static void t_color(void)
     CHECK("Laenge", ex(16u, 100u, 3u, ok3, 6u, 3u) && ex(16u, 100u, 3u, ok4, 9u, 3u) && ex(16u, 100u, 124u, ok3, 7u, 3u) && ex(16u, 101u, 3u, ok3, 7u, 2u) && ex(16u, 0u, 1u, ok1, 3u, 2u));
 }
 
+/* Register 110 und 111: nur mit Schalter, 110 nur lesen, 111 nur mit 06 schreiben */
+static void t_restart(void)
+{
+    static const uint8_t code[] = { 2u, 0xAB, 0xCD };
+    restart_ctl_t        r, o;
+    uint32_t             i;
+
+    memset(&g_v, 0, sizeof g_v);
+    led_ctl_init(&g_l);
+    memset(&r, 0, sizeof r);
+    r.code = 0xABCDu;
+    g_v.uptime_s = 1000u;
+    for (i = 0; i < 2u; i++) {                                 /* ohne und mit ausgeschaltetem Neustart */
+        g_rs = i ? &r : NULL;
+        CHECK("Neustart aus", ex(3u, 110u, 1u, NULL, 0u, 2u) && ex(3u, 111u, 1u, NULL, 0u, 2u) && ex(6u, 111u, 0xABCDu, NULL, 0u, 2u) && ex(6u, 110u, 0xABCDu, NULL, 0u, 2u));
+    }
+    CHECK("Neustart aus", r.src == RS_NONE && r.rejected == 0u);
+    r.on = 1u;
+    CHECK("110 lesen", ask(3u, 110u, 2u, NULL, 0u) == 6u && w(0) == 0xABCDu && w(1) == 0u && ask(3u, 110u, 1u, NULL, 0u) == 4u && w(0) == 0xABCDu && ask(3u, 111u, 1u, NULL, 0u) == 4u && w(0) == 0u);
+    CHECK("Rand", ex(3u, 109u, 1u, NULL, 0u, 2u) && ex(3u, 109u, 2u, NULL, 0u, 2u) && ex(3u, 110u, 3u, NULL, 0u, 2u) && ex(3u, 112u, 1u, NULL, 0u, 2u) && ex(3u, 100u, 12u, NULL, 0u, 2u) && ex(4u, 110u, 1u, NULL, 0u, 2u));
+    o = r;
+    CHECK("nur 06 auf 111", ex(6u, 110u, 0xABCDu, NULL, 0u, 2u) && ex(6u, 112u, 0xABCDu, NULL, 0u, 2u) && ex(16u, 111u, 1u, code, 3u, 2u) && ex(16u, 110u, 1u, code, 3u, 2u) && ex(5u, 111u, 0xFF00u, NULL, 0u, 2u) && ex(6u, 111u, 0xABCDu, "x", 1u, 3u));
+    CHECK("ohne Wirkung", memcmp(&o, &r, sizeof r) == 0);
+    CHECK("falscher Code", ex(6u, 111u, 0u, NULL, 0u, 3u) && ex(6u, 111u, 0xABCCu, NULL, 0u, 3u) && r.rejected == 2u && r.src == RS_NONE && r.code == 0xABCDu);
+    g_v.uptime_s = RS_LOCK_S - 1u;
+    CHECK("Sperrzeit", ex(6u, 111u, 0xABCDu, NULL, 0u, 6u) && ex(6u, 111u, 1u, NULL, 0u, 3u) && r.src == RS_NONE);
+    CHECK("Code auch in der Sperrzeit lesbar", ask(3u, 110u, 1u, NULL, 0u) == 4u && w(0) == 0xABCDu);
+    g_v.uptime_s = RS_LOCK_S;
+    CHECK("angenommen", (ask(6u, 111u, 0xABCDu, NULL, 0u), echo(6u, 111u, 0xABCDu)) && r.src == RS_MODBUS);
+    CHECK("verbraucht", ask(3u, 110u, 2u, NULL, 0u) == 6u && w(0) == 0u && w(1) == 0u && ex(6u, 111u, 0xABCDu, NULL, 0u, 3u) && ex(6u, 111u, 0u, NULL, 0u, 3u));
+    CHECK("Farbe bleibt", (ask(6u, 102u, 7u, NULL, 0u), echo(6u, 102u, 7u)) && g_l.color[2] == 7u);
+    g_rs = NULL;
+}
+
 static void t_frame(void)
 {
     uint8_t   q[260];
@@ -141,18 +176,18 @@ static void t_frame(void)
 
         q[0] = (uint8_t)fn;
         for (n = 1u; n < 5u; n++) {                            /* zu kurz: unbekannte Funktion bleibt 01 */
-            r = modbus_pdu(&g_v, &g_l, q, n, g_r);
+            r = modbus_pdu(&g_v, &g_l, g_rs, q, n, g_r);
             CHECK("kurz", r == 2u && g_r[0] == (uint8_t)(fn | 0x80u) && g_r[1] == (known ? 3u : 1u));
         }
-        if (!known) CHECK("unbekannt", modbus_pdu(&g_v, &g_l, q, 5u, g_r) == 2u && g_r[1] == 1u);
-        if (known && fn < 15u) CHECK("zu lang", modbus_pdu(&g_v, &g_l, q, 6u, g_r) == 2u && g_r[1] == 3u);
+        if (!known) CHECK("unbekannt", modbus_pdu(&g_v, &g_l, g_rs, q, 5u, g_r) == 2u && g_r[1] == 1u);
+        if (known && fn < 15u) CHECK("zu lang", modbus_pdu(&g_v, &g_l, g_rs, q, 6u, g_r) == 2u && g_r[1] == 3u);
     }
     for (i = 0; i < 400000u; i++) {                            /* zufaellig: Antwort immer gueltig, abgelehnt aendert nichts */
         for (n = 0; n < 12u; n++) { rnd ^= rnd << 13; rnd ^= rnd >> 17; rnd ^= rnd << 5; q[n] = (uint8_t)(rnd >> 11); }
         if (i % 2u) { static const uint8_t f[7] = { 1, 3, 4, 5, 6, 15, 16 }; q[0] = f[rnd % 7u]; q[1] = 0u; q[2] = (uint8_t)(i % 4u ? 98u + q[2] % 6u : q[2] % 40u); q[3] = 0u; q[4] &= 7u; q[5] &= 7u; }
         n = 1u + (rnd >> 8) % 12u;
         o = g_l;
-        r = modbus_pdu(&g_v, &g_l, q, n, g_r);
+        r = modbus_pdu(&g_v, &g_l, g_rs, q, n, g_r);
         CHECK("Zufall", r >= 2u && r <= MB_PDU_MAX && (g_r[0] & 0x7Fu) == (q[0] & 0x7Fu) && g_l.user <= 1u && g_l.rgb <= 1u);
         if ((g_r[0] & 0x80u) != 0u) CHECK("Zufall", r == 2u && g_r[1] >= 1u && g_r[1] <= 3u && memcmp(&o, &g_l, sizeof o) == 0);
     }
@@ -163,6 +198,7 @@ int main(void)
     t_read();
     t_coils();
     t_color();
+    t_restart();
     t_frame();
     printf("modbus_pdu: %d bestanden, %d fehlgeschlagen\n", g_pass, g_fail);
     return g_fail != 0;

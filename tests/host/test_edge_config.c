@@ -181,7 +181,7 @@ static uint32_t crc(const uint8_t *r, uint32_t len)       /* eigene Fassung, dam
 static void t_forged(void)
 {
     static const struct { uint32_t at; uint8_t v; cfg_err_t e; } t[] = {
-        { 4, 1, CFG_E_RECORD }, { 4, 3, CFG_E_RECORD }, { 5, 1, CFG_E_RECORD }, { 6, 45, CFG_E_RECORD }, { 22, 0x10, CFG_E_RECORD }, { 22, 0x80, CFG_E_RECORD }, { 22, 0x14, CFG_E_RECORD }, { 22, 8, CFG_E_OPTION },   /* unbekanntes Optionsbit: der Leser lehnt den Satz als ungueltig ab */ { 23, 1, CFG_E_RECORD },
+        { 4, 1, CFG_E_RECORD }, { 4, 3, CFG_E_RECORD }, { 5, 1, CFG_E_RECORD }, { 6, 45, CFG_E_RECORD }, { 22, 0x20, CFG_E_RECORD }, { 22, 0x80, CFG_E_RECORD }, { 22, 0x24, CFG_E_RECORD }, { 22, 8, CFG_E_OPTION }, { 22, 0x18, CFG_E_OPTION },   /* unbekanntes Optionsbit: der Leser lehnt den Satz als ungueltig ab */ { 23, 1, CFG_E_RECORD },
         { 18, 0x80, CFG_E_POWER }, { 18, 0, CFG_E_POWER }, { 17, 'e', CFG_E_COUNTRY }, { 40 + 20, 'x', CFG_E_RECORD },
         { 72 + 63, 'x', CFG_E_RECORD }, { 136 + 63, 'x', CFG_E_RECORD }, { 200 + 35, 'x', CFG_E_RECORD }, { 236 + 20, 'x', CFG_E_RECORD },
         { 24, 1, CFG_E_IP }, { 19, 9, CFG_E_IP }, { 300, 'E', CFG_E_NODE }, { 300 + 15, 'x', CFG_E_RECORD }, { 300 + 3, '/', CFG_E_NODE }, { 300, 0, CFG_E_RECORD }
@@ -423,6 +423,9 @@ static void t_mac(void)
     CHECK("MAC: Laenge passt zur Fassung", cfg_encode(&c, 1u, r) == CFG_OK && (r[6] = 60u, 1) && cfg_decode(r, &d, NULL) == CFG_E_RECORD);
 }
 
+static uint32_t g_restarts;
+static void c_restart(void *ctx) { (void)ctx; g_restarts++; }
+
 /* Optionen (Byte 22): Vorgabe aus, alte Saetze unveraendert, unbekannte Bits ungueltig, Konsole und Flash-Rundlauf */
 static void t_options(void)
 {
@@ -436,10 +439,10 @@ static void t_options(void)
     CHECK("Option: Gas im Satz", cfg_check(&c) == CFG_OK && cfg_encode(&c, 2u, r) == CFG_OK && r[22] == 1u && r[23] == 0u);
     CHECK("Option: Rundlauf", cfg_decode(r, &d, NULL) == CFG_OK && d.options == CFG_OPT_GAS && same(&c, &d));
     c.options = CFG_OPT_ALL;
-    CHECK("Option: alle Bits im Satz", cfg_check(&c) == CFG_OK && cfg_encode(&c, 2u, r) == CFG_OK && r[22] == 15u && cfg_decode(r, &d, NULL) == CFG_OK && d.options == 15u && same(&c, &d));
+    CHECK("Option: alle Bits im Satz", cfg_check(&c) == CFG_OK && cfg_encode(&c, 2u, r) == CFG_OK && r[22] == 31u && cfg_decode(r, &d, NULL) == CFG_OK && d.options == 31u && same(&c, &d));
     c.options = CFG_OPT_MGAS;
     CHECK("Option: nur Multigas", cfg_encode(&c, 2u, r) == CFG_OK && r[22] == 2u && cfg_decode(r, &d, NULL) == CFG_OK && d.options == 2u);
-    for (k = 0x10u; k <= 0x80u; k <<= 1) {
+    for (k = 0x20u; k <= 0x80u; k <<= 1) {
         c.options = (uint8_t)(k | CFG_OPT_MODBUS);
         CHECK("Option: unbekanntes Bit", cfg_check(&c) == CFG_E_OPTION && cfg_encode(&c, 2u, r) == CFG_E_OPTION && zero(r, sizeof r));
     }
@@ -475,6 +478,17 @@ static void t_options(void)
     CHECK("Konsole: verwerfen stellt wieder her", g_k.edit.options == CFG_OPT_GAS);
     OK("gassensor aus");
     CHECK("Konsole: aus gespeichert", strcmp(type("speichern"), "gespeichert\r\n") == 0 && cfg_load(&k_flash, &d) == CFG_OK && d.options == 0u);
+    /* Neustart: Schalter als eigenes Bit, "neustart" sofort und nur ohne Angabe */
+    CHECK("Konsole: Fernneustart aus", strstr(type("zeigen"), "Fernneustart: aus") != NULL);
+    OK("fernneustart ein");
+    CHECK("Konsole: Fernneustart ein", strstr(type("zeigen"), "Fernneustart: ein") != NULL && g_k.edit.options == CFG_OPT_RESTART);
+    BAD("fernneustart"); BAD("fernneustart an"); BAD("fernneustart ein aus");
+    CHECK("Konsole: gespeichert mit Fernneustart", strcmp(type("speichern"), "gespeichert\r\n") == 0 && cfg_load(&k_flash, &d) == CFG_OK && d.options == 16u);
+    BAD("neustart");                                           /* ohne Anschluss gibt es den Befehl nicht */
+    g_k.restart = c_restart;
+    BAD("neustart jetzt"); CHECK("Konsole: neustart nur ohne Angabe", g_restarts == 0u);
+    OK("neustart"); CHECK("Konsole: neustart", g_restarts == 1u);
+    OK("fernneustart aus"); OK("neustart"); CHECK("Konsole: neustart ohne Schalter", g_restarts == 2u && g_k.edit.options == 0u);
     /* mac */
     OK("mac 02:ED:00:00:00:01");
     CHECK("Konsole: mac im Entwurf", strstr(type("zeigen"), "MAC: 02:ED:00:00:00:01\r\n") != NULL && g_k.edit.mac[0] == 0x02u && g_k.edit.mac[5] == 0x01u);
@@ -489,7 +503,7 @@ static void t_options(void)
     CHECK("Konsole: ohne MAC wieder Fassung 2", strcmp(type("speichern"), "gespeichert\r\n") == 0 && cfg_load(&k_flash, &d) == CFG_OK && zero(d.mac, 6u));
     /* version */
     CHECK("version: Kennung", strstr(type("version"), "Firmware: " EDGE_VERSION_TAG "\r\n") != NULL);
-    CHECK("version: Datensatz und Funktionen", strstr(g_out, "Datensatz: Fassung 2\r\n") != NULL && strstr(g_out, "Funktionen: gassensor multigas mac modbus led\r\n") != NULL);
+    CHECK("version: Datensatz und Funktionen", strstr(g_out, "Datensatz: Fassung 2\r\n") != NULL && strstr(g_out, "Funktionen: gassensor multigas mac modbus led fernneustart\r\n") != NULL);
     CHECK("version: Form", strcmp(EDGE_VERSION_TAG, "EDGENODE-FW/" EDGE_VERSION_STRING) == 0);
     CHECK("version: Zahlen passen zum Text", EDGE_VERSION_STRING[0] == (char)('0' + EDGE_VERSION_MAJOR));
     CHECK("version: nur ein Befehl ohne Argument", strstr(type("version x"), "Firmware:") != NULL);   /* Argumente werden ignoriert */
@@ -584,6 +598,10 @@ int main(int argc, char **argv)
             want = good(); want.options = CFG_OPT_MODBUS | CFG_OPT_MQTT_OFF;
             memset(want.host, 0, sizeof want.host); memset(want.user, 0, sizeof want.user); memset(want.pass, 0, sizeof want.pass); want.port = 0u;
             CHECK("Werkzeug: nur Modbus", load(argv[5], &c) && same(&c, &want));
+        }
+        if (argc >= 7) {                                        /* sechster Satz: wie der erste, mit fernneustart = ein */
+            want = good(); want.options = CFG_OPT_RESTART;
+            CHECK("Werkzeug: Fernneustart", load(argv[6], &c) && same(&c, &want));
         }
         if (argc >= 5) {                                        /* vierter Satz: wie der erste, mit MAC-Adresse 02:ED:00:00:00:01 */
             static const uint8_t m[6] = { 0x02u, 0xEDu, 0x00u, 0x00u, 0x00u, 0x01u };

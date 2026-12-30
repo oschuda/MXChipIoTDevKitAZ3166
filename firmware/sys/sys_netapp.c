@@ -66,7 +66,7 @@ static void try_start(sys_netapp_t *a)
 
     stop_net(a);
     a->options = 0u;
-    if (a->halt) { a->st = NA_HALTED; return; }         /* nach einem Sensorabbruch startet nichts mehr */
+    if (a->halt) { a->st = NA_HALTED; return; }         /* nach Sensorabbruch oder Neustartbefehl startet nichts mehr */
     e = cfg_load(a->p.flash, &cfg);
     if (e != CFG_OK || cfg_check(&cfg) != CFG_OK) { a->st = NA_OFF_NOCONFIG; goto out; }
     a->options = (uint8_t)(cfg.options & CFG_OPT_ALL);
@@ -74,6 +74,7 @@ static void try_start(sys_netapp_t *a)
     if (a->blob_err != SYS_BLOB_OK) { a->st = NA_OFF_NOBLOB; goto out; }
     if (!sys_rng_ok(a->p.rng)) { a->st = NA_OFF_NORNG; goto out; }
     b.fw = fw; b.fw_len = fl; b.nvram = nv; b.nvram_len = nl;
+    if (a->shared.restart.code == 0u) a->shared.restart.code = (uint16_t)(1u + edge_rand() % 0xFFFFu);     /* einmal je Startvorgang */
     if (edge_net_start(&a->net, a->p.bus, &b, &cfg, &a->shared) != 0) { a->st = NA_OFF_DRIVER; goto out; }
     a->st = NA_ON;
     a->mode = 1u;
@@ -96,6 +97,7 @@ static void on_unlock(void *ctx)
 
     if (a->net.running) edge_net_unlock(&a->net);
 }
+static void on_restart(void *ctx) { restart_local(&((sys_netapp_t *)ctx)->shared.restart); }
 typedef struct {
     const char *name;
     uint32_t    v;
@@ -145,6 +147,16 @@ static void status_net(sys_netapp_t *a)
                               { " verworfen ein ", s->rx_dropped }, { " aus ", s->tx_dropped } };
 
         PAIRS(a, t2);
+        say(a, "Fernneustart: ");
+        if (!a->net.running || !a->shared.restart.on) {
+            say(a, "aus\r\n");
+        } else {
+            const pair_t t5[] = { { " abgelehnt ", a->shared.restart.rejected } };
+
+            say(a, a->shared.values.uptime_s < RS_LOCK_S ? "Sperrzeit" : "bereit");
+            say(a, " MQTT-Abo "); say(a, sub[s->sub2]);
+            PAIRS(a, t5);
+        }
         PAIRS(a, t4);
         PAIRS(a, t3);
     }
@@ -173,7 +185,7 @@ static void put_wlan(sys_netapp_t *a)
     if (a->p.bus_status != 0) a->p.bus_status(a->p.ctx, a->p.puts, a->p.ctx);
 }
 
-/* Meldet jeden Ausfall, jede Abmeldung jede Erholung des Busses und jeden gescheiterten Empfang einmal von selbst, damit ein Mitschnitt den Zeitpunkt zeigt */
+/* Meldet jeden Ausfall, jede Abmeldung, jede Erholung des Busses und jeden gescheiterten Empfang einmal von selbst, damit ein Mitschnitt den Zeitpunkt zeigt */
 static void report_wlan(sys_netapp_t *a)
 {
     const bcm_drv_t *d = &a->net.drv;
@@ -192,7 +204,8 @@ static void on_status(void *ctx)
     sys_netapp_t *a = (sys_netapp_t *)ctx;
 
     say(a, "Firmware: " EDGE_VERSION_TAG "\r\n");
-    say(a, "Netz: "); say(a, sys_netapp_state_name(a->st)); say(a, "\r\n");
+    if (a->p.start != 0) { say(a, "Start: "); say(a, a->p.start); say(a, "\r\n"); }
+    say(a, "Netz: "); say(a, a->st >= NA_HALTING && a->halt == 2u ? "wird abgeschaltet (Neustart)" : sys_netapp_state_name(a->st)); say(a, "\r\n");
     if (a->net.running) {
         say(a, "Treiber: "); say(a, bcm_state_name(a->net.drv.state));
         say(a, " Fehlstarts "); put_u32(a, a->net.drv.start_fails);
@@ -221,6 +234,7 @@ void sys_netapp_init(sys_netapp_t *a, const sys_netapp_ports_t *p)
     a->con.unlock = on_unlock;
     a->con.before = on_before;
     a->con.status = on_status;
+    a->con.restart = on_restart;
     try_start(a);
 }
 
@@ -431,7 +445,8 @@ static void halt_step(sys_netapp_t *a, uint32_t now_ms)
     if (a->st == NA_HALTED) return;
     if (!a->net.running) { halt_finish(a); return; }
     if (a->halt_phase == 0u) {
-        say(a, "Sensorabbruch: Netz wird abgeschaltet\r\n");
+        say(a, a->halt == 1u ? "Sensorabbruch" : "Neustart");
+        say(a, ": Netz wird abgeschaltet\r\n");
         a->st = NA_HALTING;
         modbus_tcp_stop();                              /* keine Abfragen und keine LED-Befehle mehr */
         a->t_halt = now_ms;
@@ -466,6 +481,31 @@ static void halt_step(sys_netapp_t *a, uint32_t now_ms)
     }
 }
 
+/* Angenommene Anforderung ausfuehren. Der Reset kommt immer, auch wenn das Netz schon aus ist. */
+static void restart_step(sys_netapp_t *a, uint32_t now_ms)
+{
+    uint32_t src = a->shared.restart.src;
+
+    if (src == RS_NONE) return;
+    if (a->restart == 0u) {
+        say(a, "Neustart angefordert ueber "); say(a, restart_src_name(src)); say(a, "\r\n");
+        a->restart = 1u;
+        a->t_restart = now_ms;
+    }
+    if (a->restart == 1u && now_ms - a->t_restart >= SYS_RESTART_MS) {
+        a->restart = 2u;
+        if (a->halt == 0u) a->halt = 2u;
+    }
+    if (a->restart == 2u && a->st == NA_HALTED) {
+        a->restart = 3u;
+        a->t_restart = now_ms;
+    }
+    if (a->restart == 3u && now_ms - a->t_restart >= 20u) {     /* die letzten Zeichen sind auf dem Draht */
+        a->restart = 4u;
+        if (a->p.reset != 0) a->p.reset(a->p.ctx, RS_MARK | src);
+    }
+}
+
 void sys_netapp_step(sys_netapp_t *a, uint32_t now_ms)
 {
     int         locked;
@@ -474,6 +514,7 @@ void sys_netapp_step(sys_netapp_t *a, uint32_t now_ms)
     uint32_t    i;
 
     count_seconds(a, now_ms);
+    restart_step(a, now_ms);
     if (a->halt) {                                      /* Anzeige der Sperre ruht: "entsperren" wirkt nicht mehr */
         led_ctl_off(&a->shared.led);                    /* vor halt_step: MQTT meldet das noch */
         halt_step(a, now_ms);

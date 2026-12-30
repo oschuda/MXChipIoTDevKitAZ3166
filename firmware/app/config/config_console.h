@@ -8,6 +8,8 @@
  *   broker <Name> <Port>  benutzer [Name]       brokerkennwort [Kennwort]
  *   ip dhcp               ip <Adresse> <Maske> <Gateway> <DNS>        (Gateway oder DNS ohne Wert: 0.0.0.0)
  *   gassensor ein|aus     (SGP30 zuschalten, Vorgabe aus)     multigas ein|aus   (Grove Multichannel Gas Sensor V2, Vorgabe aus)
+ *   modbus ein|aus        mqtt ein|aus         fernneustart ein|aus   (Neustart ueber MQTT und Modbus erlauben, Vorgabe aus)
+ *   neustart              (sofort, unabhaengig vom Schalter; ein nicht gespeicherter Entwurf geht verloren)
  *   zeigen   speichern    verwerfen             loeschen ja           entsperren   status   version
  */
 #ifndef CONFIG_CONSOLE_H
@@ -24,6 +26,7 @@ typedef struct {
     void (*unlock)(void *ctx);             /* hebt die Sperre des WLAN-Treibers auf. NULL erlaubt */
     void (*before)(void *ctx);             /* vor jedem Schreiben oder Loeschen im Flash: Netz beenden. NULL erlaubt */
     void (*status)(void *ctx);             /* Befehl "status": Zustand ohne Geheimnisse ausgeben. NULL erlaubt */
+    void (*restart)(void *ctx);            /* Befehl "neustart". NULL erlaubt */
     void          *ctx;
     edge_config_t  edit;                   /* Entwurf, gilt erst nach "speichern" */
     char           line[CON_LINE_MAX + 1u];

@@ -35,6 +35,7 @@ Host-Tests für die Phase-2-Anwendungslogik (`firmware/app/phase2/app_logic.h/.c
 | `test_hw.c`, `hw_mock/` | Die Hardwareschichten (`platform/stm32f412rg/sys_*.c`) gegen ein Registermodell mit Störungen: Flash, SDIO mit DMA und Karteninterrupt, Konsolenempfang, Zufallsgenerator, LED. Belegt Reihenfolge, Masken und Fehlerwege, **nicht** das Verhalten des STM32 |
 | `test_phase2_main.cpp`, `phase2_stub/` | Die unveränderte Hauptschleife aus `phase2_main.cpp`: Konsole, Netzschritt, Messwerte, Verhalten bei `ABBRUCH E…` |
 | `test_phase2_slots.c` | Die vier Displayzeilen aus dem unveränderten `phase2_slots.c`: Messwerte an den Grenzen, Kürzel `MQ`/`MB`/`BI`/`--`, Sensorausfall, WLAN-Sperre, Abbruch. Keine Zeile länger als 21 Zeichen. 45 Prüfungen |
+| `test_restart_ctl.c` | Neustart auf Anforderung: Code, Sperrzeit, Startgrund |
 | `test_led_ctl.c`, `test_modbus_pdu.c` | LED-Zustand und Modbus-Protokollkern: jede Funktion, Grenzen, Ausnahmen, Zufallseingaben |
 | `test_modbus_probe.sh`, `modbus_socket.c` | Abnahmewerkzeug `tools/modbus_probe.py` gegen denselben Protokollkern hinter einem Linux-Socket |
 | `test_layout.py` | Flash-Aufteilung und Watchdog-Budget aus den Quellen |

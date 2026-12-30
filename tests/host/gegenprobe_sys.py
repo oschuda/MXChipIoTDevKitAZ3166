@@ -145,6 +145,27 @@ M = [
     ("abbruch-messwerte", P2, "if (g_p.app.abort_code == APP_ABORT_NONE) {\n                log_frame", "{\n                log_frame", "p2"),
     ("messwert-ungueltig", P2, "if (g_p.hts_ok) {\n                    (void)sys_netapp_measure", "{\n                    (void)sys_netapp_measure", "p2"),
     ("konsole-ohne-tritt", P2, "board::watchdog_kick();\n            sys_netapp_char", "sys_netapp_char", "p2"),
+    # Neustart auf Anforderung
+    ("neustart-ohne-schalter", "firmware/app/phase2/restart_ctl.c", "!r->on || r->src", "r->src", "restart"),
+    ("neustart-ohne-sperrzeit", "firmware/app/phase2/restart_ctl.c", "uptime_s < RS_LOCK_S ? RS_LOCKED : RS_OK", "RS_OK", "sys"),
+    ("neustart-code-egal", "firmware/app/phase2/restart_ctl.c", "code != 0u && code == r->code", "code != 0u", "sys"),
+    ("neustart-code-null", "firmware/app/phase2/restart_ctl.c", "code != 0u && code == r->code", "code == r->code", "restart"),
+    ("neustart-code-bleibt", "firmware/app/phase2/restart_ctl.c", "r->on && r->src == RS_NONE ? r->code", "r->on ? r->code", "restart"),
+    ("neustart-kennung-immer", "firmware/app/phase2/restart_ctl.c", "if ((flags & 1u << 27) != 0u)", "if ((flags & 1u << 27) != 0u && marker == 0u)", "restart"),
+    ("neustart-watchdog", "firmware/app/phase2/restart_ctl.c", "(1u << 29 | 1u << 30)", "(1u << 30)", "restart"),
+    ("neustart-code-je-netzstart", SY + "sys_netapp.c", "if (a->shared.restart.code == 0u) a->shared", "a->shared", "sys"),
+    ("neustart-ohne-frist", SY + "sys_netapp.c", "now_ms - a->t_restart >= SYS_RESTART_MS", "1", "sys"),
+    ("neustart-ohne-abschalten", SY + "sys_netapp.c", "a->restart == 2u && a->st == NA_HALTED", "a->restart == 2u", "sys"),
+    ("neustart-mehrfach", SY + "sys_netapp.c", "        a->restart = 4u;\n", "", "sys"),
+    ("neustart-falsche-quelle", SY + "sys_netapp.c", "RS_MARK | src", "RS_MARK | RS_CONSOLE", "sys"),
+    ("neustart-konsole-tot", SY + "sys_netapp.c", "a->con.restart = on_restart;", "", "sys"),
+    ("neustart-abo-immer", "firmware/net/edge_net.c", "shared->restart.on ? n->restart_topic : NULL", "n->restart_topic", "sys"),
+    ("neustart-kein-abo", "firmware/net/edge_net.c", "shared->restart.on ? n->restart_topic : NULL", "NULL", "sys"),
+    ("neustart-ohne-dbp", HW + "sys_reset.c", "R(PWR_CR) |= DBP;", ";", "hw"),
+    ("neustart-kennung-bleibt", HW + "sys_reset.c", "    put(0u);\n", "", "hw"),
+    ("neustart-schluessel", HW + "sys_reset.c", "0x05FA0000u", "0x05AF0000u", "hw"),
+    ("neustart-nicht-verdrahtet", P2, "ports.reset = port_reset;", "", "p2"),
+    ("neustart-grund-fehlt", P2, "restart_cause(reset_flags, sys_reset_marker_take())", "restart_cause(0u, sys_reset_marker_take())", "p2"),
     # Flash-Layout
     ("layout-grenze", HW + "linker/STM32F412RGHx_FLASH.ld", "<= 0x08040000", "<= 0x08060000", "layout"),
     ("layout-blob", SY + "sys_blob.h", "0x08040000u", "0x08050000u", "layout"),
@@ -169,23 +190,24 @@ BUILD = {
     "sys": """gcc -std=c99 -w -O2 -DEDGE_FAIL_FAST -DEDGE_LWIP_STATS $NET_INC -I$SY -I$CF -I$H/chip_sim -I$H/net_sim $NET_SRC $APP_SRC \
   $SY/sys_ring.c $SY/sys_rng.c $SY/sys_sha256.c $SY/sys_flash.c $SY/sys_lock_view.c $SY/sys_blob.c $SY/sys_sdio.c $SY/sys_netapp.c \
   $CF/config_store.c $CF/config_console.c $H/chip_sim/chip_sim.c $H/net_sim/net_sim.c $H/test_sys.c "$LWIP"/*.o -o t""",
-    "hw": """for f in sys_flash_stm32 sys_sdio_stm32 sys_uart_rx sys_rng_stm32 sys_led; do
+    "hw": """for f in sys_flash_stm32 sys_sdio_stm32 sys_uart_rx sys_rng_stm32 sys_led sys_reset; do
   gcc -std=gnu99 -w -O2 -DSYS_HW_MOCK -include $H/hw_mock/mock_hw.h $INC -c $HW/$f.c -o $f.o || exit 1; done
 gcc -std=gnu99 -w -O2 -DSYS_HW_MOCK -DLED_USER_ACTIVE_LOW=1 -DLED_RGB_ACTIVE_LOW=1 -Dsys_led_init=low_led_init -Dsys_led_set=low_led_set -Dsys_led_rgb=low_led_rgb \
   -include $H/hw_mock/mock_hw.h $INC -c $HW/sys_led.c -o sys_led_low.o || exit 1
 gcc -std=c99 -w -O2 $INC $H/test_hw.c $SY/sys_flash.c $SY/sys_sdio.c $SY/sys_ring.c $CF/edge_config.c $CF/config_store.c sys_*.o -o t""",
     "p2": """D="-DEDGE_NET_ENABLE=1 -DEDGE_NET_PORT=1 -DEDGE_IWDG_ENABLE=1"
 I="-I$H/phase2_stub -Ifirmware $INC -Ifirmware/app/phase2 -Ifirmware/net -Ifirmware/third_party/lwip/src/include -Ifirmware/third_party/st-mems"
-for f in $SY/sys_ring.c $SY/sys_flash.c $SY/sys_sdio.c firmware/app/phase2/sgp30.c firmware/app/phase2/mgas.c; do gcc -std=c99 -w -O2 $D $I -c $f -o $(basename $f .c).o || exit 1; done
+for f in $SY/sys_ring.c $SY/sys_flash.c $SY/sys_sdio.c firmware/app/phase2/sgp30.c firmware/app/phase2/mgas.c firmware/app/phase2/restart_ctl.c; do gcc -std=c99 -w -O2 $D $I -c $f -o $(basename $f .c).o || exit 1; done
 g++ -std=gnu++17 -w -O2 $D $I -Dmain=phase2_entry -c firmware/app/phase2/phase2_main.cpp -o m.o &&
-g++ -std=gnu++17 -w -O2 $D $I $H/test_phase2_main.cpp firmware/core/log.cpp m.o sys_*.o sgp30.o mgas.o -o t""",
+g++ -std=gnu++17 -w -O2 $D $I $H/test_phase2_main.cpp firmware/core/log.cpp m.o sys_*.o sgp30.o mgas.o restart_ctl.o -o t""",
     "slots": """I="-I$H/phase2_stub -Ifirmware/app/phase2 -Ifirmware/net -Ifirmware/drivers/bcm43362 -Ifirmware/app/config -Ifirmware/third_party/lwip/src/include -Ifirmware/third_party/st-mems"; A=firmware/app/phase2
 gcc -std=gnu99 -w -O2 -DEDGE_NET_ENABLE=1 -DEDGE_NET_PORT=1 $I $A/phase2_slots.c $A/app_logic.c $A/net_step.c $A/wifi_step.c $A/mqtt_step.c $H/test_phase2_slots.c -o t""",
     "layout": "true",
+    "restart": "gcc -std=c99 -w -O2 -Ifirmware/app/phase2 firmware/app/phase2/restart_ctl.c $H/test_restart_ctl.c -o t",
     "drv": """D=firmware/drivers/bcm43362; gcc -std=c99 -w -O2 -DEDGE_ONLY_REC -I$D -I$H/chip_sim -I$H/port_contract -Ifirmware/app/phase2 $D/bcm_frame.c $D/bcm_drv.c \
   $H/chip_sim/chip_sim.c $H/chip_sim/test_bcm_drv.c $H/port_contract/port_adapter.c firmware/app/phase2/wifi_step.c -o t""",
 }
-RUN = {"drv": "timeout 120 ./t", "sys": "timeout 120 ./t", "hw": "timeout 120 ./t", "p2": "timeout 60 ./t", "slots": "timeout 60 ./t", "layout": "python3 tests/host/test_layout.py ."}
+RUN = {"restart": "timeout 60 ./t", "drv": "timeout 120 ./t", "sys": "timeout 120 ./t", "hw": "timeout 120 ./t", "p2": "timeout 60 ./t", "slots": "timeout 60 ./t", "layout": "python3 tests/host/test_layout.py ."}
 
 
 def one(base, lwip, mut):

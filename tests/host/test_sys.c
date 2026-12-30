@@ -554,6 +554,8 @@ static void p_led(void *c, int on) { (void)c; if (on && !g_led) g_led_edges++; g
 static void p_rgb(void *c, int on, const uint8_t col[3]) { (void)c; g_rgb = on; memcpy(g_rgb_c, col, 3u); }
 static void p_bus(void *c, void (*puts)(void *, const char *), void *x) { (void)c; puts(x, "SDIO: Test\r\n"); }
 static void p_oled(void *c, const char l[3][SYS_LV_LINE]) { (void)c; memcpy(g_oled, l, sizeof g_oled); g_oled_n++; }
+static uint32_t g_resets, g_marker, g_reset_at;
+static void p_reset(void *c, uint32_t marker) { (void)c; if (g_resets++ == 0u) { g_marker = marker; g_reset_at = g_now; } }
 static int  flash_hook(void) { return g_app.net.running; }
 static void p_extra(void *c, void (*pu)(void *, const char *), void *pc) { (void)c; pu(pc, "Flash-Loeschzeit: ungemessen\r\n"); }
 
@@ -567,7 +569,8 @@ static void app_up(void)        /* Neustart: gleicher Flash, frischer Chip, fris
     sys_flash_init(&g_sf, &k_fhw);
     memset(&p, 0, sizeof p);
     p.flash = sys_flash_cfg(&g_sf); p.rng = &g_rng; p.bus = &g_bus; p.puts = out_puts; p.blob = p_blob;
-    p.led = p_led; p.rgb = p_rgb; p.oled = p_oled; p.extra_status = p_extra; p.bus_status = p_bus;
+    p.led = p_led; p.rgb = p_rgb; p.oled = p_oled; p.extra_status = p_extra; p.bus_status = p_bus; p.reset = p_reset; p.start = "Einschalten";
+    g_resets = 0u;
     g_out[0] = '\0';
     sys_netapp_init(&g_app, &p);
 }
@@ -1061,6 +1064,112 @@ static void t_leds(void)
     stays_off();
 }
 
+/* ------------------------------------------------------------------ Neustart auf Anforderung */
+static uint32_t until_reset(uint32_t max)
+{
+    uint32_t t0 = g_now;
+
+    while (g_now - t0 < max && g_resets == 0u) app_run(10);
+    return g_resets != 0u ? g_reset_at - t0 : max;
+}
+static uint32_t mb_write(uint32_t i, uint32_t v)                             /* Register 111: 0 = Echo, sonst Ausnahme, 99 = keine Antwort */
+{
+    uint8_t      q[12] = { 0, 2, 0, 0, 0, 6, 1, 6, 0, 111, 0, 0 };
+    ns_client_t *c = &g_l.mc[i];
+
+    q[10] = (uint8_t)(v >> 8); q[11] = (uint8_t)v;
+    c->in_n = 0u;
+    net_sim_mc_send(&g_l, i, q, 12u);
+    app_run(300);
+    return c->in_n == 12u && memcmp(c->in + 6, q + 6, 6u) == 0 ? 0u : c->in_n == 9u && c->in[7] == 0x86u ? c->in[8] : 99u;
+}
+static void t_restart(void)
+{
+    uint32_t code, t;
+
+    stored_and_online("Neustart an der Konsole");                            /* auch ohne Schalter und in der Sperrzeit */
+    typ("status");
+    CHECK(strstr(g_out, "Start: Einschalten\r\nNetz: an\r\n") != NULL && strstr(g_out, "Fernneustart: aus\r\n") != NULL && g_l.subs == 1u);
+    typ("neustart jetzt"); app_run(5000);
+    CHECK(g_resets == 0u && online());
+    g_out[0] = '\0'; g_assoc_at_off = -1;
+    typ("neustart");
+    CHECK(strcmp(g_out, "ok\r\n") == 0 && g_resets == 0u);
+    t = until_reset(10000);
+    CHECK(t >= SYS_RESTART_MS + SYS_HALT_SEND_MS && t < SYS_RESTART_MS + SYS_HALT_MAX_MS + 100u && g_marker == (RS_MARK | RS_CONSOLE));
+    CHECK(avail_is("offline") && g_assoc_at_off == 0 && !g_s.powered && g_s.violations == 0u && g_l.violations == 0u);
+    CHECK(count_of("Neustart angefordert ueber Konsole\r\n") == 1 && count_of("Neustart: Netz wird abgeschaltet") == 1 && count_of("Sensorabbruch") == 0 && !leaked());
+    app_run(5000);
+    CHECK(g_resets == 1u);                                                   /* genau einmal */
+
+    stored_and_online("Neustart ueber MQTT");
+    typ("fernneustart ein"); typ("modbus ein"); typ("speichern");
+    CHECK(until_online(200000) < 80000u);
+    app_run(2000);
+    CHECK(g_app.shared.restart.on && g_app.shared.restart.code != 0u);
+    code = g_app.shared.restart.code;
+    app_up();                                                                /* neuer Startvorgang: Sperrzeit und neuer Code */
+    CHECK(until_online(200000) < 50000u && g_app.shared.restart.code != 0u && g_app.shared.restart.code != code);
+    app_run(1000);
+    code = g_app.shared.restart.code;
+    CHECK(net_sim_publish(&g_l, "homesphere/edge/edge-test1/sys/reboot/set", "RESET", 5u, 1, 0) == 1);
+    app_run(6000);
+    CHECK(g_resets == 0u && online() && g_app.shared.restart.rejected == 1u);
+    g_out[0] = '\0'; typ("status");
+    CHECK(strstr(g_out, "Fernneustart: Sperrzeit MQTT-Abo angenommen abgelehnt 1\r\n") != NULL && strstr(g_out, "Fernneustart:") < strstr(g_out, "Flash-Loeschzeit"));
+    typ("leistung 8"); typ("speichern");                                     /* Netz neu gestartet, nicht das Board: derselbe Code */
+    CHECK(until_online(200000) < 80000u && g_app.shared.restart.code == code);
+    while (g_app.shared.values.uptime_s < RS_LOCK_S) app_run(1000);
+    CHECK(until_online(200000) < 80000u);
+    app_run(2000);
+    g_out[0] = '\0'; typ("status");
+    CHECK(strstr(g_out, "Fernneustart: bereit MQTT-Abo angenommen abgelehnt 1\r\n") != NULL);
+    g_l.pubacks = 0u;
+    CHECK(net_sim_publish(&g_l, "homesphere/edge/edge-test1/sys/reboot/set", "RESET", 5u, 1, 0) == 1);
+    t = until_reset(10000);
+    CHECK(t < SYS_RESTART_MS + SYS_HALT_MAX_MS + 300u && g_marker == (RS_MARK | RS_MQTT) && g_l.pubacks == 1u && avail_is("offline"));
+
+    stored_and_online("Neustart ueber Modbus");
+    typ("fernneustart ein"); typ("modbus ein"); typ("mqtt aus"); typ("speichern");
+    app_run(10000);
+    net_sim_mc_open(&g_l, 0u, NS_BROKER); net_sim_mc_open(&g_l, 1u, NS_OTHER); app_run(500);
+    code = mb_read(0u, 110u);
+    CHECK(code != 0u && code < 0x10000u && mb_read(1u, 110u) == code && mb_read(0u, 111u) == 0u);        /* fuer alle gleich */
+    g_app.shared.values.uptime_s = RS_LOCK_S - 5u;
+    CHECK(mb_write(0u, code) == 6u && mb_write(0u, code ^ 1u) == 3u);
+    app_run(6000);
+    CHECK(g_resets == 0u && mb_read(1u, 110u) == code && g_app.shared.restart.rejected == 2u);
+    t = g_now;
+    CHECK(mb_write(1u, code) == 0u && g_resets == 0u);                       /* die Antwort geht vor dem Abschalten hinaus */
+    CHECK(mb_write(0u, code) != 0u);                                         /* die zweite Anforderung kommt zu spaet */
+    (void)until_reset(10000);
+    CHECK(g_resets == 1u && g_reset_at - t < SYS_RESTART_MS + SYS_HALT_MAX_MS + 300u && g_marker == (RS_MARK | RS_MODBUS) && g_l.mc[1].st == 9);
+
+    stored_and_online("Neustart bei haengendem Chip");                       /* die Frist gilt immer */
+    g_s.hang = 1; typ("neustart");
+    CHECK(until_reset(10000) <= SYS_RESTART_MS + SYS_HALT_MAX_MS + 100u && g_resets == 1u);
+    g_s.hang = 0;
+    stored_and_online("Neustart bei verstummtem Broker");
+    g_l.dead = 1; typ("neustart");
+    CHECK(until_reset(10000) <= SYS_RESTART_MS + SYS_HALT_MAX_MS + 100u && g_resets == 1u);
+
+    stored_and_online("Neustart nach Sensorabbruch");                        /* nur noch an der Konsole */
+    sys_netapp_halt(&g_app);
+    CHECK(until_quiet(10000) < SYS_HALT_MAX_MS);
+    app_run(1000); CHECK(g_resets == 0u);
+    typ("neustart");
+    CHECK(until_reset(10000) <= SYS_RESTART_MS + 100u && g_marker == (RS_MARK | RS_CONSOLE));
+    stored_and_online("Sensorabbruch waehrend des Neustarts");
+    typ("neustart"); app_run(600);
+    sys_netapp_halt(&g_app);
+    CHECK(until_reset(10000) <= SYS_HALT_MAX_MS + 100u && g_resets == 1u);
+
+    stored_and_online("Neustart ohne Netz");
+    typ("loeschen ja"); CHECK(g_app.st == NA_OFF_NOCONFIG);
+    typ("neustart");
+    CHECK(until_reset(10000) <= SYS_RESTART_MS + 100u && g_resets == 1u);
+}
+
 int main(void)
 {
     r_reset();
@@ -1076,6 +1185,7 @@ int main(void)
     t_app();
     t_halt();
     t_leds();
+    t_restart();
     printf("test_sys: %d Pruefungen, %d Fehler\n", g_pass + g_fail, g_fail);
     return g_fail != 0;
 }

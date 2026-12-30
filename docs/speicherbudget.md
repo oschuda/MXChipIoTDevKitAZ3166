@@ -160,3 +160,12 @@ Gleiche Einstellungen wie M-4, `arm-none-eabi-gcc` auf dem CM4. Nur gebaut und g
 
 - **Das Abbild muss unter 131 072 Byte bleiben:** In Sektor 5 (ab `0x08020000`) liegen auf dem Board noch Herstellerdaten. Das Linkerskript verhindert ein größeres Abbild nicht.
 - Mit den bisherigen Einstellungen wäre 0.5.2 auf 132 304 Byte gekommen. Deshalb werden `sys_netapp.c`, `discovery.c` und `edge_config.c` (Texte und Prüfregeln, nichts Zeitkritisches) mit `-Os` übersetzt. Treiber und SDIO-Schicht bleiben bei `-O3`. Frei sind jetzt rund 6 400 Byte.
+
+### M-7: Firmware 0.6.0 mit Fernneustart (2026-12-30)
+
+| Größe | 0.5.3 | 0.6.0 |
+|---|---|---|
+| `phase2.bin` | 125 608 Byte | 127 544 Byte |
+| `.bss` samt Stapelreserve | nicht festgehalten | 43 888 Byte |
+
+Frei bis zur Grenze von 131 072 Byte (Sektor 5) sind rund 3 500 Byte.

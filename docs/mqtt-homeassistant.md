@@ -22,6 +22,8 @@ Die **Knotenkennung** ist ein Pflichtfeld ohne Vorgabe: Feld `knoten`, im Datens
 
 **Nachtrag Firmware 0.5.0:** Dazu kommen zwei Lichter, `homeassistant/light/<id>/led_user/config` und `…/led_rgb/config` (Schema `basic`, die RGB-LED mit `rgb_cmd_t` und `rgb_stat_t`, ohne Helligkeits-Topic). Die längste Config hat jetzt 354 Byte `[BEWIESEN]` (Host-Test `discovery`). Ob die installierte Version von Home Assistant beim Dimmen die Farbe umrechnet, ist `[UNBEKANNT]`.
 
+**Nachtrag Firmware 0.6.0:** Bei eingeschaltetem Fernneustart abonniert das Board zusätzlich `homesphere/edge/<id>/sys/reboot/set` ([fernneustart.md](fernneustart.md)).
+
 ## 3. Prüfung gegen den Testbroker (Block 3)
 Testbroker: eigene Mosquitto-Instanz (Kopie des Programms, weil das AppArmor-Profil des Systembrokers Dateien in `~/` blockiert) auf `192.168.178.32:18883`, **nicht anonym**, ACL `pattern write homesphere/edge/%c/#` und `homeassistant/sensor/%c/#` (die Client-ID muss zur Kennung passen). Der Systembroker auf Port 1883 blieb unberührt. Skript `~/mqtt-test/check.py` (außerhalb des Repos): Ersatz-Client in Python, Configs aus dem echten `discovery.c`, Telemetrie von Hand im Format von `sys_netapp_measure` nachgebaut.
 

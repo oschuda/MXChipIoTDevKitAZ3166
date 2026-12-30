@@ -159,6 +159,7 @@ static void show(cfg_console_t *k)
     say(k, (c->options & CFG_OPT_MGAS) != 0u ? "Multigas: ein\r\n" : "Multigas: aus\r\n");
     say(k, (c->options & CFG_OPT_MQTT_OFF) == 0u ? "MQTT: ein\r\n" : "MQTT: aus\r\n");
     say(k, (c->options & CFG_OPT_MODBUS) != 0u ? "Modbus: ein\r\n" : "Modbus: aus\r\n");
+    say(k, (c->options & CFG_OPT_RESTART) != 0u ? "Fernneustart: ein\r\n" : "Fernneustart: aus\r\n");
     show_mac(k, c->mac);
     if (e == CFG_OK) {
         say(k, "vollstaendig\r\n");
@@ -273,6 +274,9 @@ static int command(cfg_console_t *k, char *s)
     if (strcmp(s, "mqtt") == 0) {
         return set_option(c, a, CFG_OPT_MQTT_OFF, 1);
     }
+    if (strcmp(s, "fernneustart") == 0) {
+        return set_option(c, a, CFG_OPT_RESTART, 0);
+    }
     if (strcmp(s, "mac") == 0) {
         uint8_t m[6];
 
@@ -321,6 +325,10 @@ static int command(cfg_console_t *k, char *s)
     }
     if (strcmp(s, "entsperren") == 0 && k->unlock != NULL) {
         k->unlock(k->ctx);
+        return 1;
+    }
+    if (strcmp(s, "neustart") == 0 && *a == '\0' && k->restart != NULL) {
+        k->restart(k->ctx);
         return 1;
     }
     return 0;
