@@ -2,15 +2,15 @@
  "$schema": "http://cyclonedx.org/schema/bom-1.5.schema.json",
  "bomFormat": "CycloneDX",
  "specVersion": "1.5",
- "serialNumber": "urn:uuid:ed73f496-502b-5f8d-acc8-4cc5495d6ca2",
+ "serialNumber": "urn:uuid:e67ca5d7-acf3-59d1-8533-95624343e926",
  "version": 1,
  "metadata": {
-  "timestamp": "2026-12-31T15:59:09+01:00",
+  "timestamp": "2026-12-31T18:52:34+01:00",
   "component": {
    "type": "application",
    "bom-ref": "edgenode-build",
    "name": "Bauumgebung HomeSphere.EdgeNode",
-   "version": "10b61a1"
+   "version": "c7d62be"
   },
   "tools": {
    "components": [
@@ -35,11 +35,11 @@
    },
    {
     "name": "edgenode:git-commit",
-    "value": "10b61a12a58990a5ba14f1d4f24d07c853c02d800559abf9c7148bcbf9eff861"
+    "value": "c7d62bebe650b2253dc4d8e0c7491dc5da5237efd1b6c552e5c89baf1bd1f2e6"
    },
    {
     "name": "edgenode:firmware-version",
-    "value": "0.10.0"
+    "value": "0.13.0"
    },
    {
     "name": "edgenode:cmake-build-type",
@@ -338,7 +338,7 @@
    "properties": [
     {
      "name": "edgenode:bytes-im-abbild",
-     "value": "2601"
+     "value": "2529"
     }
    ]
   },

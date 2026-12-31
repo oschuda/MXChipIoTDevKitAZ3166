@@ -2,15 +2,15 @@
  "$schema": "http://cyclonedx.org/schema/bom-1.5.schema.json",
  "bomFormat": "CycloneDX",
  "specVersion": "1.5",
- "serialNumber": "urn:uuid:7ec6fef4-9cee-5645-99ef-71c9242d2ac3",
+ "serialNumber": "urn:uuid:f0bd10e2-d4d0-5410-b75a-8f6af15e49f6",
  "version": 1,
  "metadata": {
-  "timestamp": "2026-12-31T15:59:09+01:00",
+  "timestamp": "2026-12-31T18:52:34+01:00",
   "component": {
    "type": "application",
    "bom-ref": "edgenode-source",
    "name": "HomeSphere.EdgeNode",
-   "version": "10b61a1",
+   "version": "c7d62be",
    "licenses": [
     {
      "license": {
@@ -85,15 +85,15 @@
    },
    {
     "name": "edgenode:git-commit",
-    "value": "10b61a12a58990a5ba14f1d4f24d07c853c02d800559abf9c7148bcbf9eff861"
+    "value": "c7d62bebe650b2253dc4d8e0c7491dc5da5237efd1b6c552e5c89baf1bd1f2e6"
    },
    {
     "name": "edgenode:firmware-version",
-    "value": "0.10.0"
+    "value": "0.13.0"
    },
    {
     "name": "edgenode:dateien-in-HEAD",
-    "value": "450"
+    "value": "474"
    },
    {
     "name": "edgenode:stm32-hal",
@@ -119,7 +119,7 @@
    "bom-ref": "own:app-main",
    "name": "app-main",
    "description": "Grundgeruest (edgenode.elf)",
-   "version": "10b61a1",
+   "version": "c7d62be",
    "licenses": [
     {
      "license": {
@@ -164,7 +164,7 @@
    "bom-ref": "own:core",
    "name": "core",
    "description": "Logging-Kern",
-   "version": "10b61a1",
+   "version": "c7d62be",
    "licenses": [
     {
      "license": {
@@ -226,7 +226,7 @@
    "bom-ref": "own:phase2",
    "name": "phase2",
    "description": "Sensorik, Anzeige, Automaten, Discovery",
-   "version": "10b61a1",
+   "version": "c7d62be",
    "licenses": [
     {
      "license": {
@@ -243,13 +243,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "f7ed37eac15466eec7eda819ea1ca9e6346991a40d05d18e832085fd8a9f9ac7"
+       "content": "b6b686ab0c51afc5cae2df6c7a471f56ebf70cfc6d7c957d24be3962c167c5b0"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "9583"
+       "value": "9607"
       }
      ]
     },
@@ -260,13 +260,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "34a4eb79ca835dc14c7141fff83331f3dbaf9c52694e5e2b19cfda00f0a5eada"
+       "content": "951d3a5fec7dc4bcb417a7631ef28b7f573fe5ba13ed7e1f2228cc8b66ba1a19"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "5411"
+       "value": "5382"
       }
      ]
     },
@@ -277,13 +277,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "5a96b0833910bc85b584d3a98babfed74fc64e277f708bc675b76f53ab422d11"
+       "content": "93bbf1f8510f95ccf7238bbda475f50ab8c86e03a4d8751c27f0c6da6e1eba9d"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "5682"
+       "value": "6628"
       }
      ]
     },
@@ -294,13 +294,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "341bf0a8ed705e39f0a2cbbd82d01c222c5f8c6ef053f77a5ff03766465ca2c9"
+       "content": "6e6690d3b24016cab3c63d56be54677412c7111d02df3cfeaa8b4ba392e1edc3"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "3301"
+       "value": "3741"
       }
      ]
     },
@@ -335,6 +335,40 @@
       {
        "name": "edgenode:bytes",
        "value": "1615"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/app/phase2/lps22.c",
+     "name": "firmware/app/phase2/lps22.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "8d88cfb1ec1fc0c6db84b7fd721cddd3e6b920d480830d9b4d220f2b059d9fcb"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "1511"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/app/phase2/lps22.h",
+     "name": "firmware/app/phase2/lps22.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "596bbf1e01941bd0479e31a5c17cf47069a66b0642406ecf12f3b3117cac043e"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "1096"
       }
      ]
     },
@@ -379,13 +413,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "ee5c84a8ab4d859270494d4617927f1a9b29bebf6650a94f2c835b3e45f2afd8"
+       "content": "9e10d2e8cd4a21c34ce5a3ff96a339cee5468b172526ca4c8d21870406d78f83"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "5603"
+       "value": "7057"
       }
      ]
     },
@@ -396,13 +430,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "be3c4648cf85f3e9825cda81809d36ce81a9a2e53311212231bef6bbbb5c634f"
+       "content": "e92055395892bd9c0301122a163130edd91493637b3c348a6b8071ca9f250398"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "1990"
+       "value": "2658"
       }
      ]
     },
@@ -430,13 +464,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "7d2fab6bd117af385f55e7f908b440a322f558539eb35a7227b6dc3ba76247e5"
+       "content": "b88e4381807af372c592225e4212d05c499a6bb73fbb649f4c852917a3df6296"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "6678"
+       "value": "6684"
       }
      ]
     },
@@ -476,18 +510,52 @@
     },
     {
      "type": "file",
-     "bom-ref": "file:firmware/app/phase2/phase2_main.cpp",
-     "name": "firmware/app/phase2/phase2_main.cpp",
+     "bom-ref": "file:firmware/app/phase2/panel.c",
+     "name": "firmware/app/phase2/panel.c",
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "0624b839e46347616919d7017c0bc368f5f543c16cd910ac6c8e13dc857e271f"
+       "content": "3d4795135b75d7cb0dac186e7a10d9b9712c24a535793516534eac218a21df4a"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "17301"
+       "value": "1901"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/app/phase2/panel.h",
+     "name": "firmware/app/phase2/panel.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "90bee2378259a9351b0c9b3cb0747164048cec4168bd3355419557f5d5172f46"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "1604"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/app/phase2/phase2_main.cpp",
+     "name": "firmware/app/phase2/phase2_main.cpp",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "647f6b79e7d5059b03aeca9628e33be8f883c0c91e622ac227c6b3e5f049a41f"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "19130"
       }
      ]
     },
@@ -498,13 +566,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "8ab1729abd3246a4c44b1d9cc9378bba49086612f7e52c83157315347956c694"
+       "content": "1112129bfd4367fe984299f58abeb08c0b48b80863eda5ca5532297707966df6"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "10881"
+       "value": "12402"
       }
      ]
     },
@@ -515,13 +583,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "8b992c7f4c51de88410ea25e2287c3632c35a233fcd3eea78421d36382d966d5"
+       "content": "0cc98718608d99f40add110b99e75f8b83e8765266b2815015b195dfabb9aa2b"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "2316"
+       "value": "3067"
       }
      ]
     },
@@ -595,6 +663,40 @@
     },
     {
      "type": "file",
+     "bom-ref": "file:firmware/app/phase2/txp_ctl.c",
+     "name": "firmware/app/phase2/txp_ctl.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "85ec2458b61c1a89aa2770da201b719ef356a91c903b8914a841bdc8490e9c89"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "7207"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/app/phase2/txp_ctl.h",
+     "name": "firmware/app/phase2/txp_ctl.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "cbfeca9ad547b62e3c93140953e23589ca5a4c2f87653eb31b0ae7a0957b2b9a"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "4872"
+      }
+     ]
+    },
+    {
+     "type": "file",
      "bom-ref": "file:firmware/app/phase2/wifi_step.c",
      "name": "firmware/app/phase2/wifi_step.c",
      "hashes": [
@@ -635,7 +737,7 @@
     },
     {
      "name": "edgenode:dateien",
-     "value": "23"
+     "value": "29"
     }
    ],
    "copyright": "Copyright (c) 2026 Erik Denzler, Evolved Digital"
@@ -645,7 +747,7 @@
    "bom-ref": "own:config",
    "name": "config",
    "description": "Konfiguration, Speicher, Konsole",
-   "version": "10b61a1",
+   "version": "c7d62be",
    "licenses": [
     {
      "license": {
@@ -662,13 +764,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "51a30f5c6dd021d6d67d4ce99d36f8c81053bdd30f4252091384e63271e09f12"
+       "content": "824e5bfeb1a61303242782a534122b2e6f67d9dbef0838579ec8ffc659d46825"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "9980"
+       "value": "10603"
       }
      ]
     },
@@ -730,13 +832,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "c759c59da99df438a8396f0949ea49ca1f9aba7bb30ca8f368128f9dc87c492d"
+       "content": "8ad690cff65ed6a46385b70f09db5e4598a3dce6fa1d7f258b3b8720c7cb3f09"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "10598"
+       "value": "10656"
       }
      ]
     },
@@ -747,13 +849,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "09093df7047a0546c09181181d803846e3515877b4d6e51bcf0749d5d9ea2bf2"
+       "content": "2d24fd3d312510a05b8ba82feb135034fcc725f04fc6c7b8b82a80b011f2b8b7"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "4846"
+       "value": "5170"
       }
      ]
     },
@@ -764,13 +866,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "a899a7c7d38eda9f604e95b955da607095b0ed63be7120111bddd689f2d35acc"
+       "content": "a7ffbfbe4b32b6bc54b298f9c2966c389b73ddbc6773471371cff3022d54601d"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "1153"
+       "value": "1180"
       }
      ]
     }
@@ -792,7 +894,7 @@
    "bom-ref": "own:bcm43362",
    "name": "bcm43362",
    "description": "WLAN-Hosttreiber und Firmware-Lader",
-   "version": "10b61a1",
+   "version": "c7d62be",
    "licenses": [
     {
      "license": {
@@ -809,13 +911,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "6074fbb56a55bf8e2cd3a567cfa6ba1ff7b05602a63557fb09e56134db4f11d1"
+       "content": "182181194af121960ff9adfce0cffe046b69d426a848be8b2f82cb287323d277"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "56749"
+       "value": "60369"
       }
      ]
     },
@@ -826,13 +928,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "6822a4d5d86dd3345b02366a5f412c57add71437caa947053759dccc41bad6e3"
+       "content": "9abe9db291b5cd4f1b17446ab10d52c10f3e9fc6e5d6169b1393eb809fb6fe20"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "21834"
+       "value": "23438"
       }
      ]
     },
@@ -922,7 +1024,7 @@
    "bom-ref": "own:oled",
    "name": "oled",
    "description": "Displaytreiber und Schrift",
-   "version": "10b61a1",
+   "version": "c7d62be",
    "licenses": [
     {
      "license": {
@@ -939,13 +1041,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "5d5ebf75dfd1f8a7b14c250ed64068e144d65618bf3d05e6f1817f858bad6b8b"
+       "content": "1303241f57189042447761794c9dd3cb5b1d8f90d7a60f8e14590e779a50c547"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "2139"
+       "value": "2387"
       }
      ]
     },
@@ -956,13 +1058,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "60ef4566a8583b61ac97b2eef78d6ec047917e1fc1b3a21e5f7e3cbadd64a428"
+       "content": "c0e61c98ef3bbe7c942358d69e9ee06f4f32c97c48b887db332469b0f44dbd0c"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "826"
+       "value": "952"
       }
      ]
     },
@@ -1035,7 +1137,7 @@
    "bom-ref": "own:net",
    "name": "net",
    "description": "lwIP-Anbindung, Modbus TCP und Netzbetrieb",
-   "version": "10b61a1",
+   "version": "c7d62be",
    "licenses": [
     {
      "license": {
@@ -1069,13 +1171,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "e442d18a2bde63908343f31bd6607f573756850f97da657534da654ca2fc1d0c"
+       "content": "b6b7e3b01aa30da83f1916985bcdc0a8d2562064764c789dc392f781b7c5e80e"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "5960"
+       "value": "8818"
       }
      ]
     },
@@ -1086,13 +1188,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "deb43f7f97b6657db1e62b84149ede698281fca77157c12bc1d3061aeb4f72a0"
+       "content": "c33267413ec72387b5b8efa45296ad762c66b9c5d8498c74cddc562815b264ac"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "3400"
+       "value": "4119"
       }
      ]
     },
@@ -1103,13 +1205,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "fad7605e2df61906b5fce167726929647eb3b91bea7bd639d59a6763b5060d94"
+       "content": "f34ff728d2963cf543215cf9fb41c8d033a82d80990e8b268377637c00b56fcf"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "14595"
+       "value": "17176"
       }
      ]
     },
@@ -1120,13 +1222,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "041cad5a70bd1268b7cb06878d6d82a617bec62b29efcbb7501af0cad3437fed"
+       "content": "7da1ea5dd961fd8ffc1007cc746d4465d5ebbd0791478e079382dcdb46bef344"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "3613"
+       "value": "4139"
       }
      ]
     },
@@ -1137,13 +1239,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "e93b8f43e9a91e5d78cdd7fa32969d0e92bd4c3cba0e3610a1439f59119ad7d8"
+       "content": "edd393e10bfd9225f312b5e4c61431c43495ca22c201e502fb96e4482b4cf094"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "3340"
+       "value": "4731"
       }
      ]
     },
@@ -1154,13 +1256,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "d922d26ae11bfa828589dbaa4f694d506fe232aa47f1553f689545d8a70e01ad"
+       "content": "1b41daf8089b5ea209b6c3331f95a8e9c0879b7e7efeef32fada76147ed2bdf8"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "7142"
+       "value": "8284"
       }
      ]
     },
@@ -1171,13 +1273,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "085520097226e51c52e3b95db4cd2d90751f0822d002c25765c5f9ceb1779bbc"
+       "content": "352a5eaadd1a4c0edf9a4100df9d110c40facdc1c6d23c0101b1a77a51c45b4c"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "1800"
+       "value": "2197"
       }
      ]
     },
@@ -1188,13 +1290,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "9c618a44e60de1ee24fa2adae5bbc8502f8ce37ad258fa0a5157062a3e2c431e"
+       "content": "90dac1a66ceaeae23c2901da506a33444bda31bb20db195856687655a68b38d4"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "1272"
+       "value": "1379"
       }
      ]
     }
@@ -1216,7 +1318,7 @@
    "bom-ref": "own:sys",
    "name": "sys",
    "description": "SDIO-Bus, Flash, Zufall, SHA-256, Sperranzeige, Netzanwendung",
-   "version": "10b61a1",
+   "version": "c7d62be",
    "licenses": [
     {
      "license": {
@@ -1420,13 +1522,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "7f9823d703541a55cff6bbb30154f8c2582591f8ec7c98b3c9596a96ee8b8cb5"
+       "content": "2366f77f34164a0213080f405eb6d0b7cf3d2be988679b8a95c37886a914aa9d"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "23196"
+       "value": "30732"
       }
      ]
     },
@@ -1437,13 +1539,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "6731904a513b33e8cf0e5f2e62cc2b452beb42f5f96c8cc2c9269e54a7c90f94"
+       "content": "8cb2345918225918b8a91338f56575235753c7078d89866f5faa9b73c98fb78c"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "8346"
+       "value": "8949"
       }
      ]
     },
@@ -1669,7 +1771,7 @@
    "bom-ref": "own:platform",
    "name": "platform",
    "description": "STM32F412-Registerschicht, Startcode, Linkerskript",
-   "version": "10b61a1",
+   "version": "c7d62be",
    "licenses": [
     {
      "license": {
@@ -1924,13 +2026,30 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "2a0f73e44438581c95060313475d83eff0ff343166885ec21a6035b82b26ea0f"
+       "content": "9baff63cb745e4d17ae028f6e0b1d97403363c58de5a7b93b807ba668cc271da"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "2340"
+       "value": "2507"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/platform/stm32f412rg/sys_keys.c",
+     "name": "firmware/platform/stm32f412rg/sys_keys.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "d3759e17b3eb542c3f05aa8c32ee25a4b158bdc7ec78abf3bc6250ea371ffa92"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "830"
       }
      ]
     },
@@ -2112,7 +2231,7 @@
     },
     {
      "name": "edgenode:dateien",
-     "value": "25"
+     "value": "26"
     }
    ],
    "copyright": "Copyright (c) 2026 Erik Denzler, Evolved Digital"
@@ -2122,7 +2241,7 @@
    "bom-ref": "own:build",
    "name": "build",
    "description": "CMake- und Toolchain-Dateien",
-   "version": "10b61a1",
+   "version": "c7d62be",
    "licenses": [
     {
      "license": {
@@ -2190,13 +2309,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "2957f25029c1dfe846f83a2344401df65209cece114414e217046a959d72523b"
+       "content": "b3446ecc49ea98d39fcd005395975af4c97f200313c89e7464a21880b06d2769"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "5960"
+       "value": "5925"
       }
      ]
     }
@@ -2218,7 +2337,7 @@
    "bom-ref": "own:tools",
    "name": "tools",
    "description": "Hilfsskripte",
-   "version": "10b61a1",
+   "version": "c7d62be",
    "licenses": [
     {
      "license": {
@@ -2371,13 +2490,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "8fdff9453b21c8710d1506280d857158c82609e2402dde6021b5f70cfbbaf3ea"
+       "content": "d37ecd2f734a9aa4c94f55456a011041bb7ad97f5972da793f6d614426bbb49e"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "12531"
+       "value": "15264"
       }
      ]
     },
@@ -2518,7 +2637,7 @@
    "bom-ref": "own:config-record",
    "name": "config-record",
    "description": "Datensatz-Werkzeug",
-   "version": "10b61a1",
+   "version": "c7d62be",
    "licenses": [
     {
      "license": {
@@ -2535,13 +2654,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "2f412c3430a0caccbd5d8f9cb74248ad96ee9dae4ce557764271850cda3d7dfb"
+       "content": "39819f2918c1994d910b30e5bd1539f57cbf44aa441c2112b23d5ad6ff1aad10"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "7378"
+       "value": "7673"
       }
      ]
     }
@@ -2563,7 +2682,7 @@
    "bom-ref": "own:tests-host",
    "name": "tests-host",
    "description": "Host-Tests und Simulatoren",
-   "version": "10b61a1",
+   "version": "c7d62be",
    "licenses": [
     {
      "license": {
@@ -2580,13 +2699,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "7ada5cf0c1807c602f7cdd83c12694018cf291ccf6b29c600cc8481205768fef"
+       "content": "7d8b5b37f178601a409a52904a95115988881bca95a794af789650bc18a4c3af"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "11890"
+       "value": "12140"
       }
      ]
     },
@@ -2597,13 +2716,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "43957fb814a56716683ccf2c89ab2dbeed9b631935d6a3fb9a9292b9a0b37189"
+       "content": "cf4eaa2531dae1aa3f6735202a285e40495c4ab06a990ece527f2a576b8d224a"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "10431"
+       "value": "10733"
       }
      ]
     },
@@ -2631,13 +2750,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "4e3923354b711251821ad4827c152dd97ba158259340feea99452d7ced7220c4"
+       "content": "57c7a869d6c3e4db40ebb9996640c997282d1fedbab158fc6ae5baa0c45eeb40"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "34281"
+       "value": "35065"
       }
      ]
     },
@@ -2648,13 +2767,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "e328d10cf1f490a3530db12c9e058ae44cae78bf45e4e7e870ada5841f124a23"
+       "content": "8d2c97043d85f8749757b97b084938d13a604a31a94a5b5e9df3230a0ff84a16"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "10848"
+       "value": "11249"
       }
      ]
     },
@@ -2665,13 +2784,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "189ac5cca6c7c6f2dfd80a786ebabd379300707cb9708b387539aadc66f21008"
+       "content": "2ec95cdaacba9159a416149ce7a9fd7f58cced44327a0eaf5e0bc400c5a00f5f"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "94908"
+       "value": "101591"
       }
      ]
     },
@@ -2682,13 +2801,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "bc9d177785d2b4a9505f2066c862d324048fed703ea22dc60328042872d40da1"
+       "content": "7c65ca1dc9d82836462da23d68ab51f9adf5acc5870dba674fb6c94025bbab1b"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "38883"
+       "value": "47012"
       }
      ]
     },
@@ -2750,13 +2869,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "3e89e06fe39b585506eada0ae445ac3fb1bc11adaa017c1386da99f38a74dec1"
+       "content": "ded4a9c8bdbb8a78a0b0f9e4cbf16677ffb76fbf570897ac636e137af956f218"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "3734"
+       "value": "4334"
       }
      ]
     },
@@ -2767,13 +2886,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "17007492d1c666ee6e8944eeb71dce5d19bd2f59595b28c639be907ed4851424"
+       "content": "e2413ba00f3be11eb22f287e7f4ee0dcc79604c9836f8968a93d2df398cd16b4"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "3788"
+       "value": "4016"
       }
      ]
     },
@@ -2784,13 +2903,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "620ef0805f66577ce41a25a3ee944a593c95c5083d503fa5d38853c48bb46899"
+       "content": "b15a2ac564256684deb6a1c01d065a75988f51f6dbcbd2c4938cfdf45f40c884"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "24572"
+       "value": "31329"
       }
      ]
     },
@@ -2801,13 +2920,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "631749719dd306f78e3e25c5a0a7452e64ac3c3081a031a0b5e23ef48a7e152a"
+       "content": "e04b20ef7ba78a00331e19bba93f455736daff30f006ff74772f62f1403f7057"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "5710"
+       "value": "7098"
       }
      ]
     },
@@ -3736,13 +3855,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "75cfcee5d602131feb09e91d8971923631d830e5c3c51c60c90191d8753ca7db"
+       "content": "ef1d4c7acabae8ce15e74cb8d58abd1b6218be4009bdff0fd20c36e45a373d93"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "5915"
+       "value": "6429"
       }
      ]
     },
@@ -3753,13 +3872,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "44023d6e7fc220fafc5dbb4e0c91854b836462efbf805cfdc50a89a15d85a34a"
+       "content": "89be0b3e5d75ec163771c03ada0e9dff25498849cddac08e5effc3ca6852455e"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "13568"
+       "value": "15360"
       }
      ]
     },
@@ -3770,13 +3889,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "3f56883eb153a0b3df4f2ff102cfe34316473a3574b9276a3088e8db33897627"
+       "content": "d69a0cd1bc152df45e954778d35c48ffb0c48e316807b07eb9e153e159ded5b1"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "37295"
+       "value": "39043"
       }
      ]
     },
@@ -3787,13 +3906,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "6ea13ff8eeed1127c5a4f2d473e68fe771bc2d4cb1655a520ed323ab11e56220"
+       "content": "2a4f1e0d8391bf867d800f2b22a3fea3317767de9d02e45e35aed89a9375eefb"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "61280"
+       "value": "80697"
       }
      ]
     },
@@ -3804,13 +3923,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "620b90dbbb3624cca060ef5f9e209dedf1a9e4624eff6ecf54ca5f89f7625212"
+       "content": "6539a1155557a216418f8e52056d9506e6f934d1df5247c1c46997b5df93ca0f"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "33276"
+       "value": "34234"
       }
      ]
     },
@@ -3850,6 +3969,23 @@
     },
     {
      "type": "file",
+     "bom-ref": "file:tests/host/test_lps22.c",
+     "name": "tests/host/test_lps22.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "137a9363adf54593990f5a015396bd18ecf0d2d60883186a7a6100d65e6b0ee9"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "2854"
+      }
+     ]
+    },
+    {
+     "type": "file",
      "bom-ref": "file:tests/host/test_mgas.c",
      "name": "tests/host/test_mgas.c",
      "hashes": [
@@ -3872,13 +4008,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "934a5623dc5bb04797e299edc00fa7b75bfde61e0e76c92f9c8358910ad9931d"
+       "content": "e000fbceeb35a4bec67157ca4c43e52ddafa46edc9edc3da85af3c84c8493565"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "12959"
+       "value": "16470"
       }
      ]
     },
@@ -3889,13 +4025,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "fffc0c69ced1ecba70e15f86a12017105167f04eb2b7b421251d435a97a0b640"
+       "content": "ed2cf7b3920a0b8456ad2da0ab47a9b47d4a9154ff94cae30e392ab556913f5a"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "1227"
+       "value": "2079"
       }
      ]
     },
@@ -3940,13 +4076,30 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "8ea5b8d8e2729cfc215adf25537d4b7994290bdeea418a87f37acbc26e6ff027"
+       "content": "14aa038c1f18cca9c3a9b2afba5a3396d5c1b14f8c0e515af87686b2e9f9b879"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "4841"
+       "value": "5118"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/host/test_panel.c",
+     "name": "tests/host/test_panel.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "10015ed54a6c57bce9ee15f813324677d664602c0fa671a84e0dcc12432a339b"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "4591"
       }
      ]
     },
@@ -3957,13 +4110,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "5e3ee2ef51a2a0a8ea08d2ea5fb67d1fac712693bd66836c13799a7731ded5dc"
+       "content": "057300060771eb3903d5b2f8b9a86f800c0988de9c9215c34d6503feaf7b8755"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "12178"
+       "value": "13226"
       }
      ]
     },
@@ -3974,13 +4127,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "1da4bfc61b93dca777a9c777f062652527a78d30e4f80dc1ce15057a8bcbbc2d"
+       "content": "773dd3c4b6a80598f323ceffe7048e3085cd34125b5b8d3fc0f411d58e531167"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "7661"
+       "value": "10628"
       }
      ]
     },
@@ -4127,13 +4280,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "47b80c250a75407524fd1da0bba0ad0a648371513628b41c4282207907fa913f"
+       "content": "dcedf3b6c09e7d055f1541a08e88d55a5d77a002a5f581d55216b0b7b8e66702"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "72158"
+       "value": "77858"
       }
      ]
     },
@@ -4168,6 +4321,23 @@
       {
        "name": "edgenode:bytes",
        "value": "2032"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:tests/host/test_txp_ctl.c",
+     "name": "tests/host/test_txp_ctl.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "1afe59512ff659deb9a37359d50f190772e169de0b63ed290cbc949b4d1b50a5"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "9899"
       }
      ]
     },
@@ -4315,7 +4485,7 @@
     },
     {
      "name": "edgenode:dateien",
-     "value": "102"
+     "value": "105"
     }
    ],
    "copyright": "Copyright (c) 2026 Erik Denzler, Evolved Digital"
@@ -4325,7 +4495,7 @@
    "bom-ref": "own:tests-board",
    "name": "tests-board",
    "description": "RAM-Testprogramme fuer das Board",
-   "version": "10b61a1",
+   "version": "c7d62be",
    "licenses": [
     {
      "license": {
@@ -4903,13 +5073,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "12422e199638825ff4838f3d5afb7b502124a445f3978641fdb837d00b64494a"
+       "content": "5b9f4110165e94da14703ef8c713069ac202fe54a391c2cb821503fda9426115"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "14833"
+       "value": "14917"
       }
      ]
     },
@@ -4999,7 +5169,7 @@
    "bom-ref": "own:tests-misc",
    "name": "tests-misc",
    "description": "Messstubs und fruehere Versuchsprogramme",
-   "version": "10b61a1",
+   "version": "c7d62be",
    "licenses": [
     {
      "license": {
@@ -5249,13 +5419,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "5aae1058329597aa28cc8d7f51c5722fb46b1aa75654d6d328a4ad2f014e0d3e"
+       "content": "de166ae78761c7ded15484f1b1a916ff78cd262d6018651e2c12df4092ea3b55"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "3609"
+       "value": "4519"
       },
       {
        "name": "edgenode:uebersetzt-im-netzabbild",
@@ -5270,13 +5440,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "a905f7c20eab9af7c1ec10ef1eed28024965ad1a0c1869599b99edda42b469c3"
+       "content": "9fb14cf1ce43d5d785f40ee2367d480b86fb13c3539efc5958189e9a70e9dd21"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "8648"
+       "value": "9644"
       },
       {
        "name": "edgenode:uebersetzt-im-netzabbild",
@@ -5508,6 +5678,132 @@
       {
        "name": "edgenode:bytes",
        "value": "8689"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "True"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/core/ipv6/ethip6.c",
+     "name": "firmware/third_party/lwip/src/core/ipv6/ethip6.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "548b460688f824015b5b30401cf907828f1dc088a8442d8ee43e4049c1e1401d"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "4260"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "True"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/core/ipv6/icmp6.c",
+     "name": "firmware/third_party/lwip/src/core/ipv6/icmp6.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "83599219033d431a161affa173e2ef0ee92d1e3669d60934549160e10b332a80"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "14519"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "True"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/core/ipv6/ip6.c",
+     "name": "firmware/third_party/lwip/src/core/ipv6/ip6.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "5fe5e9de533498ffac1d4747b544defee805e4c991e09a369b93f5adb2b5dc47"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "54747"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "True"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/core/ipv6/ip6_addr.c",
+     "name": "firmware/third_party/lwip/src/core/ipv6/ip6_addr.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "af20c31623fa8bcc50fd41855b7308d9492f7272147f5018aea069358beb7bce"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "10250"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "True"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/core/ipv6/mld6.c",
+     "name": "firmware/third_party/lwip/src/core/ipv6/mld6.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "70b43ea0fe3cd29817bbd6ced03d56696cc7355ab28fe8fae9b5c5e2acc45670"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "18638"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "True"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/core/ipv6/nd6.c",
+     "name": "firmware/third_party/lwip/src/core/ipv6/nd6.c",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "c54d4c52d0a2c78f6045d125cf18eaae64e094bfd9693d0f697c399ff1ca9e0e"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "85495"
       },
       {
        "name": "edgenode:uebersetzt-im-netzabbild",
@@ -6084,6 +6380,27 @@
     },
     {
      "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/include/lwip/ethip6.h",
+     "name": "firmware/third_party/lwip/src/include/lwip/ethip6.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "7a7e744ae373a720261be3651adaa0f35ff00ebb1bcf38e5330e371ddfd162b7"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "2258"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "False"
+      }
+     ]
+    },
+    {
+     "type": "file",
      "bom-ref": "file:firmware/third_party/lwip/src/include/lwip/icmp.h",
      "name": "firmware/third_party/lwip/src/include/lwip/icmp.h",
      "hashes": [
@@ -6327,6 +6644,27 @@
       {
        "name": "edgenode:bytes",
        "value": "5637"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "False"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/include/lwip/ip6_zone.h",
+     "name": "firmware/third_party/lwip/src/include/lwip/ip6_zone.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "4b1dfc44be4c4c138ac41d17fdfc88712fab42557c899193e46bc4e6972e4641"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "13929"
       },
       {
        "name": "edgenode:uebersetzt-im-netzabbild",
@@ -6945,6 +7283,69 @@
     },
     {
      "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/include/lwip/prot/ip6.h",
+     "name": "firmware/third_party/lwip/src/include/lwip/prot/ip6.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "c0514e97f153f2e5cf514e6f1f4350fd2cbcb7073ebc05495b436c638bd32109"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "7160"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "False"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/include/lwip/prot/mld6.h",
+     "name": "firmware/third_party/lwip/src/include/lwip/prot/mld6.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "9601cee67b48c4b7cadb75caf3d83c05f5409d367341af70af7e7e4f46f173f8"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "2407"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "False"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:firmware/third_party/lwip/src/include/lwip/prot/nd6.h",
+     "name": "firmware/third_party/lwip/src/include/lwip/prot/nd6.h",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "20f5b3bf8edd5be9b6241df2a5448a7ed4f08ae35714ac7c36383efbba012edf"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "8075"
+      },
+      {
+       "name": "edgenode:uebersetzt-im-netzabbild",
+       "value": "False"
+      }
+     ]
+    },
+    {
+     "type": "file",
      "bom-ref": "file:firmware/third_party/lwip/src/include/lwip/prot/tcp.h",
      "name": "firmware/third_party/lwip/src/include/lwip/prot/tcp.h",
      "hashes": [
@@ -7498,7 +7899,7 @@
    "type": "data",
    "bom-ref": "docs-und-sonstiges",
    "name": "Dokumentation und uebrige Dateien",
-   "version": "10b61a1",
+   "version": "c7d62be",
    "scope": "excluded",
    "components": [
     {
@@ -7525,13 +7926,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "afea6e6f3ca42069d9631138adef46a77769dbb12061ba08ea7110ccfb1baef5"
+       "content": "2232f93880ead2794e4a4f0f5cf4ba2206367b56943dffd981a3d7c16c9dc507"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "13882"
+       "value": "16504"
       }
      ]
     },
@@ -7593,13 +7994,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "a2f62b12c765e621ae830b51bb36223cee411b9dbffb11ef0912509cda6068d8"
+       "content": "57d0525f58bfc1940eb292e2366c9327b39f33854dc2e231c0af0b4173bc8f13"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "3983"
+       "value": "4540"
       }
      ]
     },
@@ -7610,13 +8011,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "f2788b94e91aa0074876bff2d00ce58fb2dae8f7c81941119c2dda9c9cc474ed"
+       "content": "8440e86918c6d75563909aefbe63f26788ecf081d0f5cd7d2be4c6b19ead5b33"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "22914"
+       "value": "23255"
       }
      ]
     },
@@ -7695,13 +8096,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "2b7e5d401bd70c77eb7b5343e80b1d9b546d845b8839561ecf83fb87e3775386"
+       "content": "d37cdb4f83da6059796b6deb3072ac82a04a32cdf32f75327155e14b0ca98f2b"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "2509"
+       "value": "2666"
       }
      ]
     },
@@ -7780,13 +8181,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "b0bac1b6ca6b3248e19c43fc0fedc788c2547a0a5abc6bd9911ada9eb68d726e"
+       "content": "df80afae0e5b98b276078ffa2a57dd6abe7566a49e2b1571c214e193660d5660"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "4420"
+       "value": "5033"
       }
      ]
     },
@@ -8103,13 +8504,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "49f4e6f4b627f1f085a1299034b7b58ccf692747221ded8143a9f99eb4883928"
+       "content": "45864ac45354d18a77ea68bc58fb38bd647c0a97fbdfd479aa916636e9dc239b"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "4473"
+       "value": "4734"
       }
      ]
     },
@@ -8290,13 +8691,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "5bbcb2b98f6da669951a9c2bbf48005824eafee527530586c38e63473a231796"
+       "content": "ae4d0c9b5559caeb6f212557f42ac8fbb5552bc114a3f1788eb9170b95fee82b"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "29614"
+       "value": "29756"
       }
      ]
     },
@@ -8341,13 +8742,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "54239e9df775f8a1591ddd0a5a7071d7cab85d9f81dee26a4e060732eecf55f8"
+       "content": "b7f30cb8f9e43aee1d59c14ff318dcd4929f974f3c4320613e3504646539c159"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "15344"
+       "value": "15789"
       }
      ]
     },
@@ -8358,13 +8759,30 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "d9fbf04afce134fba35665579a83041034389d9c7b882561d42bc5c0532da032"
+       "content": "04e4c72915ec565edc23163492d3714e11c5fe0b2e8f7550fbfe00ad0e6a6b29"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "23507"
+       "value": "25359"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:docs/ipv6.md",
+     "name": "docs/ipv6.md",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "7a88f94825e364e2dc43fc8fb141c385450f0b3a66a4e5b791d56c352d202fa9"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "4774"
       }
      ]
     },
@@ -8409,13 +8827,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "aa9d452bf69e15168699d36189f2f110789b2444d70c34603b4ed932221ff423"
+       "content": "e7479da817eb126b169329f99c8a9995d4c7bd249d1763edd9a3caa269237732"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "26853"
+       "value": "28047"
       }
      ]
     },
@@ -8426,13 +8844,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "b5c0b8846a77c19fcb181e02d730ef89475310b82e9af060fd24bad92acd9c93"
+       "content": "688fa9cc86bcce02bb77dcf0d177d2814944a3c9be87956a275a6b4a1e444591"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "6266"
+       "value": "6985"
       }
      ]
     },
@@ -8443,13 +8861,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "1645b3a02d65663391ca86b6938982c164d9f8aa6303a8948a354f5196b7e448"
+       "content": "679177a100f48ca9eeb6d0a5497039796333d6936f74b87597aea3019e21e0e9"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "9773"
+       "value": "10463"
       }
      ]
     },
@@ -8545,13 +8963,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "0eef9c076455b7c7a2445354c6d194f040650d8c07e540325213e41a6e621685"
+       "content": "272e7a2a9f4328e6c62eba3a7c693406ccfdc6cd5e18f7854b9ac9aa00c8192c"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "11526"
+       "value": "11788"
       }
      ]
     },
@@ -8574,18 +8992,52 @@
     },
     {
      "type": "file",
-     "bom-ref": "file:docs/speicherbudget.md",
-     "name": "docs/speicherbudget.md",
+     "bom-ref": "file:docs/sendeleistung.md",
+     "name": "docs/sendeleistung.md",
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "251082286ebcbebdd3f242e9f4c36d35eb40e40de12d024c9983b2f5c15519a4"
+       "content": "b8a6cd0cd626f084a7e22bdfe8b411c25e216b314c2bf6b7f0a918f5f166f332"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "12853"
+       "value": "8674"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:docs/sensoren-tasten.md",
+     "name": "docs/sensoren-tasten.md",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "c326a797b2bcc33459ba8e4cd618cad6cc0b6677d3cbdea6a1c97d185fb3fd2f"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "4579"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:docs/speicherbudget.md",
+     "name": "docs/speicherbudget.md",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "f709769b5bca7d8d0e4edd32d6118c22f5ff2f35cb649a856bec45c21e7c7044"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "14257"
       }
      ]
     },
@@ -8630,13 +9082,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "748c488a14343f006f1bb42b579de4b7a78b60d0796fdf14e6b0a565bf7750c3"
+       "content": "8fb4a8736ea7f33f87c7c23f8fd54b2cacd8949740b5cbadd93c8f413291fc88"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "3654"
+       "value": "3971"
       }
      ]
     },
