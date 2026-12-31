@@ -193,7 +193,7 @@ Firmware 0.7.2: `phase2.bin` 122 544 Byte, frei 8 528 Byte.
 
 | Größe | 0.8.0 | 0.9.0 mit eigener WPA2-Anmeldung |
 |---|---|---|
-| `phase2.bin` | 123 204 Byte | 126 340 Byte |
-| frei bis Sektor 5 | 7 868 Byte | 4 732 Byte |
+| `phase2.bin` | 123 204 Byte | 126 724 Byte |
+| frei bis Sektor 5 | 7 868 Byte | 4 348 Byte |
 
-Mit `-O3` für alle neuen Dateien wären es 135 104 Byte, also zu viel. Deshalb werden `sys_sha1.c`, `sys_aes.c`, `wpa2.c` und `bcm_drv.c` mit `-Os` übersetzt. lwIP bleibt bei `-O3`, dort liegt mit gemessenen 14 680 Byte die nächste Reserve.
+Mit `-O3` für alle neuen Dateien wären es 135 104 Byte, also zu viel. Deshalb werden `wpa2.c` und `bcm_drv.c` mit `-Os` übersetzt. `sys_sha1.c` und `sys_aes.c` nutzen `-O2 -fno-inline-small-functions`, weil sie sonst am Board zu lange rechnen. lwIP bleibt bei `-O3`, dort liegt mit gemessenen 14 680 Byte die nächste Reserve.

@@ -82,7 +82,7 @@ static void norm(void)
     hex("000102030405060708090a0b0c0d0e0f", k); sys_aes_key(&aes, k);
     hex("69c4e0d86a7b0430d8cdb78070b4c55a", b); sys_aes_decrypt(&aes, b); CHECK("AES C.1", is(b, "00112233445566778899aabbccddeeff"));
     hex("2b7e151628aed2a6abf7158809cf4f3c", k); sys_aes_key(&aes, k);
-    CHECK("AES Rundenschluessel A.1", is(aes.rk + 160, "d014f9a8c9ee2589e13f0cc8b6630ca6"));
+    CHECK("AES Rundenschluessel A.1", is((const uint8_t *)(aes.rk + 40), "d014f9a8c9ee2589e13f0cc8b6630ca6"));
     hex("3925841d02dc09fbdc118597196a0b32", b); sys_aes_decrypt(&aes, b); CHECK("AES B", is(b, "3243f6a8885a308d313198a2e0370734"));
     /* RFC 3394 4.1 */
     hex("000102030405060708090a0b0c0d0e0f", k);

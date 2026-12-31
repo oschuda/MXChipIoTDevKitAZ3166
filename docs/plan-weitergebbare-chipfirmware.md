@@ -298,7 +298,7 @@ Jede Stufe endet mit einem prüfbaren Ergebnis. Bei „Freigabe“ warte ich auf
 | weniger, oder zu groß | lwIP auf `-Os`. Das ändert den zeitlichen Ablauf, deshalb **eigene Version** ohne WPA2-Umbau und eigene Laststunde am Board (mit Freigabe), erst danach weiter |
 | auch mit `-Os` unter 4 096 Byte | **No-Go.** Kein stilles Streichen von Funktionen. Dann entscheidest du zwischen Sektor 5, weniger Umfang und Zielmodul |
 
-**Ergebnis (2026-12-31): Go.** Firmware 0.9.0 mit 126 340 Byte, frei 4 732 Byte, lwIP unverändert. Dafür wird `bcm_drv.c` mit `-Os` übersetzt. Alle 64 Testteile ohne Fehler, 232 von 232 eingebauten Fehlern erkannt, davon 45 zur neuen Anmeldung.
+**Ergebnis (2026-12-31): Go.** Firmware 0.9.0 mit 126 340 Byte, frei 4 732 Byte, lwIP unverändert. Dafür wird `bcm_drv.c` mit `-Os` übersetzt. Alle 64 Testteile ohne Fehler, 232 von 232 eingebauten Fehlern erkannt, davon 45 zur neuen Anmeldung. Nach der Beschleunigung in B4 sind es 126 724 Byte, frei 4 348 Byte.
 
 Dazu die Rechenzeit: höchstens 5 ms je Schritt der Hauptschleife. Am Host geht das nur über die Zahl der Runden je Schritt, der echte Wert kommt in Stufe B4.
 
@@ -314,7 +314,22 @@ Hier ändert sich nur unser Code, die Chip-Firmware bleibt die aus Teil A. **Ref
 
 **Weiter, wenn:** keine Ausfälle, kein Messwertverlust durch die Anmeldung und mindestens ein überstandener Schlüsselwechsel. **Rückweg:** Version aus Teil A aufspielen.
 
-**Unsicher:** Ob diese Chip-Firmware EAPOL-Rahmen nach dem Abschalten an den STM32 weiterreicht, ist `[UNBEKANNT]`. Tut sie das nicht, bleibt für die eigene Anmeldung nur die Chip-Firmware aus linux-firmware (Stufe B5).
+**Ergebnis am Board (2026-12-31), Punkte 1, 2 und 4:** `[BEWIESEN]`, gemessen mit `tests/board/wpa2/patch.py`.
+
+- Die Chip-Firmware reicht EAPOL-Rahmen durch und nimmt unsere Schlüssel an. Stufe B5 entfällt damit.
+- Zwei Anmeldungen mit falschem Kennwort wurden abgewiesen, danach verband sich das Board mit dem richtigen.
+- Nach einer selbst ausgelösten Trennung verband es sich in unter 6 s neu, ohne den PMK neu zu rechnen. Der Versuch „Router aus und ein“ steht aus.
+
+| Rechenzeit je Schritt | erste Fassung | beschleunigt | Grenze |
+|---|---|---|---|
+| PMK, 8 Runden | 4,5 ms | 3,6 ms | 5 ms |
+| Nachricht 1 | 8,6 ms | 4,96 ms | 5 ms |
+| Nachricht 1 bis Nachricht 2 gesendet | nicht notiert | 5,1 ms | nur Messwert |
+| Nachricht 3 | 21,6 ms | **9,3 ms** | 5 ms |
+
+**Abweichung:** Nachricht 3 überschreitet die Grenze. Sie kommt einmal je Anmeldung vor. Aufteilen hieße, einen Rahmen mit Schlüsseln über mehrere Schritte halb verarbeitet zu halten. Dieses Risiko im sicherheitskritischen Teil ist größer als der Nutzen. Der Schlüsselwechsel (Gruppennachricht) ist noch nicht gemessen. Der PMK braucht insgesamt 3,6 s Rechenzeit, geschätzt waren 1,5 bis 2,6 s.
+
+**Vorher unsicher, jetzt geklärt:** Ob diese Chip-Firmware EAPOL-Rahmen nach dem Abschalten an den STM32 weiterreicht, war `[UNBEKANNT]`. Täte sie das nicht, bliebe für die eigene Anmeldung nur die Chip-Firmware aus linux-firmware (Stufe B5).
 
 #### Stufe B5: Chip-Firmware aus linux-firmware · nur bei Bedarf, eigene Freigabe
 

@@ -10,9 +10,10 @@
 #define SYS_UNWRAP_MAX 512u
 
 typedef struct {
-    uint8_t rk[176];
-    uint8_t inv[256];
-} sys_aes_t;                                  /* 432 Byte, liegt nur waehrend des Auspackens auf dem Stapel */
+    uint32_t rk[44];
+    uint32_t td[256];
+    uint8_t  inv[256];
+} sys_aes_t;                                  /* 1,5 KB, liegt nur waehrend des Auspackens auf dem Stapel */
 
 void sys_aes_key(sys_aes_t *a, const uint8_t key[16]);
 void sys_aes_decrypt(const sys_aes_t *a, uint8_t b[16]);

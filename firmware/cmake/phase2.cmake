@@ -73,8 +73,9 @@ if(EDGE_NET_PORT)
     set_source_files_properties(${SYS_DIR}/sys_netapp.c ${PHASE2_DIR}/discovery.c
         ${CMAKE_CURRENT_SOURCE_DIR}/app/config/edge_config.c
         ${CMAKE_CURRENT_SOURCE_DIR}/app/config/config_console.c ${PHASE2_DIR}/phase2_main.cpp
-        ${SYS_DIR}/sys_sha1.c ${SYS_DIR}/sys_aes.c ${CMAKE_CURRENT_SOURCE_DIR}/drivers/bcm43362/wpa2.c
+        ${CMAKE_CURRENT_SOURCE_DIR}/drivers/bcm43362/wpa2.c
         ${CMAKE_CURRENT_SOURCE_DIR}/drivers/bcm43362/bcm_drv.c PROPERTIES COMPILE_OPTIONS "-Os")
+    set_source_files_properties(${SYS_DIR}/sys_aes.c ${SYS_DIR}/sys_sha1.c PROPERTIES COMPILE_OPTIONS "-O2;-fno-inline-small-functions")
 
     target_sources(phase2.elf PRIVATE
         ${PLATFORM_DIR}/sys_flash_stm32.c

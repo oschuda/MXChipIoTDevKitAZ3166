@@ -9,15 +9,17 @@ static void block(uint32_t h[5], uint32_t w[16])
     uint32_t a = h[0], b = h[1], c = h[2], d = h[3], e = h[4], i, f, t;
 
     for (i = 0; i < 80u; i++) {
+        t = w[i & 15u];
         if (i >= 16u) {
-            t = w[(i + 13u) & 15u] ^ w[(i + 8u) & 15u] ^ w[(i + 2u) & 15u] ^ w[i & 15u];
-            w[i & 15u] = ROL(t, 1);
+            t ^= w[(i + 13u) & 15u] ^ w[(i + 8u) & 15u] ^ w[(i + 2u) & 15u];
+            w[i & 15u] = t = ROL(t, 1);
         }
+        t += e + ROL(a, 5);
         if (i < 20u)      f = (d ^ (b & (c ^ d))) + 0x5A827999u;
         else if (i < 40u) f = (b ^ c ^ d) + 0x6ED9EBA1u;
         else if (i < 60u) f = ((b & c) | (d & (b | c))) + 0x8F1BBCDCu;
         else              f = (b ^ c ^ d) + 0xCA62C1D6u;
-        t = ROL(a, 5) + f + e + w[i & 15u];
+        t += f;
         e = d; d = c; c = ROL(b, 30); b = a; a = t;
     }
     h[0] += a; h[1] += b; h[2] += c; h[3] += d; h[4] += e;
@@ -36,15 +38,20 @@ void sys_sha1_begin(sys_sha1_t *s)
     s->n = 0u;
 }
 
+/* vier Byte, hoechstwertiges zuerst; der Compiler macht daraus einen Befehl */
+static uint32_t be(const uint8_t *p) { return (uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 | (uint32_t)p[2] << 8 | p[3]; }
+
 void sys_sha1_add(sys_sha1_t *s, const uint8_t *p, uint32_t len)
 {
-    uint32_t w[16], i;
+    uint32_t w[16], i, at, k;
 
-    while (len-- != 0u) {
-        s->buf[s->n++ & 63u] = *p++;
-        if ((s->n & 63u) == 0u) {
-            for (i = 0; i < 16u; i++)
-                w[i] = (uint32_t)s->buf[4u*i] << 24 | (uint32_t)s->buf[4u*i+1u] << 16 | (uint32_t)s->buf[4u*i+2u] << 8 | s->buf[4u*i+3u];
+    while (len != 0u) {
+        at = s->n & 63u;
+        k = 64u - at < len ? 64u - at : len;
+        memcpy(s->buf + at, p, k);
+        s->n += k; p += k; len -= k;
+        if (at + k == 64u) {
+            for (i = 0; i < 16u; i++) w[i] = be(s->buf + 4u * i);
             block(s->h, w);
         }
     }
@@ -52,14 +59,13 @@ void sys_sha1_add(sys_sha1_t *s, const uint8_t *p, uint32_t len)
 
 void sys_sha1_end(sys_sha1_t *s, uint8_t out[20])
 {
+    static const uint8_t pad[64] = { 0x80u };
     uint32_t bits[2];
-    uint8_t  l[8], pad = 0x80u;
+    uint8_t  l[8];
 
     bits[0] = s->n >> 29; bits[1] = s->n << 3;
     put(l, bits, 8u);
-    sys_sha1_add(s, &pad, 1u);
-    pad = 0u;
-    while ((s->n & 63u) != 56u) sys_sha1_add(s, &pad, 1u);
+    sys_sha1_add(s, pad, 1u + ((55u - s->n) & 63u));
     sys_sha1_add(s, l, 8u);
     put(out, s->h, 20u);
 }
@@ -161,12 +167,13 @@ int sys_pbkdf2_step(sys_pbkdf2_t *p, uint32_t rounds)
 void sys_prf(const uint8_t *key, uint32_t key_len, const char *label, const uint8_t *data, uint32_t data_len,
              uint8_t *out, uint32_t out_len)
 {
-    sys_hmac_t m;
+    sys_hmac_t m, first;
     uint8_t    h[20], i = 0u;
     uint32_t   n;
 
+    sys_hmac_begin(&first, key, key_len);
     while (out_len != 0u) {
-        sys_hmac_begin(&m, key, key_len);
+        m = first;
         sys_sha1_add(&m.in, (const uint8_t *)label, (uint32_t)strlen(label) + 1u);
         sys_sha1_add(&m.in, data, data_len);
         sys_sha1_add(&m.in, &i, 1u);
@@ -177,5 +184,6 @@ void sys_prf(const uint8_t *key, uint32_t key_len, const char *label, const uint
         out_len -= n;
         i++;
     }
+    sys_wipe(&first, sizeof first);
     sys_wipe(h, sizeof h);
 }

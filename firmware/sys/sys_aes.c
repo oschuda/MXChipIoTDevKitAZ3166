@@ -26,42 +26,59 @@ static uint32_t dbl(uint32_t x) { return ((x & 0x7F7F7F7Fu) << 1) ^ (((x >> 7) &
 
 #define ROR(x, n) (((x) >> (n)) | ((x) << (32u - (n))))
 
-/* Rundenschluessel vorwaerts und die umgekehrte Ersetzungstabelle */
+static uint32_t get(const uint8_t *p) { return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24; }
+
+/* Spalte umgekehrt mischen: 14, 11, 13, 9 */
+static uint32_t mix(uint32_t w)
+{
+    uint32_t x2 = dbl(w), x4 = dbl(x2), x9 = dbl(x4);
+
+    w ^= x9;                                                    /* w * 9 */
+    x9 ^= x2 ^ x4;                                              /* w * 14 */
+    return x9 ^ ROR(x2 ^ w, 8) ^ ROR(x4 ^ w, 16) ^ ROR(w, 24);
+}
+
+/* Rundenschluessel fuer das Entschluesseln (umgekehrte Reihenfolge der Schritte, FIPS 197, 5.3.5) und die Tabellen:
+ * td = umgekehrte Ersetzung samt Mischen einer Spalte, inv = nur die Ersetzung. Die Tabellen sind nicht geheim. */
 void sys_aes_key(sys_aes_t *a, const uint8_t key[16])
 {
-    uint32_t i, j;
-    uint8_t  t[4], rc = 1u, x;
+    uint32_t i, t, rc = 1u;
 
-    for (i = 0; i < 256u; i++) a->inv[S[i]] = (uint8_t)i;
-    memcpy(a->rk, key, 16u);
-    for (i = 16u; i < 176u; i += 4u) {
-        memcpy(t, a->rk + i - 4u, 4u);
-        if (i % 16u == 0u) {
-            x = t[0];
-            t[0] = (uint8_t)(S[t[1]] ^ rc); t[1] = S[t[2]]; t[2] = S[t[3]]; t[3] = S[x];
-            rc = (uint8_t)dbl(rc);
-        }
-        for (j = 0; j < 4u; j++) a->rk[i + j] = (uint8_t)(a->rk[i - 16u + j] ^ t[j]);
+    for (i = 0; i < 256u; i++) {
+        a->inv[S[i]] = (uint8_t)i;
+        a->td[S[i]] = mix(i);
     }
+    for (i = 0; i < 4u; i++) a->rk[i] = get(key + 4u * i);
+    for (; i < 44u; i++) {
+        t = a->rk[i - 1u];
+        if (i % 4u == 0u) {
+            t = (S[t >> 8 & 255u] ^ rc) | (uint32_t)S[t >> 16 & 255u] << 8 | (uint32_t)S[t >> 24] << 16 | (uint32_t)S[t & 255u] << 24;
+            rc = dbl(rc);
+        }
+        a->rk[i] = a->rk[i - 4u] ^ t;
+    }
+    for (i = 4u; i < 40u; i++) a->rk[i] = mix(a->rk[i]);
 }
 
 void sys_aes_decrypt(const sys_aes_t *a, uint8_t b[16])
 {
-    uint8_t  t[16];
-    uint32_t r = 10u, i, w, x2, x4, x9;
+    const uint32_t *k = a->rk + 40, *t = a->td;
+    uint32_t        w[4], n[4], i, r;
 
-    for (i = 0; i < 16u; i++) b[i] ^= a->rk[160u + i];
-    while (r-- != 0u) {
-        for (i = 0; i < 16u; i++) t[(i + 4u * (i & 3u)) & 15u] = a->inv[b[i]];
-        for (i = 0; i < 16u; i++) b[i] = (uint8_t)(t[i] ^ a->rk[16u * r + i]);
-        for (i = 0; r != 0u && i < 16u; i += 4u) {              /* Spalten mischen: 14, 11, 13, 9 */
-            w = (uint32_t)b[i] | (uint32_t)b[i + 1u] << 8 | (uint32_t)b[i + 2u] << 16 | (uint32_t)b[i + 3u] << 24;
-            x2 = dbl(w); x4 = dbl(x2); x9 = dbl(x4);
-            w ^= x9;                                            /* w * 9 */
-            x9 ^= x2 ^ x4;                                      /* w * 14 */
-            w = x9 ^ ROR(x2 ^ w, 8) ^ ROR(x4 ^ w, 16) ^ ROR(w, 24);
-            b[i] = (uint8_t)w; b[i + 1u] = (uint8_t)(w >> 8); b[i + 2u] = (uint8_t)(w >> 16); b[i + 3u] = (uint8_t)(w >> 24);
+    for (i = 0; i < 4u; i++) w[i] = get(b + 4u * i) ^ k[i];
+    for (r = 9u; r != 0u; r--) {
+        k -= 4;
+        for (i = 0; i < 4u; i++) {
+            uint32_t x = t[w[(i + 1u) & 3u] >> 24];
+
+            x = ROR(x, 24) ^ t[w[(i + 2u) & 3u] >> 16 & 255u];
+            x = ROR(x, 24) ^ t[w[(i + 3u) & 3u] >> 8 & 255u];
+            n[i] = ROR(x, 24) ^ t[w[i] & 255u] ^ k[i];
         }
+        memcpy(w, n, sizeof w);
+    }
+    for (i = 0; i < 16u; i++) {
+        b[i] = (uint8_t)(a->inv[w[(i / 4u - i % 4u) & 3u] >> 8u * (i % 4u) & 255u] ^ a->rk[i / 4u] >> 8u * (i % 4u));
     }
 }
 
@@ -86,7 +103,7 @@ int sys_key_unwrap(const uint8_t kek[16], uint8_t *buf, uint32_t len)
         memcpy(buf + 8u * i, b + 8, 8u);
     }
     bad = sys_differ(b, iv, 8u);
-    sys_wipe(&a, sizeof a);
+    sys_wipe(a.rk, sizeof a.rk);
     sys_wipe(b, sizeof b);
     if (bad) sys_wipe(buf, len);
     return bad ? -1 : 0;
