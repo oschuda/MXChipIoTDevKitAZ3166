@@ -1,0 +1,369 @@
+{
+ "bin": {
+  "bytes": 111052,
+  "sha256": "c2b4250b2fbcce017472b26480dafc02d4c27a2ca818cdb7df360ab6a3187aa8"
+ },
+ "contrib": {
+  ".ARM": {
+   "/usr/lib/arm-none-eabi/newlib/thumb/v7e-m+fp/hard/libc_nano.a(libc_a-strcmp.o)": 8
+  },
+  ".bss": {
+   "*linker*": 53,
+   "/usr/lib/gcc/arm-none-eabi/14.2.1/thumb/v7e-m+fp/hard/crtbegin.o": 28,
+   "firmware/app/phase2/phase2_main.cpp.obj": 25453,
+   "firmware/core/log.cpp.obj": 8,
+   "firmware/drivers/oled/oled.c.obj": 1024,
+   "firmware/net/ip_port.c.obj": 3444,
+   "firmware/net/modbus_tcp.c.obj": 600,
+   "firmware/platform/stm32f412rg/i2c1_poll.c.obj": 4,
+   "firmware/platform/stm32f412rg/oled_port_i2c1.c.obj": 4,
+   "firmware/platform/stm32f412rg/sys_sdio_stm32.c.obj": 20,
+   "firmware/platform/stm32f412rg/sys_supply_stm32.c.obj": 4,
+   "firmware/platform/stm32f412rg/sys_uart_rx.c.obj": 4,
+   "firmware/platform/stm32f412rg/system_clock.cpp.obj": 4,
+   "firmware/sys/sys_blob.c.obj": 4,
+   "firmware/sys/sys_netapp.c.obj": 8,
+   "firmware/third_party/lwip/src/core/dns.c.obj": 202,
+   "firmware/third_party/lwip/src/core/ip.c.obj": 24,
+   "firmware/third_party/lwip/src/core/ipv4/dhcp.c.obj": 59,
+   "firmware/third_party/lwip/src/core/ipv4/etharp.c.obj": 241,
+   "firmware/third_party/lwip/src/core/ipv4/ip4.c.obj": 2,
+   "firmware/third_party/lwip/src/core/mem.c.obj": 8227,
+   "firmware/third_party/lwip/src/core/memp.c.obj": 6147,
+   "firmware/third_party/lwip/src/core/netif.c.obj": 9,
+   "firmware/third_party/lwip/src/core/stats.c.obj": 40,
+   "firmware/third_party/lwip/src/core/tcp.c.obj": 23,
+   "firmware/third_party/lwip/src/core/tcp_in.c.obj": 52,
+   "firmware/third_party/lwip/src/core/timeouts.c.obj": 12,
+   "firmware/third_party/lwip/src/core/udp.c.obj": 4
+  },
+  ".data": {
+   "firmware/platform/stm32f412rg/sys_flash_stm32.c.obj": 560,
+   "firmware/third_party/lwip/src/core/tcp.c.obj": 6,
+   "firmware/third_party/lwip/src/core/udp.c.obj": 2
+  },
+  ".fini_array": {
+   "/usr/lib/gcc/arm-none-eabi/14.2.1/thumb/v7e-m+fp/hard/crtbegin.o": 4
+  },
+  ".init_array": {
+   "/usr/lib/gcc/arm-none-eabi/14.2.1/thumb/v7e-m+fp/hard/crtbegin.o": 4
+  },
+  ".isr_vector": {
+   "firmware/platform/stm32f412rg/startup.c.obj": 452
+  },
+  ".rodata": {
+   "*linker*": 11,
+   "*strings*": 10999,
+   "/usr/lib/arm-none-eabi/newlib/thumb/v7e-m+fp/hard/libc_nano.a(libc_a-ctype_.o)": 257,
+   "firmware/app/config/config_console.c.obj": 17,
+   "firmware/app/config/edge_config.c.obj": 52,
+   "firmware/app/phase2/app_logic.c.obj": 12,
+   "firmware/app/phase2/discovery.c.obj": 192,
+   "firmware/app/phase2/mgas.c.obj": 4,
+   "firmware/app/phase2/mqtt_step.c.obj": 7,
+   "firmware/app/phase2/net_step.c.obj": 12,
+   "firmware/app/phase2/phase2_main.cpp.obj": 24,
+   "firmware/app/phase2/restart_ctl.c.obj": 24,
+   "firmware/app/phase2/sgp30.c.obj": 104,
+   "firmware/core/log.cpp.obj": 17,
+   "firmware/drivers/bcm43362/bcm_drv.c.obj": 655,
+   "firmware/drivers/bcm43362/wpa2.c.obj": 68,
+   "firmware/drivers/oled/oled.c.obj": 499,
+   "firmware/net/ip_port.c.obj": 24,
+   "firmware/platform/stm32f412rg/sys_flash_stm32.c.obj": 24,
+   "firmware/platform/stm32f412rg/sys_rng_stm32.c.obj": 16,
+   "firmware/platform/stm32f412rg/sys_sdio_stm32.c.obj": 36,
+   "firmware/sys/sys_aes.c.obj": 264,
+   "firmware/sys/sys_blob.c.obj": 184,
+   "firmware/sys/sys_netapp.c.obj": 118,
+   "firmware/sys/sys_sha1.c.obj": 64,
+   "firmware/sys/sys_sha256.c.obj": 256,
+   "firmware/third_party/lwip/src/core/ipv4/dhcp.c.obj": 4,
+   "firmware/third_party/lwip/src/core/ipv4/ip4_addr.c.obj": 8,
+   "firmware/third_party/lwip/src/core/memp.c.obj": 140,
+   "firmware/third_party/lwip/src/core/tcp.c.obj": 36,
+   "firmware/third_party/lwip/src/core/timeouts.c.obj": 40,
+   "firmware/third_party/lwip/src/netif/ethernet.c.obj": 12
+  },
+  ".text": {
+   "*linker*": 108,
+   "/usr/lib/arm-none-eabi/newlib/thumb/v7e-m+fp/hard/libc_nano.a(libc_a-init.o)": 80,
+   "/usr/lib/arm-none-eabi/newlib/thumb/v7e-m+fp/hard/libc_nano.a(libc_a-memchr.o)": 160,
+   "/usr/lib/arm-none-eabi/newlib/thumb/v7e-m+fp/hard/libc_nano.a(libc_a-memcmp.o)": 92,
+   "/usr/lib/arm-none-eabi/newlib/thumb/v7e-m+fp/hard/libc_nano.a(libc_a-memcpy.o)": 308,
+   "/usr/lib/arm-none-eabi/newlib/thumb/v7e-m+fp/hard/libc_nano.a(libc_a-memmove.o)": 256,
+   "/usr/lib/arm-none-eabi/newlib/thumb/v7e-m+fp/hard/libc_nano.a(libc_a-memset.o)": 164,
+   "/usr/lib/arm-none-eabi/newlib/thumb/v7e-m+fp/hard/libc_nano.a(libc_a-stpcpy.o)": 72,
+   "/usr/lib/arm-none-eabi/newlib/thumb/v7e-m+fp/hard/libc_nano.a(libc_a-strcat.o)": 64,
+   "/usr/lib/arm-none-eabi/newlib/thumb/v7e-m+fp/hard/libc_nano.a(libc_a-strcmp.o)": 736,
+   "/usr/lib/arm-none-eabi/newlib/thumb/v7e-m+fp/hard/libc_nano.a(libc_a-strcpy.o)": 188,
+   "/usr/lib/arm-none-eabi/newlib/thumb/v7e-m+fp/hard/libc_nano.a(libc_a-strlen.o)": 216,
+   "/usr/lib/gcc/arm-none-eabi/14.2.1/thumb/v7e-m+fp/hard/crtbegin.o": 136,
+   "/usr/lib/gcc/arm-none-eabi/14.2.1/thumb/v7e-m+fp/hard/crti.o": 8,
+   "/usr/lib/gcc/arm-none-eabi/14.2.1/thumb/v7e-m+fp/hard/crtn.o": 16,
+   "firmware/app/config/config_console.c.obj": 2160,
+   "firmware/app/config/config_store.c.obj": 692,
+   "firmware/app/config/edge_config.c.obj": 1738,
+   "firmware/app/phase2/app_logic.c.obj": 3928,
+   "firmware/app/phase2/discovery.c.obj": 1128,
+   "firmware/app/phase2/led_ctl.c.obj": 852,
+   "firmware/app/phase2/mgas.c.obj": 564,
+   "firmware/app/phase2/modbus_pdu.c.obj": 1068,
+   "firmware/app/phase2/mqtt_step.c.obj": 1548,
+   "firmware/app/phase2/net_step.c.obj": 560,
+   "firmware/app/phase2/phase2_main.cpp.obj": 2896,
+   "firmware/app/phase2/phase2_slots.c.obj": 2460,
+   "firmware/app/phase2/restart_ctl.c.obj": 332,
+   "firmware/app/phase2/sgp30.c.obj": 1848,
+   "firmware/app/phase2/wifi_step.c.obj": 464,
+   "firmware/core/log.cpp.obj": 812,
+   "firmware/drivers/bcm43362/bcm_drv.c.obj": 7742,
+   "firmware/drivers/bcm43362/bcm_frame.c.obj": 996,
+   "firmware/drivers/bcm43362/wpa2.c.obj": 1796,
+   "firmware/drivers/oled/oled.c.obj": 264,
+   "firmware/net/edge_net.c.obj": 1472,
+   "firmware/net/ip_port.c.obj": 2816,
+   "firmware/net/modbus_tcp.c.obj": 1288,
+   "firmware/platform/stm32f412rg/app_clock_port.c.obj": 20,
+   "firmware/platform/stm32f412rg/fault.cpp.obj": 216,
+   "firmware/platform/stm32f412rg/i2c1_poll.c.obj": 2168,
+   "firmware/platform/stm32f412rg/oled_port_i2c1.c.obj": 144,
+   "firmware/platform/stm32f412rg/reset_watchdog.cpp.obj": 148,
+   "firmware/platform/stm32f412rg/sensor_port_i2c1.c.obj": 308,
+   "firmware/platform/stm32f412rg/startup.c.obj": 128,
+   "firmware/platform/stm32f412rg/sys_flash_stm32.c.obj": 520,
+   "firmware/platform/stm32f412rg/sys_led.c.obj": 312,
+   "firmware/platform/stm32f412rg/sys_mem_stm32.c.obj": 104,
+   "firmware/platform/stm32f412rg/sys_qspi_stm32.c.obj": 372,
+   "firmware/platform/stm32f412rg/sys_reset.c.obj": 324,
+   "firmware/platform/stm32f412rg/sys_rng_stm32.c.obj": 224,
+   "firmware/platform/stm32f412rg/sys_sdio_stm32.c.obj": 3008,
+   "firmware/platform/stm32f412rg/sys_supply_stm32.c.obj": 300,
+   "firmware/platform/stm32f412rg/sys_uart_rx.c.obj": 144,
+   "firmware/platform/stm32f412rg/system_clock.cpp.obj": 60,
+   "firmware/platform/stm32f412rg/uart_backend.cpp.obj": 124,
+   "firmware/sys/sys_aes.c.obj": 712,
+   "firmware/sys/sys_blob.c.obj": 1064,
+   "firmware/sys/sys_flash.c.obj": 724,
+   "firmware/sys/sys_lock_view.c.obj": 376,
+   "firmware/sys/sys_mem.c.obj": 64,
+   "firmware/sys/sys_netapp.c.obj": 5122,
+   "firmware/sys/sys_ring.c.obj": 108,
+   "firmware/sys/sys_rng.c.obj": 280,
+   "firmware/sys/sys_sdio.c.obj": 1680,
+   "firmware/sys/sys_sha1.c.obj": 1488,
+   "firmware/sys/sys_sha256.c.obj": 1624,
+   "firmware/sys/sys_supply.c.obj": 144,
+   "firmware/third_party/lwip/src/apps/mqtt/mqtt.c.obj": 3346,
+   "firmware/third_party/lwip/src/core/def.c.obj": 66,
+   "firmware/third_party/lwip/src/core/dns.c.obj": 2210,
+   "firmware/third_party/lwip/src/core/inet_chksum.c.obj": 298,
+   "firmware/third_party/lwip/src/core/init.c.obj": 38,
+   "firmware/third_party/lwip/src/core/ipv4/dhcp.c.obj": 3898,
+   "firmware/third_party/lwip/src/core/ipv4/etharp.c.obj": 1672,
+   "firmware/third_party/lwip/src/core/ipv4/icmp.c.obj": 508,
+   "firmware/third_party/lwip/src/core/ipv4/ip4.c.obj": 826,
+   "firmware/third_party/lwip/src/core/ipv4/ip4_addr.c.obj": 362,
+   "firmware/third_party/lwip/src/core/mem.c.obj": 1080,
+   "firmware/third_party/lwip/src/core/memp.c.obj": 230,
+   "firmware/third_party/lwip/src/core/netif.c.obj": 558,
+   "firmware/third_party/lwip/src/core/pbuf.c.obj": 1548,
+   "firmware/third_party/lwip/src/core/stats.c.obj": 2,
+   "firmware/third_party/lwip/src/core/tcp.c.obj": 3980,
+   "firmware/third_party/lwip/src/core/tcp_in.c.obj": 4272,
+   "firmware/third_party/lwip/src/core/tcp_out.c.obj": 3744,
+   "firmware/third_party/lwip/src/core/timeouts.c.obj": 456,
+   "firmware/third_party/lwip/src/core/udp.c.obj": 1248,
+   "firmware/third_party/lwip/src/netif/ethernet.c.obj": 256,
+   "firmware/third_party/st-mems/HTS221_driver.c.obj": 640,
+   "firmware/third_party/st-mems/LSM6DSL_acc_gyro_driver.c.obj": 264,
+   "firmware/third_party/st-mems/lis2mdl_reg.c.obj": 236
+  }
+ },
+ "elf": {
+  "bytes": 179192,
+  "sha256": "d58f83cac07c1ea6f484ace0548bbd6ecdedf09b52676c7c44acf0819946b6de"
+ },
+ "gcc": "arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119",
+ "libs": [
+  {
+   "path": "/usr/lib/gcc/arm-none-eabi/14.2.1/thumb/v7e-m+fp/hard/crti.o",
+   "sha256": "98335a89226978d124d5e3156e93898b15a0f2ad28ac17a4362a534b3814e15e"
+  },
+  {
+   "path": "/usr/lib/gcc/arm-none-eabi/14.2.1/thumb/v7e-m+fp/hard/crtbegin.o",
+   "sha256": "cb90ea9cc44994a8a775695e167a2bfa8e010a1508ce07307d46fcc1fc231ded"
+  },
+  {
+   "path": "/usr/lib/arm-none-eabi/newlib/thumb/v7e-m+fp/hard/crt0.o",
+   "sha256": "7ecea090795729d5a1644e0346b29982fcde159e5c55f566539f20d939d55ce1"
+  },
+  {
+   "path": "/usr/lib/arm-none-eabi/newlib/thumb/v7e-m+fp/hard/libstdc++_nano.a",
+   "sha256": "74a8ef653b0ba5deec1cd18a508daaded53974c38b2f7e3fc88ee97a57592993"
+  },
+  {
+   "path": "/usr/lib/arm-none-eabi/newlib/thumb/v7e-m+fp/hard/libm.a",
+   "sha256": "564ea0f82fffffb9a8be3532fb69daa129934d178890a00addc1ede67bf6cbaa"
+  },
+  {
+   "path": "/usr/lib/gcc/arm-none-eabi/14.2.1/thumb/v7e-m+fp/hard/libgcc.a",
+   "sha256": "4b9b6ed3aa2bb78d51259f1dcfe095b44052dfcf0378e27c34e905ca2dd4cc7b"
+  },
+  {
+   "path": "/usr/lib/arm-none-eabi/newlib/thumb/v7e-m+fp/hard/libc_nano.a",
+   "sha256": "e3dd6e7f5cbffd0eda5cbd16d552f135f3081f37aed67413b0bd073636f67d50"
+  },
+  {
+   "path": "/usr/lib/arm-none-eabi/newlib/thumb/v7e-m+fp/hard/libnosys.a",
+   "sha256": "dfede9df5bc3b7d02cfef530679a66dbd8b3272212543965e1d5cea22f66978c"
+  },
+  {
+   "path": "/usr/lib/gcc/arm-none-eabi/14.2.1/thumb/v7e-m+fp/hard/crtend.o",
+   "sha256": "3366e3d20dca2f8cab8dbdb7aa34cffca2bfeafd666362b65992e9c3d8a8ab7c"
+  },
+  {
+   "path": "/usr/lib/gcc/arm-none-eabi/14.2.1/thumb/v7e-m+fp/hard/crtn.o",
+   "sha256": "0ccef6ba0e0a4fece244dd0df5dc5d36bbb5712d7addce1315bf11e219aeca05"
+  },
+  {
+   "path": "/usr/lib/arm-none-eabi/newlib/thumb/v7e-m+fp/hard/libc.a",
+   "sha256": "5c3e842a49b1037e6608fd2e6750c50c3174c4a372bea4d3c63c61edc1a79e99"
+  }
+ ],
+ "machine": "aarch64",
+ "map": {
+  "sha256": "659dba01932e48c334b1922f0d90d3e21fe5e71263bc31f962acba91aa532684"
+ },
+ "objects": [
+  "app/config/config_console.c",
+  "app/config/config_store.c",
+  "app/config/edge_config.c",
+  "app/phase2/app_logic.c",
+  "app/phase2/discovery.c",
+  "app/phase2/led_ctl.c",
+  "app/phase2/mgas.c",
+  "app/phase2/modbus_pdu.c",
+  "app/phase2/mqtt_step.c",
+  "app/phase2/net_step.c",
+  "app/phase2/phase2_main.cpp",
+  "app/phase2/phase2_slots.c",
+  "app/phase2/restart_ctl.c",
+  "app/phase2/sgp30.c",
+  "app/phase2/wifi_step.c",
+  "core/log.cpp",
+  "drivers/bcm43362/bcm_drv.c",
+  "drivers/bcm43362/bcm_frame.c",
+  "drivers/bcm43362/wpa2.c",
+  "drivers/oled/oled.c",
+  "net/edge_net.c",
+  "net/ip_port.c",
+  "net/modbus_tcp.c",
+  "platform/stm32f412rg/app_clock_port.c",
+  "platform/stm32f412rg/fault.cpp",
+  "platform/stm32f412rg/i2c1_poll.c",
+  "platform/stm32f412rg/oled_port_i2c1.c",
+  "platform/stm32f412rg/reset_watchdog.cpp",
+  "platform/stm32f412rg/sensor_port_i2c1.c",
+  "platform/stm32f412rg/startup.c",
+  "platform/stm32f412rg/sys_flash_stm32.c",
+  "platform/stm32f412rg/sys_led.c",
+  "platform/stm32f412rg/sys_mem_stm32.c",
+  "platform/stm32f412rg/sys_qspi_stm32.c",
+  "platform/stm32f412rg/sys_reset.c",
+  "platform/stm32f412rg/sys_rng_stm32.c",
+  "platform/stm32f412rg/sys_sdio_stm32.c",
+  "platform/stm32f412rg/sys_supply_stm32.c",
+  "platform/stm32f412rg/sys_uart_rx.c",
+  "platform/stm32f412rg/system_clock.cpp",
+  "platform/stm32f412rg/uart_backend.cpp",
+  "sys/sys_aes.c",
+  "sys/sys_blob.c",
+  "sys/sys_flash.c",
+  "sys/sys_lock_view.c",
+  "sys/sys_mem.c",
+  "sys/sys_netapp.c",
+  "sys/sys_ring.c",
+  "sys/sys_rng.c",
+  "sys/sys_sdio.c",
+  "sys/sys_sha1.c",
+  "sys/sys_sha256.c",
+  "sys/sys_supply.c",
+  "third_party/lwip/src/apps/mqtt/mqtt.c",
+  "third_party/lwip/src/core/def.c",
+  "third_party/lwip/src/core/dns.c",
+  "third_party/lwip/src/core/inet_chksum.c",
+  "third_party/lwip/src/core/init.c",
+  "third_party/lwip/src/core/ip.c",
+  "third_party/lwip/src/core/ipv4/dhcp.c",
+  "third_party/lwip/src/core/ipv4/etharp.c",
+  "third_party/lwip/src/core/ipv4/icmp.c",
+  "third_party/lwip/src/core/ipv4/ip4.c",
+  "third_party/lwip/src/core/ipv4/ip4_addr.c",
+  "third_party/lwip/src/core/mem.c",
+  "third_party/lwip/src/core/memp.c",
+  "third_party/lwip/src/core/netif.c",
+  "third_party/lwip/src/core/pbuf.c",
+  "third_party/lwip/src/core/stats.c",
+  "third_party/lwip/src/core/tcp.c",
+  "third_party/lwip/src/core/tcp_in.c",
+  "third_party/lwip/src/core/tcp_out.c",
+  "third_party/lwip/src/core/timeouts.c",
+  "third_party/lwip/src/core/udp.c",
+  "third_party/lwip/src/netif/ethernet.c",
+  "third_party/st-mems/HTS221_driver.c",
+  "third_party/st-mems/LSM6DSL_acc_gyro_driver.c",
+  "third_party/st-mems/lis2mdl_reg.c"
+ ],
+ "os": "Ubuntu 25.04",
+ "os-id": "ubuntu-25.04",
+ "packages": {
+  "binutils-arm-none-eabi": [
+   "2.42-1ubuntu1+23",
+   "arm64"
+  ],
+  "cmake": [
+   "3.31.6-1ubuntu1",
+   "arm64"
+  ],
+  "coreutils": [
+   "9.5-1ubuntu1.25.04.2",
+   "arm64"
+  ],
+  "g++": [
+   "4:14.2.0-1ubuntu1",
+   "arm64"
+  ],
+  "gcc": [
+   "4:14.2.0-1ubuntu1",
+   "arm64"
+  ],
+  "gcc-arm-none-eabi": [
+   "15:14.2.rel1-1",
+   "arm64"
+  ],
+  "libnewlib-arm-none-eabi": [
+   "4.5.0.20241231-1",
+   "all"
+  ],
+  "ninja-build": [
+   "1.12.1-1",
+   "arm64"
+  ],
+  "python3": [
+   "3.13.3-1",
+   "arm64"
+  ]
+ },
+ "sections": {
+  ".ARM": 8,
+  ".bss": 45704,
+  ".data": 568,
+  ".fini_array": 4,
+  ".init_array": 4,
+  ".isr_vector": 452,
+  ".rodata": 14180,
+  ".text": 95776
+ },
+ "version": "0.10.0"
+}

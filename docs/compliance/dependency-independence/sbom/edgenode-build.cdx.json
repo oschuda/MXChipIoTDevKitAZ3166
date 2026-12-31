@@ -2,15 +2,15 @@
  "$schema": "http://cyclonedx.org/schema/bom-1.5.schema.json",
  "bomFormat": "CycloneDX",
  "specVersion": "1.5",
- "serialNumber": "urn:uuid:a95a2a1f-980d-575b-9e10-7582c70a6cb8",
+ "serialNumber": "urn:uuid:ed73f496-502b-5f8d-acc8-4cc5495d6ca2",
  "version": 1,
  "metadata": {
-  "timestamp": "2026-12-17T08:32:40+01:00",
+  "timestamp": "2026-12-31T15:59:09+01:00",
   "component": {
    "type": "application",
    "bom-ref": "edgenode-build",
    "name": "Bauumgebung HomeSphere.EdgeNode",
-   "version": "f9e450c"
+   "version": "10b61a1"
   },
   "tools": {
    "components": [
@@ -18,11 +18,11 @@
      "type": "application",
      "bom-ref": "tool:di01_sbom",
      "name": "di01_sbom.py",
-     "version": "1",
+     "version": "2",
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "3f09bb069adb324acfb7f5064acd486103add0f7db22f703a55a22000df3f3d8"
+       "content": "6dd34c976d09964e41ff55749abcf2f389d77e0c9ff1b3bd9cf18d258c8aa728"
       }
      ]
     }
@@ -35,15 +35,15 @@
    },
    {
     "name": "edgenode:git-commit",
-    "value": "f9e450c0e14c02a865945640338706e2f4b051e8023e42c621451faa02902406"
+    "value": "10b61a12a58990a5ba14f1d4f24d07c853c02d800559abf9c7148bcbf9eff861"
    },
    {
-    "name": "edgenode:git-branch",
-    "value": "main"
+    "name": "edgenode:firmware-version",
+    "value": "0.10.0"
    },
    {
     "name": "edgenode:cmake-build-type",
-    "value": "Release (C/C++: -O3 -DNDEBUG)"
+    "value": "Release (C/C++: -O3 -DNDEBUG); lwIP und einzelne eigene Dateien mit -Os oder -O2, siehe firmware/cmake/phase2.cmake"
    },
    {
     "name": "edgenode:cpu-flags",
@@ -63,15 +63,23 @@
    },
    {
     "name": "edgenode:netzabbild",
-    "value": "EDGE_PHASE2=ON EDGE_NET_ENABLE=ON EDGE_NET_PORT=ON EDGE_IWDG_ENABLE=ON"
+    "value": "EDGE_PHASE2=ON EDGE_NET_ENABLE=ON EDGE_NET_PORT=ON EDGE_IWDG_ENABLE=ON EDGE_WLAN_ENABLE=OFF EDGE_BLOB_EXT_TEST=OFF"
    },
    {
     "name": "edgenode:generator",
     "value": "Ninja"
    },
    {
+    "name": "edgenode:baurechner",
+    "value": "Ubuntu 25.04, aarch64"
+   },
+   {
+    "name": "edgenode:compiler",
+    "value": "arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119"
+   },
+   {
     "name": "edgenode:host-tests",
-    "value": "gcc/g++ 11.4.0, je einmal mit -O1 -g -fsanitize=address,undefined und mit -O2"
+    "value": "gcc/g++ des Baurechners, je einmal mit -O1 -g -fsanitize=address,undefined und mit -O2"
    },
    {
     "name": "edgenode:ram-testprogramme",
@@ -84,7 +92,7 @@
    "type": "application",
    "bom-ref": "pkg:binutils-arm-none-eabi",
    "name": "binutils-arm-none-eabi",
-   "version": "2.38-3ubuntu1+15build1",
+   "version": "2.42-1ubuntu1+23",
    "licenses": [
     {
      "license": {
@@ -92,47 +100,14 @@
      }
     }
    ],
-   "purl": "pkg:deb/ubuntu/binutils-arm-none-eabi@2.38-3ubuntu1%2B15build1?arch=armhf&distro=ubuntu-22.04",
-   "properties": [
-    {
-     "name": "edgenode:werkzeug",
-     "value": "arm-none-eabi-ld | /usr/bin/arm-none-eabi-ld | GNU ld (2.38-3ubuntu1+15build1) 2.38"
-    },
-    {
-     "name": "edgenode:werkzeug",
-     "value": "arm-none-eabi-as | /usr/bin/arm-none-eabi-as | GNU assembler (2.38-3ubuntu1+15build1) 2.38"
-    },
-    {
-     "name": "edgenode:werkzeug",
-     "value": "arm-none-eabi-ar | /usr/bin/arm-none-eabi-ar | GNU ar (2.38-3ubuntu1+15build1) 2.38"
-    },
-    {
-     "name": "edgenode:werkzeug",
-     "value": "arm-none-eabi-nm | /usr/bin/arm-none-eabi-nm | GNU nm (2.38-3ubuntu1+15build1) 2.38"
-    },
-    {
-     "name": "edgenode:werkzeug",
-     "value": "arm-none-eabi-objdump | /usr/bin/arm-none-eabi-objdump | GNU objdump (2.38-3ubuntu1+15build1) 2.38"
-    },
-    {
-     "name": "edgenode:werkzeug",
-     "value": "arm-none-eabi-objcopy | /usr/bin/arm-none-eabi-objcopy | GNU objcopy (2.38-3ubuntu1+15build1) 2.38"
-    },
-    {
-     "name": "edgenode:werkzeug",
-     "value": "arm-none-eabi-readelf | /usr/bin/arm-none-eabi-readelf | GNU readelf (2.38-3ubuntu1+15build1) 2.38"
-    },
-    {
-     "name": "edgenode:werkzeug",
-     "value": "arm-none-eabi-size | /usr/bin/arm-none-eabi-size | GNU size (2.38-3ubuntu1+15build1) 2.38"
-    }
-   ]
+   "purl": "pkg:deb/ubuntu/binutils-arm-none-eabi@2.42-1ubuntu1%2B23?arch=arm64&distro=ubuntu-25.04",
+   "properties": []
   },
   {
    "type": "application",
    "bom-ref": "pkg:cmake",
    "name": "cmake",
-   "version": "3.22.1-1ubuntu1.22.04.2",
+   "version": "3.31.6-1ubuntu1",
    "licenses": [
     {
      "license": {
@@ -140,19 +115,14 @@
      }
     }
    ],
-   "purl": "pkg:deb/ubuntu/cmake@3.22.1-1ubuntu1.22.04.2?arch=armhf&distro=ubuntu-22.04",
-   "properties": [
-    {
-     "name": "edgenode:werkzeug",
-     "value": "cmake | /usr/bin/cmake | cmake version 3.22.1"
-    }
-   ]
+   "purl": "pkg:deb/ubuntu/cmake@3.31.6-1ubuntu1?arch=arm64&distro=ubuntu-25.04",
+   "properties": []
   },
   {
    "type": "application",
    "bom-ref": "pkg:coreutils",
    "name": "coreutils",
-   "version": "8.32-4.1ubuntu1.4",
+   "version": "9.5-1ubuntu1.25.04.2",
    "licenses": [
     {
      "license": {
@@ -160,59 +130,44 @@
      }
     }
    ],
-   "purl": "pkg:deb/ubuntu/coreutils@8.32-4.1ubuntu1.4?arch=armhf&distro=ubuntu-22.04",
-   "properties": [
-    {
-     "name": "edgenode:werkzeug",
-     "value": "sha256sum | /usr/bin/sha256sum | sha256sum (GNU coreutils) 8.32"
-    }
-   ]
+   "purl": "pkg:deb/ubuntu/coreutils@9.5-1ubuntu1.25.04.2?arch=arm64&distro=ubuntu-25.04",
+   "properties": []
   },
   {
    "type": "application",
-   "bom-ref": "pkg:g++-11",
-   "name": "g++-11",
-   "version": "11.4.0-1ubuntu1~22.04.5",
+   "bom-ref": "pkg:g++",
+   "name": "g++",
+   "version": "4:14.2.0-1ubuntu1",
    "licenses": [
     {
      "license": {
-      "name": "wie gcc-11"
+      "name": "UNBEKANNT"
      }
     }
    ],
-   "purl": "pkg:deb/ubuntu/g++-11@11.4.0-1ubuntu1~22.04.5?arch=armhf&distro=ubuntu-22.04",
-   "properties": [
-    {
-     "name": "edgenode:werkzeug",
-     "value": "g++ | /usr/bin/g++ | g++ (Ubuntu 11.4.0-1ubuntu1~22.04.5) 11.4.0"
-    }
-   ]
+   "purl": "pkg:deb/ubuntu/g++@4%3A14.2.0-1ubuntu1?arch=arm64&distro=ubuntu-25.04",
+   "properties": []
   },
   {
    "type": "application",
-   "bom-ref": "pkg:gcc-11",
-   "name": "gcc-11",
-   "version": "11.4.0-1ubuntu1~22.04.5",
+   "bom-ref": "pkg:gcc",
+   "name": "gcc",
+   "version": "4:14.2.0-1ubuntu1",
    "licenses": [
     {
      "license": {
-      "name": "GPL-3.0-or-later mit GCC Runtime Library Exception 3.1 laut copyright-Datei"
+      "name": "UNBEKANNT"
      }
     }
    ],
-   "purl": "pkg:deb/ubuntu/gcc-11@11.4.0-1ubuntu1~22.04.5?arch=armhf&distro=ubuntu-22.04",
-   "properties": [
-    {
-     "name": "edgenode:werkzeug",
-     "value": "gcc | /usr/bin/gcc | gcc (Ubuntu 11.4.0-1ubuntu1~22.04.5) 11.4.0"
-    }
-   ]
+   "purl": "pkg:deb/ubuntu/gcc@4%3A14.2.0-1ubuntu1?arch=arm64&distro=ubuntu-25.04",
+   "properties": []
   },
   {
    "type": "application",
    "bom-ref": "pkg:gcc-arm-none-eabi",
    "name": "gcc-arm-none-eabi",
-   "version": "15:10.3-2021.07-4",
+   "version": "15:14.2.rel1-1",
    "licenses": [
     {
      "license": {
@@ -220,38 +175,14 @@
      }
     }
    ],
-   "purl": "pkg:deb/ubuntu/gcc-arm-none-eabi@15%3A10.3-2021.07-4?arch=armhf&distro=ubuntu-22.04",
-   "properties": [
-    {
-     "name": "edgenode:werkzeug",
-     "value": "arm-none-eabi-gcc | /usr/bin/arm-none-eabi-gcc | arm-none-eabi-gcc (15:10.3-2021.07-4) 10.3.1 20210621 (release)"
-    },
-    {
-     "name": "edgenode:werkzeug",
-     "value": "arm-none-eabi-g++ | /usr/bin/arm-none-eabi-g++ | arm-none-eabi-g++ (15:10.3-2021.07-4) 10.3.1 20210621 (release)"
-    }
-   ]
-  },
-  {
-   "type": "library",
-   "bom-ref": "pkg:libasan6",
-   "name": "libasan6",
-   "version": "11.4.0-1ubuntu1~22.04.5",
-   "licenses": [
-    {
-     "license": {
-      "name": "UNBEKANNT"
-     }
-    }
-   ],
-   "purl": "pkg:deb/ubuntu/libasan6@11.4.0-1ubuntu1~22.04.5?arch=armhf&distro=ubuntu-22.04",
+   "purl": "pkg:deb/ubuntu/gcc-arm-none-eabi@15%3A14.2.rel1-1?arch=arm64&distro=ubuntu-25.04",
    "properties": []
   },
   {
    "type": "library",
    "bom-ref": "pkg:libnewlib-arm-none-eabi",
    "name": "libnewlib-arm-none-eabi",
-   "version": "3.3.0-1.3",
+   "version": "4.5.0.20241231-1",
    "licenses": [
     {
      "license": {
@@ -259,64 +190,14 @@
      }
     }
    ],
-   "purl": "pkg:deb/ubuntu/libnewlib-arm-none-eabi@3.3.0-1.3?arch=armhf&distro=ubuntu-22.04",
+   "purl": "pkg:deb/ubuntu/libnewlib-arm-none-eabi@4.5.0.20241231-1?arch=all&distro=ubuntu-25.04",
    "properties": []
-  },
-  {
-   "type": "library",
-   "bom-ref": "pkg:libstdc++-arm-none-eabi-newlib",
-   "name": "libstdc++-arm-none-eabi-newlib",
-   "version": "15:10.3-2021.07-4+17",
-   "licenses": [
-    {
-     "license": {
-      "name": "Paketdatei: GPL (nur Paketierung). Lizenz der Bibliothek selbst dort nicht belegt: UNBEKANNT"
-     }
-    }
-   ],
-   "purl": "pkg:deb/ubuntu/libstdc++-arm-none-eabi-newlib@15%3A10.3-2021.07-4%2B17?arch=armhf&distro=ubuntu-22.04",
-   "properties": []
-  },
-  {
-   "type": "library",
-   "bom-ref": "pkg:libubsan1",
-   "name": "libubsan1",
-   "version": "12.3.0-1ubuntu1~22.04.5",
-   "licenses": [
-    {
-     "license": {
-      "name": "UNBEKANNT"
-     }
-    }
-   ],
-   "purl": "pkg:deb/ubuntu/libubsan1@12.3.0-1ubuntu1~22.04.5?arch=armhf&distro=ubuntu-22.04",
-   "properties": []
-  },
-  {
-   "type": "application",
-   "bom-ref": "pkg:make",
-   "name": "make",
-   "version": "4.3-4.1build1",
-   "licenses": [
-    {
-     "license": {
-      "name": "GPL-3.0-or-later laut copyright-Datei"
-     }
-    }
-   ],
-   "purl": "pkg:deb/ubuntu/make@4.3-4.1build1?arch=armhf&distro=ubuntu-22.04",
-   "properties": [
-    {
-     "name": "edgenode:werkzeug",
-     "value": "make | /usr/bin/make | GNU Make 4.3"
-    }
-   ]
   },
   {
    "type": "application",
    "bom-ref": "pkg:ninja-build",
    "name": "ninja-build",
-   "version": "1.10.1-1",
+   "version": "1.12.1-1",
    "licenses": [
     {
      "license": {
@@ -324,59 +205,14 @@
      }
     }
    ],
-   "purl": "pkg:deb/ubuntu/ninja-build@1.10.1-1?arch=armhf&distro=ubuntu-22.04",
-   "properties": [
-    {
-     "name": "edgenode:werkzeug",
-     "value": "ninja | /usr/bin/ninja | 1.10.1"
-    }
-   ]
+   "purl": "pkg:deb/ubuntu/ninja-build@1.12.1-1?arch=arm64&distro=ubuntu-25.04",
+   "properties": []
   },
   {
    "type": "application",
-   "bom-ref": "pkg:openocd",
-   "name": "openocd",
-   "version": "0.11.0-1",
-   "licenses": [
-    {
-     "license": {
-      "name": "GPL (mit BSD-3-Clause-Teilen) laut copyright-Datei"
-     }
-    }
-   ],
-   "purl": "pkg:deb/ubuntu/openocd@0.11.0-1?arch=armhf&distro=ubuntu-22.04",
-   "properties": [
-    {
-     "name": "edgenode:werkzeug",
-     "value": "openocd | /usr/bin/openocd | Open On-Chip Debugger 0.11.0"
-    }
-   ]
-  },
-  {
-   "type": "application",
-   "bom-ref": "pkg:python3.10-minimal",
-   "name": "python3.10-minimal",
-   "version": "3.10.12-1~22.04.19",
-   "licenses": [
-    {
-     "license": {
-      "id": "Python-2.0"
-     }
-    }
-   ],
-   "purl": "pkg:deb/ubuntu/python3.10-minimal@3.10.12-1~22.04.19?arch=armhf&distro=ubuntu-22.04",
-   "properties": [
-    {
-     "name": "edgenode:werkzeug",
-     "value": "python3 | /usr/bin/python3 | Python 3.10.12"
-    }
-   ]
-  },
-  {
-   "type": "application",
-   "bom-ref": "tool:tar",
-   "name": "tar",
-   "version": "tar (GNU tar) 1.34",
+   "bom-ref": "pkg:python3",
+   "name": "python3",
+   "version": "3.13.3-1",
    "licenses": [
     {
      "license": {
@@ -384,55 +220,39 @@
      }
     }
    ],
-   "properties": [
-    {
-     "name": "edgenode:pfad",
-     "value": "/usr/bin/tar"
-    },
-    {
-     "name": "edgenode:paket",
-     "value": "UNBEKANNT"
-    }
-   ]
+   "purl": "pkg:deb/ubuntu/python3@3.13.3-1?arch=arm64&distro=ubuntu-25.04",
+   "properties": []
   },
   {
    "type": "file",
-   "bom-ref": "linkinput:/usr/lib/gcc/arm-none-eabi/10.3.1/thumb/v7e-m+fp/hard/crti.o",
-   "name": "/usr/lib/gcc/arm-none-eabi/10.3.1/thumb/v7e-m+fp/hard/crti.o",
+   "bom-ref": "linkinput:/usr/lib/gcc/arm-none-eabi/14.2.1/thumb/v7e-m+fp/hard/crti.o",
+   "name": "/usr/lib/gcc/arm-none-eabi/14.2.1/thumb/v7e-m+fp/hard/crti.o",
    "hashes": [
     {
      "alg": "SHA-256",
-     "content": "672b1d289711e8b59dce3db70d7e29bc5057e2e100de699797cf865afdd4069b"
+     "content": "98335a89226978d124d5e3156e93898b15a0f2ad28ac17a4362a534b3814e15e"
     }
    ],
    "properties": [
     {
-     "name": "edgenode:paket",
-     "value": "gcc-arm-none-eabi"
-    },
-    {
-     "name": "edgenode:bytes-im-netzabbild",
+     "name": "edgenode:bytes-im-abbild",
      "value": "8"
     }
    ]
   },
   {
    "type": "file",
-   "bom-ref": "linkinput:/usr/lib/gcc/arm-none-eabi/10.3.1/thumb/v7e-m+fp/hard/crtbegin.o",
-   "name": "/usr/lib/gcc/arm-none-eabi/10.3.1/thumb/v7e-m+fp/hard/crtbegin.o",
+   "bom-ref": "linkinput:/usr/lib/gcc/arm-none-eabi/14.2.1/thumb/v7e-m+fp/hard/crtbegin.o",
+   "name": "/usr/lib/gcc/arm-none-eabi/14.2.1/thumb/v7e-m+fp/hard/crtbegin.o",
    "hashes": [
     {
      "alg": "SHA-256",
-     "content": "b81191e4db0fc25ff43d0a832ddc02b1e60d075813bdc2aab02a4c87c280ef57"
+     "content": "cb90ea9cc44994a8a775695e167a2bfa8e010a1508ce07307d46fcc1fc231ded"
     }
    ],
    "properties": [
     {
-     "name": "edgenode:paket",
-     "value": "gcc-arm-none-eabi"
-    },
-    {
-     "name": "edgenode:bytes-im-netzabbild",
+     "name": "edgenode:bytes-im-abbild",
      "value": "144"
     }
    ]
@@ -444,16 +264,12 @@
    "hashes": [
     {
      "alg": "SHA-256",
-     "content": "1fdf0cb85f0a84b13a1331091fd0f9a77c98fcacede3a8b1c3f31aa2a140a58c"
+     "content": "7ecea090795729d5a1644e0346b29982fcde159e5c55f566539f20d939d55ce1"
     }
    ],
    "properties": [
     {
-     "name": "edgenode:paket",
-     "value": "libnewlib-arm-none-eabi"
-    },
-    {
-     "name": "edgenode:bytes-im-netzabbild",
+     "name": "edgenode:bytes-im-abbild",
      "value": "0"
     }
    ]
@@ -465,16 +281,12 @@
    "hashes": [
     {
      "alg": "SHA-256",
-     "content": "09e58a09192edbd2251f07d2f3d9c677518b39e583d1bc89cc3f424c06823423"
+     "content": "74a8ef653b0ba5deec1cd18a508daaded53974c38b2f7e3fc88ee97a57592993"
     }
    ],
    "properties": [
     {
-     "name": "edgenode:paket",
-     "value": "libstdc++-arm-none-eabi-newlib"
-    },
-    {
-     "name": "edgenode:bytes-im-netzabbild",
+     "name": "edgenode:bytes-im-abbild",
      "value": "0"
     }
    ]
@@ -486,37 +298,29 @@
    "hashes": [
     {
      "alg": "SHA-256",
-     "content": "9a71551bce5a1a18e18372c862c325b7ca6796cc5fa7bf639fd383ace57ebacd"
+     "content": "564ea0f82fffffb9a8be3532fb69daa129934d178890a00addc1ede67bf6cbaa"
     }
    ],
    "properties": [
     {
-     "name": "edgenode:paket",
-     "value": "libnewlib-arm-none-eabi"
-    },
-    {
-     "name": "edgenode:bytes-im-netzabbild",
+     "name": "edgenode:bytes-im-abbild",
      "value": "0"
     }
    ]
   },
   {
    "type": "file",
-   "bom-ref": "linkinput:/usr/lib/gcc/arm-none-eabi/10.3.1/thumb/v7e-m+fp/hard/libgcc.a",
-   "name": "/usr/lib/gcc/arm-none-eabi/10.3.1/thumb/v7e-m+fp/hard/libgcc.a",
+   "bom-ref": "linkinput:/usr/lib/gcc/arm-none-eabi/14.2.1/thumb/v7e-m+fp/hard/libgcc.a",
+   "name": "/usr/lib/gcc/arm-none-eabi/14.2.1/thumb/v7e-m+fp/hard/libgcc.a",
    "hashes": [
     {
      "alg": "SHA-256",
-     "content": "6fd5ab47f71beb540cecf475386bc175725f59532e65619778c4d015b2be1d9d"
+     "content": "4b9b6ed3aa2bb78d51259f1dcfe095b44052dfcf0378e27c34e905ca2dd4cc7b"
     }
    ],
    "properties": [
     {
-     "name": "edgenode:paket",
-     "value": "gcc-arm-none-eabi"
-    },
-    {
-     "name": "edgenode:bytes-im-netzabbild",
+     "name": "edgenode:bytes-im-abbild",
      "value": "0"
     }
    ]
@@ -528,17 +332,13 @@
    "hashes": [
     {
      "alg": "SHA-256",
-     "content": "21de86c3102792584465a772e56c88ed99299a49605ea7b3c25a309419bd72a4"
+     "content": "e3dd6e7f5cbffd0eda5cbd16d552f135f3081f37aed67413b0bd073636f67d50"
     }
    ],
    "properties": [
     {
-     "name": "edgenode:paket",
-     "value": "libnewlib-arm-none-eabi"
-    },
-    {
-     "name": "edgenode:bytes-im-netzabbild",
-     "value": "2261"
+     "name": "edgenode:bytes-im-abbild",
+     "value": "2601"
     }
    ]
   },
@@ -549,58 +349,46 @@
    "hashes": [
     {
      "alg": "SHA-256",
-     "content": "d65ae501b7df63002c19aa91c1aaf38cf2f4e4594d7e9e9bcd790adea88218e8"
+     "content": "dfede9df5bc3b7d02cfef530679a66dbd8b3272212543965e1d5cea22f66978c"
     }
    ],
    "properties": [
     {
-     "name": "edgenode:paket",
-     "value": "libnewlib-arm-none-eabi"
-    },
-    {
-     "name": "edgenode:bytes-im-netzabbild",
+     "name": "edgenode:bytes-im-abbild",
      "value": "0"
     }
    ]
   },
   {
    "type": "file",
-   "bom-ref": "linkinput:/usr/lib/gcc/arm-none-eabi/10.3.1/thumb/v7e-m+fp/hard/crtend.o",
-   "name": "/usr/lib/gcc/arm-none-eabi/10.3.1/thumb/v7e-m+fp/hard/crtend.o",
+   "bom-ref": "linkinput:/usr/lib/gcc/arm-none-eabi/14.2.1/thumb/v7e-m+fp/hard/crtend.o",
+   "name": "/usr/lib/gcc/arm-none-eabi/14.2.1/thumb/v7e-m+fp/hard/crtend.o",
    "hashes": [
     {
      "alg": "SHA-256",
-     "content": "b990f78b15c9335b642c89d591333ec90fbfddc3fd8a4c47ce69641eb97f29a6"
+     "content": "3366e3d20dca2f8cab8dbdb7aa34cffca2bfeafd666362b65992e9c3d8a8ab7c"
     }
    ],
    "properties": [
     {
-     "name": "edgenode:paket",
-     "value": "gcc-arm-none-eabi"
-    },
-    {
-     "name": "edgenode:bytes-im-netzabbild",
+     "name": "edgenode:bytes-im-abbild",
      "value": "0"
     }
    ]
   },
   {
    "type": "file",
-   "bom-ref": "linkinput:/usr/lib/gcc/arm-none-eabi/10.3.1/thumb/v7e-m+fp/hard/crtn.o",
-   "name": "/usr/lib/gcc/arm-none-eabi/10.3.1/thumb/v7e-m+fp/hard/crtn.o",
+   "bom-ref": "linkinput:/usr/lib/gcc/arm-none-eabi/14.2.1/thumb/v7e-m+fp/hard/crtn.o",
+   "name": "/usr/lib/gcc/arm-none-eabi/14.2.1/thumb/v7e-m+fp/hard/crtn.o",
    "hashes": [
     {
      "alg": "SHA-256",
-     "content": "0b02f878c4410767f54b8feea6ad12d69a9a68beb67be369ba277223828ef6fc"
+     "content": "0ccef6ba0e0a4fece244dd0df5dc5d36bbb5712d7addce1315bf11e219aeca05"
     }
    ],
    "properties": [
     {
-     "name": "edgenode:paket",
-     "value": "gcc-arm-none-eabi"
-    },
-    {
-     "name": "edgenode:bytes-im-netzabbild",
+     "name": "edgenode:bytes-im-abbild",
      "value": "16"
     }
    ]
@@ -612,16 +400,12 @@
    "hashes": [
     {
      "alg": "SHA-256",
-     "content": "441bc988fd60a74b6b02f1c5ce914252abac20733b81b61100ea3dadeb221f20"
+     "content": "5c3e842a49b1037e6608fd2e6750c50c3174c4a372bea4d3c63c61edc1a79e99"
     }
    ],
    "properties": [
     {
-     "name": "edgenode:paket",
-     "value": "libnewlib-arm-none-eabi"
-    },
-    {
-     "name": "edgenode:bytes-im-netzabbild",
+     "name": "edgenode:bytes-im-abbild",
      "value": "0"
     }
    ]
@@ -630,7 +414,7 @@
    "type": "application",
    "bom-ref": "host:git",
    "name": "git",
-   "version": "2.55.0.windows.5",
+   "version": "UNBEKANNT",
    "licenses": [
     {
      "license": {
@@ -650,7 +434,7 @@
    "type": "application",
    "bom-ref": "host:python-pc",
    "name": "Python (Arbeitsplatz)",
-   "version": "3.12.10",
+   "version": "3.11.9",
    "licenses": [
     {
      "license": {
@@ -662,127 +446,7 @@
    "properties": [
     {
      "name": "edgenode:zweck",
-     "value": "Auswertung DI-01, nicht Teil des Firmware-Baus"
-    }
-   ]
-  },
-  {
-   "type": "application",
-   "bom-ref": "host:plink",
-   "name": "PuTTY plink",
-   "version": "0.83",
-   "licenses": [
-    {
-     "license": {
-      "name": "UNBEKANNT"
-     }
-    }
-   ],
-   "scope": "excluded",
-   "properties": [
-    {
-     "name": "edgenode:zweck",
-     "value": "Uebertragung zum Baurechner"
-    }
-   ]
-  },
-  {
-   "type": "application",
-   "bom-ref": "host:openssh-git-bash",
-   "name": "Git Bash (sh, sed, awk, tar)",
-   "version": "UNBEKANNT",
-   "licenses": [
-    {
-     "license": {
-      "name": "UNBEKANNT"
-     }
-    }
-   ],
-   "scope": "excluded",
-   "properties": [
-    {
-     "name": "edgenode:zweck",
-     "value": "Aufrufumgebung auf dem Arbeitsplatz"
-    }
-   ]
-  },
-  {
-   "type": "application",
-   "bom-ref": "tool:stlink-tools",
-   "name": "stlink-tools",
-   "version": "UNBEKANNT",
-   "licenses": [
-    {
-     "license": {
-      "name": "UNBEKANNT"
-     }
-    }
-   ],
-   "scope": "excluded",
-   "properties": [
-    {
-     "name": "edgenode:zweck",
-     "value": "in docs/abhaengigkeiten.md gelistet, Installation in DI-01 nicht erhoben"
-    }
-   ]
-  },
-  {
-   "type": "application",
-   "bom-ref": "tool:dfu-util",
-   "name": "dfu-util",
-   "version": "UNBEKANNT",
-   "licenses": [
-    {
-     "license": {
-      "name": "UNBEKANNT"
-     }
-    }
-   ],
-   "scope": "excluded",
-   "properties": [
-    {
-     "name": "edgenode:zweck",
-     "value": "in docs/abhaengigkeiten.md gelistet, Installation in DI-01 nicht erhoben"
-    }
-   ]
-  },
-  {
-   "type": "application",
-   "bom-ref": "tool:cyclonedx",
-   "name": "CycloneDX-Werkzeug",
-   "version": "nicht vorhanden",
-   "licenses": [
-    {
-     "license": {
-      "name": "UNBEKANNT"
-     }
-    }
-   ],
-   "scope": "excluded",
-   "properties": [
-    {
-     "name": "edgenode:zweck",
-     "value": "cyclonedx-py, cyclonedx-cli, syft: nicht installiert"
-    }
-   ]
-  },
-  {
-   "type": "application",
-   "bom-ref": "tool:jsonschema",
-   "name": "python3-jsonschema",
-   "version": "UNBEKANNT",
-   "licenses": [
-    {
-     "license": {
-      "name": "UNBEKANNT"
-     }
-    }
-   ],
-   "scope": "excluded",
-   "properties": [
-    {
-     "name": "edgenode:zweck",
-     "value": "Pruefung der SBOMs gegen das Schema 1.5"
+     "value": "Erzeugung der SBOMs, nicht Teil des Firmware-Baus"
     }
    ]
   }
