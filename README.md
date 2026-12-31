@@ -16,6 +16,21 @@ Stand der Arbeit, Entscheidungen und Messungen: `PROJEKTPLAN.md` und `docs/`.
 - Der Wechsel des Gruppenschlüssels ist nur am Host gegen `hostapd` geprüft, nicht am Board. Die dritte Nachricht der WPA2-Anmeldung braucht 9,3 ms.
 - Nur WPA2 mit AES. IPv4 immer, IPv6 zuschaltbar für Ping und Modbus. MQTT läuft über IPv4.
 
+## Unterschied zum Microsoft IoT DevKit
+
+Das SDK von Microsoft für dieses Board ist ein Baukasten für eigene Arduino-Programme mit Azure-Anbindung und seit April 2023 archiviert. Dieses Projekt ist eine fertige Firmware für das lokale Netz.
+
+| | IoT DevKit SDK | HomeSphere.EdgeNode |
+|---|---|---|
+| Ziel der Daten | vor allem Azure IoT Hub | eigener MQTT-Broker, Home Assistant, Steuerungen |
+| Protokolle | MQTT, HTTP, WebSocket, TCP, UDP | MQTT und Modbus TCP, auch gleichzeitig |
+| Unterbau | Arduino auf Mbed OS | ohne Betriebssystem, eigener WLAN-Treiber |
+| Verschlüsselung (TLS) | ja | nein |
+| Update über Funk | ja, über Azure | nein, nur per USB |
+| Audio, Infrarot, Sicherheitschip | ja | nein |
+
+Ausführlich, mit Quellen: [docs/vergleich-iot-devkit.md](docs/vergleich-iot-devkit.md). Dieses Projekt steht in keiner Verbindung zu Microsoft oder MXCHIP.
+
 ## Lizenz
 
 Der **eigene Code** steht unter der **MIT-Lizenz**: siehe `LICENSE` (Copyright (c) 2026 Erik Denzler, Evolved Digital).
