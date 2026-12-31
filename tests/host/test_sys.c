@@ -1134,6 +1134,17 @@ static void t_more(void)
     g_app.shared.values.uptime_s = 1234u * 86400u;                           /* passt nicht mehr ganz: ohne Sekunden */
     CHECK(page_is(3u, "MAC 02:00:00:43:36:2A", "Laufzeit 1234d 00:00", "WLAN " SSID, "FW " EDGE_VERSION_STRING "  -52 dBm"));
 
+    CHECK(page_is(4u, "IPv6 aus", "", "", ""));
+    typ("status"); CHECK(strstr(g_out, "\r\nIPv6: aus\r\n") != NULL);
+    g_l.v6 = 1; g_l.prefixes = 2u;
+    g_l.prefix[0][0] = 0x20u; g_l.prefix[0][1] = 1u; g_l.prefix[0][2] = 0x0Du; g_l.prefix[0][3] = 0xB8u;
+    memset(g_l.prefix[1], 0x5Au, 8u); g_l.prefix[1][0] = 0xFDu;
+    typ("ipv6 ein"); typ("speichern");
+    CHECK(until_online(200000) < 80000u); app_run(8000);
+    CHECK(page_is(4u, "FE80::FF:FE43:362A", "", "FD5A:5A5A:5A5A:5A5A:", "0:FF:FE43:362A"));
+    typ("status");
+    CHECK(strstr(g_out, "\r\nIPv6: ein Multicast ok Modbus gesperrt 0 Adresse FE80::FF:FE43:362A gueltig Adresse 2001:DB8::FF:FE43:362A gueltig Adresse FD5A:5A5A:5A5A:5A5A:0:FF:FE43:362A gueltig\r\n") != NULL);
+
     typ("loeschen ja"); app_run(2000);                                       /* Netz aus: Die Tasten zaehlen weiter, die Seiten bleiben lesbar */
     n = g_l.pubs;
     sys_netapp_key(&g_app, 0u); app_run(1000);

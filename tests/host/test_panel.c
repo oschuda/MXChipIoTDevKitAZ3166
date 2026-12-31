@@ -38,6 +38,19 @@ int main(void)
     press(PANEL_B, 100u); CHECK(panel_page(&g_p) == 3u);
     press(PANEL_B, 100u); CHECK(panel_page(&g_p) == 1u && g_draw == 6u && g_a == 3u && g_b == 3u);
 
+    fresh(0u);                                  /* mit IPv6 hat Taste A zwei Seiten */
+    g_p.v6 = 1u;
+    press(PANEL_A, 100u); CHECK(panel_page(&g_p) == 2u);
+    press(PANEL_A, 100u); CHECK(panel_page(&g_p) == 4u);
+    press(PANEL_A, 100u); CHECK(panel_page(&g_p) == 1u && g_draw == 3u);
+    press(PANEL_A, 100u); press(PANEL_A, 100u); press(PANEL_B, 100u); CHECK(panel_page(&g_p) == 3u);
+    press(PANEL_A, 100u); CHECK(panel_page(&g_p) == 2u);
+    press(PANEL_A, 100u); g_p.v6 = 0u; CHECK(panel_page(&g_p) == 4u);                    /* inzwischen abgeschaltet */
+    press(PANEL_A, 100u); CHECK(panel_page(&g_p) == 1u);
+    g_p.v6 = 1u; press(PANEL_A, 100u); press(PANEL_A, 100u); run(0u, 30000u); CHECK(panel_page(&g_p) == 1u);
+    press(PANEL_A, 100u); press(PANEL_A, 100u); press(PANEL_B, 1200u); CHECK(panel_page(&g_p) == 0u);
+    press(PANEL_A, 100u); CHECK(panel_page(&g_p) == 1u);
+
     fresh(0u);                                  /* A wirkt beim Druecken, B beim Loslassen */
     run(PANEL_A, 29u); CHECK(g_a == 0u);
     run(PANEL_A, 5u);  CHECK(g_a == 1u && panel_page(&g_p) == 2u);

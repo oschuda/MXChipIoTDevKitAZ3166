@@ -128,6 +128,28 @@ static void put_pairs(sys_netapp_t *a, const pair_t *p, uint32_t n)
 }
 #define PAIRS(a, p) put_pairs(a, p, (uint32_t)(sizeof (p) / sizeof (p)[0]))
 
+static void status_v6(sys_netapp_t *a)
+{
+    static const char *const mc[] = { "offen", "ok", "ABGELEHNT" }, *const st[] = { "", " wird geprueft", " gueltig", " DOPPELT" };
+    char        t[IP6_TEXT];
+    uint32_t    i;
+    ip6_state_t s;
+
+    if (!a->net.running || (a->options & CFG_OPT_IPV6) == 0u) {
+        say(a, "IPv6: aus\r\n");
+        return;
+    }
+    say(a, "IPv6: ein Multicast "); say(a, mc[a->net.drv.mcast]);
+    say(a, " Modbus gesperrt "); put_u32(a, modbus_tcp_stats()->blocked);
+    for (i = 0u; i < IP6_ADDRS; i++) {
+        s = ip_port_addr6(i, t);
+        if (s != IP6_NONE) {
+            say(a, " Adresse "); say(a, t); say(a, st[s]);
+        }
+    }
+    say(a, "\r\n");
+}
+
 static void status_net(sys_netapp_t *a)
 {
     static const char *const sub[] = { "keins", "ausstehend", "angenommen", "ABGELEHNT" };
@@ -146,6 +168,7 @@ static void status_net(sys_netapp_t *a)
         say(a, m->listening ? "Port 502 offen" : "Port 502 ZU");
         PAIRS(a, t1);
     }
+    status_v6(a);
     (void)led_ctl_text(&a->shared.led, LED_IT_COLOR, t);
     say(a, "LED: gelb "); say(a, a->shared.led.user ? "ein" : "aus");
     say(a, " RGB "); say(a, a->shared.led.rgb ? "ein" : "aus");
@@ -460,6 +483,50 @@ static uint32_t cat_num(char *l, uint32_t pos, uint32_t v, uint32_t width)
     return cat(l, pos, b);
 }
 
+/* IPv6-Adresse auf zwei Zeilen, getrennt hinter einem Doppelpunkt: Eine ganze hat bis zu 39 Zeichen */
+static void page_addr6(char l[2][22], const char *t, ip6_state_t s, const char *none)
+{
+    uint32_t n = 0u, k;
+
+    l[1][0] = '\0';
+    if (s == IP6_NONE) {
+        (void)cat(l[0], 0u, none);
+        return;
+    }
+    for (k = 0u; k < 21u && t[k] != '\0'; k++) {
+        if (t[k] == ':') n = k + 1u;
+    }
+    if (t[k] == '\0') n = k;
+    memcpy(l[0], t, n);
+    l[0][n] = '\0';
+    (void)cat(l[1], 0u, s == IP6_CHECKING ? "wird geprueft" : s == IP6_DUPLICATE ? "doppelt vergeben" : t + n);
+}
+
+/* Seite 4: oben fe80::, unten die ULA-Adresse, ohne sie die oeffentliche */
+static void page_v6(const sys_netapp_t *a, char lines[4][22])
+{
+    char        t[IP6_TEXT], u[IP6_TEXT];
+    ip6_state_t s, su;
+    uint32_t    i;
+
+    if (!a->net.running || (a->options & CFG_OPT_IPV6) == 0u) {
+        (void)cat(lines[0], 0u, "IPv6 aus");
+        lines[1][0] = lines[2][0] = lines[3][0] = '\0';
+        return;
+    }
+    s = ip_port_addr6(0u, t);
+    page_addr6(&lines[0], t, s, "IPv6 ---");
+    s = ip_port_addr6(1u, t);
+    for (i = 2u; i < IP6_ADDRS; i++) {
+        su = ip_port_addr6(i, u);
+        if (su != IP6_NONE && (s == IP6_NONE || (u[0] == 'F' && t[0] != 'F'))) {
+            s = su;
+            memcpy(t, u, sizeof t);
+        }
+    }
+    page_addr6(&lines[2], t, s, "kein Praefix");
+}
+
 void sys_netapp_page(void *ctx, uint32_t page, char lines[4][22])
 {
     static const char *const name[4] = { "IP ", "Maske ", "GW ", "DNS " };
@@ -469,6 +536,10 @@ void sys_netapp_page(void *ctx, uint32_t page, char lines[4][22])
     uint8_t  ip[16];
     uint32_t i, k, n, t = v->uptime_s;
 
+    if (page == 4u) {
+        page_v6(a, lines);
+        return;
+    }
     if (page == 2u) {
         if (ip_port_has_addr()) ip_port_info(ip);
         else memset(ip, 0, sizeof ip);

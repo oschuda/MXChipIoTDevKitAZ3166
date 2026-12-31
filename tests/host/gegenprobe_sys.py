@@ -18,6 +18,7 @@ SY, HW, CF = "firmware/sys/", "firmware/platform/stm32f412rg/", "firmware/app/co
 P2 = "firmware/app/phase2/phase2_main.cpp"
 SL, AL = "firmware/app/phase2/phase2_slots.c", "firmware/app/phase2/app_logic.c"
 DRV = "firmware/drivers/bcm43362/"
+IPP, MBT = "firmware/net/ip_port.c", "firmware/net/modbus_tcp.c"
 
 # (Name, Datei, alter Text (genau einmal), neuer Text, Test)
 M = [
@@ -251,6 +252,28 @@ M = [
     ("sens-taste-ohne-pullup", HW + "sys_keys.c", " | 1u << 8;", ";", "hw"),
     ("sens-abbruchbild", P2, " && g_p.app.abort_code == APP_ABORT_NONE) {\n                phase2_draw", ") {\n                phase2_draw", "p2"),
     ("sens-seite-fehlt", P2, "            g_p.page = static_cast<uint8_t>(panel_page(&g_panel));\n", "", "p2"),
+    # IPv6
+    ("v6-immer-an", IPP, "(!g.v6 || memcmp(eth + 6, g.nif.hwaddr, 6u) == 0)", "(memcmp(eth + 6, g.nif.hwaddr, 6u) == 0)", "net6"),
+    ("v6-schalter-egal", IPP, "g.v6 = (c->options & CFG_OPT_IPV6) != 0u;", "g.v6 = 1u;", "net6"),
+    ("v6-eigenes-echo", IPP, " || memcmp(eth + 6, g.nif.hwaddr, 6u) == 0)", ")", "net6"),
+    ("v6-adressen-bleiben", IPP, "    v6_down();\n", "", "net6"),
+    ("v6-ohne-mld", IPP, "        g.nif.flags |= NETIF_FLAG_MLD6;\n", "", "net6"),
+    ("v6-ohne-praefix", IPP, "netif_set_ip6_autoconfig_enabled(&g.nif, g.v6);", "netif_set_ip6_autoconfig_enabled(&g.nif, 0);", "net6"),
+    ("v6-modbus-rang", IPP, "    int      v6 = is_v6(", "    int      v6 = 0 && is_v6(", "net6"),
+    ("v6-modbus-offen", MBT, "    m.st.blocked++;\n    return ERR_VAL;", "    m.st.blocked++;\n    return ERR_OK;", "net6"),
+    ("v6-modbus-alle-ula", MBT, " && ip6_addr_net_eq(a, netif_ip6_addr(n, i))", "", "net6"),
+    ("v6-modbus-oeffentlich", MBT, "ip6_addr_isuniquelocal(a) && i <", "i <", "net6"),
+    ("v6-modbus-fe80-10", MBT, " && a->addr[1] == 0u", "", "net6"),
+    ("v6-modbus-kein-fe80", MBT, "if (a->addr[0] == PP_HTONL(0xFE800000u)", "if (0 && a->addr[0] == PP_HTONL(0xFE800000u)", "net6"),
+    ("v6-modbus-nur-v4", MBT, "tcp_bind(p, IP_ANY_TYPE,", "tcp_bind(p, IP4_ADDR_ANY,", "net6"),
+    ("v6-ohne-multicast", DRV + "bcm_drv.c", "    if (d->cfg.ipv6) {", "    if (0) {", "net6"),
+    ("v6-multicast-immer", DRV + "bcm_drv.c", "    if (d->cfg.ipv6) {", "    if (1) {", "net6"),
+    ("v6-multicast-nachbar", DRV + "bcm_drv.c", "memcpy(p + 13, d->mac + 3, 3u);", "memcpy(p + 13, d->mac, 3u);", "net6"),
+    ("v6-multicast-ausfall", DRV + "bcm_drv.c", "    if (c == N_MCAST) { ", "    if (c == N_MCAST && rx->status == 0u) { ", "net6"),
+    ("v6-status-fehlt", SY + "sys_netapp.c", "    status_v6(a);\n", "", "sys"),
+    ("v6-seite-ula", SY + "sys_netapp.c", "(u[0] == 'F' && t[0] != 'F')", "0", "sys"),
+    ("v6-seite-taste", "firmware/app/phase2/panel.c", "(p->page == 2u && p->v6 != 0u)", "0", "panel"),
+    ("v6-seite-ohne-schalter", "firmware/app/phase2/panel.c", " && p->v6 != 0u", "", "panel"),
     # Versorgung
     ("versorgung-tiefst", SY + "sys_supply.c", "raw > s->top", "raw != s->top", "supply"),
     ("versorgung-zeitpunkt", SY + "sys_supply.c", "top > s->all", "top >= s->all", "supply"),
@@ -371,10 +394,12 @@ gcc -std=gnu99 -w -O2 -DEDGE_NET_ENABLE=1 -DEDGE_NET_PORT=1 $I $A/phase2_slots.c
     "disc": "gcc -std=c99 -w -O2 -Ifirmware/app/phase2 firmware/app/phase2/discovery.c firmware/app/phase2/net_step.c firmware/app/phase2/wifi_step.c firmware/app/phase2/mqtt_step.c $H/test_discovery.c -o t",
     "mbpdu": "gcc -std=c99 -w -O2 -Ifirmware/app/phase2 -I$CF firmware/app/phase2/led_ctl.c firmware/app/phase2/restart_ctl.c firmware/app/phase2/txp_ctl.c firmware/app/phase2/modbus_pdu.c $H/test_modbus_pdu.c -o t",
     "restart": "gcc -std=c99 -w -O2 -Ifirmware/app/phase2 firmware/app/phase2/restart_ctl.c $H/test_restart_ctl.c -o t",
+    "net6": """gcc -std=c99 -w -O2 -DEDGE_ONLY_V6 -DEDGE_LWIP_STATS $NET_INC -I$H/chip_sim -I$H/net_sim -I$H/wpa_ap $NET_SRC $APP_SRC $H/chip_sim/chip_sim.c \
+  $H/net_sim/net_sim.c $H/wpa_ap/wpa_ap.c $H/wpa_ap/sim_ap.c $H/test_edge_net.c $LWIP/*.o -lcrypto -o t""",
     "drv": """D=firmware/drivers/bcm43362; gcc -std=c99 -w -O2 -DEDGE_ONLY_REC -DBCM_HOST_WPA2=0 -I$D -I$H/chip_sim -I$H/port_contract -Ifirmware/app/phase2 $D/bcm_frame.c $D/bcm_drv.c \
   $H/chip_sim/chip_sim.c $H/chip_sim/test_bcm_drv.c $H/port_contract/port_adapter.c firmware/app/phase2/wifi_step.c -o t""",
 }
-RUN = {"wpa2": "timeout 120 ./t", "wcr": "timeout 60 ./t", "wdrv": "timeout 120 ./t", "supply": "timeout 60 ./t", "mem": "timeout 60 ./t", "restart": "timeout 60 ./t", "panel": "timeout 60 ./t", "lps": "timeout 60 ./t", "disc": "timeout 60 ./t", "mbpdu": "timeout 60 ./t", "txp": "timeout 60 ./t", "drv": "timeout 120 ./t", "sys": "timeout 120 ./t", "hw": "timeout 120 ./t", "p2": "timeout 60 ./t", "slots": "timeout 60 ./t", "oled": "timeout 60 ./t", "layout": "python3 tests/host/test_layout.py ."}
+RUN = {"net6": "timeout 90 ./t", "wpa2": "timeout 120 ./t", "wcr": "timeout 60 ./t", "wdrv": "timeout 120 ./t", "supply": "timeout 60 ./t", "mem": "timeout 60 ./t", "restart": "timeout 60 ./t", "panel": "timeout 60 ./t", "lps": "timeout 60 ./t", "disc": "timeout 60 ./t", "mbpdu": "timeout 60 ./t", "txp": "timeout 60 ./t", "drv": "timeout 120 ./t", "sys": "timeout 120 ./t", "hw": "timeout 120 ./t", "p2": "timeout 60 ./t", "slots": "timeout 60 ./t", "oled": "timeout 60 ./t", "layout": "python3 tests/host/test_layout.py ."}
 
 
 def one(base, lwip, mut):

@@ -45,4 +45,5 @@ Die Fassung des Konfigurationssatzes ist **unabhängig** von der Firmwareversion
 - Firmware vor 0.5.0 lehnt Konfigurationen mit eingeschaltetem Modbus oder abgeschaltetem MQTT als ungültig ab. Ohne beides bleibt der Datensatz bytegleich.
 - Firmware vor 0.6.0 lehnt Konfigurationen mit eingeschaltetem Fernneustart als ungültig ab.
 - Firmware vor 0.11.0 lehnt Konfigurationen mit eingeschalteter Fernverstellung der Sendeleistung als ungültig ab.
+- Firmware vor 0.13.0 lehnt Konfigurationen mit eingeschaltetem IPv6 als ungültig ab.
 - Firmware vor 0.2.0 kennt den Befehl `version` nicht und antwortet `ungueltig`. MXFlash behandelt das als „ältere Firmware“.

@@ -181,7 +181,7 @@ static uint32_t crc(const uint8_t *r, uint32_t len)       /* eigene Fassung, dam
 static void t_forged(void)
 {
     static const struct { uint32_t at; uint8_t v; cfg_err_t e; } t[] = {
-        { 4, 1, CFG_E_RECORD }, { 4, 3, CFG_E_RECORD }, { 5, 1, CFG_E_RECORD }, { 6, 45, CFG_E_RECORD }, { 22, 0x80, CFG_E_RECORD }, { 22, 0xA0, CFG_E_RECORD }, { 22, 0x84, CFG_E_RECORD }, { 22, 8, CFG_E_OPTION }, { 22, 0x18, CFG_E_OPTION },   /* unbekanntes Optionsbit: der Leser lehnt den Satz als ungueltig ab */ { 23, 1, CFG_E_RECORD },
+        { 4, 1, CFG_E_RECORD }, { 4, 3, CFG_E_RECORD }, { 5, 1, CFG_E_RECORD }, { 6, 45, CFG_E_RECORD }, { 22, 0x88, CFG_E_OPTION }, { 22, 8, CFG_E_OPTION }, { 22, 0x18, CFG_E_OPTION },   /* MQTT aus ohne Modbus, auch mit IPv6 */ { 23, 1, CFG_E_RECORD },
         { 18, 0x80, CFG_E_POWER }, { 18, 0, CFG_E_POWER }, { 17, 'e', CFG_E_COUNTRY }, { 40 + 20, 'x', CFG_E_RECORD },
         { 72 + 63, 'x', CFG_E_RECORD }, { 136 + 63, 'x', CFG_E_RECORD }, { 200 + 35, 'x', CFG_E_RECORD }, { 236 + 20, 'x', CFG_E_RECORD },
         { 24, 1, CFG_E_IP }, { 19, 9, CFG_E_IP }, { 300, 'E', CFG_E_NODE }, { 300 + 15, 'x', CFG_E_RECORD }, { 300 + 3, '/', CFG_E_NODE }, { 300, 0, CFG_E_RECORD }
@@ -439,13 +439,15 @@ static void t_options(void)
     CHECK("Option: Gas im Satz", cfg_check(&c) == CFG_OK && cfg_encode(&c, 2u, r) == CFG_OK && r[22] == 1u && r[23] == 0u);
     CHECK("Option: Rundlauf", cfg_decode(r, &d, NULL) == CFG_OK && d.options == CFG_OPT_GAS && same(&c, &d));
     c.options = CFG_OPT_ALL;
-    CHECK("Option: alle Bits im Satz", cfg_check(&c) == CFG_OK && cfg_encode(&c, 2u, r) == CFG_OK && r[22] == 127u && cfg_decode(r, &d, NULL) == CFG_OK && d.options == 127u && same(&c, &d));
+    CHECK("Option: alle Bits im Satz", cfg_check(&c) == CFG_OK && cfg_encode(&c, 2u, r) == CFG_OK && r[22] == 255u && cfg_decode(r, &d, NULL) == CFG_OK && d.options == 255u && same(&c, &d));
     c.options = CFG_OPT_MGAS;
     CHECK("Option: nur Multigas", cfg_encode(&c, 2u, r) == CFG_OK && r[22] == 2u && cfg_decode(r, &d, NULL) == CFG_OK && d.options == 2u);
-    for (k = 0x80u; k <= 0x80u; k <<= 1) {
-        c.options = (uint8_t)(k | CFG_OPT_MODBUS);
-        CHECK("Option: unbekanntes Bit", cfg_check(&c) == CFG_E_OPTION && cfg_encode(&c, 2u, r) == CFG_E_OPTION && zero(r, sizeof r));
+    for (k = 0u; k < 256u; k++) {                               /* alle Bits sind vergeben: nur "beides aus" ist unzulaessig */
+        c.options = (uint8_t)k;
+        CHECK("Option: jede Kombination", cfg_check(&c) == ((k & 12u) == 8u ? CFG_E_OPTION : CFG_OK));
     }
+    c.options = CFG_OPT_IPV6;
+    CHECK("Option: IPv6 im Satz", cfg_encode(&c, 2u, r) == CFG_OK && r[22] == 128u && r[23] == 0u && cfg_record_len(&c) == CFG_RECORD_V2_LEN && cfg_decode(r, &d, NULL) == CFG_OK && d.options == 128u);
     CHECK("Option: Name", strcmp(cfg_err_name(CFG_E_OPTION), "Option") == 0);
     /* Satz mit gesetztem Bit und gueltiger Pruefsumme, dann Byte 22 auf 0: Pruefsumme muss Byte 22 erfassen */
     c = good(); c.options = CFG_OPT_GAS;
@@ -495,6 +497,11 @@ static void t_options(void)
     OK("fernleistung_modbus ein"); BAD("fernleistung_modbus"); BAD("fernleistung_mqtt an"); BAD("fernleistung ein");
     CHECK("Konsole: gespeichert mit Fernleistung", strcmp(type("speichern"), "gespeichert\r\n") == 0 && cfg_load(&k_flash, &d) == CFG_OK && d.options == 96u);
     OK("fernleistung_mqtt aus"); CHECK("Konsole: getrennte Schalter", g_k.edit.options == CFG_OPT_TXP_MODBUS); OK("fernleistung_modbus aus");
+    CHECK("Konsole: IPv6 aus", strstr(type("zeigen"), "IPv6: aus\r\n") != NULL);
+    OK("ipv6 ein"); BAD("ipv6"); BAD("ipv6 an"); BAD("ipv6 fe80::1");
+    CHECK("Konsole: IPv6 ein", strstr(type("zeigen"), "IPv6: ein\r\n") != NULL && g_k.edit.options == CFG_OPT_IPV6);
+    CHECK("Konsole: gespeichert mit IPv6", strcmp(type("speichern"), "gespeichert\r\n") == 0 && cfg_load(&k_flash, &d) == CFG_OK && d.options == 128u);
+    OK("ipv6 aus"); CHECK("Konsole: IPv6 wieder aus", g_k.edit.options == 0u);
     /* mac */
     OK("mac 02:ED:00:00:00:01");
     CHECK("Konsole: mac im Entwurf", strstr(type("zeigen"), "MAC: 02:ED:00:00:00:01\r\n") != NULL && g_k.edit.mac[0] == 0x02u && g_k.edit.mac[5] == 0x01u);
@@ -509,7 +516,7 @@ static void t_options(void)
     CHECK("Konsole: ohne MAC wieder Fassung 2", strcmp(type("speichern"), "gespeichert\r\n") == 0 && cfg_load(&k_flash, &d) == CFG_OK && zero(d.mac, 6u));
     /* version */
     CHECK("version: Kennung", strstr(type("version"), "Firmware: " EDGE_VERSION_TAG "\r\n") != NULL);
-    CHECK("version: Datensatz und Funktionen", strstr(g_out, "Datensatz: Fassung 2\r\n") != NULL && strstr(g_out, "Funktionen: gassensor multigas mac modbus led fernneustart fernleistung sensoren\r\n") != NULL);
+    CHECK("version: Datensatz und Funktionen", strstr(g_out, "Datensatz: Fassung 2\r\n") != NULL && strstr(g_out, "Funktionen: gassensor multigas mac modbus led fernneustart fernleistung sensoren ipv6\r\n") != NULL);
     CHECK("version: Form", strcmp(EDGE_VERSION_TAG, "EDGENODE-FW/" EDGE_VERSION_STRING) == 0);
     CHECK("version: Zahlen passen zum Text", EDGE_VERSION_STRING[0] == (char)('0' + EDGE_VERSION_MAJOR));
     CHECK("version: nur ein Befehl ohne Argument", strstr(type("version x"), "Firmware:") != NULL);   /* Argumente werden ignoriert */

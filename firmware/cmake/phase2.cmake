@@ -62,19 +62,17 @@ if(EDGE_NET_PORT)
     set(LWIP_DIR ${THIRD_PARTY_DIR}/lwip/src)
     set(LWIP_FILES netif/ethernet.c apps/mqtt/mqtt.c)
     foreach(f def dns inet_chksum init ip mem memp netif pbuf stats tcp tcp_in tcp_out timeouts udp
-              ipv4/dhcp ipv4/etharp ipv4/icmp ipv4/ip4 ipv4/ip4_addr)
+              ipv4/dhcp ipv4/etharp ipv4/icmp ipv4/ip4 ipv4/ip4_addr
+              ipv6/ethip6 ipv6/icmp6 ipv6/ip6 ipv6/ip6_addr ipv6/mld6 ipv6/nd6)
         list(APPEND LWIP_FILES core/${f}.c)
     endforeach()
     list(TRANSFORM LWIP_FILES PREPEND ${LWIP_DIR}/)
-    set_source_files_properties(${LWIP_FILES} PROPERTIES COMPILE_OPTIONS "-Wno-unused-parameter;-Os")
-    # Texte, Pruefregeln, WLAN-Treiber und WPA2-Anmeldung: klein uebersetzen, nichts davon ist an kurze Fristen gebunden. Das Abbild muss unter 131072 Byte bleiben,
-    # in Sektor 5 (ab 0x08020000) liegen auf dem Board noch Herstellerdaten.
-    set_source_files_properties(${SYS_DIR}/sys_netapp.c ${PHASE2_DIR}/discovery.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/app/config/edge_config.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/app/config/config_console.c ${PHASE2_DIR}/phase2_main.cpp
-        ${CMAKE_CURRENT_SOURCE_DIR}/drivers/bcm43362/wpa2.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/drivers/bcm43362/bcm_drv.c PROPERTIES COMPILE_OPTIONS "-Os")
-    set_source_files_properties(${SYS_DIR}/sys_aes.c ${SYS_DIR}/sys_sha1.c PROPERTIES COMPILE_OPTIONS "-O2;-fno-inline-small-functions")
+    set_source_files_properties(${LWIP_FILES} PROPERTIES COMPILE_OPTIONS "-Wno-unused-parameter")
+    # Alles klein uebersetzen: Das Abbild muss unter 131072 Byte bleiben, in Sektor 5 (ab 0x08020000) liegen auf dem Board noch
+    # Herstellerdaten. Wartezeiten haengen an Zaehlern der Hardware, nicht an der Laufzeit des Codes. Ausgenommen sind nur die
+    # Rechenteile (WPA2-Anmeldung und Pruefsumme der Chip-Firmware).
+    target_compile_options(phase2.elf PRIVATE -Os)
+    set_source_files_properties(${SYS_DIR}/sys_aes.c ${SYS_DIR}/sys_sha1.c ${SYS_DIR}/sys_sha256.c PROPERTIES COMPILE_OPTIONS "-O2;-fno-inline-small-functions")
 
     target_sources(phase2.elf PRIVATE
         ${PLATFORM_DIR}/sys_flash_stm32.c

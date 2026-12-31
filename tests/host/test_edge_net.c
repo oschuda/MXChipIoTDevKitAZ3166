@@ -10,6 +10,8 @@
 #include "discovery.h"
 #include "edge_net.h"
 #include "lwip/dns.h"
+#include "lwip/netif.h"
+#include "lwip/pbuf.h"
 #include "lwip/stats.h"
 #include "net_sim.h"
 #include "sim_ap.h"
@@ -219,6 +221,23 @@ static void good(void)
 {
     run(8000);
     CHECK(online() && announced() && state_fresh());
+}
+
+static uint32_t eth6(uint32_t i)       /* wie viele Adressen den Zustand haben */
+{
+    char     t[IP6_TEXT];
+    uint32_t k, n = 0;
+
+    for (k = 0; k < IP6_ADDRS; k++) n += ip_port_addr6(k, t) == (ip6_state_t)i;
+    return n;
+}
+static int addr6(uint32_t i, ip6_state_t s, const char *text)
+{
+    char t[IP6_TEXT];
+
+    if (ip_port_addr6(i, t) == s && strcmp(t, text) == 0) return 1;
+    printf("  Adresse %lu: %d \"%s\"\n", (unsigned long)i, (int)ip_port_addr6(i, t), t);
+    return 0;
 }
 
 /* Als Erstes: Die Millisekundenzeit laeuft im Betrieb ueber. Ein spaeterer Sprung dorthin wuerde die Uhren von lwIP zurueckstellen. */
@@ -513,6 +532,7 @@ static int u_send(void *ctx, const uint8_t *e, uint16_t len)
     (void)ctx;
     if (g_u_block) return 1;
     if (len >= 42u && e[12] == 8u && e[13] == 6u && e[21] == 2u && g_u_n < sizeof g_u) g_u[g_u_n++] = e[41];
+    if (len >= 74u && e[12] == 0x86u && e[20] == 6u && g_u_n < sizeof g_u) g_u[g_u_n++] = e[55];      /* TCP ueber IPv6: Absenderport */
     return 0;
 }
 static void u_ask(uint8_t who, int up)
@@ -526,6 +546,17 @@ static void u_ask(uint8_t who, int up)
     ip4(f + 28, 0xC0000200u + who); ip4(f + 38, NS_DEV);
     ip_port_rx(f, sizeof f);
     ip_port_step(++g_now, up, g_s.mac);
+}
+static void u_tcp6(uint16_t port)       /* Rahmen des Geraets, wie ihn lwIP uebergibt */
+{
+    uint8_t      f[74];
+    struct pbuf *p = pbuf_alloc(PBUF_RAW, sizeof f, PBUF_RAM);
+
+    memset(f, 0, sizeof f);
+    f[12] = 0x86u; f[13] = 0xDDu; f[14] = 0x60u; f[20] = 6u; f[54] = (uint8_t)(port >> 8); f[55] = (uint8_t)port;
+    CHECK(p != NULL && pbuf_take(p, f, sizeof f) == ERR_OK);
+    (void)netif_default->linkoutput(netif_default, p);
+    (void)pbuf_free(p);
 }
 static void n12_queue(void)
 {
@@ -554,6 +585,11 @@ static void n12_queue(void)
     CHECK(g_u_n == 0u);
     u_ask(120u, 1);
     CHECK(g_u_n == 1u && g_u[0] == 120u);
+    g_u_block = 1u; g_u_n = 0u;                 /* Modbus steht auch ueber IPv6 hinten, anderes nicht */
+    u_tcp6(502u); u_tcp6(1883u); u_ask(121u, 1);
+    g_u_block = 0u;
+    ip_port_step(++g_now, 1, g_s.mac);
+    CHECK(g_u_n == 3u && g_u[0] == (1883u & 0xFFu) && g_u[1] == 121u && g_u[2] == (502u & 0xFFu));
     q = ip_port_stats()->rx;
     ip_port_rx(big, sizeof big); ip_port_rx(big, 13u);
     CHECK(ip_port_stats()->rx == q);
@@ -1138,6 +1174,210 @@ static void n15_modbus(void)
     finish();
 }
 /* Der wichtigste Fall: zwei Gegenstellen fragen ohne Pause, MQTT samt Discovery und Wiederverbindung bleibt ungestoert */
+#define LL   "FE80::FF:FE43:362A"
+static void a16(uint8_t *a, const char *hex) { uint32_t i; unsigned v; for (i = 0; i < 16u; i++) { (void)sscanf(hex + 2u * i, "%2x", &v); a[i] = (uint8_t)v; } }
+static int open6(uint32_t i, const char *from, const uint8_t *prefix)
+{
+    uint8_t f[16], t[16];
+
+    a16(f, from);
+    net_sim_eui(&g_l, prefix, t);
+    net_sim_mc_open6(&g_l, i, f, t);
+    run(3000);
+    return g_l.mc[i].st == 2;
+}
+static int pings6(const char *from, const uint8_t *prefix)
+{
+    uint8_t  f[16], t[16];
+    uint32_t n = g_l.echoes;
+
+    a16(f, from);
+    net_sim_eui(&g_l, prefix, t);
+    net_sim_ping6(&g_l, f, t);
+    run(3000);
+    return g_l.echoes == n + 1u;
+}
+static void net6(uint32_t prefixes)
+{
+    g_l.v6 = 1;
+    g_l.prefixes = prefixes;
+    a16(g_l.prefix[0], "20010db8000100000000000000000000");
+    a16(g_l.prefix[1], "fd12345678900001" "0000000000000000");
+}
+/* Verstuemmelte IPv6-Rahmen mit richtiger Pruefsumme, damit sie bis in die Auswertung kommen */
+static uint32_t csum(const uint8_t *f, uint32_t n, uint32_t next)
+{
+    uint32_t a = next + n, i;
+
+    for (i = 0; i < 32u; i += 2u) a += (uint32_t)f[22u + i] << 8 | f[23u + i];
+    for (i = 0; i < n; i++) a += i & 1u ? f[54u + i] : (uint32_t)f[54u + i] << 8;
+    while (a >> 16) a = (a & 0xFFFFu) + (a >> 16);
+    return ~a & 0xFFFFu;
+}
+static void fuzz6(uint32_t rounds)
+{
+    static const uint8_t type[] = { 134, 135, 136, 137, 2, 130, 131, 128, 1, 133 }, next[] = { 0, 6, 17, 43, 44, 58, 58, 58, 58, 60 };
+    uint8_t  f[300];
+    uint32_t r, i, n, c, o;
+
+    for (r = 0; r < rounds; r++) {
+        memset(f, 0, sizeof f);
+        n = 8u + edge_rand() % 200u;
+        for (i = 54; i < 54u + n; i++) f[i] = edge_rand() % 3u ? 0u : (uint8_t)(edge_rand() >> 7);
+        memcpy(f, g_s.mac, 6u); f[6] = 2u; f[11] = (uint8_t)(edge_rand() % 5u);
+        f[12] = 0x86u; f[13] = 0xDDu; f[14] = 0x60u;
+        f[19] = (uint8_t)(edge_rand() % 8u ? n : edge_rand());
+        f[20] = next[edge_rand() % sizeof next];
+        f[21] = edge_rand() % 6u ? 255u : 1u;
+        a16(f + 22, "fe800000000000000000000000000001");
+        f[37] = f[11];
+        if (edge_rand() % 6u == 0u) for (i = 22; i < 38u; i++) f[i] = (uint8_t)(edge_rand() >> 5);
+        if (edge_rand() % 9u == 0u) memset(f + 22, 0, 16u);
+        if (edge_rand() % 2u) net_sim_eui(&g_l, edge_rand() % 2u ? NULL : g_l.prefix[0], f + 38); else a16(f + 38, "ff020000000000000000000000000001");
+        f[54] = type[edge_rand() % sizeof type]; f[55] = 0u;
+        if (f[20] == 58u && edge_rand() % 4u) {                    /* Optionen, die meist stimmen */
+            if (f[54] == 135u || f[54] == 136u) net_sim_eui(&g_l, edge_rand() % 2u ? NULL : g_l.prefix[0], f + 62);
+            for (o = 54u + (f[54] == 134u ? 16u : 24u); o + 2u < 54u + n; o += f[o + 1u] ? 8u * f[o + 1u] : 8u) {
+                f[o] = (uint8_t)(1u + edge_rand() % 6u); f[o + 1u] = (uint8_t)(edge_rand() % 7u ? (f[o] == 3u ? 4u : 1u) : edge_rand() % 9u);
+                if (f[o] == 3u && o + 16u < sizeof f) f[o + 2u] = (uint8_t)(edge_rand() % 3u ? 64u : edge_rand());
+            }
+        }
+        c = f[20] == 6u ? 16u : f[20] == 17u ? 6u : 2u;
+        if (f[20] == 6u && n >= 20u) { f[54] = 0x90u; f[56] = 1u; f[57] = 0xF6u; f[66] = 0x50u; }
+        if (c + 1u < n) { f[54u + c] = f[55u + c] = 0u; i = csum(f, n, f[20]); f[54u + c] = (uint8_t)(i >> 8); f[55u + c] = (uint8_t)i; }
+        (void)chip_sim_eth(&g_s, f, 54u + n, 1u);
+        run(edge_rand() % 50u ? 3u : 1500u);
+    }
+}
+static void n23_ipv6(void)
+{
+    static const uint8_t all[6] = { 0x33, 0x33, 0, 0, 0, 1 };
+    const modbus_tcp_stats_t *st = modbus_tcp_stats();
+    edge_config_t c;
+    uint32_t      i, n;
+    uint8_t       a[16], b[16];
+    struct { const char *from; int prefix; int ok; const char *what; } k[] = {
+        { "fe80000000000000" "0000000000000099", -1, 1, "fe80 an fe80" },
+        { "fd12345678900001" "0000000000000099",  1, 1, "eigenes ULA-Netz" },
+        { "fd12345678900002" "0000000000000099",  1, 0, "ULA, anderes Subnetz" },
+        { "fd99345678900001" "0000000000000099",  1, 0, "fremdes ULA-Netz" },
+        { "20010db800010000" "0000000000000099",  0, 0, "oeffentlich, selbes Netz" },
+        { "20010db800020000" "0000000000000099",  0, 0, "oeffentlich, Internet" },
+        { "20010db800020000" "0000000000000099",  1, 0, "Internet an ULA" },
+        { "fe80000000000001" "0000000000000099", -1, 0, "fe80 mit Bits ausserhalb /64" },
+    };
+
+    world("IPv6 aus");                                                         /* kein einziger IPv6-Rahmen, auch nicht auf Ansprache */
+    c = conf(); c.options = CFG_OPT_MODBUS;
+    CHECK(start(&c) == 0 && until_online(20000) < 6000u);
+    net6(1u); g_l.v6 = 0;
+    for (i = 0; i < 5u; i++) { net_sim_ra(&g_l, 1); net_sim_eui(&g_l, NULL, a); a16(b, k[0].from); net_sim_ping6(&g_l, b, a); run(3000); }
+    good();
+    CHECK(g_l.v6_frames == 0u && g_l.echoes == 0u && g_s.mcast_sets == 0u && g_n.drv.mcast == 0u && eth6(IP6_NONE) == IP6_ADDRS && ip_port_stats()->rx_dropped == 0u);
+    finish();
+
+    world("IPv6 ein");
+    net6(2u);
+    c = conf(); c.options = CFG_OPT_MODBUS | CFG_OPT_IPV6;
+    CHECK(start(&c) == 0 && until_online(20000) < 6000u);
+    good();
+    CHECK(g_n.drv.mcast == 1u && g_s.mcast_sets == 1u && g_s.mcast_n == 2u && memcmp(g_s.mcast, all, 6u) == 0);
+    CHECK(g_s.mcast[6] == 0x33u && g_s.mcast[8] == 0xFFu && memcmp(g_s.mcast + 9, g_s.mac + 3, 3u) == 0);
+    CHECK(addr6(0u, IP6_VALID, LL) && addr6(1u, IP6_VALID, "2001:DB8:1::FF:FE43:362A") && addr6(2u, IP6_VALID, "FD12:3456:7890:1:0:FF:FE43:362A") && eth6(IP6_NONE) == 1u);
+    CHECK(g_l.rs >= 1u && g_l.dads == 3u && g_l.mlds >= 1u && g_l.mld_group[11] == 1u && g_l.mld_group[12] == 0xFFu && memcmp(g_l.mld_group + 13, g_s.mac + 3, 3u) == 0);
+    CHECK(pings6(k[5].from, g_l.prefix[0]) && pings6(k[0].from, NULL));
+    for (i = 0; i < sizeof k / sizeof k[0]; i++) {
+        int ext;
+
+        for (ext = 0; ext < 2; ext++) {                                       /* auch hinter einem Erweiterungskopf versteckt */
+            n = st->blocked;
+            g_l.mc[2].ext = ext;
+            if (open6(2u, k[i].from, k[i].prefix < 0 ? NULL : g_l.prefix[k[i].prefix]) != k[i].ok) { printf("  %s, Kopf %d: %d\n", k[i].what, ext, g_l.mc[2].st); CHECK(0); }
+            if (k[i].ok) { CHECK(reads(2u) && st->blocked == n); net_sim_mc_rst(&g_l, 2u); run(200); }
+            else { CHECK(g_l.mc[2].st == 1 && st->blocked > n && st->conns == 0u); g_l.mc[2].st = 0; }      /* keine Antwort, auch kein RST */
+        }
+    }
+    g_l.mc[2].ext = 0;
+    CHECK(opened(0u, NS_OTHER) && reads(0u) && open6(1u, k[1].from, g_l.prefix[1]) && reads(1u) && reads(0u) && st->conns == 2u);       /* IPv4 und IPv6 zugleich */
+    for (i = 0; i < 30u; i++) { run(4000); CHECK(reads(0u) && reads(1u)); }
+    CHECK(online() && g_l.connects == 1u && state_fresh() && g_l.nas >= 1u);
+
+    n = g_l.connects;                                                         /* WLAN weg und wieder da */
+    chip_sim_lose(&g_s, 5u, 7u); run(300);
+    CHECK(eth6(IP6_NONE) == IP6_ADDRS && st->conns == 0u);
+    CHECK(until_online(60000) < 40000u); good();
+    CHECK(g_l.connects > n && eth6(IP6_VALID) == 3u && open6(1u, k[0].from, NULL) && reads(1u));
+
+    c.options = CFG_OPT_MODBUS;                                               /* abschalten */
+    CHECK(start(&c) == 0 && until_online(60000) < 40000u);
+    n = g_l.v6_frames; run(20000);
+    CHECK(g_l.v6_frames == n && eth6(IP6_NONE) == IP6_ADDRS && online());
+    finish();
+
+    world("IPv6 ohne Router");
+    net6(0u); g_l.ra_silent = 1;
+    c.options = CFG_OPT_MODBUS | CFG_OPT_IPV6;
+    CHECK(start(&c) == 0 && until_online(20000) < 6000u); good(); run(30000);
+    CHECK(addr6(0u, IP6_VALID, LL) && eth6(IP6_VALID) == 1u && g_l.rs >= 1u && g_l.rs <= 4u && open6(0u, k[0].from, NULL) && reads(0u));
+    CHECK(!open6(1u, k[1].from, NULL) && st->blocked >= 1u);                  /* ohne eigene ULA-Adresse gibt es kein eigenes ULA-Netz */
+    finish();
+
+    world("IPv6 Adresse doppelt");
+    net6(1u); g_l.v6_dup = 1;
+    CHECK(start(&c) == 0 && until_online(20000) < 6000u); good();
+    CHECK(addr6(0u, IP6_DUPLICATE, LL) && eth6(IP6_VALID) == 0u && opened(0u, NS_OTHER) && reads(0u));
+    finish();
+
+    world("IPv6 Access Point schickt Multicast zurueck");
+    net6(2u); g_l.v6_echo = 1;
+    CHECK(start(&c) == 0 && until_online(20000) < 6000u); good();
+    CHECK(eth6(IP6_VALID) == 3u);
+    finish();
+
+    world("IPv6 Chip lehnt Multicast ab");
+    net6(1u);
+    g_s.bad_name = "mcast_list"; g_s.bad_status = 0xFFFFFFE9u;
+    CHECK(start(&c) == 0 && until_online(20000) < 6000u); good();
+    CHECK(g_n.drv.mcast == 2u && g_n.drv.fail_total == 0u && online() && opened(0u, NS_OTHER) && reads(0u));
+    finish();
+
+    world("IPv6 Praefix laeuft ab");
+    net6(1u); g_l.ra_valid = 7300u; g_l.ra_pref = 7300u;                      /* RFC 4862: unter zwei Stunden wirkt eine Verkuerzung nicht */
+    CHECK(start(&c) == 0 && until_online(20000) < 6000u); good();
+    CHECK(eth6(IP6_VALID) == 2u);
+    g_l.ra_silent = 1; g_state_ms = 0u;
+    run(7400000u);
+    CHECK(eth6(IP6_VALID) == 1u && online() && g_l.connects == 1u);
+    finish();
+
+    world("IPv6 verstuemmelte Rahmen");
+    net6(2u);
+    CHECK(start(&c) == 0 && until_online(20000) < 6000u); good();
+    g_state_ms = 0u;
+#ifdef __SANITIZE_ADDRESS__
+    fuzz6(6000u);
+#else
+    fuzz6(20000u);
+#endif
+    g_state_ms = 5000u;
+    if (g_l.violations != 0u) printf("  Folge der erfundenen Praefixe und Adressen, erwartet: %s\n", g_l.what);
+    CHECK(strncmp(g_l.what, "IPv6", 4u) == 0 || strncmp(g_l.what, "NS", 2u) == 0 || g_l.violations == 0u);
+    g_l.violations = 0u;
+    CHECK(online() && g_l.connects == 1u && opened(0u, NS_OTHER) && reads(0u));      /* IPv4 laeuft unbeirrt */
+    g_l.ra_silent = 0; chip_sim_lose(&g_s, 5u, 7u); run(300);                        /* nach dem naechsten Verbinden ist alles vergessen */
+    CHECK(until_online(60000) < 40000u); good();
+    CHECK(addr6(0u, IP6_VALID, LL) && eth6(IP6_VALID) == 3u);
+    finish();
+
+    world("IPv6 mit Verlust und Dopplung");
+    net6(2u); g_l.loss = 10u; g_l.dup = 10u; g_l.seed = 6u;
+    CHECK(start(&c) == 0 && until_online(120000) < 120000u); run(60000);
+    CHECK(eth6(IP6_VALID) >= 1u && eth6(IP6_DUPLICATE) == 0u);
+    g_l.loss = g_l.dup = 0u;
+    CHECK(until_online(120000) < 120000u); good();
+    finish();
+}
+
 static void n16_load(void)
 {
     static const uint8_t r1[] = { 3, 0, 0, 0, 32 };
@@ -1398,6 +1638,11 @@ int main(void)
     g_rnd = 0x43362u;
     for (i = 0; i < FW_LEN; i++) g_fw[i] = (uint8_t)(edge_rand() >> 9);
     for (i = 0; i < NV_LEN; i++) g_nv[i] = (uint8_t)(edge_rand() >> 9);
+#ifdef EDGE_ONLY_V6                            /* gegenprobe_sys.py: nur diese Faelle */
+    n12_queue();
+    n23_ipv6();
+    return g_fail != 0;
+#endif
     n00_wrap();
     n01_start();
     n02_static();
@@ -1416,6 +1661,7 @@ int main(void)
     n21_restart();
     n22_txp();
     n15_modbus();
+    n23_ipv6();
     n16_load();
     n17_split();
     n18_pressure();

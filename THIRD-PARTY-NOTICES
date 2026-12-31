@@ -41,13 +41,13 @@ fuer die vollstaendige Kennung und die Pruefsummen). Ort: firmware/third_party/l
 Urheber laut Dateikoepfen: Swedish Institute of Computer Science, Adam Dunkels,
 Leon Woestenberg, Axon Digital Design B.V., Inico Technologies Ltd, Simon
 Goldschmidt, Erik Andersson (MQTT-Client), Dirk Ziegelmeier, Dominik Spies,
-Jasper Verschueren, Joel Cunningham (Garmin International, Inc.), CITEL
-Technologies Ltd. Es gilt in allen Dateien derselbe Lizenztext, ausser den
-beiden Ausnahmen unten.
+Jasper Verschueren, Joel Cunningham (Garmin International, Inc.), The MINIX 3
+Project, CITEL Technologies Ltd. Es gilt in allen Dateien derselbe Lizenztext,
+ausser den beiden Ausnahmen unten.
 
-ZWEI LOKALE ANPASSUNGEN in firmware/third_party/lwip/src/apps/mqtt/mqtt.c,
+VIER LOKALE ANPASSUNGEN, drei davon in firmware/third_party/lwip/src/apps/mqtt/mqtt.c,
 Funktion mqtt_parse_incoming(), im Quelltext mit dem Kommentar "EdgeNode" markiert
-(2026-12-16). Alles andere ist unveraendert (95 Pruefsummen in SHA256SUMS).
+(2026-12-16 und 2026-12-29). Alles andere ist unveraendert (106 Pruefsummen in SHA256SUMS).
   1. Es werden hoechstens vier Laengenbytes im festen Kopf einer MQTT-Nachricht
      akzeptiert (MQTT 3.1.1, 2.2.3). Beim fuenften Laengenbyte wird die Verbindung
      getrennt. Vorher konnte eine fehlerhafte Nachricht ueber das Ende des
@@ -55,8 +55,12 @@ Funktion mqtt_parse_incoming(), im Quelltext mit dem Kommentar "EdgeNode" markie
   2. Bei Nachrichten, die in mehreren Empfangspuffern (pbuf) liegen, gilt die Laenge
      des Puffers, in dem die aktuelle Stelle liegt, nicht die des ersten Puffers.
      Vorher konnte die Verarbeitung endlos laufen.
+  3. Eine kurze Nachricht in mehreren TCP-Segmenten wird erst gesammelt, dann
+     ausgewertet. Vorher galt das erste Stueck als fehlerhaft.
   SHA-256 von mqtt.c: Original f0049a7c8736fe51eb02667efe065599df8647b6aef8132a89e9abcad41f038a,
-  hier efda69f9f825d5383f242061e4be14a2b68dfb795bf1ed7fce70b44241463349.
+  hier edee7974fc3689fb315e3e496f9dab4fc8a28e7a04033e8178b175a4d1fe0a97.
+  4. In src/core/ipv6/icmp6.c und src/core/ipv6/ip6.c wird ein Zeiger erst auf NULL
+     geprueft und dann umgewandelt, vorher umgekehrt (2026-12-31).
   Die Anpassungen sind nicht an das lwIP-Projekt gemeldet.
 
 Lizenztext (Datei firmware/third_party/lwip/COPYING):

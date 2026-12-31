@@ -133,7 +133,8 @@ enum {
     S_OFF_BEFORE, S_ON, S_PASSIVE, S_ESCAN, S_DOWN, S_OFF_AFTER,    /* Suchmodus, zusaetzlich zu C_... */
     N_MAC, N_CHECK,                             /* Netzbetrieb: MAC-Adresse nach C_TXPOWER_CHECK, Nachfrage im Betrieb */
     N_RSSI,                                     /* Netzbetrieb: Empfangspegel */
-    N_TXSET, N_TXGET                            /* Netzbetrieb: Obergrenze der Sendeleistung im Betrieb aendern und zuruecklesen */
+    N_TXSET, N_TXGET,                           /* Netzbetrieb: Obergrenze der Sendeleistung im Betrieb aendern und zuruecklesen */
+    N_MCAST                                     /* Netzbetrieb: Multicast-Adressen fuer IPv6, nach N_MAC */
 };
 
 #define EV_SET_SSID     0u
@@ -780,6 +781,15 @@ static void make_request(const bcm_drv_t *d, bcm_request_t *r, uint8_t *p)
     case C_TXPOWER:  r->name = "qtxpower"; wr32(p, d->tx_qdbm); break;
 #if BCM_NET
     case N_RSSI:     r->cmd = 127u; r->set = 0u; break;
+    case N_MCAST:                               /* Aufbau: Linux brcmfmac v6.6, _brcmf_set_multicast_list */
+        r->name = "mcast_list";
+        r->data_len = 16u;
+        wr32(p, 2u);
+        p[4] = p[5] = p[10] = p[11] = 0x33u;
+        p[9] = 1u;                              /* ff02::1 */
+        p[12] = 0xFFu;                          /* ff02::1:ffxx:xxxx, dieselben drei Byte fuer alle eigenen Adressen */
+        memcpy(p + 13, d->mac + 3, 3u);
+        break;
     case N_TXGET:
 #endif
     case C_TXPOWER_READ:
@@ -1112,6 +1122,12 @@ static void on_net_answer(bcm_drv_t *d, uint8_t c, const bcm_rx_t *rx)
         d->alive = 0u;                          /* sonst fragte N_CHECK nie nach, ob der Funk noch an ist */
         return;
     }
+    if (c == N_MCAST) {                         /* Ablehnung ist kein Ausfall: IPv4 laeuft auch ohne */
+        d->mcast = rx->status == 0u ? 1u : 2u;
+        d->state = BCM_ST_READY;
+        d->start_fails = 0u;
+        return;
+    }
     if (rx->status != 0u) {
         fail(d, BCM_ERR_CTRL_STATUS);
         return;
@@ -1132,6 +1148,10 @@ static void on_net_answer(bcm_drv_t *d, uint8_t c, const bcm_rx_t *rx)
     }
     memcpy(d->mac, rx->data, 6u);
     d->mac_ok = 1u;
+    if (d->cfg.ipv6) {
+        start_cmd(d, N_MCAST);
+        return;
+    }
     d->state = BCM_ST_READY;
     d->start_fails = 0u;
 }

@@ -162,6 +162,7 @@ static void show(cfg_console_t *k)
     say(k, (c->options & CFG_OPT_RESTART) != 0u ? "Fernneustart: ein\r\n" : "Fernneustart: aus\r\n");
     say(k, (c->options & CFG_OPT_TXP_MQTT) != 0u ? "Fernleistung MQTT: ein\r\n" : "Fernleistung MQTT: aus\r\n");
     say(k, (c->options & CFG_OPT_TXP_MODBUS) != 0u ? "Fernleistung Modbus: ein\r\n" : "Fernleistung Modbus: aus\r\n");
+    say(k, (c->options & CFG_OPT_IPV6) != 0u ? "IPv6: ein\r\n" : "IPv6: aus\r\n");
     show_mac(k, c->mac);
     if (e == CFG_OK) {
         say(k, "vollstaendig\r\n");
@@ -284,6 +285,9 @@ static int command(cfg_console_t *k, char *s)
     }
     if (strcmp(s, "fernleistung_modbus") == 0) {
         return set_option(c, a, CFG_OPT_TXP_MODBUS, 0);
+    }
+    if (strcmp(s, "ipv6") == 0) {
+        return set_option(c, a, CFG_OPT_IPV6, 0);
     }
     if (strcmp(s, "mac") == 0) {
         uint8_t m[6];

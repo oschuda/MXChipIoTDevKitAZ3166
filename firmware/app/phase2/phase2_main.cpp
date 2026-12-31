@@ -433,6 +433,7 @@ int main()
         g_p.tag = sys_netapp_mode_tag(&g_app);
         g_p.link = sys_netapp_link_tag(&g_app);
         {
+            g_panel.v6 = (sys_netapp_options(&g_app) & CFG_OPT_IPV6) != 0u ? 1u : 0u;
             const uint32_t ev = panel_step(&g_panel, sys_keys_read(), board::millis());
 
             if ((ev & PANEL_A) != 0u) {

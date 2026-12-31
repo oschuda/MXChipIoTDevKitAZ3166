@@ -2,6 +2,19 @@
 
 Schema: Semantic Versioning, siehe [docs/versionierung.md](docs/versionierung.md). Neueste Version oben.
 
+## 0.13.0
+
+**Nur für Demo und Test** (Stufe C). In Arbeit, nur am Host geprüft.
+
+Neu
+- **IPv6 zusätzlich zu IPv4**, ab Werk aus (`ipv6 ein`). Das Board bildet seine Adressen selbst aus den Präfixen des Routers. Siehe [docs/ipv6.md](docs/ipv6.md).
+- Über IPv6 gehen Ping und Modbus. Modbus nimmt das Board dort nur aus `fe80::/64` und dem eigenen ULA-Netz an. MQTT läuft weiter über IPv4.
+- **Displayseite für IPv6:** bei eingeschaltetem IPv6 mit dem zweiten Druck auf Taste A.
+- `status` zeigt die Zeile `IPv6:`, `version` meldet die Funktion `ipv6`.
+
+Geändert
+- Der gesamte eigene Code ist auf Größe übersetzt (`-Os`), ausgenommen die Rechenteile für Anmeldung und Prüfsummen. Nur so passt IPv6 in die ersten fünf Flash-Sektoren.
+
 ## 0.12.0
 
 **Nur für Demo und Test** (Stufe C). In Arbeit, am Board nur im Kurztest geprüft.

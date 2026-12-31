@@ -196,6 +196,15 @@ int chip_sim_eth(chip_sim_t *s, const uint8_t *eth, uint32_t len, uint32_t delay
     if (!s->powered || !s->assoc || s->hang || len + 16u > SIM_FRAME || s->q_n >= SIM_Q - 8u) {
         return -1;                              /* wie im Funk: der Rahmen ist verloren */
     }
+    if (eth[0] == 0x33u && eth[1] == 0x33u) {
+        uint32_t i;
+
+        for (i = 0; i < s->mcast_n && memcmp(s->mcast + 6u * i, eth, 6u) != 0; i++) { }
+        if (i == s->mcast_n) {
+            s->mcast_lost++;
+            return -1;
+        }
+    }
     if (s->wpa_ctx != NULL && s->keyed != 3 && !s->leak && !(eth[12] == 0x88u && eth[13] == 0x8Eu)) {
         return -1;                              /* nicht zu entschluesseln */
     }
@@ -403,6 +412,14 @@ static void control(chip_sim_t *s, const uint8_t *c, uint32_t n)
                 bad(s, "MAC mit falschem Aufbau", plen);
             } else if (!s->mac_refuse) {
                 memcpy(s->mac, p, 6u);
+            }
+        } else if (strcmp(name, "mcast_list") == 0 && cmd == 263u) {
+            s->mcast_sets++;
+            if (plen < 4u || g32(p) > 10u || plen != 4u + 6u * g32(p)) {
+                bad(s, "mcast_list: Aufbau", plen);
+            } else {
+                s->mcast_n = g32(p);
+                memcpy(s->mcast, p + 4, 6u * s->mcast_n);
             }
         } else if (strcmp(name, "qtxpower") == 0 && cmd == 263u) {
             if (plen != 4u || g32(p) > 127u) {
@@ -614,6 +631,7 @@ int chip_sim_power(void *ctx, int on)
         s->radio = s->assoc = 0;
         memset(s->country, 0, sizeof s->country);
         s->qtxpower = 127u;
+        s->mcast_n = 0u;
         s->passive = 0u;
         s->infra = s->wpa_auth = s->wsec = s->sup_wpa = 0u;
         memset(s->pmk, 0, sizeof s->pmk);

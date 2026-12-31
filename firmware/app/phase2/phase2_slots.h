@@ -42,7 +42,7 @@ typedef struct {
 #endif
 
 #if EDGE_NET_PORT
-    uint8_t      page;            /* 0 = Display aus, 1 Sensorwerte, 2 und 3 liefert page_text. Warnungen gehen vor */
+    uint8_t      page;            /* 0 = Display aus, 1 Sensorwerte, 2 bis 4 liefert page_text. Warnungen gehen vor */
     void       (*page_text)(void *ctx, uint32_t page, char lines[4][22]);
     void        *page_ctx;
     lps22_t      lps;             /* Luftdruck. Vor phase2_start mit lps22_init einrichten */

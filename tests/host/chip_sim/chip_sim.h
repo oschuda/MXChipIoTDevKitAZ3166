@@ -83,6 +83,8 @@ typedef struct {
     int      radio_at_boot;         /* Funk ist nach dem Start schon an (soll nicht vorkommen) */
     uint8_t  mac[6];                /* Antwort auf cur_etheraddr, erfundene Vorgabe in chip_sim_init(); ein Setzen aendert sie */
     int      mac_refuse;            /* Setzen von cur_etheraddr wird scheinbar angenommen, die Adresse bleibt */
+    uint8_t  mcast[60];             /* zuletzt gesetzte Liste "mcast_list", je 6 Byte. Anderer Multicast fuer IPv6 (33:33:...) kommt nicht durch */
+    uint32_t mcast_n, mcast_sets, mcast_lost;
     uint32_t mac_sets;              /* Zahl der Setzen-Anfragen cur_etheraddr */
     uint32_t mac_sets_after_up;     /* davon nach dem ersten UP (darf nicht vorkommen) */
     uint32_t short_answers;         /* ungleich 0: Antworten enthalten hoechstens so viele Datenbyte */

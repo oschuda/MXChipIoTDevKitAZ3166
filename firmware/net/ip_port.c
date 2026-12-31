@@ -7,9 +7,12 @@
 #include "lwip/dhcp.h"
 #include "lwip/dns.h"
 #include "lwip/etharp.h"
+#include "lwip/ethip6.h"
 #include "lwip/init.h"
 #include "lwip/mem.h"
 #include "lwip/memp.h"
+#include "lwip/mld6.h"
+#include "lwip/nd6.h"
 #include "lwip/netif.h"
 #include "lwip/pbuf.h"
 #include "lwip/stats.h"
@@ -23,6 +26,7 @@ static struct {
     uint8_t        ready;               /* lwIP initialisiert */
     uint8_t        up;
     uint8_t        mode;                /* CFG_IP_* */
+    uint8_t        v6;                  /* 1 = IPv6 eingeschaltet */
     ip4_addr_t     ip, mask, gw, dns;
     ip_send_t      send;
     void          *ctx;
@@ -70,18 +74,21 @@ static int send_now(struct pbuf *p)
     return rc;
 }
 
+static int is_v6(uint8_t hi, uint8_t lo) { return hi == 0x86u && lo == 0xDDu; }
+
 static void shift(struct pbuf **q, uint32_t *n)
 {
     (*n)--;
     memmove(&q[0], &q[1], *n * sizeof q[0]);
 }
 
-/* Rahmen des Modbus-Servers? (IPv4, TCP, Absenderport 502) */
+/* Rahmen des Modbus-Servers? (IPv4 oder IPv6, TCP, Absenderport 502) */
 static int is_modbus(const struct pbuf *p)
 {
-    uint16_t at = (uint16_t)(14u + (pbuf_get_at(p, 14u) & 15u) * 4u);
+    int      v6 = is_v6(pbuf_get_at(p, 12u), pbuf_get_at(p, 13u));
+    uint16_t at = (uint16_t)(v6 ? 54u : 14u + (pbuf_get_at(p, 14u) & 15u) * 4u);
 
-    return pbuf_get_at(p, 12u) == 8u && pbuf_get_at(p, 13u) == 0u && pbuf_get_at(p, 23u) == 6u &&
+    return (v6 || (pbuf_get_at(p, 12u) == 8u && pbuf_get_at(p, 13u) == 0u)) && pbuf_get_at(p, v6 ? 20u : 23u) == 6u &&
            ((uint32_t)pbuf_get_at(p, at) << 8 | pbuf_get_at(p, (uint16_t)(at + 1u))) == MB_TCP_PORT;
 }
 
@@ -147,6 +154,9 @@ void ip_port_rx(const uint8_t *eth, uint16_t len)
     if (!g.up || len < 14u || len > IP_FRAME_MAX) {
         return;
     }
+    if (is_v6(eth[12], eth[13]) && (!g.v6 || memcmp(eth + 6, g.nif.hwaddr, 6u) == 0)) {
+        return;                                 /* aus, oder die eigene Nachbarsuche vom Access Point zurueck: saehe wie eine doppelte Adresse aus */
+    }
     p = g.rx_n < IP_RX_QUEUE ? pbuf_alloc(PBUF_RAW, len, PBUF_POOL) : NULL;
     if (p == NULL) {
         g.st.rx_dropped++;
@@ -173,6 +183,41 @@ static void handle_rx(void)
 
 /* --- Adresse --- */
 
+/* Vor netif_set_link_up(): Das stoesst die Frage nach Routern an. Alle Adressen enden auf die MAC-Adresse (EUI-64). */
+static void v6_up(void)
+{
+    g.nif.flags &= (u8_t)~NETIF_FLAG_MLD6;
+    netif_set_ip6_autoconfig_enabled(&g.nif, g.v6);
+    if (g.v6) {
+        g.nif.flags |= NETIF_FLAG_MLD6;
+        g.nif.mtu6 = g.nif.mtu;                 /* ein Router im vorigen Netz kann sie verkleinert haben */
+        netif_create_ip6_linklocal_address(&g.nif, 1u);
+    }
+}
+
+static void v6_down(void)
+{
+    s8_t i;
+
+    for (i = 0; i < LWIP_IPV6_NUM_ADDRESSES; i++) {
+        netif_ip6_addr_set_state(&g.nif, i, IP6_ADDR_INVALID);                /* beendet auch die Verbindungen dieser Adresse */
+    }
+    (void)mld6_stop(&g.nif);
+    nd6_cleanup_netif(&g.nif);
+}
+
+ip6_state_t ip_port_addr6(uint32_t i, char out[IP6_TEXT])
+{
+    u8_t s = g.up && i < LWIP_IPV6_NUM_ADDRESSES ? netif_ip6_addr_state(&g.nif, i) : IP6_ADDR_INVALID;
+
+    out[0] = '\0';
+    if (ip6_addr_isinvalid(s)) {
+        return IP6_NONE;
+    }
+    (void)ip6addr_ntoa_r(netif_ip6_addr(&g.nif, i), out, (int)IP6_TEXT);
+    return ip6_addr_isduplicated(s) ? IP6_DUPLICATE : ip6_addr_isvalid(s) ? IP6_VALID : IP6_CHECKING;
+}
+
 static err_t nif_init(struct netif *nif)
 {
     nif->name[0] = 'w';
@@ -181,19 +226,24 @@ static err_t nif_init(struct netif *nif)
     nif->hwaddr_len = 6u;
     nif->flags = NETIF_FLAG_BROADCAST | NETIF_FLAG_ETHARP | NETIF_FLAG_ETHERNET;
     nif->output = etharp_output;
+    nif->output_ip6 = ethip6_output;
     nif->linkoutput = link_output;
     return ERR_OK;
 }
 
 static void link_change(int up, const uint8_t *mac)
 {
+    ip_addr_t dns;
+
     if (up) {
         memcpy(g.nif.hwaddr, mac, 6u);
         g.up = 1u;
+        v6_up();
         netif_set_link_up(&g.nif);
         if (g.mode == CFG_IP_STATIC) {
             netif_set_addr(&g.nif, &g.ip, &g.mask, &g.gw);
-            dns_setserver(0u, &g.dns);
+            ip_addr_copy_from_ip4(dns, g.dns);
+            dns_setserver(0u, &dns);
         } else {
             (void)dhcp_start(&g.nif);
         }
@@ -205,6 +255,7 @@ static void link_change(int up, const uint8_t *mac)
     }
     netif_set_link_down(&g.nif);
     netif_set_addr(&g.nif, IP4_ADDR_ANY4, IP4_ADDR_ANY4, IP4_ADDR_ANY4);     /* beendet auch alte TCP-Verbindungen */
+    v6_down();
     etharp_cleanup_netif(&g.nif);               /* das naechste Netz kann dieselben Adressen anders vergeben */
     dns_setserver(0u, NULL);
     dns_setserver(1u, NULL);
@@ -361,12 +412,13 @@ static void mqtt_progress(void)
         return;
     }
     if (cfg_parse_ip(g.broker->host, lit)) {
-        IP4_ADDR(&a, lit[0], lit[1], lit[2], lit[3]);
+        IP_ADDR4(&a, lit[0], lit[1], lit[2], lit[3]);
         mq_open(&a);
         return;
     }
     g.m = M_DNS;
-    e = dns_gethostbyname(g.broker->host, &a, on_dns, (void *)(uintptr_t)g.gen);
+    e = dns_gethostbyname_addrtype(g.broker->host, &a, on_dns, (void *)(uintptr_t)g.gen,
+                                   LWIP_DNS_ADDRTYPE_IPV4);       /* MQTT laeuft immer ueber IPv4 */
     if (e == ERR_OK) {
         mq_open(&a);
     } else if (e != ERR_INPROGRESS) {
@@ -447,6 +499,7 @@ void ip_port_start(const edge_config_t *c, const char *client_id, ip_send_t send
     ip_port_stop();
     memset(&g.st, 0, sizeof g.st);
     g.mode = c->ip_mode;
+    g.v6 = (c->options & CFG_OPT_IPV6) != 0u;
     memcpy(&g.ip, c->ip, 4u);
     memcpy(&g.mask, c->mask, 4u);
     memcpy(&g.gw, c->gw, 4u);

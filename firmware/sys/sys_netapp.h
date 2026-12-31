@@ -122,7 +122,7 @@ typedef struct {
 void sys_netapp_sample(sys_netapp_t *a, const sys_sample_t *s);
 /* Taste gedrueckt: 0 = A, 1 = B. Zaehlt fuer Modbus und meldet ".../button/a" bzw. "b" */
 void sys_netapp_key(sys_netapp_t *a, uint32_t key);
-/* Displayseite 2 (Netzwerk) oder 3 (Geraet), je Zeile hoechstens 21 Zeichen. ctx ist sys_netapp_t* */
+/* Displayseite 2 (Netzwerk), 3 (Geraet) oder 4 (IPv6), je Zeile hoechstens 21 Zeichen. ctx ist sys_netapp_t* */
 void sys_netapp_page(void *ctx, uint32_t page, char lines[4][22]);
 
 /* CFG_OPT_*-Bits der gespeicherten, gueltigen Konfiguration (auch bei ausgeschaltetem Netz), sonst 0. */

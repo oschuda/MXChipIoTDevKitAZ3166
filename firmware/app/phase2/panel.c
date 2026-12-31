@@ -37,7 +37,7 @@ uint32_t panel_step(panel_t *p, uint32_t keys, uint32_t now_ms)
             if ((p->down & bit) != 0u) {
                 ev |= bit;
                 if (bit == PANEL_A) {
-                    ev |= choose(p, 2u, now_ms);
+                    ev |= choose(p, p->page == 4u || (p->page == 2u && p->v6 != 0u) ? 4u : 2u, now_ms);
                 } else {
                     p->used = 0u;
                     p->t_b = now_ms;

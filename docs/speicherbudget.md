@@ -225,3 +225,13 @@ Den größten Anteil hat lwIP mit `-Os` (14 684 Byte), der eigene Displaytreiber
 | `.bss` samt Stapelreserve | 45 968 Byte | 51 720 Byte |
 
 Der Zuwachs an RAM kommt vor allem von vier weiteren Anmeldungen für Home Assistant und vier weiteren Plätzen in der MQTT-Warteschlange, je rund 0,5 KB. Von den 256 KB des Chips nutzt die Firmware 128 KB.
+
+### M-14: Firmware 0.13.0 mit zuschaltbarem IPv6 (2026-12-31)
+
+| Größe | 0.12.0 | 0.13.0 |
+|---|---|---|
+| `phase2.bin` | 119 732 Byte | 121 812 Byte |
+| frei bis Sektor 5 | 11 340 Byte | 9 260 Byte |
+| `.bss` samt Stapelreserve | 51 720 Byte | 53 212 Byte |
+
+IPv6 mit MLD kostet in lwIP rund 15 KB. Mit der bisherigen Übersetzung (`-O3` für die meisten eigenen Dateien) wäre das Abbild mit 134 884 Byte schon ohne Bedienung und Anzeige zu groß gewesen. Deshalb gilt `-Os` jetzt für alles außer `sys_aes.c`, `sys_sha1.c` und `sys_sha256.c`. IGMP hätte in der Messung weitere 1 344 Byte gekostet und ist nicht enthalten.

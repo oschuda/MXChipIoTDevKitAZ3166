@@ -3,7 +3,7 @@
  *
  * Datensatz (Zahlen mit dem niederwertigen Byte zuerst):
  *   0 "EDGC"   4 Fassung 2 oder 3 (2)   6 Laenge 316 oder 324 (2)   8 laufende Nummer (4)   12 CRC-32 ueber Byte 4-11 und 16 bis Ende (4)
- *  16 Land (2)  18 Leistung dBm (1)  19 IP-Art (1)  20 Broker-Port (2)  22 Optionen (1, Bit 0 = SGP30, Bit 1 = Multichannel-Gassensor, Bit 2 = Modbus ein, Bit 3 = MQTT aus)  23 reserviert, 0 (1)
+ *  16 Land (2)  18 Leistung dBm (1)  19 IP-Art (1)  20 Broker-Port (2)  22 Optionen (1, Bit 0 = SGP30, Bit 1 = Multichannel-Gassensor, Bit 2 = Modbus ein, Bit 3 = MQTT aus, Bit 4 bis 6 Fernneustart und Sendeleistung, Bit 7 = IPv6)  23 reserviert, 0 (1)
  *  24 IP  28 Maske  32 Gateway  36 DNS (je 4)
  *  40 SSID (32)  72 Kennwort (64)  136 Broker (64)  200 Benutzer (36)  236 Broker-Kennwort (64)  300 Knotenkennung (16)
  * Fassung 3 (nur mit gesetzter MAC-Adresse): 316 MAC-Adresse (6)  322 reserviert, 0 (2). Ohne MAC-Adresse bleibt es bei Fassung 2.

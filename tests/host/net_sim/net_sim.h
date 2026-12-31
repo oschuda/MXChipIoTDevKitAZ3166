@@ -4,6 +4,8 @@
  * Eigener Code, ohne lwIP, damit sich Fehler nicht gegenseitig aufheben. Nur Adressen und Namen fuer Dokumentation
  * (RFC 5737, RFC 2606). Regelverstoesse des Geraets stehen in "violations". Alles haengt nur an Zeit und Startwert.
  * Ein Broker mit einer Verbindung, dazu bis zu NS_MC Gegenstellen, die das Geraet auf Port 502 ansprechen (nur Transport).
+ * Mit v6 = 1 dazu ein IPv6-Router: Router-Meldungen, Nachbarsuche, MLD, Ping, Gegenstellen auf Port 502. Ohne v6 ist jeder
+ * IPv6-Rahmen des Geraets ein Regelverstoss.
  * TCP ohne Optionen, mit Wiederholung, ohne Staukontrolle.
  */
 #ifndef NET_SIM_H
@@ -28,6 +30,9 @@ typedef int (*ns_send_t)(void *ctx, const uint8_t *eth, uint32_t len, uint32_t d
 typedef struct {
     int      st;                        /* 0 aus, 1 SYN gesendet, 2 steht, 3 FIN gesendet, 4 vom Geraet geschlossen, 9 zurueckgesetzt */
     uint32_t ip, snd_una, rcv, t_tx, tries;
+    int      v6;                        /* 1 = ueber IPv6: a6 spricht d6 an */
+    uint8_t  a6[16], d6[16];
+    int      ext;                       /* 1 = Segment hinter einem Erweiterungskopf verstecken */
     uint16_t port;
     int      fin;                       /* FIN des Geraets gesehen */
     int      mute;                      /* 1 = verschwunden: sendet nichts mehr und nimmt nichts an */
@@ -58,6 +63,14 @@ typedef struct {
     uint32_t loss;                      /* Prozent verlorener Rahmen, je Richtung */
     uint32_t dup;                       /* Prozent doppelt zugestellter Rahmen an das Geraet */
     uint32_t seed;
+
+    /* --- IPv6 --- */
+    int      v6;
+    uint8_t  prefix[2][16];             /* Praefixe /64 der Router-Meldung */
+    uint32_t prefixes, ra_valid, ra_pref;
+    int      ra_silent, v6_dup, v6_echo;        /* kein Router; jede Adresse gilt als vergeben; Access Point schickt Multicast zurueck */
+    uint32_t rs, ras, dads, ns_asks, nas, mlds, echoes, v6_frames;
+    uint8_t  mld_group[16];             /* zuletzt angemeldete Gruppe */
 
     /* --- Beobachtung --- */
     uint32_t violations;
@@ -101,6 +114,14 @@ void net_sim_raw(net_sim_t *s, const uint8_t *mqtt, uint32_t len);      /* Broke
 
 /* Broker stellt eine Nachricht zu, wenn das Abo der Verbindung passt. 1 = zugestellt */
 int  net_sim_publish(net_sim_t *s, const char *topic, const void *data, uint32_t len, int qos, int retain);
+
+/* Unverlangte Router-Meldung. unicast = 1: an die MAC-Adresse des Geraets, geht also durch jeden Filter */
+void net_sim_ra(net_sim_t *s, int unicast);
+/* Ping von from an to; die Antwort zaehlt echoes */
+void net_sim_ping6(net_sim_t *s, const uint8_t *from, const uint8_t *to);
+/* Adresse des Geraets zu einem Praefix (EUI-64), NULL = fe80:: */
+void net_sim_eui(const net_sim_t *s, const uint8_t *prefix, uint8_t out[16]);
+void net_sim_mc_open6(net_sim_t *s, uint32_t i, const uint8_t *from, const uint8_t *to);
 
 /* Gegenstellen auf Port 502 */
 void net_sim_mc_open(net_sim_t *s, uint32_t i, uint32_t ip);

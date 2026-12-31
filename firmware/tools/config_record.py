@@ -6,8 +6,8 @@
 
 Ziel und Quelle muessen ausserhalb jedes Git-Repositorys liegen. Das Ziel ist nur fuer den Besitzer lesbar.
 Werte werden nie ausgegeben und nie als Argument angenommen (sie stuenden sonst in der Prozessliste).
-Namen: knoten land leistung ssid kennwort broker port benutzer brokerkennwort ip maske gateway dns gassensor multigas modbus mqtt fernneustart fernleistung_mqtt fernleistung_modbus mac
-ip = dhcp oder eine Adresse. gassensor, multigas, modbus, fernneustart und fernleistung_... = ein oder aus (leer = aus).
+Namen: knoten land leistung ssid kennwort broker port benutzer brokerkennwort ip maske gateway dns gassensor multigas modbus mqtt fernneustart fernleistung_mqtt fernleistung_modbus ipv6 mac
+ip = dhcp oder eine Adresse. gassensor, multigas, modbus, fernneustart, fernleistung_... und ipv6 = ein oder aus (leer = aus).
 mqtt = ein oder aus (leer = ein). Bei mqtt = aus duerfen broker und port fehlen, dann muss modbus = ein sein.
 mac = aa:bb:cc:dd:ee:ff (auch mit '-'), leer = Adresse des Chips; mit mac entsteht Fassung 3 (324 Byte), sonst Fassung 2 (316 Byte).
 Sonst keine Vorgaben: Was fehlt, fuehrt zum Abbruch.
@@ -20,8 +20,8 @@ import struct
 import sys
 import zlib
 
-NAMES = ["knoten", "land", "leistung", "ssid", "kennwort", "broker", "port", "benutzer", "brokerkennwort", "ip", "maske", "gateway", "dns", "gassensor", "multigas", "modbus", "mqtt", "fernneustart", "fernleistung_mqtt", "fernleistung_modbus", "mac"]
-OPTIONAL = {"benutzer", "brokerkennwort", "maske", "gateway", "dns", "gassensor", "multigas", "modbus", "mqtt", "fernneustart", "fernleistung_mqtt", "fernleistung_modbus", "mac"}
+NAMES = ["knoten", "land", "leistung", "ssid", "kennwort", "broker", "port", "benutzer", "brokerkennwort", "ip", "maske", "gateway", "dns", "gassensor", "multigas", "modbus", "mqtt", "fernneustart", "fernleistung_mqtt", "fernleistung_modbus", "ipv6", "mac"]
+OPTIONAL = {"benutzer", "brokerkennwort", "maske", "gateway", "dns", "gassensor", "multigas", "modbus", "mqtt", "fernneustart", "fernleistung_mqtt", "fernleistung_modbus", "ipv6", "mac"}
 SECRET = {"kennwort", "brokerkennwort"}
 
 
@@ -127,8 +127,8 @@ def build(v):
         if bad or (not host_is_ip and not int(dns)):
             stop("ip, maske, gateway oder dns ungueltig")
         mode, addr = 2, ip.packed + mask.packed + gw.packed + dns.packed
-    options = 0                                           # Byte 22: Bit 0 SGP30, 1 Multichannel, 2 Modbus ein, 3 MQTT aus, 4 Fernneustart, 5 und 6 Sendeleistung ueber MQTT und Modbus. Byte 23 bleibt 0
-    for key, bit in (("gassensor", 1), ("multigas", 2), ("modbus", 4), ("mqtt", 8), ("fernneustart", 16), ("fernleistung_mqtt", 32), ("fernleistung_modbus", 64)):
+    options = 0                                           # Byte 22: Bit 0 SGP30, 1 Multichannel, 2 Modbus ein, 3 MQTT aus, 4 Fernneustart, 5 und 6 Sendeleistung ueber MQTT und Modbus, 7 IPv6. Byte 23 bleibt 0
+    for key, bit in (("gassensor", 1), ("multigas", 2), ("modbus", 4), ("mqtt", 8), ("fernneustart", 16), ("fernleistung_mqtt", 32), ("fernleistung_modbus", 64), ("ipv6", 128)):
         val = v.get(key, "")
         if val not in ("", "ein", "aus"):
             stop(key + " ungueltig")

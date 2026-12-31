@@ -14,6 +14,7 @@ Bis 0.4.0 lieferte das Board Messwerte nur per MQTT und nahm keine Befehle an. S
 4. **Ein gemeinsamer LED-Zustand** für beide Protokolle, der letzte Befehl gilt.
 5. **Eigener Protokollkern** (`modbus_pdu.c`, ohne lwIP und Hardware) statt einer fremden Bibliothek: klein, ganz am Host prüfbar, keine Lizenzfrage.
 6. **Gespeicherte (retained) MQTT-Befehle werden ignoriert.** Sonst überschriebe der Broker nach jeder Wiederverbindung den Zustand, den inzwischen Modbus gesetzt hat.
+7. **Über IPv6 nur aus der Nachbarschaft** (`fe80::/64` und eigenes ULA-Netz, ab 0.13.0). IPv6-Geräte können ohne Portfreigabe aus dem Internet erreichbar sein, IPv4-Geräte hinter NAT nicht. Geprüft wird jedes TCP-Segment vor der Verarbeitung, damit Fremde keinen Verbindungsplatz belegen.
 
 ## Schutz von MQTT
 

@@ -67,6 +67,12 @@ void ip_port_rx(const uint8_t *eth, uint16_t len);
 /* In jedem Durchlauf der Hauptschleife. up = WLAN verbunden, mac gilt dann. */
 void ip_port_step(uint32_t now_ms, int up, const uint8_t mac[6]);
 
+/* IPv6-Adresse i (0 = fe80::, dann die Praefixe des Routers) als Text. IP6_NONE: keine, out leer. */
+#define IP6_ADDRS 4u
+#define IP6_TEXT  40u
+typedef enum { IP6_NONE = 0, IP6_CHECKING, IP6_VALID, IP6_DUPLICATE } ip6_state_t;
+ip6_state_t ip_port_addr6(uint32_t i, char out[IP6_TEXT]);
+
 int  ip_port_has_addr(void);
 void ip_port_addr(uint8_t out[4]);
 /* Je 4 Byte: Adresse, Subnetzmaske, Gateway, erster DNS-Server. 0.0.0.0 = nicht gesetzt */

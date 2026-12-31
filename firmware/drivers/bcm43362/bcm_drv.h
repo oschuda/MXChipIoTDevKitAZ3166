@@ -109,6 +109,7 @@ typedef struct {
     uint8_t        mac_set;                   /* 1 = eigene MAC-Adresse (mac) vor dem Einschalten des Funks setzen und
                                                * zuruecklesen; nur mit net. 0 = die Adresse des Chips bleibt */
     uint8_t        mac[6];
+    uint8_t        ipv6;                      /* 1 = Multicast fuer IPv6 empfangen: alle Knoten und die eigene Nachbarsuche; nur mit net */
 #endif
 #if BCM_HOST_WPA2
     int          (*rng)(void *ctx, uint8_t *out, uint32_t len);            /* Pflicht: gepruefter Zufall, 0 = ok. Sonst scheitert jeder Join */
@@ -272,6 +273,7 @@ typedef struct {
     int8_t       rssi;                        /* Empfangspegel des Routers in dBm, 0 = unbekannt */
     uint32_t     t_rssi;                      /* letzte Abfrage */
     uint8_t      mac_ok;                      /* mac gilt (Netzbetrieb) */
+    uint8_t      mcast;                       /* Multicast fuer IPv6: 0 nicht verlangt, 1 vom Chip angenommen, 2 abgelehnt */
     uint32_t     t_alive;                     /* letzter gueltiger Rahmen */
     uint32_t     checks;                      /* Nachfragen bei stiller Verbindung oder fehlendem Guthaben */
     uint8_t      tx_wait;                     /* 1 = ein Datenrahmen wartet auf Sendeguthaben */

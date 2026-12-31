@@ -9,6 +9,7 @@ Ab Firmware 0.5.0. Das Board ist Modbus-**Server** (Slave) auf Port 502 über WL
 - Nur im vertrauenswürdigen Netz betreiben, möglichst in einem eigenen VLAN.
 - Port 502 nie ins Internet freigeben oder weiterleiten.
 - Konfiguration und Zugangsdaten sind über Modbus nicht erreichbar.
+- Über IPv6 (ab 0.13.0, ab Werk aus) antwortet das Board nur Gegenstellen aus `fe80::/64` und dem eigenen ULA-Netz ([ipv6.md](ipv6.md)).
 
 ## Einschalten
 

@@ -3,6 +3,7 @@
  *
  * Gibt es nur einmal, wie ip_port. Nur aus der Hauptschleife, nach ip_port_start() starten und vor ip_port_stop() beenden.
  * Ohne Anmeldung und ohne Verschluesselung (ADR-09): Wer das Board erreicht, liest Messwerte und schaltet die LEDs.
+ * Ueber IPv6 antwortet er deshalb nur fe80::/64 und dem eigenen ULA-Netz (fc00::/7, dieselben ersten 64 Bit wie eine eigene Adresse).
  */
 #ifndef MODBUS_TCP_H
 #define MODBUS_TCP_H
@@ -27,6 +28,7 @@ typedef struct {
     uint32_t requests, exceptions;
     uint32_t acked;                           /* so oft hat eine Gegenstelle Antworten auf TCP-Ebene bestaetigt */
     uint32_t dropped;                         /* vom Board getrennt: Stille, Kopf ungueltig, nimmt nichts ab, verdraengt */
+    uint32_t blocked;                         /* TCP-Segmente ueber IPv6 von ausserhalb der Nachbarschaft, still verworfen */
 } modbus_tcp_stats_t;
 
 /* v, led, restart und txp muessen gueltig bleiben, bis modbus_tcp_stop() gerufen wird. */

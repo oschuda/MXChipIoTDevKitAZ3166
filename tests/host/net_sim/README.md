@@ -27,6 +27,7 @@ Adressen und Namen sind Beispiele aus RFC 5737 und RFC 2606. Alles hängt nur an
 | n06 | Sperre: wiederholt hängender Chip, toter Chip, Aufheben. Falsches WLAN-Kennwort sperrt nicht |
 | n07 | neue Konfiguration im Betrieb, auch eine ungültige; Abschalten mitten in der Anmeldung; späte DNS-Antwort für den alten Broker |
 | n08 | 5 bis 20 % verlorene und bis zu 10 % doppelte Rahmen, 40 Läufe |
+| n23 | IPv6: aus (kein Rahmen), Adressen, Nachbarsuche, MLD, Ping, Modbus aus erlaubten und gesperrten Netzen, WLAN-Abbruch, doppelte Adresse, abgelaufenes Präfix, Verlust, 20 000 verstümmelte Rahmen (mit Sanitizern 6 000) |
 | n09 | 4 000 zufällige Rahmen, 400 feindliche Nachrichten des Brokers (mit Sanitizern 1 500 und 150), lange gültige Nachrichten bis 1 580 Byte |
 | n10 | knappes Sendeguthaben: Rahmen warten, keiner geht verloren |
 | n11 | zwölf Stunden Dauerlauf mit Abbrüchen, DHCP-Verlängerung alle 15 Minuten |

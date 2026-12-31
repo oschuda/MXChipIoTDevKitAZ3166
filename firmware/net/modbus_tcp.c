@@ -35,6 +35,29 @@ static struct {
 
 const modbus_tcp_stats_t *modbus_tcp_stats(void) { return &m.st; }
 
+/* Von lwIP fuer jedes TCP-Segment gerufen (lwipopts.h). Hier statt beim Annehmen, damit Fremde aus dem Internet weder den Port
+ * sehen noch Verbindungsplaetze belegen. Erweiterungskoepfe hat lwIP an dieser Stelle schon ausgewertet. */
+err_t modbus_tcp_guard(const struct tcp_pcb *pcb)
+{
+    const ip6_addr_t *a = ip6_current_src_addr();
+    struct netif     *n = ip_current_netif();
+    s8_t              i;
+
+    if (pcb->local_port != MB_TCP_PORT || !ip_current_is_v6()) {
+        return ERR_OK;
+    }
+    if (a->addr[0] == PP_HTONL(0xFE800000u) && a->addr[1] == 0u) {
+        return ERR_OK;
+    }
+    for (i = 1; ip6_addr_isuniquelocal(a) && i < LWIP_IPV6_NUM_ADDRESSES; i++) {
+        if (ip6_addr_isvalid(netif_ip6_addr_state(n, i)) && ip6_addr_net_eq(a, netif_ip6_addr(n, i))) {
+            return ERR_OK;
+        }
+    }
+    m.st.blocked++;
+    return ERR_VAL;
+}
+
 /* Platz freigeben. Die Verbindung selbst bleibt beim Aufrufer. */
 static struct tcp_pcb *release(conn_t *c)
 {
@@ -203,14 +226,14 @@ static err_t on_accept(void *arg, struct tcp_pcb *pcb, err_t e)
 
 static void open_port(void)
 {
-    struct tcp_pcb *p = tcp_new_ip_type(IPADDR_TYPE_V4), *l;
+    struct tcp_pcb *p = tcp_new_ip_type(IPADDR_TYPE_ANY), *l;
 
     if (p == NULL) {
         return;
     }
     ip_set_option(p, SOF_REUSEADDR);                                  /* sonst sperrt eine nachlaufende alte Verbindung den Port */
     tcp_setprio(p, TCP_PRIO_MIN);                                     /* gilt auch fuer angenommene Verbindungen */
-    if (tcp_bind(p, IP4_ADDR_ANY, MB_TCP_PORT) != ERR_OK || (l = tcp_listen(p)) == NULL) {
+    if (tcp_bind(p, IP_ANY_TYPE, MB_TCP_PORT) != ERR_OK || (l = tcp_listen(p)) == NULL) {
         (void)tcp_close(p);
         return;
     }

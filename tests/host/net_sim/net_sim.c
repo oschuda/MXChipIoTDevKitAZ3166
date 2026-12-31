@@ -39,6 +39,8 @@ void net_sim_init(net_sim_t *s, ns_send_t send, void *ctx, const uint8_t *mac)
     s->dns_addr = NS_BROKER;
     s->lease_s = 3600u;
     s->rnd = 0x1234567u;
+    s->ra_valid = 86400u;
+    s->ra_pref = 14400u;
 }
 
 static void out(net_sim_t *s, const uint8_t *f, uint32_t len)
@@ -72,6 +74,130 @@ static void ip_out(net_sim_t *s, uint32_t from, uint32_t to, uint32_t proto, uin
     a = sum(sum(proto + n, f + 26, 8u), f + 34, n);
     p16(f + 34u + (proto == 6u ? 16u : 6u), fold(a) == 0u && proto == 17u ? 0xFFFFu : fold(a));
     out(s, f, n + 34u);
+}
+
+/* --- IPv6 --- */
+
+static const uint8_t k_ll_router[16] = { 0xFE, 0x80, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xFF, 0xFE, 0, 0, 1 };
+static const uint8_t k_all_nodes[16] = { 0xFF, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1 };
+static const uint8_t k_none[16];
+
+void net_sim_eui(const net_sim_t *s, const uint8_t *prefix, uint8_t o[16])
+{
+    memset(o, 0, 16u);
+    if (prefix != NULL) memcpy(o, prefix, 8u); else { o[0] = 0xFEu; o[1] = 0x80u; }
+    o[8] = (uint8_t)(s->mac[0] ^ 2u); o[9] = s->mac[1]; o[10] = s->mac[2]; o[11] = 0xFFu; o[12] = 0xFEu; o[13] = s->mac[3]; o[14] = s->mac[4]; o[15] = s->mac[5];
+}
+static int own6(const net_sim_t *s, const uint8_t *a)
+{
+    uint8_t  e[16];
+    uint32_t i;
+
+    net_sim_eui(s, NULL, e);
+    if (memcmp(a, e, 16u) == 0) return 1;
+    for (i = 0; i < 2u; i++) { net_sim_eui(s, s->prefix[i], e); if (memcmp(a, e, 16u) == 0) return 1; }
+    return 0;
+}
+/* Nutzlast ab f + 54, Pruefsumme an Stelle chk der Nutzlast. ext: 8 Byte Zieloptionen (nur Fuellung) davor */
+static void ip6_out(net_sim_t *s, const uint8_t *from, const uint8_t *to, uint32_t next, uint32_t hop, uint8_t *f, uint32_t n, uint32_t chk, int unicast, int ext)
+{
+    static const uint8_t pad[8] = { 0, 0, 1, 4, 0, 0, 0, 0 };
+
+    if (to[0] == 0xFFu && !unicast) { f[0] = f[1] = 0x33u; memcpy(f + 2, to + 12, 4u); } else memcpy(f, s->mac, 6u);
+    memcpy(f + 6, k_router_mac, 6u);
+    p16(f + 12, 0x86DDu);
+    p32(f + 14, 0x60000000u);
+    p16(f + 18, n);
+    f[20] = (uint8_t)next;
+    f[21] = (uint8_t)hop;
+    memcpy(f + 22, from, 16u);
+    memcpy(f + 38, to, 16u);
+    p16(f + 54u + chk, 0u);
+    p16(f + 54u + chk, fold(sum(sum(next + n, f + 22, 32u), f + 54, n)));
+    if (ext) {
+        memmove(f + 62, f + 54, n);
+        memcpy(f + 54, pad, 8u);
+        f[54] = (uint8_t)next;
+        f[20] = 60u;
+        n += 8u;
+        p16(f + 18, n);
+    }
+    out(s, f, n + 54u);
+}
+void net_sim_ra(net_sim_t *s, int unicast)
+{
+    uint8_t  f[200], *b = f + 54, *o = b + 16;
+    uint32_t i;
+
+    memset(f, 0, sizeof f);
+    b[0] = 134u; b[4] = 64u; p16(b + 6, 1800u);
+    *o++ = 1u; *o++ = 1u; memcpy(o, k_router_mac, 6u); o += 6;
+    for (i = 0; i < s->prefixes; i++, o += 32) {
+        o[0] = 3u; o[1] = 4u; o[2] = 64u; o[3] = 0xC0u;
+        p32(o + 4, s->ra_valid); p32(o + 8, s->ra_pref);
+        memcpy(o + 16, s->prefix[i], 8u);
+    }
+    s->ras++;
+    ip6_out(s, k_ll_router, k_all_nodes, 58u, 255u, f, (uint32_t)(o - b), 2u, unicast, 0);
+}
+void net_sim_ping6(net_sim_t *s, const uint8_t *from, const uint8_t *to)
+{
+    uint8_t f[54 + 32];
+    /* erst die Nachbarsuche des Routers an die Gruppe des Geraets, darauf muss ein NA kommen */
+    uint8_t g[16] = { 0xFF, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0xFF, 0, 0, 0 };
+
+    memcpy(g + 13, to + 13, 3u);
+    memset(f, 0, sizeof f);
+    f[54] = 135u; memcpy(f + 62, to, 16u); f[78] = 1u; f[79] = 1u; memcpy(f + 80, k_router_mac, 6u);
+    ip6_out(s, k_ll_router, g, 58u, 255u, f, 32u, 2u, 0, 0);
+    memset(f, 0, sizeof f);
+    f[54] = 128u; f[59] = 7u; f[61] = 1u; f[62] = 0x5Au;
+    ip6_out(s, from, to, 58u, 64u, f, 16u, 2u, 0, 0);
+}
+static void na_out(net_sim_t *s, const uint8_t *who, const uint8_t *to)
+{
+    uint8_t f[54 + 32];
+
+    memset(f, 0, sizeof f);
+    f[54] = 136u;
+    f[58] = to == k_all_nodes ? 0x20u : 0x60u;
+    memcpy(f + 62, who, 16u);
+    f[78] = 2u; f[79] = 1u; memcpy(f + 80, k_router_mac, 6u);
+    ip6_out(s, who, to, 58u, 255u, f, 32u, 2u, 0, 0);
+}
+static void mc_in(net_sim_t *s, uint32_t dst, const uint8_t *t, uint32_t n);
+static void v6_in(net_sim_t *s, const uint8_t *e, uint32_t len)
+{
+    const uint8_t *src = e + 22, *dst = e + 38, *b = e + 54;
+    uint32_t       n = g16(e + 18), next = e[20];
+    int            anon = memcmp(src, k_none, 16u) == 0;
+
+    s->v6_frames++;
+    if (!s->v6) { bad(s, "IPv6, obwohl ausgeschaltet", len); return; }
+    if (len < 54u || e[14] >> 4 != 6u || n + 54u > len) { bad(s, "IPv6: Kopf", len); return; }
+    if (!anon && !own6(s, src)) bad(s, "IPv6: Absender", src[0]);
+    if (dst[0] == 0xFFu && (e[0] != 0x33u || e[1] != 0x33u || memcmp(e + 2, dst + 12, 4u) != 0)) bad(s, "IPv6: MAC-Adresse der Gruppe", e[0]);
+    if (dst[0] != 0xFFu && memcmp(e, k_router_mac, 6u) != 0) bad(s, "IPv6: MAC-Adresse des Ziels", e[5]);
+    if (s->v6_echo && dst[0] == 0xFFu) { s->frames_out++; (void)s->send(s->ctx, e, len, 1u); }
+    if (next == 0u && n >= 8u) { if (g32(b + 2) != 0x05020000u) bad(s, "MLD: Router Alert", b[2]); next = b[0]; b += 8; n -= 8u; if (next != 58u || (b[0] != 131u && b[0] != 132u)) bad(s, "IPv6: Hop-by-Hop ohne MLD", next); }
+    if (fold(sum(sum(next + n, src, 32u), b, n)) != 0u) { bad(s, "IPv6: Pruefsumme", next); return; }
+    if (next == 6u) { if (n < 20u || g16(b) != 502u) bad(s, "IPv6: TCP", g16(b)); else mc_in(s, 0u, b, n); return; }
+    if (next != 58u || n < 8u) { bad(s, "IPv6: Protokoll", next); return; }
+    switch (b[0]) {
+    case 129u: s->echoes++; break;
+    case 131u: s->mlds++; memcpy(s->mld_group, b + 8, 16u); break;
+    case 132u: break;
+    case 133u: s->rs++; if (e[21] != 255u) bad(s, "RS: Hop Limit", e[21]); if (!s->ra_silent) net_sim_ra(s, 0); break;
+    case 135u:
+        if (e[21] != 255u || n < 24u) { bad(s, "NS: Aufbau", n); break; }
+        if (anon) { s->dads++; if (!own6(s, b + 8)) bad(s, "NS: fremde Adresse geprueft", b[8]); if (s->v6_dup) na_out(s, b + 8, k_all_nodes); break; }
+        s->ns_asks++;
+        if (memcmp(b + 8, k_ll_router, 16u) != 0 && b[8 + 15] != 0x99u) break;        /* alle Gegenstellen im selben Netz enden auf 0x99 */
+        na_out(s, b + 8, src);
+        break;
+    case 136u: s->nas++; break;
+    default: if (b[0] >= 128u) bad(s, "ICMPv6: Art", b[0]); break;
+    }
 }
 
 /* --- TCP --- */
@@ -274,7 +400,14 @@ static void mqtt_in(net_sim_t *s)
 
 static void mc_out(net_sim_t *s, ns_client_t *c, uint32_t seq, uint32_t flags, const uint8_t *d, uint32_t n)
 {
-    seg_out(s, c->ip, c->port, NS_DEV, 502u, seq, c->rcv, flags, d, n);
+    uint8_t f[1514];
+
+    if (!c->v6) { seg_out(s, c->ip, c->port, NS_DEV, 502u, seq, c->rcv, flags, d, n); return; }
+    memset(f, 0, 74u);
+    p16(f + 54, c->port); p16(f + 56, 502u); p32(f + 58, seq); p32(f + 62, (flags & F_ACK) != 0u ? c->rcv : 0u);
+    f[66] = 0x50u; f[67] = (uint8_t)flags; p16(f + 68, 2000u);
+    if (n != 0u) memcpy(f + 74, d, n);
+    ip6_out(s, c->a6, c->d6, 6u, 64u, f, 20u + n, 16u, 0, c->ext);
 }
 static void mc_push(net_sim_t *s, ns_client_t *c, uint32_t at)
 {
@@ -303,6 +436,20 @@ void net_sim_mc_open(net_sim_t *s, uint32_t i, uint32_t ip)
     c->snd_una = 0x20000000u + s->now * 1009u + s->mc_port;
     mc_push(s, c, 0u);
 }
+void net_sim_mc_open6(net_sim_t *s, uint32_t i, const uint8_t *from, const uint8_t *to)
+{
+    ns_client_t *c = &s->mc[i];
+    int          ext = c->ext;                  /* vor dem Oeffnen gesetzt */
+
+    memset(c, 0, sizeof *c);
+    c->st = c->v6 = 1;
+    c->ext = ext;
+    memcpy(c->a6, from, 16u);
+    memcpy(c->d6, to, 16u);
+    c->port = (uint16_t)(40000u + ++s->mc_port % 20000u);
+    c->snd_una = 0x20000000u + s->now * 1009u + s->mc_port;
+    mc_push(s, c, 0u);
+}
 void net_sim_mc_send(net_sim_t *s, uint32_t i, const uint8_t *d, uint32_t n)
 {
     ns_client_t *c = &s->mc[i];
@@ -321,9 +468,9 @@ static void mc_in(net_sim_t *s, uint32_t dst, const uint8_t *t, uint32_t n)
     uint32_t     seq = g32(t + 4), ack = g32(t + 8), flags = t[13], off = (uint32_t)(t[12] >> 4) * 4u, len = n - off, acked, i;
     ns_client_t *c = NULL;
 
-    for (i = 0; i < NS_MC; i++) if (s->mc[i].st != 0 && s->mc[i].ip == dst && s->mc[i].port == g16(t + 2)) c = &s->mc[i];
+    for (i = 0; i < NS_MC; i++) if (s->mc[i].st != 0 && s->mc[i].ip == dst && s->mc[i].v6 == (dst == 0u) && s->mc[i].port == g16(t + 2)) c = &s->mc[i];
     if (c == NULL) {
-        if ((flags & F_RST) == 0u) seg_out(s, dst, g16(t + 2), NS_DEV, 502u, ack, seq + len + ((flags & F_FIN) != 0u), F_RST | F_ACK, NULL, 0u);
+        if ((flags & F_RST) == 0u && dst != 0u) seg_out(s, dst, g16(t + 2), NS_DEV, 502u, ack, seq + len + ((flags & F_FIN) != 0u), F_RST | F_ACK, NULL, 0u);
         return;
     }
     if (c->mute || c->st == 9) return;
@@ -522,6 +669,7 @@ void net_sim_eth(void *ctx, const uint8_t *e, uint32_t len)
     if (len < 14u || memcmp(e + 6, s->mac, 6u) != 0) { bad(s, "Absenderadresse", len); return; }
     if (s->loss != 0u && chance(s) < s->loss) return;
     if (g16(e + 12) == 0x0806u) { arp_in(s, e, len); return; }
+    if (g16(e + 12) == 0x86DDu) { v6_in(s, e, len); return; }
     if (g16(e + 12) != 0x0800u || len < 34u || e[14] != 0x45u) { bad(s, "weder ARP noch IPv4", g16(e + 12)); return; }
     tot = g16(e + 16);
     if (tot < 20u || tot + 14u > len || fold(sum(0u, e + 14, 20u)) != 0u) { bad(s, "IPv4-Kopf", tot); return; }
