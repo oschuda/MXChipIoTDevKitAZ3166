@@ -6,7 +6,7 @@
 
 Das ELL-Beispiel arbeitet mit englischen Keywords (Speech Commands, 30 Begriffe). Deutsche Befehle brauchen ein eigenes Modell.
 
-Der Mikrofonpfad ist geklärt (REF-007): Digitalmikrofon MP34DT01 (PDM), ausgewertet über DFSDM1. Die Abtastrate wird im Treiber gewählt. 16 kHz ist unterstützt.
+**Berichtigt 2026-12-31:** Das folgende trifft nicht zu, das Mikrofon hängt analog am Codec NAU88C10 ([hardware.md](../hardware.md)). Ursprünglicher Text: Der Mikrofonpfad ist geklärt (REF-007): Digitalmikrofon MP34DT01 (PDM), ausgewertet über DFSDM1. Die Abtastrate wird im Treiber gewählt. 16 kHz ist unterstützt.
 
 ## Optionen
 

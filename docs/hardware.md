@@ -53,7 +53,7 @@ Zusätzlich laufen Systemdienste (`networkd-dispatcher`, `unattended-upgrade-shu
 | Beschleunigung/Gyro | LSM6DSL (U4), Schaltplan Blatt 3 | [BEWIESEN] Bestückung (Sichtprüfung) |
 | Magnetometer | LIS2MDL (U5), Schaltplan-Label. Datenblatt DS12144 Rev. 6 passt zum Treiber. Der Baustein am Board ist per WHO_AM_I-Lesetest noch nicht bestätigt | [PLAUSIBEL] Label und Datenblatt, Board offen |
 | Audio-Codec | NAU88C10 | [PLAUSIBEL] (Projektvorgabe) |
-| Mikrofonpfad (Codec-ADC oder anderer Weg) | offen | [UNBEKANNT] |
+| Mikrofonpfad | Analoges Mikrofon am Codec NAU88C10 (Eingänge MIC+ und MIC−, Speisung aus MICBIAS), Schaltplan Blatt 2. Die Daten kommen über I²S2 | [BEWIESEN] Netzebene, am Board nicht geprüft |
 | Display | 128 × 64 OLED, Controller und Bus offen | [UNBEKANNT] |
 | Onboard-Debugger / Flashweg | ST-Link oder USB-DFU, offen | [UNBEKANNT] |
 | Externes SPI-Flash | 1 MB + 2 MB laut Quelle (Suchergebnis). Zuordnung zu Modul oder Board offen | [PLAUSIBEL] |
@@ -82,7 +82,7 @@ Quelle: Zephyr `az3166_iotdevkit.dts` (Apache-2.0). Status: [BEWIESEN] als Quell
 | – LSM6DSL (Beschleunigung, Gyro) | I²C 0x6A, SA0 an GND, CS an VDD (Schaltplan Blatt 3) | | [BEWIESEN] Sichtprüfung Schaltplan |
 | I²S2 (Zephyr führt es als `spi1`) | WS PB12, CK PB13, SD PB15, ext_SD PB14, MCLK PC6 | NAU88C10 (Audio-Codec), REF-007 | [BEWIESEN] als Quellenaussage |
 | NAU88C10 (Audio-Codec), I²C | Adresse 7-Bit `0x1A` (8-Bit W `0x34`, R `0x35`), Bus I²C1 | `microsoft/devkit-sdk`, REF-007 | [BEWIESEN] als Quellenaussage |
-| Digitalmikrofon MP34DT01 (PDM) | Takt PC2 (DFSDM1 CKOUT), Daten PB1 (DFSDM1 DMIC) | Mikrofonpfad über DFSDM1, nicht über den Codec | [BEWIESEN] als Quellenaussage |
+| Digitalmikrofon MP34DT01 (PDM) | **Auf dem AZ3166 nicht vorhanden.** **Berichtigt 2026-12-31:** Die Angabe (PC2, PB1, DFSDM1) stammt aus einer Datei für das Entwicklungsboard STM32F412G-Discovery von ST, die im DevKit-SDK beiliegt. PB1 ist hier nur der Takt des externen Flash | | [BEWIESEN] Schaltplan Blatt 2 |
 | WLAN-Chip (EMW3166) | Bus vermutlich SDIO (Fehlercodes im Referenzcode). Pins im Zephyr-Board nicht angegeben. Bestätigung nur über Schaltplan | REF-005 | [UNBEKANNT] bis Schaltplan-Check |
 | LED Grün | PB3 (PWM1, Schaltplan RGB-Block) | | [BEWIESEN] Sichtprüfung Schaltplan |
 | LED Rot | PB4 (PWM2, Schaltplan RGB-Block) | | [BEWIESEN] Sichtprüfung Schaltplan |

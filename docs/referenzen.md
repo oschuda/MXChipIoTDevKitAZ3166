@@ -81,6 +81,7 @@ Pflichtfelder je Erkenntnis: Herkunft (Repo, Datei), technische Bedeutung, Lizen
   - Daten: I²S2 mit WS PB12, CK PB13, SD PB15, ext_SD PB14, MCLK PC6
   - DMA: DMA1 Stream 4
   - Unterstützte Abtastraten im Treiber: 8, 11.025, 16, 22.05, 32, 44.1, 48, 96, 192 kHz
+- **Berichtigt 2026-12-31:** Der folgende Punkt gilt für das ST-Board STM32F412G-Discovery, nicht für das AZ3166. Dort hängt ein analoges Mikrofon am NAU88C10 (Schaltplan Blatt 2), und die Aufnahme läuft im SDK über I²S2 (`HAL_I2SEx_TransmitReceive_DMA`).
 - **Digitalmikrofon (MP34DT01, PDM):**
   - Takt: PC2 (DFSDM1 CKOUT)
   - Daten: PB1 (DFSDM1 DMIC)

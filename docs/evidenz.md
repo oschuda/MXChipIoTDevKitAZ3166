@@ -25,7 +25,7 @@ Stand: 2026-12-14. Statuskennzeichnung nach PROJEKTPLAN.md, Abschnitt 12:
 | E-017 | NAU88C10-Treiber existiert im Microsoft DevKit SDK | Quellcode (MIT) | [BEWIESEN] (Existenz), Funktion [UNBEKANNT] | `AZ3166/src/libraries/Audio/src/nau88c10.c` |
 | E-018 | Lizenzen der Repositories: devkit-sdk MIT, iot-devkit MIT, Zephyr Apache-2.0, ELL „NOASSERTION“ | GitHub-Metadaten | [BEWIESEN] (Metadaten), Lizenzdateien nicht geprüft | `gh api repos/.../license` |
 | E-019 | GitHub-API-Rate-Grenze erreicht, Analyse unterbrochen. Nach Reset fortgesetzt. | Betrieb | [BEWIESEN] | `HTTP 403 API rate limit exceeded`; `gh api rate_limit` danach 4989 von 5000 |
-| E-020 | Mikrofon ist ein PDM-Digitalmikrofon (MP34DT01) über DFSDM1, nicht über den Codec-ADC | Quellcode (MIT) | [BEWIESEN] als Quellenaussage | `microsoft/devkit-sdk`: `stm32412g_discovery_audio.h` (`AUDIO_DFSDMx_*`) |
+| E-020 | Mikrofon ist ein PDM-Digitalmikrofon (MP34DT01) über DFSDM1, nicht über den Codec-ADC | Quellcode (MIT) | [BEWIESEN] als Quellenaussage | `microsoft/devkit-sdk`: `stm32412g_discovery_audio.h` (`AUDIO_DFSDMx_*`). **Widerlegt 2026-12-31:** Die Datei beschreibt ein anderes Board. Auf dem AZ3166 hängt das Mikrofon analog am NAU88C10 (Schaltplan Blatt 2) |
 | E-021 | NAU88C10 I²C-Adresse: 8-Bit W `0x34`, R `0x35` (7-Bit `0x1A`) | Quellcode (MIT) | [BEWIESEN] als Quellenaussage | `stm32412g_discovery.h` (`AUDIO_I2C_WRITE_ADDRESS`), `nau88c10.h` (`0x40 << 1`) |
 | E-022 | I²S2-Pins für Audio: WS PB12, CK PB13, SD PB15, ext_SD PB14, MCLK PC6 | Quellcode (MIT) | [BEWIESEN] als Quellenaussage | `stm32f4xx_hal_msp.c` |
 | E-023 | Bus zum WLAN-Chip ist vermutlich SDIO. PB13–PB15 sind I²S, nicht WLAN | Quellcode | [PLAUSIBEL] | Fehlercodes in `wiced_sdk.h`; I²S-Zuordnung in E-022 |
