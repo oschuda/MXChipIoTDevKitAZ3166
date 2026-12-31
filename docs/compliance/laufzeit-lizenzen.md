@@ -4,6 +4,8 @@
 
 Das ist eine technische Zusammenstellung der Texte in den Quelldateien, keine Rechtsberatung. Wo ein Nachweis fehlt, steht es dort.
 
+> **Der heutige Bau benutzt GCC 14.2.1 und newlib 4.5.0: siehe Abschnitt 7.** Die Abschnitte 1 bis 6 beschreiben die früheren Abbilder mit GCC 10.3.1 und newlib 3.3.0.
+
 ## 1. Methode und Grenzen
 
 - **Welche Objekte gelinkt sind:** aus der Linker-Map des Netz-Ports (`.text`-Beiträge mit Größe, DI-01). Neun Objekte aus `libc_nano.a` tragen Code oder Daten bei, zusammen **2 261 Byte**. Weitere Objekte der Bibliothek (`atexit`, `exit`, `errno`, …) werden geladen, bleiben aber nach `--gc-sections` nicht im Abbild (Größe 0).
@@ -146,3 +148,27 @@ are met:
 1. `LICENSE` und `THIRD-PARTY-NOTICES` beilegen (enthält die Texte aus Abschnitt 2 und 4).
 2. Quellangebot für GPL ist für **das Abbild** nicht nötig (die Ausnahme erlaubt die Weitergabe unter eigenen Bedingungen). Werden **Werkzeuge** weitergegeben (z. B. ein fertiges Bau-Image), gelten deren eigene Pflichten.
 3. Ändert sich das Abbild (andere Funktionen aus `libc_nano`, andere Optimierung), ist die Tabelle in Abschnitt 2 neu aus der Map zu erstellen.
+
+## 7. Heutiger Bau: GCC 14.2.1 und newlib 4.5.0 (Prüfung 2026-12-31)
+
+**Baurechner:** Ubuntu 25.04, `gcc-arm-none-eabi` `15:14.2.rel1-1`, `libnewlib-arm-none-eabi` `4.5.0.20241231-1`, `binutils-arm-none-eabi` `2.42-1ubuntu1+23`.
+
+**Methode:** Netz-Abbild mit Linker-Map neu gelinkt und die Beiträge aus `libc_nano.a` gezählt. Quelldateien aus den Pfaden im ELF (`nm -l`). Dateiköpfe aus dem Originalarchiv `newlib-4.5.0.20241231.tar.gz` gelesen (SHA-256 `33f12605e0054965996c25c1382b3e463b0af91799001f5bb8c0630f2ec8c852`, von `sourceware.org`).
+
+| Funktion | Byte | Quelldatei (`newlib/libc/…`) | Lizenz im Kopf |
+|---|---|---|---|
+| `memcpy` | 308 | `machine/arm/memcpy-armv7m.S` `[BEWIESEN]` | BSD-3-Clause-artig, ARM Ltd 2013 |
+| `strcmp` | 744 | `machine/arm/strcmp-armv7.S` `[BEWIESEN]` | wie oben, ARM Ltd 2012-2014 |
+| `strcpy` | 188 | `machine/arm/strcpy.c` `[PLAUSIBEL]` | wie oben, ARM Ltd 2008 |
+| `strlen` | 216 | `machine/arm/strlen-armv7.S` `[BEWIESEN]` | BSD-3-Clause, Linaro 2010-2011, 2013 und ARM Ltd 2015 |
+| `memchr` | 160 | `machine/arm/memchr.S` `[BEWIESEN]` | BSD-3-Clause, Linaro 2010-2011 und ARM Ltd 2015 |
+| `memcmp`, `memmove`, `memset`, `stpcpy`, `strcat` | 92, 256, 164, 72, 64 | `string/*.c` `[PLAUSIBEL]` | kein Kopf, Sammellizenz Red Hat (`COPYING.NEWLIB`) |
+| `_ctype_` | 257 | `ctype/ctype_.c` `[PLAUSIBEL]` | BSD-3-Clause, University of California 1989 |
+| `__libc_init_array` | 80 | `misc/init.c` `[BEWIESEN]` | freizügig, CodeSourcery 2004 |
+| **Summe** | **2 601** | 12 Objekte | |
+
+- **Kein Objekt unter GPL oder LGPL.** `libgcc.a`, `libm.a` und `libstdc++` tragen 0 Byte bei.
+- **Die Werbeklausel ist entfallen:** `ctype_.c` hat in newlib 4.5.0 nur noch drei Bedingungen. Abschnitt 4 gilt nur für die alten Abbilder.
+- **Startobjekte:** `crtbegin.o`, `crti.o`, `crtn.o` mit 168 Byte Flash und 28 Byte RAM, wie bisher.
+- **Lizenz der Startobjekte:** `crtstuff.c`, `crti.S` und `crtn.S` im GCC-Tag `releases/gcc-14.2.0` stehen unter GPLv3 oder neuer mit GCC Runtime Library Exception 3.1 `[BEWIESEN]`. Die Arm-Quelle 14.2.rel1 des Pakets selbst wurde nicht gelesen `[PLAUSIBEL]`.
+- **Offen:** Die fertigen Objekte wurden nicht aus den Quellen nachgebaut und verglichen. Debian-Patches am Paket 4.5.0 wurden nicht geprüft.

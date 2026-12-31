@@ -1,4 +1,4 @@
-"""Prueft tools/chipfw_from_lib.py mit einer selbst gebauten Bibliothek (erfundene Daten, keine Herstellerdatei)."""
+"""Prueft tools/chipfw_from_lib.py mit einer selbst gebauten Bibliothek (erfundene Daten) und mit der mitgelieferten aus Mbed OS."""
 import pathlib
 import runpy
 import struct
@@ -68,5 +68,12 @@ with tempfile.TemporaryDirectory() as d:
     lib.write_bytes(ar([(T["MEMBER"], good)]))
     r = subprocess.run([sys.executable, "-I", str(TOOL), str(lib), "--out", str(out)], capture_output=True, text=True)
     check(r.returncode != 0 and "ABBRUCH" in r.stderr and not out.exists(), "fremde Bibliothek wird abgelehnt, keine Ausgabe")
+    # die mitgelieferte Bibliothek: Vorgabepfad, Pruefsummen, Ausgabe nur ausserhalb eines Git-Repositorys
+    r = subprocess.run([sys.executable, "-I", str(TOOL), "--out", str(out)], capture_output=True, text=True)
+    check(r.returncode == 0 and T["matches"](out.read_bytes(), T["FW"]), "Entnahme aus der mitgelieferten Bibliothek")
+    out.unlink(missing_ok=True)
+    (pathlib.Path(d) / ".git").mkdir()
+    r = subprocess.run([sys.executable, "-I", str(TOOL), "--out", str(out)], capture_output=True, text=True)
+    check(r.returncode != 0 and "ABBRUCH" in r.stderr and not out.exists(), "keine Ausgabe in ein Git-Repository")
 print("test_chipfw_from_lib: %d Fehler" % fails)
 sys.exit(1 if fails else 0)

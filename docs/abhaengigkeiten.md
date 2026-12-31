@@ -25,7 +25,8 @@ Lizenzangaben aus GitHub-Metadaten sind `[BEWIESEN]` nur für die Repository-Liz
 |---|---|---|---|---|
 | NetX Duo (TCP/IP) | `lib/netxduo/` | MIT (Lizenzdatei `eclipse-threadx/netxduo` gelesen) | Kandidat für ADR-01/02/03 | [BEWIESEN] |
 | WICED SDK (WLAN-Treiber) | `lib/wiced_sdk/inc/`, `CMakeLists.txt` | **Keine LICENSE-Datei** im Verzeichnis | Nur mit Herstellerlizenz | [UNBEKANNT] |
-| WLAN-Firmware (Binär, 213 732 Byte) | `lib/wiced_sdk/binary_build/src/43362A2_bin.c` | **Kein Lizenzhinweis** im Blob | **Nicht übernehmen** ohne Einzelfreigabe (ADR-08, Regel 5) | [UNBEKANNT] |
+| WLAN-Firmware 5.90.230.24 (Binär, in `libwiced_drivers.a`) | `firmware/third_party/mbed-wiced/`, Quelle Mbed OS 6.17.0 | Permissive Binary License 1.0 | **Beigelegt**, unverändert, nicht MIT, nicht gelinkt (2026-12-31, ADR-08 E3). Offene Fragen: `NOTICE.md` dort | [BEWIESEN] (Lizenztext, Git-Kennungen) |
+| WLAN-Firmware 5.90.230.38 (Binär, 213 732 Byte) | `lib/wiced_sdk/binary_build/src/43362A2_bin.c` | **Kein Lizenzhinweis** im Blob | **Nicht übernehmen** ohne Einzelfreigabe (ADR-08, Regel 5) | [UNBEKANNT] |
 | Vorkompilierte WICED-Bibliothek (492 828 Byte) | `lib/wiced_sdk/lib/libwiced_sdk_bin.a` | Keine Lizenzdatei | **Nicht übernehmen** ohne Einzelfreigabe (ADR-08, Regel 5) | [UNBEKANNT] |
 | CMSIS Core (GCC) | `lib/stm32cubef4/Drivers/CMSIS/Include/cmsis_gcc.h` | Apache-2.0 (SPDX im Header) | Nutzbar mit Lizenzhinweis | [BEWIESEN] |
 | STM32 HAL und Board-Header | `lib/stm32cubef4/`, `devkit-sdk` | BSD-3-Clause-artig (Header „Neither the name of STMicroelectronics …“) | Nutzbar mit Lizenzhinweis. Für jede Datei vor Übernahme prüfen. | [PLAUSIBEL] (Header gesehen, nicht pro Datei) |
@@ -52,8 +53,8 @@ Binutils 2.38 (GPL-3.0-or-later), CMake 3.22.1, Ninja 1.10.1, Make 4.3 und OpenO
 
 | Komponente | Version (Candidate) | Lizenz | Entscheidung | Status |
 |---|---|---|---|---|
-| gcc-arm-none-eabi | 15:10.3-2021.07-4 | Compiler: GPL-3.0-oder-neuer; Startobjekte `crtbegin.o`, `crti.o`, `crtn.o` mit GCC Runtime Library Exception 3.1 (Quelle der Arm-Version 10.3.1 gelesen, bytegleich zu GCC 10.3.0). Das Paket-Lizenzblatt deckt nur die Paketierung | Werkzeug, nicht im Firmware-Binary, ausgenommen die Startobjekte (168 B). Einzelnachweis: `docs/compliance/laufzeit-lizenzen.md` | [BEWIESEN] für die Quellen, [PLAUSIBEL] für die kompilierten Objekte (nicht verglichen) |
-| libnewlib-arm-none-eabi | 3.3.0-1.3 | BSD-artig (9 Objekte im Abbild geprüft); `_ctype_` mit vier Bedingungen (Werbeklausel, vorsorglich erfüllt) | 9 Objekte im Abbild (2 261 B), Texte in `THIRD-PARTY-NOTICES`. Quellpaket `newlib` 3.3.0-1.3: zwei Debian-Patches, keiner berührt die 9 Quelldateien. Kompilierte Objekte nicht verglichen | [BEWIESEN] für Quelltextköpfe, [UNBEKANNT] für den Binärvergleich |
+| gcc-arm-none-eabi | heute 15:14.2.rel1-1, geprüft an 15:10.3-2021.07-4 | Compiler: GPL-3.0-oder-neuer; Startobjekte `crtbegin.o`, `crti.o`, `crtn.o` mit GCC Runtime Library Exception 3.1 (Quelle der Arm-Version 10.3.1 gelesen, bytegleich zu GCC 10.3.0). Das Paket-Lizenzblatt deckt nur die Paketierung | Werkzeug, nicht im Firmware-Binary, ausgenommen die Startobjekte (168 B). Einzelnachweis: `docs/compliance/laufzeit-lizenzen.md` | [BEWIESEN] für die Quellen, [PLAUSIBEL] für die kompilierten Objekte (nicht verglichen) |
+| libnewlib-arm-none-eabi | heute 4.5.0.20241231-1 (12 Objekte, 2 601 B, siehe `docs/compliance/laufzeit-lizenzen.md`, Abschnitt 7), davor 3.3.0-1.3 | BSD-artig (9 Objekte im Abbild geprüft); `_ctype_` mit vier Bedingungen (Werbeklausel, vorsorglich erfüllt) | 9 Objekte im Abbild (2 261 B), Texte in `THIRD-PARTY-NOTICES`. Quellpaket `newlib` 3.3.0-1.3: zwei Debian-Patches, keiner berührt die 9 Quelldateien. Kompilierte Objekte nicht verglichen | [BEWIESEN] für Quelltextköpfe, [UNBEKANNT] für den Binärvergleich |
 | cmake | 3.22.1-1ubuntu1.22.04.2 | BSD-3-Clause (aus Kenntnis) | Werkzeug | [PLAUSIBEL] |
 | ninja-build | 1.10.1-1 | Apache-2.0 (aus Kenntnis) | Werkzeug | [PLAUSIBEL] |
 | openocd | 0.11.0-1 | GPL-2.0-or-later (aus Kenntnis) | Werkzeug, nicht im Firmware-Binary | [PLAUSIBEL] |

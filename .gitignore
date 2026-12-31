@@ -1,7 +1,8 @@
 # Zugangsdaten niemals ins Repository
 login.txt
 
-# Chip-Firmware des Herstellers niemals ins Repository (Gate G-B, ADR-08 Regel 5)
+# Chip-Firmware und Kalibrierdaten niemals ins Repository (ADR-08 Regel 5).
+# Einzige Ausnahme: die unveraenderte Bibliothek in firmware/third_party/mbed-wiced (nicht MIT)
 43362A2*
 wifi_nvram*
 *.blob

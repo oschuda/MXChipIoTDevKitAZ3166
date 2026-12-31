@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Entnimmt die Chip-Firmware des BCM43362 aus der unveraenderten Bibliothek libwiced_drivers.a von Mbed OS 6.17.0.
 
-    python3 tools/chipfw_from_lib.py libwiced_drivers.a --out fw.bin
+    python3 tools/chipfw_from_lib.py --out ../fw.bin
 
 Quelle: github.com/ARMmbed/mbed-os, Marke mbed-os-6.17.0,
 connectivity/drivers/wifi/TARGET_WICED/TOOLCHAIN_GCC_ARM/TARGET_WIO_EMW3166 (Permissive Binary License 1.0).
-Bibliothek und Ergebnis werden gegen feste SHA-256-Werte geprueft. Beide duerfen nicht in einem Git-Repository liegen.
+Die Bibliothek liegt mit ihrer Lizenz unveraendert in firmware/third_party/mbed-wiced (nicht MIT, siehe NOTICE.md dort).
+Bibliothek und Ergebnis werden gegen feste SHA-256-Werte geprueft. Das Ergebnis darf nicht in einem Git-Repository liegen.
 Die Kalibrierdaten derselben Bibliothek (Broadcom-Referenzboard WCD4) passen nicht zum EMW3166 und werden nicht entnommen.
 """
 import argparse
@@ -16,6 +17,8 @@ import sys
 
 LIB = (3071406, "aad283f694c5e6d120ff7f1f9b6842f93f091912736b19a1a855ef5ef790965c")
 FW = (215312, "bf861ab4a3fcae44abe44e78ab93b9f32b9cdb2fce5f720fa8c19cbc537f0174")
+LIB_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                        "firmware", "third_party", "mbed-wiced", "libwiced_drivers.a")
 MEMBER, SYMBOL = "43362A2.o", "wifi_firmware_image_data"
 
 
@@ -87,12 +90,11 @@ def extract(lib):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("lib")
+    ap.add_argument("lib", nargs="?", default=LIB_PATH, help="Vorgabe: Datei aus firmware/third_party/mbed-wiced")
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
-    for p in (a.lib, a.out):
-        if in_git(p):
-            sys.exit("ABBRUCH: liegt in einem Git-Repository: " + p)
+    if in_git(a.out):
+        sys.exit("ABBRUCH: Ausgabe liegt in einem Git-Repository: " + a.out)
     with open(a.lib, "rb") as f:
         lib = f.read()
     if not matches(lib, LIB):

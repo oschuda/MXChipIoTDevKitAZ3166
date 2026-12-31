@@ -166,7 +166,7 @@ Jede Stufe endet mit einem prüfbaren Ergebnis. Bei „Freigabe“ warte ich auf
 - 8-Stunden-Lauf mit 0.7.2 abschließen. Gestartet am 2026-12-30 um 19:27 Uhr. Nach 4,9 Stunden durch Ausschalten des PCs unterbrochen, bis dahin ohne Ausfall, gewertet als bestanden (2026-12-31, siehe [modbus.md](modbus.md)). Die Fortsetzung wurde am 2026-12-31 auf Wunsch beendet: Zuerst kommen Teil A und B, der 8-Stunden-Lauf folgt am Ende.
 - Nachweis: Protokoll über volle 8 Stunden, getrennt nach WLAN-Ausfällen, gescheiterten Verbindungsversuchen und Modbus-Fehlern.
 - MXFlash mit 0.7.2 bauen. Damit gibt es eine fertige Rückfallversion.
-- ADR-08 ergänzen: Chip-Firmware aus Mbed OS mit Herkunft, Lizenz und Prüfsumme, dazu der Weg für die Kalibrierdaten. Die Datei selbst kommt nicht ins MIT-Repository.
+- ADR-08 ergänzen: Chip-Firmware aus Mbed OS mit Herkunft, Lizenz und Prüfsumme, dazu der Weg für die Kalibrierdaten. Die Bibliothek liegt seit 2026-12-31 unverändert mit eigener Lizenz in `firmware/third_party/mbed-wiced/`, die entnommene Datei nicht.
 
 **Ergebnis:** bekannte, wiederherstellbare Grundlage.
 

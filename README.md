@@ -11,14 +11,21 @@ Der **eigene Code** steht unter der **MIT-Lizenz**: siehe `LICENSE` (Copyright (
 Die MIT-Lizenz gilt **nicht** für:
 
 - **Fremdkomponenten** in `firmware/third_party/` (lwIP, ST-Treiber, SSD1306) und die Laufzeitteile der Werkzeugkette im Abbild: Lizenztexte und Herkunft in `THIRD-PARTY-NOTICES`.
-- **Firmware und NVRAM des WLAN-Chips:** Diese Herstellerdateien sind **nicht Teil dieses Repositorys**, nicht unter MIT und werden nicht mitgeliefert. Herkunft und Nutzungsrechte sind ungeklärt. Der Bau und alle Tests laufen ohne sie. Einzelheiten: `docs/compliance/wlan-entkopplung.md`, `docs/adr/ADR-08-lizenzpruefung.md`.
+- **Bibliothek mit der Firmware des WLAN-Chips** in `firmware/third_party/mbed-wiced/`: fremde Binärdatei aus Mbed OS, unverändert, unter der Permissive Binary License 1.0. Bedingungen und offene Fragen: `NOTICE.md` in diesem Ordner.
+
+### WLAN-Chip: was beiliegt und was nicht
+
+- **Chip-Firmware 5.90.230.24:** steckt in der Bibliothek aus Mbed OS. `tools/chipfw_from_lib.py` entnimmt sie auf Ihrem Rechner und prüft Länge und SHA-256.
+- **Kalibrierdaten:** liegen nicht bei. Die Firmware liest sie zur Laufzeit aus dem Flash des eigenen AZ3166 (Sektor 8) und prüft die Prüfsumme. **Fehlt der Inhalt oder weicht er ab, etwa bei einer anderen Boardrevision, bleibt der Funk aus.** Geprüft ist das an einem Board.
+- **Nicht enthalten:** die Originalfirmware des Herstellers, Sicherungen ihres Flash-Inhalts und die ältere Chip-Firmware 5.90.230.38.
+- **Vor einer kommerziellen Weitergabe** Lizenz und Funkzulassung juristisch prüfen lassen. Dieses Projekt sagt für fremde Teile keine Rechte zu.
 
 Teile des Codes wurden KI-gestützt erzeugt. Architektur, Spezifikation, Review, Tests und Freigabe liegen beim Projektinhaber (`docs/adr/ADR-08-lizenzpruefung.md`, E2).
 
 ## Bauen und Prüfen
 
 - Firmware: CMake und `arm-none-eabi-gcc` (siehe `docs/adr/ADR-05-build-toolchain.md`, `firmware/CMakeLists.txt`). Optionen sind in der Datei beschrieben und standardmäßig aus.
-- Host-Tests (ohne Board, ohne Herstellerdatei): `sh tests/host/build.sh`.
+- Host-Tests (ohne Board): `sh tests/host/build.sh`.
 - Kein Flash, kein SWD, keine Hardwareverbindung ohne ausdrückliche Freigabe (`tools/`, `docs/adr/ADR-06-flashweg.md`).
 
 ## Dokumente zur Lizenz- und Herkunftsprüfung
@@ -28,6 +35,7 @@ Teile des Codes wurden KI-gestützt erzeugt. Architektur, Spezifikation, Review,
 | `LICENSE` | MIT-Text für den eigenen Code |
 | `THIRD-PARTY-NOTICES` | Urheber, Quellen und Lizenztexte der Fremdkomponenten |
 | `docs/abhaengigkeiten.md` | Liste der Abhängigkeiten und Referenzen |
+| `firmware/third_party/*/NOTICE.md` | Herkunft, Lizenz und Änderungen je Fremdkomponente |
 | `docs/compliance/laufzeit-lizenzen.md` | Lizenznachweis der `newlib`-Objekte und GCC-Startobjekte im Abbild |
 | `docs/compliance/bcm43362-clean-room.md` | Textvergleich des WLAN-Treibers gegen NuttX, Linux `brcmfmac`, `wifi-host-driver` |
 | `docs/compliance/wlan-entkopplung.md` | Einbindung der Chip-Firmware von außen, Test mit erfundenen Daten |
