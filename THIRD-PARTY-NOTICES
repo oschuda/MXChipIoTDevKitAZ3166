@@ -24,8 +24,6 @@ Im Quelltext des Repositorys:
   ST LSM6DSL-Treiber            Version nicht ermittelt, gleiche Quelle      BSD-3-Clause (ST)         firmware/third_party/st-mems/
   ST LIS2MDL-Treiber            STMicroelectronics/lis2mdl-pid, Commit       BSD-3-Clause (ST)         firmware/third_party/st-mems/
                                 nicht vermerkt
-  SSD1306-Treiber               afiskon/stm32-ssd1306 5499db3a7d6b, Ursprung MIT                       firmware/third_party/ssd1306/
-                                4ilo/ssd1306-stm32HAL
   WICED-Bibliothek (Binaer)     Mbed OS 6.17.0, TARGET_WIO_EMW3166           Permissive Binary 1.0     firmware/third_party/mbed-wiced/
 
 Nur im Binaerabbild (aus der Werkzeugkette gelinkt, nicht im Repository):
@@ -191,66 +189,11 @@ Die Dateien sind unveraendert uebernommen. Text:
     OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
     OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-4. SSD1306-Treiber (OLED)
-------------------------
-Ort: firmware/third_party/ssd1306/. Quelle: https://github.com/afiskon/stm32-ssd1306,
-Commit 5499db3a7d6b0101bf8dd096347e6bd541c2ae5d. Ursprung: 4ilo/ssd1306-stm32HAL.
-Anpassungen des Projekts (HAL-Aufrufe durch die Schnittstelle ssd1306_port.h ersetzt,
-Schrift auf Font_6x8 reduziert, ungenutzte Makros entfernt) stehen in
-firmware/third_party/ssd1306/NOTICE.md. Beide Lizenztexte folgen unveraendert.
-
-Hinweis zur Schrift: Die Herkunft der Zeichenformen von Font_6x8 in ssd1306_fonts.c
-ist im Quelltext nicht vermerkt und wurde nicht auf eine aeltere Quelle
-zurueckgefuehrt. Die Datei kommt aus der oben genannten Lieferung.
-
-a) Fassung afiskon (Datei firmware/third_party/ssd1306/LICENSE):
-
-    MIT License
-
-    Copyright (c) 2018 Aleksander Alekseev
-
-    Permission is hereby granted, free of charge, to any person obtaining a copy
-    of this software and associated documentation files (the "Software"), to deal
-    in the Software without restriction, including without limitation the rights
-    to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-    copies of the Software, and to permit persons to whom the Software is
-    furnished to do so, subject to the following conditions:
-
-    The above copyright notice and this permission notice shall be included in all
-    copies or substantial portions of the Software.
-
-    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-    AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-    SOFTWARE.
-
-b) Ursprung 4ilo (Datei firmware/third_party/ssd1306/LICENSE-4ilo.md):
-
-    Copyright (c) 2016 Olivier Van den Eede - ovde.be
-
-     Permission is hereby granted, free of charge, to any person
-     obtaining a copy of this software and associated documentation
-     files (the "Software"), to deal in the Software without
-     restriction, including without limitation the rights to use,
-     copy, modify, merge, publish, distribute, sublicense, and/or sell
-     copies of the Software, and to permit persons to whom the
-     Software is furnished to do so, subject to the following
-     conditions:
-
-     The above copyright notice and this permission notice shall be
-     included in all copies or substantial portions of the Software.
-
-     THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
-     EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES
-     OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
-     NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT
-     HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
-     WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
-     FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
-     OTHER DEALINGS IN THE SOFTWARE.
+4. Entfallen
+------------
+Hier stand bis Firmware 0.9.0 der SSD1306-Treiber (MIT). Seitdem steuert ein eigener
+Treiber mit eigener Schrift das Display (firmware/drivers/oled/). Die Nummern der
+uebrigen Abschnitte bleiben, weil andere Dokumente auf sie verweisen.
 
 5. newlib 4.5.0: zwoelf Objekte aus libc_nano.a im Abbild
 ---------------------------------------------------------

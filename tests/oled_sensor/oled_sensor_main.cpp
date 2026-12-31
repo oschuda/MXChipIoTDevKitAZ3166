@@ -2,7 +2,7 @@
  * OLED-Sensorwert-Testabbild (lokal, ohne WLAN und ohne Cloud). NICHT PRODUKTION, NICHT IM RELEASE-PFAD.
  *
  * Zweck: Sensorwerte von HTS221 (0x5F), LSM6DSL (0x6A) und LIS2MDL (0x1E) auf dem SSD1306-OLED (0x3C)
- * in 4 Zeilen (Font_6x8) anzeigen. Ausgabe zusätzlich pro Rahmen per UART (USART6, 115200 Bd).
+ * in 4 Zeilen anzeigen. Ausgabe zusätzlich pro Rahmen per UART (USART6, 115200 Bd).
  *
  * Bus: I2C1 auf PB8/PB9, 100 kHz, Polling, ohne HAL, ohne Interrupts.
  * Zugriffe: Konfigurationsschreibzugriffe auf HTS221, LSM6DSL und LIS2MDL (Ausgabedatenrate, Blockaktualisierung,
@@ -26,8 +26,7 @@
 #include "core/log.h"
 
 extern "C" {
-#include "ssd1306.h"
-#include "ssd1306_fonts.h"
+#include "oled.h"
 #include "HTS221_driver.h"
 #include "LSM6DSL_acc_gyro_driver.h"
 #include "sensor_port_i2c1.h"
@@ -54,7 +53,7 @@ struct FrameData {
     uint32_t frame_no;
 };
 
-/* Zeile mit maximal 21 Zeichen (Font_6x8 bei 128 Pixeln). */
+/* Zeile mit maximal 21 Zeichen (6 Pixel je Zeichen). */
 struct Line {
     char    s[22];
     uint8_t n;
@@ -111,7 +110,7 @@ void log_frame(const FrameData &f)
     core::log::line("");
 }
 
-/* Rahmen auf das OLED zeichnen: 4 Zeilen, Font_6x8, Zeilenabstand 16 Pixel. */
+/* Rahmen auf das OLED zeichnen: 4 Zeilen, Zeilenabstand 16 Pixel. */
 void render(const FrameData &f)
 {
     Line l0 = {{0}, 0};
@@ -162,16 +161,12 @@ void render(const FrameData &f)
     line_put(l3, " #");
     line_put_int(l3, static_cast<int32_t>(f.frame_no % 100000u));
 
-    ssd1306_Fill(Black);
-    ssd1306_SetCursor(0u, 0u);
-    ssd1306_WriteString(l0.s, Font_6x8, White);
-    ssd1306_SetCursor(0u, 16u);
-    ssd1306_WriteString(l1.s, Font_6x8, White);
-    ssd1306_SetCursor(0u, 32u);
-    ssd1306_WriteString(l2.s, Font_6x8, White);
-    ssd1306_SetCursor(0u, 48u);
-    ssd1306_WriteString(l3.s, Font_6x8, White);
-    ssd1306_UpdateScreen();
+    oled_clear();
+    oled_text(0u, l0.s);
+    oled_text(2u, l1.s);
+    oled_text(4u, l2.s);
+    oled_text(6u, l3.s);
+    oled_show();
 }
 
 /* Wartet bis zum Zeitpunkt t (ms seit Start). Vorzeichenbehafteter Vergleich ist wrap-sicher. */
@@ -220,7 +215,7 @@ int main()
     core::log::write_uint(static_cast<uint32_t>(rc_bus != 0));
     core::log::line("");
 
-    ssd1306_Init();
+    oled_init();
 
     stmdev_ctx_t lis;
     sensor_port_i2c1_lis2mdl_ctx(&lis);

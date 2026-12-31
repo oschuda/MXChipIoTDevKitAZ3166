@@ -153,7 +153,12 @@ M = [
     ("verbindung-kurzform-frisst-ziffer", SL, "l1[pos + 3u]", "l1[pos + 4u]", "slots"),
     ("verbindung-in-der-sperre", SL, "} else if (p->app.abort_code == APP_ABORT_NONE && p->link != 0 &&", "}\n    if (p->app.abort_code == APP_ABORT_NONE && p->link != 0 &&", "slots"),
     ("verbindung-im-abbruch", SL, "} else if (p->app.abort_code == APP_ABORT_NONE && p->link != 0 &&", "} else if (p->link != 0 &&", "slots"),
-    ("anzeige-invertiert", SL, "ssd1306_WriteString(l1, Font_6x8, White);", "ssd1306_WriteString(l1, Font_6x8, Black);", "slots"),
+    ("anzeige-zeile-vertauscht", SL, "oled_text(2u, l1);", "oled_text(4u, l1);", "slots"),
+    ("anzeige-zeile-zu-lang", "firmware/drivers/oled/oled.c", "i < OLED_COLS && ", "i <= OLED_COLS && ", "oled"),
+    ("anzeige-fremdes-zeichen", "firmware/drivers/oled/oled.c", "s[i] <= '~'", "s[i] != 0", "oled"),
+    ("anzeige-spalte-nicht-gesetzt", "firmware/drivers/oled/oled.c", "        oled_port_command(0x10u);\n", "", "oled"),
+    ("anzeige-zeile-zu-tief", "firmware/drivers/oled/oled.c", "row >= OLED_ROWS", "row > OLED_ROWS", "oled"),
+    ("anzeige-ein-vor-dem-leeren", "firmware/drivers/oled/oled.c", "0x8D, 0x14, ", "0x8D, 0x14, 0xAF, ", "oled"),
     ("speicher-zaehlt-alles", SY + "sys_mem.c", "while (p < hi && *p == FILL)", "while (p < hi)", "mem"),
     ("speicher-fuellt-zu-weit", SY + "sys_mem.c", "while (lo < hi)", "while (lo <= hi)", "mem"),
     ("speicher-ohne-start", P2, "    sys_mem_init(); ", "    ", "p2"),
@@ -300,11 +305,12 @@ gcc -std=gnu99 -w -O2 -DSYS_HW_MOCK -DLED_USER_ACTIVE_LOW=1 -DLED_RGB_ACTIVE_LOW
   -include $H/hw_mock/mock_hw.h $INC -c $HW/sys_led.c -o sys_led_low.o || exit 1
 gcc -std=c99 -w -O2 $INC $H/test_hw.c $SY/sys_flash.c $SY/sys_sdio.c $SY/sys_ring.c $SY/sys_supply.c $CF/edge_config.c $CF/config_store.c sys_*.o -o t""",
     "p2": """D="-DEDGE_NET_ENABLE=1 -DEDGE_NET_PORT=1 -DEDGE_IWDG_ENABLE=1"
-I="-I$H/phase2_stub -Ifirmware $INC -Ifirmware/app/phase2 -Ifirmware/net -Ifirmware/third_party/lwip/src/include -Ifirmware/third_party/st-mems"
+I="-I$H/phase2_stub -Ifirmware/drivers/oled -Ifirmware $INC -Ifirmware/app/phase2 -Ifirmware/net -Ifirmware/third_party/lwip/src/include -Ifirmware/third_party/st-mems"
 for f in $SY/sys_ring.c $SY/sys_flash.c $SY/sys_sdio.c $SY/sys_supply.c firmware/app/phase2/sgp30.c firmware/app/phase2/mgas.c firmware/app/phase2/restart_ctl.c; do gcc -std=c99 -w -O2 $D $I -c $f -o $(basename $f .c).o || exit 1; done
 g++ -std=gnu++17 -w -O2 $D $I -Dmain=phase2_entry -c firmware/app/phase2/phase2_main.cpp -o m.o &&
 g++ -std=gnu++17 -w -O2 $D $I $H/test_phase2_main.cpp firmware/core/log.cpp m.o sys_*.o sgp30.o mgas.o restart_ctl.o -o t""",
-    "slots": """I="-I$H/phase2_stub -Ifirmware/app/phase2 -Ifirmware/net -Ifirmware/drivers/bcm43362 -Ifirmware/app/config -Ifirmware/third_party/lwip/src/include -Ifirmware/third_party/st-mems"; A=firmware/app/phase2
+    "oled": "gcc -std=c99 -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -Ifirmware/drivers/oled firmware/drivers/oled/oled.c $H/test_oled.c -o t",
+    "slots": """I="-I$H/phase2_stub -Ifirmware/drivers/oled -Ifirmware/app/phase2 -Ifirmware/net -Ifirmware/drivers/bcm43362 -Ifirmware/app/config -Ifirmware/third_party/lwip/src/include -Ifirmware/third_party/st-mems"; A=firmware/app/phase2
 gcc -std=gnu99 -w -O2 -DEDGE_NET_ENABLE=1 -DEDGE_NET_PORT=1 $I $A/phase2_slots.c $A/app_logic.c $A/net_step.c $A/wifi_step.c $A/mqtt_step.c $H/test_phase2_slots.c -o t""",
     "layout": "true",
     "supply": "gcc -std=c99 -w -O2 -Ifirmware/sys firmware/sys/sys_supply.c $H/test_sys_supply.c -o t",
@@ -313,7 +319,7 @@ gcc -std=gnu99 -w -O2 -DEDGE_NET_ENABLE=1 -DEDGE_NET_PORT=1 $I $A/phase2_slots.c
     "drv": """D=firmware/drivers/bcm43362; gcc -std=c99 -w -O2 -DEDGE_ONLY_REC -DBCM_HOST_WPA2=0 -I$D -I$H/chip_sim -I$H/port_contract -Ifirmware/app/phase2 $D/bcm_frame.c $D/bcm_drv.c \
   $H/chip_sim/chip_sim.c $H/chip_sim/test_bcm_drv.c $H/port_contract/port_adapter.c firmware/app/phase2/wifi_step.c -o t""",
 }
-RUN = {"wpa2": "timeout 120 ./t", "wcr": "timeout 60 ./t", "wdrv": "timeout 120 ./t", "supply": "timeout 60 ./t", "mem": "timeout 60 ./t", "restart": "timeout 60 ./t", "drv": "timeout 120 ./t", "sys": "timeout 120 ./t", "hw": "timeout 120 ./t", "p2": "timeout 60 ./t", "slots": "timeout 60 ./t", "layout": "python3 tests/host/test_layout.py ."}
+RUN = {"wpa2": "timeout 120 ./t", "wcr": "timeout 60 ./t", "wdrv": "timeout 120 ./t", "supply": "timeout 60 ./t", "mem": "timeout 60 ./t", "restart": "timeout 60 ./t", "drv": "timeout 120 ./t", "sys": "timeout 120 ./t", "hw": "timeout 120 ./t", "p2": "timeout 60 ./t", "slots": "timeout 60 ./t", "oled": "timeout 60 ./t", "layout": "python3 tests/host/test_layout.py ."}
 
 
 def one(base, lwip, mut):

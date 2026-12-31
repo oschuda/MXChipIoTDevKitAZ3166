@@ -12,8 +12,7 @@
 #include <stddef.h>
 
 #include "phase2_slots.h"
-#include "ssd1306.h"
-#include "ssd1306_fonts.h"
+#include "oled.h"
 #include "HTS221_driver.h"
 #include "LSM6DSL_acc_gyro_driver.h"
 #if EDGE_NET_PORT
@@ -26,7 +25,7 @@
 #define P2_OFF_LPS    750u   /* reserviert */
 #define P2_OFF_RENDER 1000u
 
-#define P2_LINE_N     22u    /* 21 Zeichen je Zeile (Font_6x8 bei 128 Pixeln) + NUL */
+#define P2_LINE_N     22u    /* 21 Zeichen je Zeile (OLED_COLS) + NUL */
 
 /* ---- Textpuffer ------------------------------------------------------------ */
 
@@ -143,18 +142,14 @@ static void check_frame(phase2_t *p)
     }
 }
 
-static void draw_lines(char *l0, char *l1, char *l2, char *l3)
+static void draw_lines(const char *l0, const char *l1, const char *l2, const char *l3)
 {
-    ssd1306_Fill(Black);
-    ssd1306_SetCursor(0u, 0u);
-    ssd1306_WriteString(l0, Font_6x8, White);
-    ssd1306_SetCursor(0u, 16u);
-    ssd1306_WriteString(l1, Font_6x8, White);
-    ssd1306_SetCursor(0u, 32u);
-    ssd1306_WriteString(l2, Font_6x8, White);
-    ssd1306_SetCursor(0u, 48u);
-    ssd1306_WriteString(l3, Font_6x8, White);
-    ssd1306_UpdateScreen();
+    oled_clear();
+    oled_text(0u, l0);
+    oled_text(2u, l1);
+    oled_text(4u, l2);
+    oled_text(6u, l3);
+    oled_show();
 }
 
 static int run_render(void *ctx)

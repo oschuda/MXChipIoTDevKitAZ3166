@@ -26,7 +26,7 @@ extern "C" {
 #include "sensor_port_i2c1.h"
 #include "sgp30.h"
 #include "mgas.h"
-#include "ssd1306.h"
+#include "oled.h"
 #if EDGE_NET_PORT
 #include "sys_hw.h"
 #include "sys_netapp.h"
@@ -318,7 +318,7 @@ int main()
 
     /* Bus und Anzeige. Ein Fehler wird als Setup-Bit gemeldet (Abbruch E1), nicht durch Neustart. */
     const int rc_bus = sensor_port_i2c1_init();
-    ssd1306_Init();
+    oled_init();
     sensor_port_i2c1_lis2mdl_ctx(&g_p.lis_ctx);
     const uint32_t setup_bits = phase2_configure_sensors(&g_p.lis_ctx) |
                                 ((rc_bus != 0) ? kSetupBusBit : 0u);

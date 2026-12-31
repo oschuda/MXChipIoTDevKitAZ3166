@@ -19,7 +19,7 @@ extern "C" {
 #include "sys_mem.h"
 #include "discovery.h"
 #include "sensor_port_i2c1.h"
-#include "ssd1306.h"
+#include "oled.h"
 #include "sys_hw.h"
 #include "sys_netapp.h"
 #include "sgp30.h"
@@ -110,7 +110,7 @@ void     watchdog_kick() { g_kicks++; }
 extern "C" {
 int      sensor_port_i2c1_init(void) { return 0; }
 void     sensor_port_i2c1_lis2mdl_ctx(stmdev_ctx_t *) {}
-void     ssd1306_Init(void) {}
+void     oled_init(void) {}
 uint32_t phase2_configure_sensors(stmdev_ctx_t *) { return 0u; }
 void     app_clock_port_init(app_clock_t *c) { c->clk = nullptr; c->now_ms = [](void *) -> uint32_t { return g_ms; }; }
 void     phase2_start(phase2_t *p, const app_clock_t *) { g_p = p; }

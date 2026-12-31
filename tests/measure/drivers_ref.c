@@ -7,8 +7,7 @@
 #include "HTS221_driver.h"
 #include "LSM6DSL_acc_gyro_driver.h"
 #include "lis2mdl_reg.h"
-#include "ssd1306.h"
-#include "ssd1306_fonts.h"
+#include "oled.h"
 
 int32_t mstub_lis_write(void *handle, uint8_t reg, const uint8_t *buf, uint16_t len);
 int32_t mstub_lis_read(void *handle, uint8_t reg, uint8_t *buf, uint16_t len);
@@ -26,9 +25,8 @@ void drivers_reference(void)
     LSM6DSL_ACC_Get_Acceleration(lsm, (int *)acc, 0);
     LSM6DSL_ACC_Get_AngularRate(lsm, (int *)gyr, 0);
     lis2mdl_magnetic_raw_get(&mctx, mag);
-    ssd1306_Init();
-    ssd1306_Fill(Black);
-    ssd1306_SetCursor(0, 0);
-    ssd1306_WriteString("T 21.5C", Font_6x8, White);
-    ssd1306_UpdateScreen();
+    oled_init();
+    oled_clear();
+    oled_text(0u, "T 21.5C");
+    oled_show();
 }

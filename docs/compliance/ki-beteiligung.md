@@ -40,7 +40,7 @@ Der Umfang einer zeilenweisen Durchsicht durch den Projektinhaber ist im Reposit
 | Bestehende Commits behalten ihre Trailer, die Historie wird nicht umgeschrieben | ADR-08 E2 |
 | Künftige Commits tragen **keine** KI-`Co-authored-by`-Zeile | ADR-08 E2 |
 | KI-Beteiligung wird offen benannt | `README.md` (Abschnitt Lizenz), ADR-08 E2, dieses Dokument |
-| Fremdcode (lwIP, ST-Treiber, SSD1306, Laufzeitteile) ist **nicht** KI-erzeugt, sondern unverändert übernommen (bis auf die dokumentierten Änderungen) und trägt eigene Lizenzen | `THIRD-PARTY-NOTICES` |
+| Fremdcode (lwIP, ST-Treiber, Laufzeitteile) ist **nicht** KI-erzeugt, sondern unverändert übernommen (bis auf die dokumentierten Änderungen) und trägt eigene Lizenzen | `THIRD-PARTY-NOTICES` |
 
 Die Entscheidung, künftig keine Trailer zu setzen, ändert **nichts** an den Tatsachen der Entstehung. Sie betrifft nur die Kennzeichnung in Commit-Nachrichten. Dieses Dokument und ADR-08 E2 halten die Beteiligung weiter offen fest.
 

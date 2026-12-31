@@ -16,7 +16,7 @@ add_executable(phase2.elf
     # Phase-2-Portschicht
     ${PLATFORM_DIR}/i2c1_poll.c
     ${PLATFORM_DIR}/sensor_port_i2c1.c
-    ${PLATFORM_DIR}/ssd1306_port_i2c1.c
+    ${PLATFORM_DIR}/oled_port_i2c1.c
     ${PLATFORM_DIR}/app_clock_port.c
     # Core
     core/log.cpp
@@ -26,12 +26,11 @@ add_executable(phase2.elf
     ${PHASE2_DIR}/phase2_main.cpp
     ${PHASE2_DIR}/sgp30.c
     ${PHASE2_DIR}/mgas.c
-    # Fremdtreiber (ST, SSD1306), siehe firmware/third_party/*/NOTICE.md
+    drivers/oled/oled.c
+    # Fremdtreiber (ST), siehe firmware/third_party/*/NOTICE.md
     ${THIRD_PARTY_DIR}/st-mems/HTS221_driver.c
     ${THIRD_PARTY_DIR}/st-mems/LSM6DSL_acc_gyro_driver.c
     ${THIRD_PARTY_DIR}/st-mems/lis2mdl_reg.c
-    ${THIRD_PARTY_DIR}/ssd1306/ssd1306.c
-    ${THIRD_PARTY_DIR}/ssd1306/ssd1306_fonts.c
 )
 
 target_include_directories(phase2.elf PRIVATE
@@ -39,7 +38,7 @@ target_include_directories(phase2.elf PRIVATE
     ${PLATFORM_DIR}
     ${PHASE2_DIR}
     ${THIRD_PARTY_DIR}/st-mems
-    ${THIRD_PARTY_DIR}/ssd1306
+    ${CMAKE_CURRENT_SOURCE_DIR}/drivers/oled
 )
 
 target_compile_definitions(phase2.elf PRIVATE

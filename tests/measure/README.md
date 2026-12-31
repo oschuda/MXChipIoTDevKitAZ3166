@@ -3,7 +3,7 @@
 Dieser Ordner enthält Stubs, mit denen die Speicher- und Stack-Anteile der Treiber gemessen werden.
 
 - `sensor_bus_stub.c`: Bus-Callbacks für HTS221, LSM6DSL und LIS2MDL mit den echten Signaturen. Die Übertragung ist eine leere Schleife, ohne Hardware.
-- `ssd1306_port_mstub.c`: Port-Funktionen für SSD1306 ohne Hardware.
+- `oled_port_mstub.c`: Port-Funktionen für das Display ohne Hardware.
 - `drivers_ref.c`: Referenzaufruf, damit der Linker die Treiber nicht entfernt. Wird nie ausgeführt.
 
 **Nicht enthalten:** Bus-Typ, Pins, Bus-Adressen, Board-Zuordnung, HAL-Aufrufe. Diese bleiben in der Produktions-Port-Schicht offen, bis der Schaltplan vorliegt.

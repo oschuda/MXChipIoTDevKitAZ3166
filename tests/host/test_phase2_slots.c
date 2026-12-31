@@ -6,8 +6,7 @@
 #include <string.h>
 
 #include "phase2_slots.h"
-#include "ssd1306.h"
-#include "ssd1306_fonts.h"
+#include "oled.h"
 #include "HTS221_driver.h"
 #include "LSM6DSL_acc_gyro_driver.h"
 #include "ip_port.h"
@@ -16,29 +15,20 @@ static int g_pass, g_fail;
 #define CHECK(c) do { if (c) g_pass++; else { g_fail++; printf("FAIL Zeile %d: %s  [%s]\n", __LINE__, #c, g_line[0]); } } while (0)
 
 static char     g_line[4][32];
-static int      g_black;                                                     /* invertiert gezeichnete Texte: nie */
 static int16_t  g_a[3];
-static uint8_t  g_y;
 static uint32_t g_now, g_frames;
 static int      g_hts_rc, g_acc_rc, g_mag_rc, g_addr, g_too_long;
 static int16_t  g_t;
 static uint16_t g_h;
 static phase2_t g_p;
 
-const SSD1306_Font_t Font_6x8 = { 6u, 8u };
-void ssd1306_Fill(SSD1306_COLOR c) { (void)c; memset(g_line, 0, sizeof g_line); }
-void ssd1306_SetCursor(uint8_t x, uint8_t y) { (void)x; g_y = y; }
-char ssd1306_WriteString(char *s, SSD1306_Font_t f, SSD1306_COLOR c)
+void oled_clear(void) { memset(g_line, 0, sizeof g_line); }
+void oled_text(uint8_t row, const char *s)
 {
-    char *l = g_line[g_y / 16u];
-    size_t n = strlen(l), k = strlen(s);
-
-    if ((n + k) * f.width > 128u) { g_too_long++; return 0; }                /* der echte Treiber bricht dort ab */
-    memcpy(l + n, s, k + 1u);                                                /* er schreibt hinter dem letzten Zeichen weiter */
-    if (c == Black) g_black++;
-    return 0;
+    if (row % 2u != 0u || row > 6u || strlen(s) > OLED_COLS) { g_too_long++; return; }     /* der echte Treiber schneidet dort ab */
+    strcpy(g_line[row / 2u], s);
 }
-void ssd1306_UpdateScreen(void) { g_frames++; }
+void oled_show(void) { g_frames++; }
 
 HTS221_Error_et HTS221_Get_Measurement(void *h, uint16_t *hum, int16_t *t) { (void)h; *hum = g_h; *t = g_t; return g_hts_rc ? HTS221_ERROR : HTS221_OK; }
 HTS221_Error_et HTS221_Set_BduMode(void *h, HTS221_State_et s) { (void)h; (void)s; return HTS221_OK; }
@@ -135,7 +125,7 @@ int main(void)
     frame();
     CHECK(strcmp(g_line[0], "ABBRUCH E6") == 0 && strcmp(g_line[1], "HTS") == 0 && strcmp(g_line[2], "Sensoren gestoppt") == 0);
 
-    CHECK(g_too_long == 0 && g_black == 0);                                  /* nichts abgeschnitten, nichts invertiert */
+    CHECK(g_too_long == 0);                                                  /* nichts abgeschnitten */
     printf("test_phase2_slots: %d Pruefungen, %d Fehler\n", g_pass + g_fail, g_fail);
     return g_fail != 0;
 }

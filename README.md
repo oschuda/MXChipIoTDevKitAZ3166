@@ -10,7 +10,7 @@ Der **eigene Code** steht unter der **MIT-Lizenz**: siehe `LICENSE` (Copyright (
 
 Die MIT-Lizenz gilt **nicht** für:
 
-- **Fremdkomponenten** in `firmware/third_party/` (lwIP, ST-Treiber, SSD1306) und die Laufzeitteile der Werkzeugkette im Abbild: Lizenztexte und Herkunft in `THIRD-PARTY-NOTICES`.
+- **Fremdkomponenten** in `firmware/third_party/` (lwIP, ST-Treiber) und die Laufzeitteile der Werkzeugkette im Abbild: Lizenztexte und Herkunft in `THIRD-PARTY-NOTICES`.
 - **Bibliothek mit der Firmware des WLAN-Chips** in `firmware/third_party/mbed-wiced/`: fremde Binärdatei aus Mbed OS, unverändert, unter der Permissive Binary License 1.0. Bedingungen und offene Fragen: `NOTICE.md` in diesem Ordner.
 
 ### WLAN-Chip: was beiliegt und was nicht
