@@ -67,6 +67,7 @@ typedef struct {
     uint32_t subs, pubacks;             /* Abos und Bestaetigungen des Geraets */
     char     filter[65];                /* Abo der laufenden Verbindung, leer = keins */
     char     filter2[65];               /* zweites Abo */
+    char     filter3[65];               /* drittes Abo */
     struct { char topic[65]; uint8_t data[385]; uint32_t len; uint8_t retain, qos; } msg[NS_MSGS];      /* Ringpuffer, pubs zaehlt */
     char     will_topic[65], will_msg[17];
     int      raw;                       /* Broker hat beliebige Byte gesendet: Das Geraet darf darauf antworten */

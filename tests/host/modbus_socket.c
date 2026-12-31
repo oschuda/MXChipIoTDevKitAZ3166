@@ -1,7 +1,7 @@
 /*
  * modbus_socket.c - bietet den echten Protokollkern (modbus_pdu.c) ueber einen Linux-Socket an, fuer den Trockenlauf von
  * tools/modbus_probe.py. Verbindungsregeln wie in firmware/net/modbus_tcp.c nachgebildet; geprueft wird die Firmware selbst
- * in test_edge_net.c. Aufruf: modbus_socket <port>, nur 127.0.0.1. Endet nach 120 s von selbst.
+ * in test_edge_net.c. Die Sendeleistung laeuft mit TXP_SPEED-facher Zeit, Werte unter 5 dBm scheitern. Aufruf: modbus_socket <port>, nur 127.0.0.1. Endet nach 120 s von selbst.
  */
 #define _DEFAULT_SOURCE
 #include <arpa/inet.h>
@@ -15,6 +15,8 @@
 #include <time.h>
 #include <unistd.h>
 #include "modbus_pdu.h"
+
+#define TXP_SPEED 20u
 
 typedef struct { int fd; uint32_t n; uint64_t rx, part; uint8_t b[260]; } conn_t;
 
@@ -36,6 +38,8 @@ int main(int argc, char **argv)
 {
     mb_values_t v = { MB_V_CLIMATE | MB_V_ACC | MB_V_MAG, -56, 473, { 12, -7, 1003 }, { -212, 70000, -70000 }, 0, 0, { 0, 0, 0, 0 }, 0, 1 };
     led_ctl_t   led;
+    txp_ctl_t   txp;
+    txp_in_t    in = { 1, 1, 0, 0, 0 };
     conn_t      c[2] = { { .fd = -1 }, { .fd = -1 } };
     struct sockaddr_in a = { .sin_family = AF_INET };
     int      s = socket(AF_INET, SOCK_STREAM, 0), one = 1, i;
@@ -43,6 +47,7 @@ int main(int argc, char **argv)
 
     signal(SIGPIPE, SIG_IGN);
     led_ctl_init(&led);
+    txp_begin(&txp, 54u, 0, 1);
     a.sin_port = htons((uint16_t)(argc > 1 ? atoi(argv[1]) : 1502));
     a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
     setsockopt(s, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one);
@@ -55,7 +60,10 @@ int main(int argc, char **argv)
 
         poll(p, 3, 50);
         t = now();
-        v.uptime_s = (uint32_t)((t - t0) / 1000u);
+        v.uptime_s = TXP_LOCK_S + (uint32_t)((t - t0) / 1000u);
+        in.link = in.ok = txp.target >= 20u;
+        in.read = txp.target;
+        (void)txp_step(&txp, (uint32_t)(t - t0) * TXP_SPEED, &in);
         for (i = 0; i < 2; i++) {
             conn_t *k = &c[i];
             ssize_t r;
@@ -74,10 +82,11 @@ int main(int argc, char **argv)
 
                     if (k->b[2] != 0u || k->b[3] != 0u || len < 2u || len > 254u) { bad = 1; break; }
                     if (k->n < 6u + len) break;
-                    m = modbus_pdu(&v, &led, NULL, k->b + 7, len - 1u, o + 7);
+                    m = modbus_pdu(&v, &led, NULL, &txp, k->b + 7, len - 1u, o + 7);
                     memcpy(o, k->b, 4u);
                     o[4] = (uint8_t)((m + 1u) >> 8); o[5] = (uint8_t)(m + 1u); o[6] = k->b[6];
                     bad = send(k->fd, o, 7u + m, 0) != (ssize_t)(7u + m);
+                    in.acks += !bad;
                     k->n -= 6u + len;
                     memmove(k->b, k->b + 6u + len, k->n);
                     k->part = t;

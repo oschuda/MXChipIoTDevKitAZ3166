@@ -28,6 +28,7 @@ static struct {
     const mb_values_t *v;
     led_ctl_t         *led;
     restart_ctl_t     *restart;
+    txp_ctl_t         *txp;
     conn_t             c[MB_TCP_CONNS];
     modbus_tcp_stats_t st;
 } m;
@@ -41,6 +42,7 @@ static struct tcp_pcb *release(conn_t *c)
 
     tcp_arg(p, NULL);
     tcp_recv(p, NULL);
+    tcp_sent(p, NULL);
     tcp_err(p, NULL);
     c->pcb = NULL;
     c->n = 0u;
@@ -72,7 +74,7 @@ static int answer(conn_t *c)
         if ((uint32_t)TCP_SND_BUF - tcp_sndbuf(c->pcb) + MB_TCP_ADU_MAX > MB_TCP_UNACKED || tcp_sndqueuelen(c->pcb) >= MB_TCP_QUEUE) {
             return -1;
         }
-        k = modbus_pdu(m.v, m.led, m.restart, c->buf + 7, len - 1u, r + 7);
+        k = modbus_pdu(m.v, m.led, m.restart, m.txp, c->buf + 7, len - 1u, r + 7);
         m.st.requests++;
         if ((r[7] & 0x80u) != 0u) {
             m.st.exceptions++;
@@ -138,6 +140,15 @@ static err_t on_recv(void *arg, struct tcp_pcb *pcb, struct pbuf *p, err_t e)
     return ERR_OK;
 }
 
+static err_t on_sent(void *arg, struct tcp_pcb *pcb, u16_t len)
+{
+    (void)arg;
+    (void)pcb;
+    (void)len;
+    m.st.acked++;
+    return ERR_OK;
+}
+
 /* lwIP hat die Verbindung schon aufgeloest (RST, WLAN weg, Platz fuer MQTT gebraucht) */
 static void on_err(void *arg, err_t e)
 {
@@ -184,6 +195,7 @@ static err_t on_accept(void *arg, struct tcp_pcb *pcb, err_t e)
     m.st.accepted++;
     tcp_arg(pcb, c);
     tcp_recv(pcb, on_recv);
+    tcp_sent(pcb, on_sent);
     tcp_err(pcb, on_err);
     tcp_nagle_disable(pcb);
     return ERR_OK;
@@ -207,13 +219,14 @@ static void open_port(void)
     m.st.listening = 1u;
 }
 
-void modbus_tcp_start(const mb_values_t *v, led_ctl_t *led, restart_ctl_t *restart)
+void modbus_tcp_start(const mb_values_t *v, led_ctl_t *led, restart_ctl_t *restart, txp_ctl_t *txp)
 {
     modbus_tcp_stop();
     memset(&m, 0, sizeof m);
     m.v = v;
     m.led = led;
     m.restart = restart;
+    m.txp = txp;
     m.on = 1u;
 }
 

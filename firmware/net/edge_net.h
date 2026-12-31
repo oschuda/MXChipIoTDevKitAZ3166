@@ -17,6 +17,7 @@
 #include "modbus_tcp.h"
 #include "net_step.h"
 #include "restart_ctl.h"
+#include "txp_ctl.h"
 
 /* Firmware und NVRAM des WLAN-Chips kommen immer von aussen (ADR-08 Regel 5, Gate G-B). */
 typedef struct {
@@ -31,6 +32,7 @@ typedef struct {
     led_ctl_t   led;                /* schreiben MQTT und Modbus */
     mb_values_t values;             /* liest Modbus */
     restart_ctl_t restart;          /* Neustart anfordern: MQTT und Modbus. Ausfuehren muss ihn die Anwendung */
+    txp_ctl_t   txp;                /* Obergrenze der Sendeleistung aendern: MQTT und Modbus. Beginnt mit jedem Start des Netzes neu */
 } edge_shared_t;
 
 typedef struct {
@@ -46,6 +48,9 @@ typedef struct {
     uint32_t    led_seen;           /* Verbindungszaehler, zu dem alle Zustaende eingereiht sind */
     char        led_filter[MQTT_TOPIC_MAX + 1u];
     char        restart_topic[MQTT_TOPIC_MAX + 1u];     /* leer = Fernneustart aus, dann auch kein Abo */
+    char        txp_topic[MQTT_TOPIC_MAX + 1u];         /* ".../sys/txpower/set", leer = ueber MQTT nicht verstellbar */
+    uint32_t    txp_rev, txp_seen, t_txp;               /* zuletzt gemeldeter Stand, Verbindungszaehler dazu, Zeitpunkt */
+    uint8_t     mqtt_on;
 } edge_net_t;
 
 /* Zufall fuer die WPA2-Anmeldung, stellt die Anwendung. 0 = ok. Anders als edge_rand() ohne Ersatz: Ist die Quelle gesperrt,

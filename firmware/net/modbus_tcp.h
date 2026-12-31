@@ -25,11 +25,12 @@ typedef struct {
     uint8_t  conns;                           /* offene Verbindungen */
     uint32_t accepted, refused;               /* refused: beide Plaetze belegt und in Benutzung */
     uint32_t requests, exceptions;
+    uint32_t acked;                           /* so oft hat eine Gegenstelle Antworten auf TCP-Ebene bestaetigt */
     uint32_t dropped;                         /* vom Board getrennt: Stille, Kopf ungueltig, nimmt nichts ab, verdraengt */
 } modbus_tcp_stats_t;
 
-/* v, led und restart muessen gueltig bleiben, bis modbus_tcp_stop() gerufen wird. */
-void modbus_tcp_start(const mb_values_t *v, led_ctl_t *led, restart_ctl_t *restart);
+/* v, led, restart und txp muessen gueltig bleiben, bis modbus_tcp_stop() gerufen wird. */
+void modbus_tcp_start(const mb_values_t *v, led_ctl_t *led, restart_ctl_t *restart, txp_ctl_t *txp);
 void modbus_tcp_step(uint32_t now_ms);
 void modbus_tcp_stop(void);                   /* schliesst Port und Verbindungen, ohne Wirkung, wenn nicht gestartet */
 const modbus_tcp_stats_t *modbus_tcp_stats(void);

@@ -41,6 +41,7 @@ Host-Tests für die Phase-2-Anwendungslogik (`firmware/app/phase2/app_logic.h/.c
 | `test_phase2_slots.c` | Die vier Displayzeilen aus dem unveränderten `phase2_slots.c`: Messwerte an den Grenzen, Kürzel `MQ`/`MB`/`BI`/`--`, verbundene Protokolle in Zeile 2, Sensorausfall, WLAN-Sperre, Abbruch. Keine Zeile länger als 21 Zeichen, nichts invertiert. 57 Prüfungen |
 | `test_oled.c` | Displaytreiber (`firmware/drivers/oled/`) gegen ein Modell des SSD1306: Einrichtung, alle 95 Zeichen, Zeilenende, Übertragung nach verlorenem Byte. Dazu die Schrifttabelle gegen ihre Vorlage |
 | `test_restart_ctl.c` | Neustart auf Anforderung: Code, Sperrzeit, Startgrund |
+| `test_txp_ctl.c` | Sendeleistung aus der Ferne: Annahme, Prüffenster, Rückfall, Sperrliste, JSON |
 | `test_sys_supply.c` | Rechenteil der Versorgungsmessung |
 | `test_sys_mem.c` | Höchststand des Stapels (Füllmuster) an einem nachgestellten Bereich |
 | `test_led_ctl.c`, `test_modbus_pdu.c` | LED-Zustand und Modbus-Protokollkern: jede Funktion, Grenzen, Ausnahmen, Zufallseingaben |

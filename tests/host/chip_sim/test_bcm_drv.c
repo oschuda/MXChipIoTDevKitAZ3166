@@ -1602,6 +1602,73 @@ static void s27_tx_power(void)
     }
 }
 
+/* Setzt im Betrieb und liefert den Status, sobald er feststeht */
+static int tx_change(uint8_t q)
+{
+    uint32_t t;
+
+    CHECK("S31", bcm_drv_set_tx(&g_d, q) == 0);
+    for (t = 0; t < 6000u && bcm_drv_tx_status(&g_d) == 1 && g_d.state == BCM_ST_UP; t++) run(1);
+    return bcm_drv_tx_status(&g_d);
+}
+/* Sendeleistung im laufenden Netzbetrieb: setzen, zuruecklesen, nie ueber der Startgrenze */
+static void s31_tx_running(void)
+{
+    uint32_t i, n;
+
+    CHECK("S31", tx_begin("DE", 20, 0u) == 0 && connect_now(8000) && g_d.tx_max == 54u && g_d.tx_read == 54u && bcm_drv_tx_status(&g_d) == 0);
+    n = g_s.requests;
+    CHECK("S31", bcm_drv_set_tx(&g_d, 3u) == -1 && bcm_drv_set_tx(&g_d, 0u) == -1 && bcm_drv_set_tx(&g_d, 55u) == -1 && bcm_drv_set_tx(&g_d, 255u) == -1 && bcm_drv_set_tx(&g_d, 54u) == 0);
+    run(100);
+    CHECK("S31", g_s.requests == n && g_s.qtxpower == 54u);         /* nichts zu tun: keine Anfrage */
+    CHECK("S31", tx_change(40u) == 0 && g_s.qtxpower == 40u && g_d.tx_read == 40u && g_d.tx_qdbm == 40u && g_s.requests == n + 2u);
+    CHECK("S31", strcmp(g_s.trace[g_s.trace_n - 2u].name, "qtxpower") == 0 && g_s.trace[g_s.trace_n - 2u].set && strcmp(g_s.trace[g_s.trace_n - 1u].name, "qtxpower") == 0 && !g_s.trace[g_s.trace_n - 1u].set);
+    CHECK("S31", tx_change(4u) == 0 && tx_change(54u) == 0 && g_s.qtxpower == 54u && bcm_drv_is_up(&g_d) && g_d.fail_total == 0u);
+    CHECK("S31", tx_change(30u) == 0);
+    n = g_s.trace_n;                                                /* neuer Chipstart: gleich mit dem geltenden Wert */
+    bcm_drv_off(&g_d);
+    CHECK("S31", g_d.tx_read == 0u && bcm_drv_tx_status(&g_d) == 1 && connect_now(8000) && tx_before_up(n, 30u) && bcm_drv_tx_status(&g_d) == 0);
+    bcm_drv_off(&g_d);
+    n = g_s.trace_n = 0u;                                           /* der Mitschnitt fasst nur SIM_TRACE Anfragen */
+    CHECK("S31", bcm_drv_set_tx(&g_d, 50u) == 0 && connect_now(8000) && tx_before_up(n, 50u));           /* bei ausgeschaltetem Chip vorgemerkt */
+    violations("S31");
+
+    g_s.bad_name = "qtxpower"; g_s.bad_status = 0xFFFFFFE9u;        /* lehnt auch das Ruecklesen ab: unbekannt heisst aus */
+    CHECK("S31", bcm_drv_set_tx(&g_d, 40u) == 0); run(100);
+    CHECK("S31", g_d.fail_err == BCM_ERR_TXPOWER && !bcm_drv_is_up(&g_d));
+    g_s.bad_name = NULL;
+
+    CHECK("S31", tx_begin("DE", 20, 0u) == 0 && connect_now(8000));
+    g_s.bad_at = g_s.requests + 1u; g_s.bad_status = 0xFFFFFFE9u;   /* lehnt nur das Setzen ab: der alte Wert gilt weiter */
+    CHECK("S31", tx_change(40u) == -1 && g_d.tx_read == 54u && bcm_drv_is_up(&g_d));
+    g_s.bad_at = 0u;
+    CHECK("S31", tx_change(54u) == 0 && tx_change(40u) == 0);
+    g_s.bad_at = g_s.requests + 1u;                                 /* lehnt das Anheben ab: gelesen wird weniger, trotzdem abgelehnt */
+    CHECK("S31", tx_change(54u) == -1 && g_d.tx_read == 40u && bcm_drv_is_up(&g_d));
+    g_s.bad_at = 0u;
+    g_s.tx_other = 44u;                                             /* uebernimmt mehr als verlangt, aber noch erlaubt */
+    CHECK("S31", tx_change(20u) == -1 && g_d.tx_read == 44u && bcm_drv_is_up(&g_d));
+    g_s.tx_other = 10u;                                             /* weniger ist erlaubt */
+    CHECK("S31", tx_change(24u) == 0 && g_d.tx_read == 10u);
+    violations("S31");
+    for (i = 0; i < 4u; i++) {                                      /* ueber der Grenze oder unbekannt: Funk aus */
+        CHECK("S31", tx_begin("DE", 10, 0u) == 0 && connect_now(8000));
+        if (i == 0u) g_s.tx_other = 41u;
+        if (i == 1u) g_s.tx_other = 0x80000000u | 20u;
+        if (i == 2u) g_s.tx_zero = 1;
+        if (i == 3u) { g_s.drop_at = g_s.requests + 1u; g_s.drop_n = 1000u; }
+        CHECK("S31", bcm_drv_set_tx(&g_d, 20u) == 0); run(8000);
+        CHECK("S31", !bcm_drv_is_up(&g_d) && !g_s.radio && g_d.fail_total == 1u && g_d.fail_err == (i == 3u ? BCM_ERR_CTRL_TIMEOUT : BCM_ERR_TXPOWER));
+    }
+    CHECK("S31", tx_begin("DE", 10, 0u) == 0 && connect_now(8000));   /* nach dem Trennen: vor dem naechsten Join */
+    bcm_drv_leave(&g_d);
+    CHECK("S31", bcm_drv_set_tx(&g_d, 8u) == 0 && bcm_drv_join(&g_d, SSID, PSK) == 0);
+    CHECK("S31", run_until(BCM_ST_JOINING, 5000) < 5000u && g_s.qtxpower == 8u && run_until(BCM_ST_UP, 8000) < 8000u && g_d.tx_read == 8u);
+    violations("S31");
+    g_d.cfg.net = 0u;
+    CHECK("S31", bcm_drv_set_tx(&g_d, 20u) == -1);
+}
+
 static int scan_begin(const char *cc, int dbm, uint8_t probe)
 {
     bcm_bus_t    b = make_bus();
@@ -2257,8 +2324,9 @@ int main(void)
     for (i = 0; i < NV_LEN; i++) {
         g_nv[i] = (uint8_t)rnd();
     }
-#ifdef EDGE_ONLY_REC                                     /* Gegenprobe: nur die Erholung */
+#ifdef EDGE_ONLY_REC                                     /* Gegenprobe: nur Erholung und Sendeleistung */
     g_net = 1u;
+    s31_tx_running();
     s33_recovery();
     s34_rx_fail();
     s35_dump();
@@ -2334,6 +2402,7 @@ int main(void)
     s18_chain();
     s29_net();
     s30_net_lock();
+    s31_tx_running();
     printf("  Buszugriffe je Schritt: hoechstens %lu (Grenze %u)\n", (unsigned long)g_max_ops, BCM_STEP_BUS_MAX);
     CHECK("Schrittgrenze", g_max_ops <= BCM_STEP_BUS_MAX);
     printf("bcm_drv: %d bestanden, %d fehlgeschlagen\n", g_pass, g_fail);

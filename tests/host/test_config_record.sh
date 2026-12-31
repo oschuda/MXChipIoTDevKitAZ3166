@@ -53,15 +53,18 @@ python3 "$TOOL" "$W/e.cfg" "$W/qz" > /dev/null
 { cat "$W/q"; echo 'fernneustart = ein'; } > "$W/qr"
 python3 "$TOOL" "$W/r.cfg" "$W/qr" > /dev/null
 [ "$(od -An -tu1 -j22 -N2 "$W/r.cfg" | tr -s ' ')" = " 16 0" ] || die "Fernneustart: Byte 22/23"
+{ cat "$W/q"; printf 'fernleistung_mqtt = ein\nfernleistung_modbus = ein\n'; } > "$W/qt"
+python3 "$TOOL" "$W/t.cfg" "$W/qt" > /dev/null
+[ "$(od -An -tu1 -j22 -N2 "$W/t.cfg" | tr -s ' ')" = " 96 0" ] || die "Fernleistung: Byte 22/23"
 { base; printf '# Kommentar\n\nip = 192.0.2.50\nmaske = 255.255.255.0\ngateway = 192.0.2.1\ndns = 192.0.2.1\n'; } > "$W/q"
 python3 "$TOOL" "$W/b.cfg" "$W/q" > /dev/null
-"$CHK" "$W/a.cfg" "$W/b.cfg" "$W/c.cfg" "$W/c3.cfg" "$W/e.cfg" "$W/r.cfg"
+"$CHK" "$W/a.cfg" "$W/b.cfg" "$W/c.cfg" "$W/c3.cfg" "$W/e.cfg" "$W/r.cfg" "$W/t.cfg"
 for k in knoten land leistung ssid kennwort broker port; do { base | grep -v "^$k "; echo 'ip = dhcp'; } > "$W/q"; no "ohne $k" "$k fehlt"; done
 base > "$W/q"; no "ohne ip" "ip fehlt"
 set_to() { { base | grep -v "^$1 "; [ "$1" = ip ] || echo 'ip = dhcp'; printf '%s\n' "$1 = $2"; } > "$W/q"; no "$1" "$1"; }
 set_to knoten Edge1; set_to knoten a/b; set_to knoten abcdefghijklmnopq; set_to land XX; set_to land de; set_to leistung 0; set_to leistung 128; set_to kennwort kurz; set_to port 0; set_to port 65536
 set_to broker 300.1.1.1; set_to broker a..b; set_to brokerkennwort brokerpass456; set_to ssid 123456789012345678901234567890123
-set_to gateway 192.0.2.1; set_to ip 192.0.2.300; set_to gassensor an; set_to gassensor EIN; set_to multigas an; set_to multigas EIN; set_to modbus an; set_to fernneustart an; set_to mqtt an; set_to mqtt aus; set_to mac 01:00:5e:00:00:01; set_to mac 00:00:00:00:00:00; set_to mac 02:ED:00:00:00; set_to mac 02ED00000001; set_to mac 02:ED:00:00:00:0G
+set_to gateway 192.0.2.1; set_to ip 192.0.2.300; set_to gassensor an; set_to gassensor EIN; set_to multigas an; set_to multigas EIN; set_to modbus an; set_to fernneustart an; set_to fernleistung_mqtt an; set_to fernleistung_modbus EIN; set_to mqtt an; set_to mqtt aus; set_to mac 01:00:5e:00:00:01; set_to mac 00:00:00:00:00:00; set_to mac 02:ED:00:00:00; set_to mac 02ED00000001; set_to mac 02:ED:00:00:00:0G
 { base; printf 'ip = 192.0.2.50\nmaske = 255.255.255.0\n'; } > "$W/q"; no "Name ohne DNS" "dns"
 { base | grep -v '^port '; printf 'ip = dhcp\nmodbus = ein\nmqtt = aus\n'; } > "$W/q"; no "Broker ohne Port" "port fehlt"
 { base | grep -v '^broker \|^port '; printf 'ip = dhcp\nmodbus = ein\n'; } > "$W/q"; no "MQTT ohne Broker" "broker fehlt"

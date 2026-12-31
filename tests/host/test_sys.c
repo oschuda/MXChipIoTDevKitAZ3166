@@ -1224,7 +1224,7 @@ static void t_restart(void)
 
     stored_and_online("Neustart an der Konsole");                            /* auch ohne Schalter und in der Sperrzeit */
     typ("status");
-    CHECK(strstr(g_out, "Start: Einschalten\r\nNetz: an\r\nVerbunden: MQ\r\nLaufzeit: ") != NULL && status_uptime() == g_app.shared.values.uptime_s && strstr(g_out, "Fernneustart: aus\r\n") != NULL && g_l.subs == 1u);
+    CHECK(strstr(g_out, "Start: Einschalten\r\nNetz: an\r\nVerbunden: MQ\r\nLaufzeit: ") != NULL && status_uptime() == g_app.shared.values.uptime_s && strstr(g_out, "Fernneustart: aus\r\nFernleistung: MQTT aus Modbus aus\r\n") != NULL && g_l.subs == 1u);
     typ("neustart jetzt"); app_run(5000);
     CHECK(g_resets == 0u && online());
     g_out[0] = '\0'; g_assoc_at_off = -1;

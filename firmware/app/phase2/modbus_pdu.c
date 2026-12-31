@@ -3,7 +3,8 @@
  *
  * Feste Pruefkette, der erste Fehler entscheidet: 1 Funktion bekannt (01), 2 Aufbau, Anzahl und Bytezahl stimmig (03),
  * 3 Adressbereich ganz vorhanden und fuer die Funktion erlaubt (02), 4 Werte zulaessig (03).
- * Einzige Ausnahme: Ein richtiger Neustart-Code innerhalb der Sperrzeit nach dem Start ergibt 06 (beschaeftigt).
+ * Ausnahme 06 (beschaeftigt): richtiger Neustart-Code oder zulaessige Sendeleistung innerhalb der Sperrzeit nach dem Start, und
+ * eine neue Sendeleistung, solange die vorige noch geprueft wird.
  */
 #include <stddef.h>
 #include <string.h>
@@ -29,6 +30,22 @@ static uint32_t fail(uint8_t *out, uint32_t fn, uint32_t code)
 static int inside(uint32_t at, uint32_t count, uint32_t first, uint32_t size)
 {
     return at >= first && count <= size && at - first <= size - count;
+}
+
+static uint32_t txp_reg(const txp_ctl_t *t, uint32_t a)
+{
+    switch (a - MB_TXP) {
+    case 0:  return t->state;
+    case 1:  return t->reason;
+    case 2:  return t->requested != 0u ? t->requested : 0x8000u;
+    case 3:  return t->target;
+    case 4:  return t->read != 0u ? t->read : 0x8000u;
+    case 5:  return t->lkg;
+    case 6:  return t->id >> 16;
+    case 7:  return t->id & 0xFFFFu;
+    case 8:  return (t->rejected + t->rollbacks) & 0xFFFFu;
+    default: return t->cap;
+    }
 }
 
 static uint32_t reg(const mb_values_t *v, const led_ctl_t *led, const restart_ctl_t *restart, uint32_t a)
@@ -70,10 +87,10 @@ static void set_coil(led_ctl_t *led, uint32_t a, uint32_t on)
     *(a == 0u ? &led->user : &led->rgb) = on != 0u ? 1u : 0u;
 }
 
-uint32_t modbus_pdu(const mb_values_t *v, led_ctl_t *led, restart_ctl_t *restart, const uint8_t *in, uint32_t n, uint8_t out[MB_PDU_MAX])
+uint32_t modbus_pdu(const mb_values_t *v, led_ctl_t *led, restart_ctl_t *restart, txp_ctl_t *txp, const uint8_t *in, uint32_t n, uint8_t out[MB_PDU_MAX])
 {
     uint32_t fn = in[0], at, cnt, i;
-    int      rs = restart != NULL && restart->on;
+    int      rs = restart != NULL && restart->on, tx = txp != NULL && txp->modbus;
 
     /* Stufe 1 */
     if (fn != 1u && fn != 3u && fn != 4u && fn != 5u && fn != 6u && fn != 15u && fn != 16u) {
@@ -97,8 +114,9 @@ uint32_t modbus_pdu(const mb_values_t *v, led_ctl_t *led, restart_ctl_t *restart
     if (fn == 1u || fn == 15u ? !inside(at, cnt, 0u, MB_COILS) :
         fn == 5u ? at >= MB_COILS :
         fn == 6u ? !inside(at, 1u, MB_COLOR, 3u) && !(rs && at == MB_RESTART + 1u) :
-        fn == 16u ? !inside(at, cnt, MB_COLOR, 3u) :
-        !inside(at, cnt, 0u, MB_REGS) && !(fn == 3u && (inside(at, cnt, MB_COLOR, 3u) || (rs && inside(at, cnt, MB_RESTART, 2u))))) {
+        fn == 16u ? !inside(at, cnt, MB_COLOR, 3u) && !(tx && at == MB_TXP_SET && cnt == 3u) :
+        !inside(at, cnt, 0u, MB_REGS) && !(fn == 3u && (inside(at, cnt, MB_COLOR, 3u) || (rs && inside(at, cnt, MB_RESTART, 2u)) ||
+                                                         (tx && inside(at, cnt, MB_TXP, MB_TXP_REGS))))) {
         return fail(out, fn, EX_ADDRESS);
     }
     out[0] = (uint8_t)fn;
@@ -112,7 +130,7 @@ uint32_t modbus_pdu(const mb_values_t *v, led_ctl_t *led, restart_ctl_t *restart
     case 4u:
         out[1] = (uint8_t)(cnt * 2u);
         for (i = 0u; i < cnt; i++) {
-            put16(out + 2u + 2u * i, reg(v, led, restart, at + i));
+            put16(out + 2u + 2u * i, at >= MB_TXP ? txp_reg(txp, at + i) : reg(v, led, restart, at + i));
         }
         return 2u + 2u * cnt;
     case 5u:
@@ -141,6 +159,14 @@ uint32_t modbus_pdu(const mb_values_t *v, led_ctl_t *led, restart_ctl_t *restart
         }
         break;
     default:
+        if (at == MB_TXP_SET) {
+            txp_rc_t rc = txp_request(txp, v->uptime_s, get16(in + 6) << 16 | get16(in + 8), (int16_t)get16(in + 10));
+
+            if (rc != TXP_OK) {
+                return fail(out, fn, rc == TXP_LOCKED || rc == TXP_BUSY ? EX_BUSY : EX_VALUE);
+            }
+            break;
+        }
         for (i = 0u; i < cnt; i++) {
             if (in[6u + 2u * i] != 0u) {
                 return fail(out, fn, EX_VALUE);                       /* ueber 255: nichts wurde geaendert */

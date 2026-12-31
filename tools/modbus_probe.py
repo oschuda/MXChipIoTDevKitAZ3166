@@ -4,6 +4,8 @@
   modbus_probe.py <adresse> lesen                      alle Register, Coils und die Farbe
   modbus_probe.py <adresse> led gelb|rgb ein|aus       LED schalten und zuruecklesen
   modbus_probe.py <adresse> farbe 255 128 0            Farbe setzen und zuruecklesen (schaltet die LED nicht ein)
+  modbus_probe.py <adresse> leistung                   Zustand der Sendeleistung (docs/sendeleistung.md)
+  modbus_probe.py <adresse> leistung 17 40             Nummer 17, 10 dBm (Viertel-dBm) anfordern und bis zum Ergebnis verfolgen
   modbus_probe.py <adresse> regeln                     Ausnahmen der Pruefkette, aendert nichts am Board
   modbus_probe.py <adresse> last [--sekunden 60] [--pause 1.0] [--gegenstellen 2]
   modbus_probe.py <adresse> verbindung                 Abbruch, Schliessen, stumme und dritte Gegenstelle (etwa 25 s)
@@ -19,7 +21,7 @@ import time
 
 TIMEOUT = 5.0
 EVICT_S, PARTIAL_S = 10.0, 5.0
-NAMES = {1: "Funktion", 2: "Adresse", 3: "Wert"}
+NAMES = {1: "Funktion", 2: "Adresse", 3: "Wert", 6: "beschaeftigt"}
 
 
 class ModbusError(Exception):
@@ -146,6 +148,43 @@ def rules(c):
         print("FEHLER  abgelehnte Anfragen haben die LEDs veraendert")
         bad += 1
     return bad
+
+
+STATES = ("idle", "probing", "committed", "recovering")
+REASONS = ("none", "invalid", "range", "busy", "id_blocked", "locked", "no_ack", "link_lost", "driver", "outage")
+
+
+def power(c):
+    r = c.regs(120, 10)
+    if r[0] >= len(STATES) or r[1] >= len(REASONS):
+        raise ValueError("unbekannter Zustand oder Grund")
+    want, cap, read, lkg, top = ("-" if v == 0x8000 else f"{s16(v) / 4:.2f}" for v in (*r[2:6], r[9]))
+    return r, (f"{STATES[r[0]]}, Grund {REASONS[r[1]]}, Nummer {r[6] << 16 | r[7]}, angefordert {want}, gilt {cap}, "
+               f"Chip {read}, bestaetigt {lkg}, hoechstens {top} dBm, abgelehnt und zurueckgenommen {r[8]}")
+
+
+def set_power(addr, c, number, qdbm, limit=400.0):
+    """Fordert an und fragt weiter ab, denn die Antworten sind die Quittungen. True = bestaetigt"""
+    q = struct.pack(">HH", 130, 3)
+    if c.ask(b"\x10" + q + struct.pack(">BIh", 6, number, qdbm)) != q:
+        raise ValueError("Schreiben nicht bestaetigt")
+    start, before = time.monotonic(), None
+    while time.monotonic() - start < limit:
+        try:
+            c = c or Client(addr)
+            r, text = power(c)
+        except OSError as e:                    # ein Rueckfall kostet die Verbindung
+            if c:
+                c.close()
+            c, r, text = None, None, f"keine Verbindung: {e or type(e).__name__}"
+        if text != before:
+            print(f"{time.monotonic() - start:6.1f} s  {text}", flush=True)
+            before = text
+        if r and r[0] in (0, 2) and (r[2] == r[4] or r[1]):
+            c.close()
+            return r[1] == 0 and r[2] == qdbm and r[6] << 16 | r[7] == number
+        time.sleep(1.0)
+    return False
 
 
 def load(addr, seconds, pause, clients):
@@ -316,6 +355,8 @@ def main():
     q.add_argument("zustand", choices=("ein", "aus"))
     q = sub.add_parser("farbe")
     q.add_argument("rgb", type=int, nargs=3, metavar="0-255")
+    q = sub.add_parser("leistung")
+    q.add_argument("anforderung", type=int, nargs="*", metavar="Nummer Viertel-dBm")
     q = sub.add_parser("last")
     q.add_argument("--sekunden", type=float, default=60)
     q.add_argument("--pause", type=float, default=1.0)
@@ -331,6 +372,13 @@ def main():
         try:
             if a.was == "regeln":
                 return 1 if rules(c) else 0
+            if a.was == "leistung":
+                if not a.anforderung:
+                    print(power(c)[1])
+                    return 0
+                if len(a.anforderung) != 2 or not 0 <= a.anforderung[0] < 1 << 32 or not -0x8000 <= a.anforderung[1] < 0x8000:
+                    p.error("Nummer und Viertel-dBm angeben, zum Beispiel: leistung 17 40")
+                return 0 if set_power(addr, c, *a.anforderung) else 1
             if a.was == "led":
                 k, on = int(a.welche == "rgb"), a.zustand == "ein"
                 c.coil(k, on)

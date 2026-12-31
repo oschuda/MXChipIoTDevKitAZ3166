@@ -827,6 +827,35 @@ static void n21_restart(void)
     finish();
 }
 
+/* --- Sendeleistung ueber MQTT und Modbus --- */
+#define TXP     "homesphere/edge/edge-test1/sys/txpower"
+static int say_txp(uint32_t id, uint32_t q, int retain)
+{
+    char t[64];
+    int  r;
+
+    (void)snprintf(t, sizeof t, "{\"request_id\":%lu,\"target_qdbm\":%lu}", (unsigned long)id, (unsigned long)q);
+    r = net_sim_publish(&g_l, TXP "/set", t, (uint32_t)strlen(t), 1, retain);
+    run(2500);
+    return r;
+}
+static int txp_told(const char *part)           /* steht im zuletzt gemeldeten Zustand, retained */
+{
+    uint32_t n = 0;
+    uint8_t  r = 0, q = 0;
+    const uint8_t *d = net_sim_last(&g_l, TXP, &n, &r, &q);
+
+    return d != NULL && r == 1u && q == 1u && has(d, n, part);
+}
+static uint32_t txp_tells(void)
+{
+    uint32_t i, n = 0;
+
+    for (i = 0; i < NS_MSGS; i++) n += strcmp(g_l.msg[i].topic, TXP) == 0;
+    return n;
+}
+static int txp_is(uint32_t state, uint32_t reason, uint32_t chip) { return g_sh.txp.state == state && g_sh.txp.reason == reason && g_sh.txp.read == chip && g_s.qtxpower == chip; }
+
 /* --- Modbus --- */
 static uint8_t  g_a[300];           /* letzte Antwort, ab dem Funktionscode */
 static uint16_t g_tid;
@@ -889,6 +918,101 @@ static edge_config_t only_modbus(void)
     c.port = 0u;
     c.options = CFG_OPT_MODBUS | CFG_OPT_MQTT_OFF;
     return c;
+}
+static uint32_t wr_txp(uint32_t id, uint32_t q)   /* 0 = angenommen, sonst Ausnahme */
+{
+    uint8_t p[12] = { 16, 0, 130, 0, 3, 6, 0, 0, 0, 0, 0, 0 };
+
+    p[8] = (uint8_t)(id >> 8); p[9] = (uint8_t)id; p[10] = (uint8_t)(q >> 8); p[11] = (uint8_t)q;
+    return ask(0u, p, 12u) == 5u ? 0u : g_a[1];
+}
+static void n22_txp(void)
+{
+    edge_config_t c = conf();
+    uint32_t      i, n;
+
+    world("Sendeleistung aus");
+    c.options = CFG_OPT_MODBUS;
+    CHECK(start(&c) == 0 && until_online(20000) < 6000u);
+    good();
+    g_sh.values.uptime_s = 1000u;
+    CHECK(g_l.subs == 1u && say_txp(1u, 40u, 0) == 0 && txp_tells() == 0u && opened(0u, NS_OTHER) && wr_txp(1u, 40u) == 2u && rd(0u, 3u, 120u, 1u) == 2u);
+    CHECK(g_s.qtxpower == 54u && g_n.drv.tx_read == 54u && bcm_drv_tx_status(&g_n.drv) == 0);
+    finish();
+
+    world("Sendeleistung ueber MQTT");
+    c.options = CFG_OPT_TXP_MQTT | CFG_OPT_MODBUS;
+    CHECK(start(&c) == 0 && until_online(20000) < 6000u);
+    good();
+    CHECK(g_l.subs == 2u && strcmp(g_l.filter2, TXP "/set") == 0 && ip_port_stats()->sub3 == IP_SUB_OK && ip_port_stats()->sub2 == IP_SUB_NONE && txp_told("\"state\":\"idle\"") && txp_told("\"max_qdbm\":54"));
+    CHECK(opened(0u, NS_OTHER) && rd(0u, 3u, 120u, 1u) == 2u && wr_txp(1u, 40u) == 2u);                         /* fuer Modbus nicht freigegeben */
+    g_sh.values.uptime_s = TXP_LOCK_S - 1u;
+    CHECK(say_txp(1u, 40u, 0) == 1 && txp_is(TXP_IDLE, TXP_LOCKED, 54u) && txp_told("\"reason\":\"locked\""));
+    g_sh.values.uptime_s = 1000u;
+    n = g_n.drv.starts;
+    CHECK(say_txp(1u, 40u, 1) == 1 && txp_is(TXP_IDLE, TXP_LOCKED, 54u) && g_sh.txp.rejected == 1u);              /* gespeichert: ignoriert */
+    CHECK(say_txp(1u, 55u, 0) == 1 && txp_is(TXP_IDLE, TXP_RANGE, 54u) && say_led("user/set", "ON", 1) && g_sh.led.user);
+    CHECK(say_txp(1u, 40u, 0) == 1 && txp_is(TXP_PROBING, TXP_OK, 40u) && txp_told("\"state\":\"probing\"") && txp_told("\"driver_limit_qdbm\":40"));
+    CHECK(say_txp(2u, 20u, 0) == 1 && txp_is(TXP_PROBING, TXP_BUSY, 40u));
+    run(119000);
+    CHECK(txp_is(TXP_COMMITTED, TXP_BUSY, 40u) && g_sh.txp.lkg == 40u && txp_told("\"state\":\"committed\"") && online() && g_l.connects == 1u && g_n.drv.starts == n && g_n.drv.fail_total == 0u);
+    net_sim_close(&g_l); run(200);                                                                               /* neue Verbindung: Zustand wird erneut gemeldet, der Wert bleibt */
+    memset(g_l.msg, 0, sizeof g_l.msg);
+    CHECK(until_online(20000) < 10000u); good();
+    CHECK(g_l.connects == 2u && txp_told("\"effective_cap_qdbm\":40") && txp_is(TXP_COMMITTED, TXP_BUSY, 40u));
+
+    CHECK(say_txp(3u, 20u, 0) == 1 && txp_is(TXP_PROBING, TXP_OK, 20u));                                         /* Verbindung steht, aber nichts wird quittiert: guter Empfang zaehlt nicht */
+    g_l.dead = 1;
+    run(44000);  CHECK(g_n.drv.state == BCM_ST_UP);
+    run(4000);   CHECK(g_sh.txp.lkg == 40u && g_sh.txp.target == 40u && g_s.qtxpower == 40u && g_sh.txp.reason == TXP_NO_ACK);
+    g_l.dead = 0;
+    CHECK(until_online(120000) < 120000u); run(3000);
+    CHECK(txp_is(TXP_COMMITTED, TXP_NO_ACK, 40u) && txp_told("\"reason\":\"no_ack\"") && txp_told("\"rollbacks\":1"));
+    CHECK(say_txp(3u, 20u, 0) == 1 && txp_is(TXP_COMMITTED, TXP_BLOCKED_ID, 40u));
+
+    CHECK(say_txp(4u, 12u, 0) == 1 && txp_is(TXP_PROBING, TXP_OK, 12u));                                         /* Chip faellt im Fenster aus: Er startet schon mit dem alten Wert */
+    g_s.hang = 1;
+    for (i = 0; i < 60000u && bcm_drv_is_up(&g_n.drv); i += 10u) run(10);
+    g_s.hang = 0; g_s.trace_n = 0u;
+    CHECK(until_online(120000) < 120000u); run(3000);
+    for (i = 0; i < g_s.trace_n && !(strcmp(g_s.trace[i].name, "qtxpower") == 0 && g_s.trace[i].set); i++) { }
+    CHECK(i < g_s.trace_n && g_s.trace[i].data[0] == 40u);
+    CHECK(txp_is(TXP_COMMITTED, TXP_LINK, 40u) && g_n.drv.starts > n && g_sh.txp.rollbacks == 2u && g_sh.txp.id == 4u);
+    finish();
+
+    world("Sendeleistung ueber Modbus");                                                                          /* ohne MQTT: Quittungen kommen von der Gegenstelle */
+    c = only_modbus(); c.options |= CFG_OPT_TXP_MODBUS | CFG_OPT_TXP_MQTT;
+    CHECK(start(&c) == 0); run(8000);
+    g_sh.values.uptime_s = 1000u;
+    CHECK(!g_sh.txp.mqtt && g_sh.txp.modbus && opened(0u, NS_OTHER) && rd(0u, 3u, 120u, 10u) == 22u && g_a[2] == 0u && g_a[3] == TXP_IDLE && g_a[11] == 54u);
+    CHECK(wr_txp(1u, 55u) == 3u && wr_txp(1u, 30u) == 0u && wr_txp(2u, 31u) == 6u);
+    for (i = 0; i < 119u; i++) { run(1000); CHECK(wr_txp(1u, 30u) == 0u); }                                       /* zyklischer Schreiber */
+    run(3000);
+    CHECK(txp_is(TXP_COMMITTED, TXP_BUSY, 30u) && g_sh.txp.rollbacks == 0u && rd(0u, 3u, 120u, 10u) == 22u && g_a[3] == TXP_COMMITTED && g_a[9] == 30u && g_a[11] == 30u && g_a[13] == 30u && g_a[17] == 1u);
+    CHECK(wr_txp(2u, 10u) == 0u);
+    run(46000);                                                                                                 /* die Gegenstelle schweigt */
+    CHECK(txp_is(TXP_COMMITTED, TXP_NO_ACK, 30u) && wr_txp(2u, 10u) == 3u && wr_txp(3u, 54u) == 0u);
+    for (i = 0; i < 122u; i++) { run(1000); (void)reads(0u); }
+    CHECK(txp_is(TXP_IDLE, TXP_OK, 54u));
+    finish();
+
+    world("Sendeleistung: Chip lehnt ab");
+    c = conf(); c.options = CFG_OPT_TXP_MQTT | CFG_OPT_RESTART;
+    CHECK(start(&c) == 0 && until_online(20000) < 6000u);
+    good();
+    g_sh.values.uptime_s = 1000u;
+    CHECK(g_l.subs == 3u && strcmp(g_l.filter3, TXP "/set") == 0);
+    g_s.bad_name = "qtxpower"; g_s.bad_status = 0xFFFFFFE9u;
+    CHECK(say_txp(1u, 40u, 0) == 1);
+    CHECK(g_sh.txp.reason == TXP_LINK && g_sh.txp.target == 54u && g_n.drv.fail_total >= 1u);        /* auch das Ruecklesen scheitert: Funk aus, dann mit der Grenze neu */
+    g_s.bad_name = NULL;
+    CHECK(until_online(120000) < 120000u); run(3000);
+    CHECK(online() && g_sh.txp.state == TXP_IDLE && g_sh.txp.read == 54u);
+    good();
+    i = g_n.drv.fail_total;
+    g_s.bad_at = g_s.requests + 1u;                                                                             /* nur das Setzen: Die Verbindung bleibt */
+    CHECK(say_txp(2u, 40u, 0) == 1 && txp_is(TXP_IDLE, TXP_DRIVER, 54u) && online() && g_n.drv.fail_total == i && txp_told("\"reason\":\"driver\""));
+    finish();
 }
 static void n15_modbus(void)
 {
@@ -1290,6 +1414,7 @@ int main(void)
     n13_mac();
     n14_led();
     n21_restart();
+    n22_txp();
     n15_modbus();
     n16_load();
     n17_split();

@@ -183,6 +183,24 @@ M = [
     ("abbruch-messwerte", P2, "if (g_p.app.abort_code == APP_ABORT_NONE) {\n                log_frame", "{\n                log_frame", "p2"),
     ("messwert-ungueltig", P2, "if (g_p.hts_ok) {\n                    (void)sys_netapp_measure", "{\n                    (void)sys_netapp_measure", "p2"),
     ("konsole-ohne-tritt", P2, "board::watchdog_kick();\n            sys_netapp_char", "sys_netapp_char", "p2"),
+    # Sendeleistung aus der Ferne
+    ("txp-ohne-grenze", "firmware/app/phase2/txp_ctl.c", " || qdbm > (int32_t)t->cap", "", "txp"),
+    ("txp-ohne-sperrzeit", "firmware/app/phase2/txp_ctl.c", "if (uptime_s < TXP_LOCK_S) {", "if (0) {", "txp"),
+    ("txp-ohne-besetzt", "firmware/app/phase2/txp_ctl.c", "if (t->state == TXP_PROBING || t->state == TXP_RECOVERING) {", "if (0) {", "txp"),
+    ("txp-nummer-gescheitert-frei", "firmware/app/phase2/txp_ctl.c", "{\n    block(t);\n    t->target = t->lkg;", "{\n    t->target = t->lkg;", "txp"),
+    ("txp-nummer-abgeloest-frei", "firmware/app/phase2/txp_ctl.c", "    block(t);                                 /* die", "                                              /* die", "txp"),
+    ("txp-rueckfall-auf-grenze", "firmware/app/phase2/txp_ctl.c", "t->target = t->lkg;\n    t->state", "t->target = t->cap;\n    t->state", "txp"),
+    ("txp-wlan-weg-egal", "firmware/app/phase2/txp_ctl.c", "if (!in->link) {", "if (0) {", "txp"),
+    ("txp-quittung-egal", "firmware/app/phase2/txp_ctl.c", "in->drv != 0 || t->n < TXP_ACKS", "in->drv != 0", "txp"),
+    ("txp-stille-egal", "firmware/app/phase2/txp_ctl.c", "now - t->t_ack >= TXP_SILENCE_MS", "0", "txp"),
+    ("txp-chip-egal", "firmware/app/phase2/txp_ctl.c", "if (in->drv != 0 || t->n", "if (t->n", "txp"),
+    ("txp-ohne-ende", "firmware/app/phase2/txp_ctl.c", " && now - t->t_ok >= TXP_FALLBACK_MS", " && 0", "txp"),
+    ("txp-fenster-kurz", "firmware/app/phase2/txp_ctl.c", "now - t->t0 >= TXP_WINDOW_MS", "now - t->t0 >= TXP_WINDOW_MS - 10000u", "txp"),
+    ("txp-zahl-ueberlauf", "firmware/app/phase2/txp_ctl.c", "v[1] > 255u ? 255 : (int32_t)v[1]", "(int32_t)(v[1] & 255u)", "txp"),
+    ("txp-treiber-ueber-grenze", DRV + "bcm_drv.c", "qdbm < BCM_TX_MIN_QDBM || qdbm > d->tx_max", "qdbm < BCM_TX_MIN_QDBM", "drv"),
+    ("txp-treiber-ruecklesen-egal", DRV + "bcm_drv.c", "if (v == 0u || v > d->tx_max) {", "if (0) {", "drv"),
+    ("txp-treiber-ablehnung-egal", DRV + "bcm_drv.c", "d->tx_refused = rx->status != 0u;", "d->tx_refused = 0u;", "drv"),
+    ("txp-treiber-mehr-als-verlangt", DRV + "bcm_drv.c", "if (v > d->tx_qdbm) {", "if (0) {", "drv"),
     # Neustart auf Anforderung
     ("neustart-ohne-schalter", "firmware/app/phase2/restart_ctl.c", "!r->on || r->src", "r->src", "restart"),
     ("neustart-ohne-sperrzeit", "firmware/app/phase2/restart_ctl.c", "uptime_s < RS_LOCK_S ? RS_LOCKED : RS_OK", "RS_OK", "sys"),
@@ -325,11 +343,12 @@ gcc -std=gnu99 -w -O2 -DEDGE_NET_ENABLE=1 -DEDGE_NET_PORT=1 $I $A/phase2_slots.c
     "layout": "true",
     "supply": "gcc -std=c99 -w -O2 -Ifirmware/sys firmware/sys/sys_supply.c $H/test_sys_supply.c -o t",
     "mem": "gcc -std=c99 -w -O2 -Ifirmware/sys firmware/sys/sys_mem.c $H/test_sys_mem.c -o t",
+    "txp": "gcc -std=c99 -w -O2 -Ifirmware/app/phase2 firmware/app/phase2/txp_ctl.c $H/test_txp_ctl.c -o t",
     "restart": "gcc -std=c99 -w -O2 -Ifirmware/app/phase2 firmware/app/phase2/restart_ctl.c $H/test_restart_ctl.c -o t",
     "drv": """D=firmware/drivers/bcm43362; gcc -std=c99 -w -O2 -DEDGE_ONLY_REC -DBCM_HOST_WPA2=0 -I$D -I$H/chip_sim -I$H/port_contract -Ifirmware/app/phase2 $D/bcm_frame.c $D/bcm_drv.c \
   $H/chip_sim/chip_sim.c $H/chip_sim/test_bcm_drv.c $H/port_contract/port_adapter.c firmware/app/phase2/wifi_step.c -o t""",
 }
-RUN = {"wpa2": "timeout 120 ./t", "wcr": "timeout 60 ./t", "wdrv": "timeout 120 ./t", "supply": "timeout 60 ./t", "mem": "timeout 60 ./t", "restart": "timeout 60 ./t", "drv": "timeout 120 ./t", "sys": "timeout 120 ./t", "hw": "timeout 120 ./t", "p2": "timeout 60 ./t", "slots": "timeout 60 ./t", "oled": "timeout 60 ./t", "layout": "python3 tests/host/test_layout.py ."}
+RUN = {"wpa2": "timeout 120 ./t", "wcr": "timeout 60 ./t", "wdrv": "timeout 120 ./t", "supply": "timeout 60 ./t", "mem": "timeout 60 ./t", "restart": "timeout 60 ./t", "txp": "timeout 60 ./t", "drv": "timeout 120 ./t", "sys": "timeout 120 ./t", "hw": "timeout 120 ./t", "p2": "timeout 60 ./t", "slots": "timeout 60 ./t", "oled": "timeout 60 ./t", "layout": "python3 tests/host/test_layout.py ."}
 
 
 def one(base, lwip, mut):

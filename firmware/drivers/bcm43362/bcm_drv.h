@@ -63,6 +63,7 @@
 #define BCM_TX_EU_EIRP_QDBM   80u     /* 20 dBm Strahlungsleistung: Beschluss (EU) 2019/1345, Zeile 57c */
 #define BCM_TX_ANT_QDB        24u     /* 6 dB Abzug fuer den Antennengewinn, eigene Wahl */
 #define BCM_TX_OTHER_QDBM     40u     /* 10 dBm fuer Laender ohne geprueften Grenzwert, eigene Wahl */
+#define BCM_TX_MIN_QDBM       4u      /* 1 dBm: kleinster Wert im laufenden Betrieb, wie bei tx_dbm */
 
 /* Sperre gegen endlose Neustarts mit Firmware-Upload */
 #define BCM_LOCK_STARTS       3u      /* gescheiterte Starts in Folge */
@@ -261,6 +262,10 @@ typedef struct {
     uint32_t     uploads;                     /* davon mit begonnenem Firmware-Upload */
 #if BCM_NET
     bcm_join_err_t join_err;
+    uint8_t      tx_max;                      /* Obergrenze aus bcm_drv_init(). Im Betrieb nie mehr */
+    uint8_t      tx_want;                     /* gewuenscht; gilt, sobald es in tx_qdbm steht */
+    uint8_t      tx_read;                     /* vom Chip zurueckgemeldet, 0 = unbekannt. Eine Grenze, keine gemessene Leistung */
+    uint8_t      tx_refused;                  /* 1 = Chip hat den letzten Wert im Betrieb nicht uebernommen */
     uint8_t      mac_ok;                      /* mac gilt (Netzbetrieb) */
     uint32_t     t_alive;                     /* letzter gueltiger Rahmen */
     uint32_t     checks;                      /* Nachfragen bei stiller Verbindung oder fehlendem Guthaben */
@@ -323,6 +328,13 @@ int  bcm_drv_join(bcm_drv_t *d, const char *ssid, const char *psk);
 /* 0 = verbunden, 1 = laeuft, -1 = fehlgeschlagen. Keine eigene Frist: die setzt der Aufrufer. */
 int  bcm_drv_join_status(const bcm_drv_t *d);
 int  bcm_drv_is_up(const bcm_drv_t *d);
+#if BCM_NET
+/* Obergrenze der Sendeleistung im Betrieb aendern (nur Netzbetrieb), in Viertel-dBm: BCM_TX_MIN_QDBM bis tx_max. Ist der Chip gerade
+ * nicht bereit, geht der Wert mit dem naechsten Start oder vor dem naechsten Join hinaus. 0 = vorgemerkt, -1 = nicht erlaubt. */
+int  bcm_drv_set_tx(bcm_drv_t *d, uint8_t qdbm);
+/* 0 = vom Chip bestaetigt, 1 = steht noch aus, -1 = abgelehnt, es gilt tx_read */
+int  bcm_drv_tx_status(const bcm_drv_t *d);
+#endif
 void bcm_drv_leave(bcm_drv_t *d);
 void bcm_drv_off(bcm_drv_t *d);               /* im Zustand BCM_ST_LOCKED ohne Wirkung */
 

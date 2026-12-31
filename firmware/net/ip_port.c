@@ -44,7 +44,7 @@ static struct {
     uint32_t       gen;                 /* macht spaete Antworten der Namensaufloesung ungueltig */
     uint8_t        m;
 
-    const char    *filter, *filter2;
+    const char    *filter, *filter2, *filter3;
     ip_cmd_t       cmd;
     void          *cmd_ctx;
     char           cmd_topic[MQTT_TOPIC_MAX + 1u];
@@ -298,6 +298,9 @@ static void on_mqtt(mqtt_client_t *c, void *arg, mqtt_connection_status_t s)
             if (g.filter2 != NULL) {
                 g.st.sub2 = mqtt_subscribe(c, g.filter2, 1u, on_suback, &g.st.sub2) == ERR_OK ? IP_SUB_WAIT : IP_SUB_REFUSED;
             }
+            if (g.filter3 != NULL) {
+                g.st.sub3 = mqtt_subscribe(c, g.filter3, 1u, on_suback, &g.st.sub3) == ERR_OK ? IP_SUB_WAIT : IP_SUB_REFUSED;
+            }
         }
     } else if (g.m == M_UP) {
         failed(IP_MQTT_LOST);
@@ -389,7 +392,9 @@ static int mq_is_connected(void *ctx)
 static void on_puback(void *arg, err_t e)
 {
     (void)arg;
-    if (e != ERR_OK && g.m == M_UP) {
+    if (e == ERR_OK) {
+        g.st.acked++;
+    } else if (g.m == M_UP) {
         failed(IP_MQTT_LOST);                   /* Config oder "online" fehlt beim Broker: neu verbinden sendet alles erneut */
     }
 }
@@ -412,7 +417,7 @@ static void mq_close(void *ctx)
         g.st.mqtt_err = g.m == M_ADDR ? IP_MQTT_NO_ADDR : g.m == M_DNS ? IP_MQTT_DNS : IP_MQTT_TCP;
     }
     g.m = M_IDLE;
-    g.st.sub = g.st.sub2 = IP_SUB_NONE;
+    g.st.sub = g.st.sub2 = g.st.sub3 = IP_SUB_NONE;
     g.gen++;
     mqtt_disconnect(&g.client);
 }
@@ -445,10 +450,11 @@ void ip_port_start(const edge_config_t *c, const char *client_id, ip_send_t send
     g.ctx = ctx;
 }
 
-void ip_port_commands(const char *filter, const char *filter2, ip_cmd_t cb, void *ctx)
+void ip_port_commands(const char *filter, const char *filter2, const char *filter3, ip_cmd_t cb, void *ctx)
 {
     g.filter = filter;
     g.filter2 = filter2;
+    g.filter3 = filter3;
     g.cmd = cb;
     g.cmd_ctx = ctx;
 }
@@ -519,6 +525,6 @@ void ip_port_stop(void)
     cfg_wipe(g.frame, sizeof g.frame);
     wipe_heap();                                /* nach link_change(): alte Verbindungen halten dann nichts mehr fest */
     g.send = NULL;
-    g.filter = g.filter2 = NULL;
+    g.filter = g.filter2 = g.filter3 = NULL;
     g.cmd = NULL;
 }

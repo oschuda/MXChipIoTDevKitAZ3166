@@ -2,6 +2,19 @@
 
 Schema: Semantic Versioning, siehe [docs/versionierung.md](docs/versionierung.md). Neueste Version oben.
 
+## 0.11.0
+
+**Nur für Demo und Test** (Stufe C). In Arbeit, am Board noch nicht geprüft.
+
+Neu
+- **Sendeleistung über MQTT und Modbus verstellen**, in Schritten von 0,25 dBm und höchstens bis zum gespeicherten Wert. Ab Werk aus, mit eigenem Schalter je Protokoll (`fernleistung_mqtt`, `fernleistung_modbus`). Siehe [docs/sendeleistung.md](docs/sendeleistung.md).
+- Ein neuer Wert gilt 120 s auf Probe. Bleiben die Quittungen aus oder bricht das WLAN ab, geht das Board von selbst auf den zuletzt bestätigten Wert zurück.
+- Die Verstellung steht nur im RAM. Nach einem Neustart gilt wieder der gespeicherte Wert.
+- `status` zeigt die Zeile `Fernleistung:`, `version` meldet die Funktion `fernleistung`.
+
+Geändert
+- Befehle über MQTT dürfen bis zu 64 Zeichen lang sein, vorher 16.
+
 ## 0.10.0
 
 **Nur für Demo und Test** (Stufe C). In Arbeit, noch ohne Dauerlauf.

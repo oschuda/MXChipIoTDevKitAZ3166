@@ -45,7 +45,9 @@ typedef struct {
 #define CFG_OPT_MODBUS   0x04u       /* Modbus TCP auf Port 502 anbieten */
 #define CFG_OPT_MQTT_OFF 0x08u       /* MQTT aus. Als "aus" kodiert, damit aeltere Datensaetze unveraendert MQTT bedeuten */
 #define CFG_OPT_RESTART  0x10u       /* Neustart ueber MQTT und Modbus erlauben */
-#define CFG_OPT_ALL  (CFG_OPT_GAS | CFG_OPT_MGAS | CFG_OPT_MODBUS | CFG_OPT_MQTT_OFF | CFG_OPT_RESTART)
+#define CFG_OPT_TXP_MQTT   0x20u     /* Sendeleistung ueber MQTT verstellen, hoechstens bis tx_dbm. Nur im RAM */
+#define CFG_OPT_TXP_MODBUS 0x40u     /* dasselbe ueber Modbus */
+#define CFG_OPT_ALL  (CFG_OPT_GAS | CFG_OPT_MGAS | CFG_OPT_MODBUS | CFG_OPT_MQTT_OFF | CFG_OPT_RESTART | CFG_OPT_TXP_MQTT | CFG_OPT_TXP_MODBUS)
 
 #define CFG_IP_DHCP   1u
 #define CFG_IP_STATIC 2u

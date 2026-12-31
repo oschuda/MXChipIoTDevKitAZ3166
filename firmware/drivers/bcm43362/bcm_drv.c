@@ -131,7 +131,8 @@ enum {
     P_VERSION, P_MAC, P_RADIO,                  /* Abfragemodus: nur Lesebefehle */
     P_END,
     S_OFF_BEFORE, S_ON, S_PASSIVE, S_ESCAN, S_DOWN, S_OFF_AFTER,    /* Suchmodus, zusaetzlich zu C_... */
-    N_MAC, N_CHECK                              /* Netzbetrieb: MAC-Adresse nach C_TXPOWER_CHECK, Nachfrage im Betrieb */
+    N_MAC, N_CHECK,                             /* Netzbetrieb: MAC-Adresse nach C_TXPOWER_CHECK, Nachfrage im Betrieb */
+    N_TXSET, N_TXGET                            /* Netzbetrieb: Obergrenze der Sendeleistung im Betrieb aendern und zuruecklesen */
 };
 
 #define EV_SET_SSID     0u
@@ -215,6 +216,7 @@ static void rest(bcm_drv_t *d, bcm_state_t st, bcm_err_t e)
     d->rec_wait = d->rec_tries = d->rec_row = d->mail_due = 0u;
     d->flush = d->look = 0u;
     d->post = 0u;
+    d->tx_read = 0u;
 #endif
     wipe_psk(d);
 }
@@ -771,7 +773,13 @@ static void make_request(const bcm_drv_t *d, bcm_request_t *r, uint8_t *p)
     case C_COUNTRY:  r->name = "country"; p[0] = (uint8_t)d->cfg.country[0]; p[1] = (uint8_t)d->cfg.country[1]; break;
     case C_COUNTRY_READ: r->name = "country"; r->set = 0u; break;
     /* Viertel-dBm. Bit 31 ("override") bleibt immer 0: Es hebt vermutlich Grenzen der Firmware auf. */
+#if BCM_NET
+    case N_TXSET:
+#endif
     case C_TXPOWER:  r->name = "qtxpower"; wr32(p, d->tx_qdbm); break;
+#if BCM_NET
+    case N_TXGET:
+#endif
     case C_TXPOWER_READ:
     case C_TXPOWER_CHECK: r->name = "qtxpower"; r->set = 0u; break;
     case C_RADIO_UP: r->cmd = 2u; r->data_len = 0u; break;
@@ -858,6 +866,13 @@ static void start_cmd(bcm_drv_t *d, uint8_t c)
 {
     d->cmd = c;
     d->cmd_fresh = 1u;
+#if BCM_NET
+    if (c == C_TXPOWER || c == N_TXSET) {       /* ab hier gilt der neue Wunsch, auch fuer die Pruefung beim Ruecklesen */
+        d->tx_qdbm = d->tx_want;
+        d->tx_read = 0u;
+        d->tx_refused = 0u;
+    }
+#endif
 }
 
 static void bus_error(bcm_drv_t *d)
@@ -909,6 +924,13 @@ static void cmd_step(bcm_drv_t *d, uint32_t now)
             }
             return;
         }
+#endif
+#if BCM_NET
+        if (d->tx_want != d->tx_qdbm && d->cfg.net && (d->state == BCM_ST_READY || d->state == BCM_ST_UP)) {
+            start_cmd(d, N_TXSET);              /* vor einem Join: Nach einem Rueckfall soll schon er den alten Wert haben */
+        } else
+#endif
+#if BCM_HOST_WPA2
         if (d->join_pending && d->pmk == 2u) {
 #else
         if (d->join_pending) {                  /* enthaelt selbst ein Trennen */
@@ -1058,6 +1080,24 @@ static void on_net_answer(bcm_drv_t *d, uint8_t c, const bcm_rx_t *rx)
 {
     static const uint8_t none[6] = { 0 };
 
+    if (c == N_TXSET) {                         /* Ablehnung ist kein Ausfall: Zurueckgelesen wird, was jetzt gilt */
+        d->tx_refused = rx->status != 0u;
+        start_cmd(d, N_TXGET);
+        return;
+    }
+    if (c == N_TXGET) {
+        uint32_t v = rx->status == 0u && rx->data_len >= 4u ? rd32(rx->data) : 0u;
+
+        if (v == 0u || v > d->tx_max) {         /* unbekannt oder ueber der erlaubten Grenze: Funk aus, neu starten */
+            fail(d, BCM_ERR_TXPOWER);
+            return;
+        }
+        d->tx_read = (uint8_t)v;
+        if (v > d->tx_qdbm) {
+            d->tx_refused = 1u;
+        }
+        return;
+    }
     if (rx->status != 0u) {
         fail(d, BCM_ERR_CTRL_STATUS);
         return;
@@ -1271,6 +1311,11 @@ static void on_answer(bcm_drv_t *d, const bcm_rx_t *rx)
             fail(d, BCM_ERR_TXPOWER);
             return;
         }
+#if BCM_NET
+        if (c == C_TXPOWER_CHECK) {
+            d->tx_read = (uint8_t)rd32(rx->data);
+        }
+#endif
         c = next_config(d, c);
         if (c == C_CONFIG_END) {
             d->state = BCM_ST_READY;
@@ -1706,6 +1751,9 @@ int bcm_drv_init(bcm_drv_t *d, const bcm_bus_t *bus, const bcm_config_t *cfg)
     d->bus = *bus;
     d->cfg = *cfg;
     d->tx_qdbm = cfg->probe ? 0u : bcm_tx_qdbm(cfg->country, cfg->tx_dbm);
+#if BCM_NET
+    d->tx_max = d->tx_want = d->tx_qdbm;
+#endif
     d->join_rc = -1;
     boot_begin(d);
     return 0;
@@ -1830,6 +1878,22 @@ int bcm_drv_join(bcm_drv_t *d, const char *ssid, const char *psk)
     join_reason(d, BCM_JOIN_NONE);
     return 0;
 }
+
+#if BCM_NET
+int bcm_drv_set_tx(bcm_drv_t *d, uint8_t qdbm)
+{
+    if (d == NULL || !d->cfg.net || qdbm < BCM_TX_MIN_QDBM || qdbm > d->tx_max) {
+        return -1;
+    }
+    d->tx_want = qdbm;
+    return 0;
+}
+
+int bcm_drv_tx_status(const bcm_drv_t *d)
+{
+    return d->tx_want != d->tx_qdbm || d->tx_read == 0u ? 1 : d->tx_refused != 0u ? -1 : 0;
+}
+#endif
 
 int bcm_drv_join_status(const bcm_drv_t *d) { return d != NULL ? d->join_rc : -1; }
 

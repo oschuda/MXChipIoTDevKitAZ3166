@@ -110,6 +110,7 @@ if(EDGE_NET_PORT)
         ${PHASE2_DIR}/led_ctl.c
         ${PHASE2_DIR}/modbus_pdu.c
         ${PHASE2_DIR}/restart_ctl.c
+        ${PHASE2_DIR}/txp_ctl.c
         ${LWIP_FILES}
     )
     target_include_directories(phase2.elf PRIVATE

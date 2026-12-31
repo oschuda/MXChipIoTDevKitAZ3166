@@ -12,7 +12,7 @@ CC_BIN="${CC:-gcc}"
 CXX_BIN="${CXX:-g++}"
 # langsame zuerst, damit am Ende nicht einer allein laeuft
 PARTS="schritt_f sys edge_net bcm_drv schritt_e schritt_d schritt_c schritt_b schritt_a modbus_probe modbus_pdu edge_config hw phase2_main
-    app_logic wifi_step mqtt_step net_step port_contract discovery bcm_frame sgp30 mgas led_ctl restart_ctl sys_mem sys_supply phase2_slots oled wpa_crypto wpa2 bcm_wpa2"
+    app_logic wifi_step mqtt_step net_step port_contract discovery bcm_frame sgp30 mgas led_ctl restart_ctl txp_ctl sys_mem sys_supply phase2_slots oled wpa_crypto wpa2 bcm_wpa2"
 
 if [ "${1:-}" != "--teil" ]; then
     OUT=$(mktemp -d)
@@ -108,10 +108,11 @@ sgp30|mgas) cc_run -I"$P2" "$P2/$PART.c" "$HERE/test_$PART.c" ;;
 # LED-Zustand und Modbus-Protokollkern
 led_ctl)    cc_run -I"$P2" "$P2/led_ctl.c" "$HERE/test_led_ctl.c" ;;
 restart_ctl) cc_run -I"$P2" "$P2/restart_ctl.c" "$HERE/test_restart_ctl.c" ;;
-modbus_pdu) cc_run -I"$P2" -I"$CFG" "$P2/led_ctl.c" "$P2/restart_ctl.c" "$P2/modbus_pdu.c" "$HERE/test_modbus_pdu.c" ;;
+txp_ctl)    cc_run -I"$P2" "$P2/txp_ctl.c" "$HERE/test_txp_ctl.c" ;;
+modbus_pdu) cc_run -I"$P2" -I"$CFG" "$P2/led_ctl.c" "$P2/restart_ctl.c" "$P2/txp_ctl.c" "$P2/modbus_pdu.c" "$HERE/test_modbus_pdu.c" ;;
 # Abnahmewerkzeug tools/modbus_probe.py gegen denselben Protokollkern hinter einem Linux-Socket
 modbus_probe)
-    "$CC_BIN" $STRICT -I"$P2" -I"$CFG" "$P2/led_ctl.c" "$P2/restart_ctl.c" "$P2/modbus_pdu.c" "$HERE/modbus_socket.c" -o "$WORK/modbus_socket"
+    "$CC_BIN" $STRICT -I"$P2" -I"$CFG" "$P2/led_ctl.c" "$P2/restart_ctl.c" "$P2/txp_ctl.c" "$P2/modbus_pdu.c" "$HERE/modbus_socket.c" -o "$WORK/modbus_socket"
     sh "$HERE/test_modbus_probe.sh" "$WORK/modbus_socket" ;;
 # Konfiguration (Pruefung, Datensatz, Speicher, Konsole) und das Werkzeug, das den Datensatz fuer Schritt F baut
 edge_config)

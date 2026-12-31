@@ -211,7 +211,7 @@ static void mqtt_subscribe(net_sim_t *s, uint32_t head, const uint8_t *p, const 
     s->subs++;
     if (s->sub_silent) return;
     no = s->sub_refuse == 1 || (s->sub_refuse == 2 && s->filter[0] != '\0');
-    if (!no) { char *f = s->filter[0] == '\0' ? s->filter : s->filter2; memcpy(f, d, n); f[n] = '\0'; }
+    if (!no) { char *f = s->filter[0] == '\0' ? s->filter : s->filter2[0] == '\0' ? s->filter2 : s->filter3; memcpy(f, d, n); f[n] = '\0'; }
     p16(a + 2, id);
     a[4] = no ? 0x80u : p[0];
     reply(s, a, 5u);
@@ -229,7 +229,7 @@ int net_sim_publish(net_sim_t *s, const char *topic, const void *data, uint32_t 
     uint8_t  b[600];
     uint32_t t = (uint32_t)strlen(topic), rest = 2u + t + (qos ? 2u : 0u) + len, n = 0;
 
-    if (!s->online || !((s->filter[0] != '\0' && matches(s->filter, topic)) || (s->filter2[0] != '\0' && matches(s->filter2, topic))) || rest > 500u) return 0;
+    if (!s->online || !((s->filter[0] != '\0' && matches(s->filter, topic)) || (s->filter2[0] != '\0' && matches(s->filter2, topic)) || (s->filter3[0] != '\0' && matches(s->filter3, topic))) || rest > 500u) return 0;
     b[n++] = (uint8_t)(0x30 | qos << 1 | retain);
     if (rest > 127u) { b[n++] = (uint8_t)(rest % 128u | 0x80u); b[n++] = (uint8_t)(rest / 128u); } else b[n++] = (uint8_t)rest;
     p16(b + n, t); n += 2u;
@@ -375,7 +375,7 @@ static void tcp_in(net_sim_t *s, uint32_t src, uint32_t dst, const uint8_t *t, u
         if (s->c.st != 1 || s->c.peer_port != g16(t)) {
             if (s->c.st != 0) gone(s);          /* Geraet hat neu angefangen */
             memset(&s->c, 0, sizeof s->c);
-            s->filter[0] = s->filter2[0] = '\0';
+            s->filter[0] = s->filter2[0] = s->filter3[0] = '\0';
             s->c.snd_una = 0x10000000u + s->now * 977u;
         }
         s->c.peer_ip = src;

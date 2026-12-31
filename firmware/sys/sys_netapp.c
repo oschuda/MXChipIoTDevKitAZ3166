@@ -171,6 +171,19 @@ static void status_net(sys_netapp_t *a)
             say(a, " MQTT-Abo "); say(a, sub[s->sub2]);
             PAIRS(a, t5);
         }
+        say(a, "Fernleistung: MQTT ");
+        if (!a->net.running || (!a->shared.txp.mqtt && !a->shared.txp.modbus)) {
+            say(a, "aus Modbus aus\r\n");
+        } else {
+            const txp_ctl_t *x = &a->shared.txp;
+            const pair_t t6[] = { { " angefordert ", x->requested }, { " wirksam ", x->target }, { " Chip ", x->read }, { " bestaetigt ", x->lkg },
+                                  { " Grenze ", x->cap }, { " Nummer ", x->id }, { " abgelehnt ", x->rejected }, { " Rueckfaelle ", x->rollbacks } };
+
+            say(a, x->mqtt ? "ein, Abo " : "aus"); if (x->mqtt) say(a, sub[s->sub3]);
+            say(a, x->modbus ? " Modbus ein " : " Modbus aus ");
+            say(a, txp_state_name(x->state)); say(a, " "); say(a, txp_reason_name(x->reason));
+            PAIRS(a, t6);
+        }
         PAIRS(a, t4);
         PAIRS(a, t3);
     }

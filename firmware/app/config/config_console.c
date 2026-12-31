@@ -160,6 +160,8 @@ static void show(cfg_console_t *k)
     say(k, (c->options & CFG_OPT_MQTT_OFF) == 0u ? "MQTT: ein\r\n" : "MQTT: aus\r\n");
     say(k, (c->options & CFG_OPT_MODBUS) != 0u ? "Modbus: ein\r\n" : "Modbus: aus\r\n");
     say(k, (c->options & CFG_OPT_RESTART) != 0u ? "Fernneustart: ein\r\n" : "Fernneustart: aus\r\n");
+    say(k, (c->options & CFG_OPT_TXP_MQTT) != 0u ? "Fernleistung MQTT: ein\r\n" : "Fernleistung MQTT: aus\r\n");
+    say(k, (c->options & CFG_OPT_TXP_MODBUS) != 0u ? "Fernleistung Modbus: ein\r\n" : "Fernleistung Modbus: aus\r\n");
     show_mac(k, c->mac);
     if (e == CFG_OK) {
         say(k, "vollstaendig\r\n");
@@ -276,6 +278,12 @@ static int command(cfg_console_t *k, char *s)
     }
     if (strcmp(s, "fernneustart") == 0) {
         return set_option(c, a, CFG_OPT_RESTART, 0);
+    }
+    if (strcmp(s, "fernleistung_mqtt") == 0) {
+        return set_option(c, a, CFG_OPT_TXP_MQTT, 0);
+    }
+    if (strcmp(s, "fernleistung_modbus") == 0) {
+        return set_option(c, a, CFG_OPT_TXP_MODBUS, 0);
     }
     if (strcmp(s, "mac") == 0) {
         uint8_t m[6];

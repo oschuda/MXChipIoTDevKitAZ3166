@@ -14,16 +14,16 @@
 #define EDGE_VERSION_H
 
 #define EDGE_VERSION_MAJOR 0
-#define EDGE_VERSION_MINOR 10
+#define EDGE_VERSION_MINOR 11
 #define EDGE_VERSION_PATCH 0
 #if EDGE_BLOB_EXT_TEST
-#define EDGE_VERSION_STRING "0.10.0-exttest"  /* Pruefstand, nicht zur Weitergabe */
+#define EDGE_VERSION_STRING "0.11.0-exttest"  /* Pruefstand, nicht zur Weitergabe */
 #else
-#define EDGE_VERSION_STRING "0.10.0"
+#define EDGE_VERSION_STRING "0.11.0"
 #endif
 #define EDGE_VERSION_TAG "EDGENODE-FW/" EDGE_VERSION_STRING
 
 /* Ausgabe von "version", eine Angabe je Zeile. Neue Funktionen werden hinten angefuegt. */
-#define EDGE_FEATURES "gassensor multigas mac modbus led fernneustart"
+#define EDGE_FEATURES "gassensor multigas mac modbus led fernneustart fernleistung"
 
 #endif

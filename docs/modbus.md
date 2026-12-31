@@ -4,7 +4,7 @@ Ab Firmware 0.5.0. Das Board ist Modbus-**Server** (Slave) auf Port 502 über WL
 
 ## Sicherheit
 
-**Modbus TCP kennt weder Anmeldung noch Verschlüsselung.** Wer das Board im Netz erreicht, kann Messwerte lesen, die LEDs schalten und bei eingeschaltetem Fernneustart das Board neu starten.
+**Modbus TCP kennt weder Anmeldung noch Verschlüsselung.** Wer das Board im Netz erreicht, kann Messwerte lesen, die LEDs schalten, bei eingeschaltetem Fernneustart das Board neu starten und bei eingeschalteter Fernverstellung die Sendeleistung senken.
 
 - Nur im vertrauenswürdigen Netz betreiben, möglichst in einem eigenen VLAN.
 - Port 502 nie ins Internet freigeben oder weiterleiten.
@@ -44,6 +44,8 @@ Adressen ab 0. Manche Programme zählen ab 1 oder schreiben 40001 für Register 
 | 25–31 | reserviert, 0 | | |
 | 100–102 | Farbe der RGB-LED: Rot, Grün, Blau, je 0 bis 255. **Nur Funktion 03, 06 und 16** | uint16 | |
 | 110–111 | Neustart, nur bei eingeschaltetem Fernneustart, siehe [fernneustart.md](fernneustart.md). **Nur Funktion 03, 111 auch 06** | uint16 | |
+| 120–129 | Sendeleistung, nur bei eingeschalteter Fernverstellung (ab 0.11.0), siehe [sendeleistung.md](sendeleistung.md). **Nur Funktion 03** | uint16, 122–125 int16, 126–127 uint32 | `0x8000` |
+| 130–132 | neue Sendeleistung anfordern. **Nur Funktion 16, alle drei zusammen, nicht lesbar** | uint32, int16 | |
 
 **Maßgeblich ist das Gültig-Bit in Register 1**, nicht der Ersatzwert. Ein Gas-Rohwert kann auch echt `0xFFFF` sein, dann steht sein Bit auf 1.
 
@@ -66,10 +68,10 @@ Erscheint statt 70000 der Wert 292552705, vertauscht die Gegenstelle die Wörter
 | Funktion | Zweck | Bereich |
 |---|---|---|
 | 01 | Coils lesen | 0–1 |
-| 03 | Register lesen | 0–31, 100–102, 110–111 |
+| 03 | Register lesen | 0–31, 100–102, 110–111, 120–129 |
 | 04 | Register lesen | 0–31 |
 | 05, 15 | Coils schreiben | 0–1 |
-| 06, 16 | Register schreiben | 100–102 (111 nur mit 06) |
+| 06, 16 | Register schreiben | 100–102 (111 nur mit 06, 130–132 nur mit 16) |
 
 Mit 16 wechselt die Farbe in einem Schritt, mit 06 Kanal für Kanal. Schreiben gilt ganz oder gar nicht. Die Unit-ID wird nicht ausgewertet, nur zurückgegeben. Wie sich die LEDs verhalten: [leds.md](leds.md).
 
@@ -187,6 +189,8 @@ Anleitung für Bosch Rexroth MLC und XM: [sps-rexroth-mlc-xm.md](sps-rexroth-mlc
 python3 tools/modbus_probe.py <adresse> lesen
 python3 tools/modbus_probe.py <adresse> farbe 255 128 0
 python3 tools/modbus_probe.py <adresse> led rgb ein
+python3 tools/modbus_probe.py <adresse> leistung
+python3 tools/modbus_probe.py <adresse> leistung 17 40
 python3 tools/modbus_probe.py <adresse> regeln
 python3 tools/modbus_probe.py <adresse> verbindung
 python3 tools/modbus_probe.py <adresse> last --sekunden 60 --pause 1

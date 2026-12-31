@@ -462,7 +462,7 @@ Damit HomeSphere denselben Messwert unabhängig vom Weg gleich speichert:
 ## 6. Sicherheit
 
 - Beide Wege sind unverschlüsselt. Nur im vertrauenswürdigen Netz betreiben, am besten in einem eigenen VLAN.
-- **Modbus hat keine Anmeldung.** Wer Port 502 erreicht, kann auch die LEDs schalten und bei eingeschaltetem Fernneustart das Board neu starten. Wenn möglich, in der Firewall nur HomeSphere zulassen. Port 502 nie ins Internet freigeben.
+- **Modbus hat keine Anmeldung.** Wer Port 502 erreicht, kann auch die LEDs schalten und bei eingeschaltetem Schalter das Board neu starten oder seine Sendeleistung senken. Wenn möglich, in der Firewall nur HomeSphere zulassen. Port 502 nie ins Internet freigeben.
 - HomeSphere bekommt am Broker ein eigenes Konto nur mit Leserechten. Das Kennwort gehört in den geschützten Speicher von HomeSphere, nicht in Quelltext oder Protokolle.
 
 ## 7. Wenn nichts ankommt
@@ -493,4 +493,4 @@ Das Display des Boards zeigt rechts zwei Kürzel: in der ersten Zeile, was einge
 
 ## Weitere Unterlagen
 
-[mqtt-anbindung.md](mqtt-anbindung.md) (Broker, Rechte), [modbus.md](modbus.md) (alle Funktionen, Messreihen), [leds.md](leds.md) (LEDs schalten), [fernneustart.md](fernneustart.md), [gassensor.md](gassensor.md) und [multigas.md](multigas.md) (Gaswerte).
+[mqtt-anbindung.md](mqtt-anbindung.md) (Broker, Rechte), [modbus.md](modbus.md) (alle Funktionen, Messreihen), [leds.md](leds.md) (LEDs schalten), [fernneustart.md](fernneustart.md), [sendeleistung.md](sendeleistung.md) (Sendeleistung verstellen, ab 0.11.0), [gassensor.md](gassensor.md) und [multigas.md](multigas.md) (Gaswerte).
