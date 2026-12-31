@@ -51,7 +51,7 @@ static void accept(void)
     }
     CHECK(req(1u, 41) == TXP_BAD && req(2u, 30) == TXP_BUSY && g_t.target == 40u && g_t.state == TXP_PROBING);
     run(9000);  CHECK(g_t.state == TXP_PROBING);
-    run(1100);  CHECK(g_t.state == TXP_COMMITTED && g_t.lkg == 40u && g_t.rollbacks == 0u);
+    run(1100);  CHECK(is(TXP_COMMITTED, TXP_OK, 40u, 40u) && g_t.rollbacks == 0u && g_t.rejected == 9u);      /* die Ablehnungen im Fenster bleiben nicht stehen */
     CHECK(req(1u, 40) == TXP_OK && g_t.state == TXP_COMMITTED);
     CHECK(req(2u, 44) == TXP_OK && g_t.state == TXP_PROBING && g_t.lkg == 40u);        /* wieder herauf, hoechstens bis zur Grenze */
     run(121000);

@@ -181,6 +181,7 @@ uint8_t txp_step(txp_ctl_t *t, uint32_t now, const txp_in_t *in)
             } else {
                 t->lkg = t->target;
                 t->state = t->target == t->cap ? TXP_IDLE : TXP_COMMITTED;
+                t->reason = TXP_OK;           /* eine Ablehnung im Fenster betrifft nicht diesen Wert */
                 t->rev++;
             }
         }

@@ -196,6 +196,7 @@ M = [
     ("txp-chip-egal", "firmware/app/phase2/txp_ctl.c", "if (in->drv != 0 || t->n", "if (t->n", "txp"),
     ("txp-ohne-ende", "firmware/app/phase2/txp_ctl.c", " && now - t->t_ok >= TXP_FALLBACK_MS", " && 0", "txp"),
     ("txp-fenster-kurz", "firmware/app/phase2/txp_ctl.c", "now - t->t0 >= TXP_WINDOW_MS", "now - t->t0 >= TXP_WINDOW_MS - 10000u", "txp"),
+    ("txp-grund-bleibt", "firmware/app/phase2/txp_ctl.c", "t->reason = TXP_OK;           /*", "/*", "txp"),
     ("txp-zahl-ueberlauf", "firmware/app/phase2/txp_ctl.c", "v[1] > 255u ? 255 : (int32_t)v[1]", "(int32_t)(v[1] & 255u)", "txp"),
     ("txp-treiber-ueber-grenze", DRV + "bcm_drv.c", "qdbm < BCM_TX_MIN_QDBM || qdbm > d->tx_max", "qdbm < BCM_TX_MIN_QDBM", "drv"),
     ("txp-treiber-ruecklesen-egal", DRV + "bcm_drv.c", "if (v == 0u || v > d->tx_max) {", "if (0) {", "drv"),

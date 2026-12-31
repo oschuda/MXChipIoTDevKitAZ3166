@@ -107,7 +107,7 @@ Nur mit Modbus und `fernleistung_modbus ein`, sonst Ausnahme 02. Höherwertiges 
 
 | Grund | | Bedeutung |
 |---|---|---|
-| 0 | `none` | |
+| 0 | `none` | nichts zu melden. Auch nach jeder Bestätigung, selbst wenn im Prüffenster etwas abgelehnt wurde |
 | 1 | `invalid` | Aufbau falsch, Nummer 0 oder dieselbe Nummer mit anderem Wert |
 | 2 | `range` | unter 1 dBm oder über der Obergrenze |
 | 3 | `busy` | Prüffenster oder Rückfall läuft |
@@ -133,6 +133,14 @@ Nur mit Modbus und `fernleistung_modbus ein`, sonst Ausnahme 02. Höherwertiges 
 | Prüfung | Ergebnis |
 |---|---|
 | Annahme, Prüffenster, Rückfall, Sperrliste, zyklischer Schreiber, gespeicherter Befehl, zwei Schreiber zugleich, Chipausfall im Fenster | am Host `[BEWIESEN]` |
-| Nimmt der WLAN-Chip den Wert im laufenden Betrieb an, ohne die Verbindung zu stören? | am Board noch nicht geprüft `[UNBEKANNT]` |
+| WLAN-Chip nimmt den Wert im laufenden Betrieb an und meldet ihn gleich zurück: 1, 5, 9, 10 und 11 dBm | am Board `[BEWIESEN]` |
+| Verbindung während der Änderungen | am Board: 1236 Pings ohne Verlust, keine Abmeldung, kein SDIO-Fehler, MQTT blieb verbunden `[BEWIESEN]` |
+| Ablehnung über der Obergrenze und während des Prüffensters | am Board `[BEWIESEN]` |
+| Rückfall auf den letzten bestätigten Wert | nur am Host. Am Board noch offen, denn bei laufendem MQTT kommen die Quittungen immer |
+| Wirkung auf die Abstrahlung | offen `[UNBEKANNT]`, siehe unten |
+
+Boardtest vom 2026-12-31, WLAN-Chip mit Firmware 5.90.230.24.
+
+**Wirkung:** In 1,2 m Entfernung zeigte der Access Point bei 1 dBm −35 dBm an und bei 10 dBm −32 dBm, also 3 statt 9 dB Unterschied. So nah ist das nicht aussagekräftig: Je Stufe gibt es nur einen abgelesenen Wert, und die Anzeige kann bei starkem Signal stauchen. Ob der Chip unten eine eigene Grenze hat, zeigt erst eine Messung in größerer Entfernung.
 
 Quelltext: `firmware/app/phase2/txp_ctl.c` (Regeln), `firmware/drivers/bcm43362/bcm_drv.c` (Setzen und Zurücklesen), `firmware/net/edge_net.c` (Anbindung). Tests: `test_txp_ctl.c`, `test_modbus_pdu.c`, `chip_sim/test_bcm_drv.c` (S31), `test_edge_net.c` (n22).

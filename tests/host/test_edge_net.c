@@ -955,11 +955,11 @@ static void n22_txp(void)
     CHECK(say_txp(1u, 40u, 0) == 1 && txp_is(TXP_PROBING, TXP_OK, 40u) && txp_told("\"state\":\"probing\"") && txp_told("\"driver_limit_qdbm\":40"));
     CHECK(say_txp(2u, 20u, 0) == 1 && txp_is(TXP_PROBING, TXP_BUSY, 40u));
     run(119000);
-    CHECK(txp_is(TXP_COMMITTED, TXP_BUSY, 40u) && g_sh.txp.lkg == 40u && txp_told("\"state\":\"committed\"") && online() && g_l.connects == 1u && g_n.drv.starts == n && g_n.drv.fail_total == 0u);
+    CHECK(txp_is(TXP_COMMITTED, TXP_OK, 40u) && g_sh.txp.lkg == 40u && txp_told("\"state\":\"committed\"") && online() && g_l.connects == 1u && g_n.drv.starts == n && g_n.drv.fail_total == 0u);
     net_sim_close(&g_l); run(200);                                                                               /* neue Verbindung: Zustand wird erneut gemeldet, der Wert bleibt */
     memset(g_l.msg, 0, sizeof g_l.msg);
     CHECK(until_online(20000) < 10000u); good();
-    CHECK(g_l.connects == 2u && txp_told("\"effective_cap_qdbm\":40") && txp_is(TXP_COMMITTED, TXP_BUSY, 40u));
+    CHECK(g_l.connects == 2u && txp_told("\"effective_cap_qdbm\":40") && txp_is(TXP_COMMITTED, TXP_OK, 40u));
 
     CHECK(say_txp(3u, 20u, 0) == 1 && txp_is(TXP_PROBING, TXP_OK, 20u));                                         /* Verbindung steht, aber nichts wird quittiert: guter Empfang zaehlt nicht */
     g_l.dead = 1;
@@ -988,7 +988,7 @@ static void n22_txp(void)
     CHECK(wr_txp(1u, 55u) == 3u && wr_txp(1u, 30u) == 0u && wr_txp(2u, 31u) == 6u);
     for (i = 0; i < 119u; i++) { run(1000); CHECK(wr_txp(1u, 30u) == 0u); }                                       /* zyklischer Schreiber */
     run(3000);
-    CHECK(txp_is(TXP_COMMITTED, TXP_BUSY, 30u) && g_sh.txp.rollbacks == 0u && rd(0u, 3u, 120u, 10u) == 22u && g_a[3] == TXP_COMMITTED && g_a[9] == 30u && g_a[11] == 30u && g_a[13] == 30u && g_a[17] == 1u);
+    CHECK(txp_is(TXP_COMMITTED, TXP_OK, 30u) && g_sh.txp.rollbacks == 0u && rd(0u, 3u, 120u, 10u) == 22u && g_a[3] == TXP_COMMITTED && g_a[9] == 30u && g_a[11] == 30u && g_a[13] == 30u && g_a[17] == 1u);
     CHECK(wr_txp(2u, 10u) == 0u);
     run(46000);                                                                                                 /* die Gegenstelle schweigt */
     CHECK(txp_is(TXP_COMMITTED, TXP_NO_ACK, 30u) && wr_txp(2u, 10u) == 3u && wr_txp(3u, 54u) == 0u);

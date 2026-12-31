@@ -4,7 +4,7 @@ Schema: Semantic Versioning, siehe [docs/versionierung.md](docs/versionierung.md
 
 ## 0.11.0
 
-**Nur für Demo und Test** (Stufe C). In Arbeit, am Board noch nicht geprüft.
+**Nur für Demo und Test** (Stufe C). In Arbeit, am Board nur im Kurztest geprüft.
 
 Neu
 - **Sendeleistung über MQTT und Modbus verstellen**, in Schritten von 0,25 dBm und höchstens bis zum gespeicherten Wert. Ab Werk aus, mit eigenem Schalter je Protokoll (`fernleistung_mqtt`, `fernleistung_modbus`). Siehe [docs/sendeleistung.md](docs/sendeleistung.md).
