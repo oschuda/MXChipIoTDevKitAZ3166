@@ -1,5 +1,7 @@
 # DI-01: Abhängigkeitsanalyse und SBOM
 
+> **Nachtrag 2026-12-31:** Die SBOMs in `sbom/` sind für Firmware 0.10.0 neu erzeugt, siehe [sbom/README.md](sbom/README.md). Der Bericht unten beschreibt weiter den Stand `f9e450c`.
+
 Projekt HomeSphere.EdgeNode (MXChip AZ3166, STM32F412RG, BCM43362) · Grundlage: Arbeitspaket DI, korrigierte Fassung, Abschnitte 2, 3 und 6
 
 **Fortschreibung 2026-12-17 auf Stand `f9e450c`.** Die Analyse entstand am Stand `34512e4`. Seitdem gilt der eigene Code unter **MIT** (Copyright (c) 2026 Erik Denzler, Evolved Digital, ADR-08 E1), und `f9e450c` hat Lizenz-, Compliance- und Entkopplungsdateien ergänzt. Dieser Bericht ist darauf nachgezogen. Ältere Fassungen der SBOMs liegen in `sbom/archiv-34512e4/`. Das Verzeichnis der Rechtsbewertung steht in `DI-02-*.md` und `OFFENE-PUNKTE.md` im selben Ordner.
