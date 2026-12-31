@@ -22,7 +22,7 @@ Die HAL-Anbindung ist entfernt. Alles, was Hardware berührt, läuft jetzt über
 | `ssd1306.c` | Block mit `HAL_I2C_Mem_Write` und `HAL_SPI_Transmit` (I2C- und SPI-Zweig) ersetzt durch `ssd1306_port_reset`, `ssd1306_port_write_command`, `ssd1306_port_write_data`. `HAL_Delay(10)` und `HAL_Delay(100)` werden zu `ssd1306_port_delay_ms`. |
 | `ssd1306_port.h` | **Neu, Projektdatei.** Schnittstelle, die das Projekt implementiert. |
 | `ssd1306_conf.h` | **Neu, Projektdatei.** Nur Schrift `6x8` aktiv (21 Zeichen je Zeile bei 128 Pixeln, 8 Zeilen bei 64 Pixeln). |
-| `ssd1306_fonts.c`/`.h` | Unverändert. Nur die aktivierte Schrift wird übersetzt. |
+| `ssd1306_fonts.c`/`.h` | **2026-12-31:** Alle Schriften außer `Font_6x8` entfernt, darunter `Font_16x15` (Roboto, Apache 2.0). Das Abbild ändert sich dadurch nicht. |
 
 Nach der Änderung gibt es **keine** `HAL_*`-Symbole mehr im Link (geprüft). Die Bus-Art (I²C oder SPI) und die Pins sind **nicht** festgelegt. Sie gehören in die Port-Implementierung, die noch nicht existiert.
 
@@ -52,12 +52,12 @@ Die Neumessung weicht vom ursprünglichen Lauf um 2 B Text und +2 B bss ab. Die 
 | `LICENSE-4ilo.md` | `c2d241de784326ad14e64fbe233b16248178152ddaab76cc1cd139e8e9adc6ec` |
 | `ssd1306.c` | `cd41a8a869d025bc50c2349f248f4ea14f3779d07d114c7bef894b118c727bd1` |
 | `ssd1306.h` | `cef67090667a61e2c72870719f473123d9b71ee63cd0024fa5ed65a42447b950` |
-| `ssd1306_fonts.c` | `e74730177ce7c373d91a2b7b05d7262d076ca8dc08036d078ceac5a845cd71fd` |
-| `ssd1306_fonts.h` | `89fde64168b009a69304bf6d5c57569cdba6dd8462bec84e4e86fbb5f848cac6` |
+| `ssd1306_fonts.c` | `19c8f659700ccadfd427c6ec8491e67c4dd2a23a6b44cbba1323b0092973a1d0` |
+| `ssd1306_fonts.h` | `3ebe1d0e617b1153c79d73cf310a46f392607f087eea9833efa1409776cb71b9` |
 | `ssd1306_conf.h` | `05b7edf714a14e572fc4d33d8c3c6853465afab8ce9963923a907e023956a100` |
 | `ssd1306_port.h` | `89795b4d307d3d99632c10c3a793b5f92cbd7a5276f14e6554e000e417689fb0` |
 
-Der Hash von `ssd1306.h` hat sich durch die Entfernung des I²C- und des SPI-/Pin-Blocks geändert (ursprünglich `6b2adebc…`, nach dem I²C-Schritt `e4daf68c…`). Die übrigen Hashes sind gegenüber der Übernahme unverändert.
+Der Hash von `ssd1306.h` hat sich durch die Entfernung des I²C- und des SPI-/Pin-Blocks geändert (ursprünglich `6b2adebc…`, nach dem I²C-Schritt `e4daf68c…`). `ssd1306_fonts.c` und `ssd1306_fonts.h` haben seit dem Entfernen der ungenutzten Schriften neue Hashes. Die übrigen sind gegenüber der Übernahme unverändert.
 
 ## Stand der Einbindung (aktualisiert 2026-12-17)
 
