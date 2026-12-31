@@ -13,6 +13,7 @@
  * Auf dem Host laeuft derselbe Ablauf gegen den simulierten Chip (tests/host/test_schritt_f.c).
  */
 #define BCM_HOST_WPA2 0          /* Anmeldung im Chip, wie damals am Board geprueft */
+#define BCM_RSSI_MS    0          /* die zweite Sperre kennt nur die 23 Anfragen */
 #define BUFW      512u           /* 2048 Byte */
 #define FW_LEN    213732u
 #define NV_LEN    1066u

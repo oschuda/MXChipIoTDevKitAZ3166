@@ -347,13 +347,7 @@ static uint32_t put_climate(char *j, int32_t temp_tenth_c, uint32_t hum_tenth_pc
 
 int sys_netapp_measure(sys_netapp_t *a, int32_t temp_tenth_c, uint32_t hum_tenth_pct)
 {
-    char     j[40];
-    uint32_t n;
-
-    if (a->st != NA_ON) return -1;
-    n = put_climate(j, temp_tenth_c, hum_tenth_pct);
-    j[n++] = '}';
-    return edge_net_state(&a->net, (const uint8_t *)j, n);
+    return sys_netapp_measure_gases(a, temp_tenth_c, hum_tenth_pct, 0);
 }
 
 /* ,"<key>":<Zahl> anhaengen */
@@ -371,11 +365,20 @@ static uint32_t put_field(char *j, uint32_t n, const char *key, uint32_t v)
 
 int sys_netapp_measure_gases(sys_netapp_t *a, int32_t temp_tenth_c, uint32_t hum_tenth_pct, const sys_gas_t *g)
 {
-    char     j[160];
+    const mb_values_t *v = &a->shared.values;
+    char     j[192];
     uint32_t n;
 
     if (a->st != NA_ON) return -1;
     n = put_climate(j, temp_tenth_c, hum_tenth_pct);
+    if ((v->valid & MB_V_PRESS) != 0u) {
+        memcpy(j + n, ",\"p\":", 5u);
+        n = put_tenth(j, n + 5u, v->press_tenth_hpa);
+    }
+    if ((v->valid & MB_V_RSSI) != 0u) {                 /* immer negativ */
+        memcpy(j + n, ",\"rssi\":-", 9u);
+        n = put_uint(j, n + 9u, (uint32_t)-v->rssi_dbm);
+    }
     if (g != 0 && g->has_sgp30) {
         n = put_field(j, n, "c", g->eco2_ppm);
         n = put_field(j, n, "o", g->tvoc_ppb);
@@ -396,18 +399,133 @@ static int16_t to_i16(int32_t v)                /* 0x8000 bleibt dem Hinweis "un
 }
 static uint16_t to_u16(uint32_t v) { return (uint16_t)(v > 0xFFFFu ? 0xFFFFu : v); }
 
+/* ,"<key>":[x,y,z] */
+static uint32_t put_vec(char *j, uint32_t n, const char *key, const int32_t v[3], int tenth)
+{
+    uint32_t i;
+
+    memcpy(j + n, ",\"", 2u);
+    memcpy(j + n + 2u, key, 3u);
+    memcpy(j + n + 5u, "\":", 2u);
+    n += 7u;
+    for (i = 0u; i < 3u; i++) {
+        j[n++] = i == 0u ? '[' : ',';
+        if (tenth) {
+            n = put_tenth(j, n, v[i]);
+            continue;
+        }
+        if (v[i] < 0) j[n++] = '-';
+        n = put_uint(j, n, v[i] < 0 ? 0u - (uint32_t)v[i] : (uint32_t)v[i]);
+    }
+    j[n++] = ']';
+    return n;
+}
+
+/* {"v":1,"acc":[mg],"gyr":[Grad/s],"mag":[mG]}. Was nicht gueltig ist, fehlt. Hoechstens 3 * 45 + 7 Zeichen */
+static void send_motion(sys_netapp_t *a, const sys_sample_t *s)
+{
+    char     j[160];
+    uint32_t n = 6u;
+
+    if (a->st != NA_ON || (!s->lsm_ok && !s->gyr_ok && !s->lis_ok)) return;
+    memcpy(j, "{\"v\":1", 6u);
+    if (s->lsm_ok) n = put_vec(j, n, "acc", s->acc_mg, 0);
+    if (s->gyr_ok) n = put_vec(j, n, "gyr", s->gyr_tenth_dps, 1);
+    if (s->lis_ok) n = put_vec(j, n, "mag", s->mag_mG, 0);
+    j[n++] = '}';
+    (void)edge_net_say(&a->net, "motion", (const uint8_t *)j, n, MQTT_OUTBOX_N);    /* nur bei leerer FIFO: der naechste Rahmen kommt */
+}
+
+void sys_netapp_key(sys_netapp_t *a, uint32_t key)
+{
+    a->shared.values.keys[key != 0u]++;
+    if (a->st == NA_ON) (void)edge_net_say(&a->net, key != 0u ? "button/b" : "button/a", (const uint8_t *)"press", 5u, 2u);
+}
+
+/* Text ab pos, hoechstens 21 Zeichen je Zeile. Zeichen ausserhalb von ASCII werden zu '?' */
+static uint32_t cat(char *l, uint32_t pos, const char *s)
+{
+    for (; *s != '\0' && pos < 21u; s++) l[pos++] = *s >= ' ' && *s <= '~' ? *s : '?';
+    l[pos] = '\0';
+    return pos;
+}
+/* Zahl, bis width mit Nullen aufgefuellt */
+static uint32_t cat_num(char *l, uint32_t pos, uint32_t v, uint32_t width)
+{
+    char     b[12];
+    uint32_t n = put_uint(b, 0u, v);
+
+    b[n] = '\0';
+    for (; n < width; n++) pos = cat(l, pos, "0");
+    return cat(l, pos, b);
+}
+
+void sys_netapp_page(void *ctx, uint32_t page, char lines[4][22])
+{
+    static const char *const name[4] = { "IP ", "Maske ", "GW ", "DNS " };
+    static const char  hex[] = "0123456789ABCDEF";
+    const sys_netapp_t *a = (const sys_netapp_t *)ctx;
+    const mb_values_t  *v = &a->shared.values;
+    uint8_t  ip[16];
+    uint32_t i, k, n, t = v->uptime_s;
+
+    if (page == 2u) {
+        if (ip_port_has_addr()) ip_port_info(ip);
+        else memset(ip, 0, sizeof ip);
+        for (i = 0u; i < 4u; i++) {
+            n = cat(lines[i], 0u, name[i]);
+            if ((ip[4u * i] | ip[4u * i + 1u] | ip[4u * i + 2u] | ip[4u * i + 3u]) == 0u) {
+                (void)cat(lines[i], n, "---");
+                continue;
+            }
+            for (k = 0u; k < 4u; k++) {
+                if (k != 0u) n = cat(lines[i], n, ".");
+                n = cat_num(lines[i], n, ip[4u * i + k], 0u);
+            }
+        }
+        return;
+    }
+    n = cat(lines[0], 0u, "MAC ");
+    if (a->net.running && a->net.drv.mac_ok) {
+        for (k = 0u; k < 6u; k++) {
+            char h[4] = { hex[a->net.drv.mac[k] >> 4], hex[a->net.drv.mac[k] & 15u], k < 5u ? ':' : '\0', '\0' };
+
+            n = cat(lines[0], n, h);
+        }
+    } else {
+        (void)cat(lines[0], n, "---");
+    }
+    n = cat(lines[1], 0u, "Laufzeit ");
+    n = cat_num(lines[1], n, t / 86400u, 0u);
+    n = cat_num(lines[1], cat(lines[1], n, "d "), t / 3600u % 24u, 2u);
+    n = cat_num(lines[1], cat(lines[1], n, ":"), t / 60u % 60u, 2u);
+    if (n < 19u) (void)cat_num(lines[1], cat(lines[1], n, ":"), t % 60u, 2u);
+    n = cat(lines[2], 0u, "WLAN ");
+    (void)cat(lines[2], n, a->net.running && a->net.net.wifi.cred.ssid[0] != '\0' ? a->net.net.wifi.cred.ssid : "---");
+    n = cat(lines[3], 0u, "FW " EDGE_VERSION_STRING);
+    if ((v->valid & MB_V_RSSI) != 0u) {
+        n = cat_num(lines[3], cat(lines[3], n, "  -"), (uint32_t)-v->rssi_dbm, 0u);
+        (void)cat(lines[3], n, " dBm");
+    }
+}
+
 void sys_netapp_sample(sys_netapp_t *a, const sys_sample_t *s)
 {
+    int8_t       rssi = a->st == NA_ON ? a->net.drv.rssi : 0;
     mb_values_t *v = &a->shared.values;
     uint32_t     i;
 
     v->valid = (uint16_t)((s->hts_ok ? MB_V_CLIMATE : 0u) | (s->lsm_ok ? MB_V_ACC : 0u) | (s->lis_ok ? MB_V_MAG : 0u) |
-                          (s->gas.has_sgp30 ? MB_V_SGP30 : 0u) | (s->gas.has_mgas ? MB_V_MGAS : 0u));
+                          (s->gas.has_sgp30 ? MB_V_SGP30 : 0u) | (s->gas.has_mgas ? MB_V_MGAS : 0u) |
+                          (s->press_ok ? MB_V_PRESS : 0u) | (s->gyr_ok ? MB_V_GYRO : 0u) | (rssi != 0 ? MB_V_RSSI : 0u));
+    v->press_tenth_hpa = to_u16(s->press_tenth_hpa);
+    v->rssi_dbm = rssi;
     v->temp_tenth_c = to_i16(s->temp_tenth_c);
     v->hum_tenth_pct = to_u16(s->hum_tenth_pct);
     for (i = 0u; i < 3u; i++) {
         v->acc_mg[i] = to_i16(s->acc_mg[i]);
         v->mag_mG[i] = s->mag_mG[i];
+        v->gyr_tenth_dps[i] = to_i16(s->gyr_tenth_dps[i]);
     }
     v->eco2_ppm = s->gas.eco2_ppm;
     v->tvoc_ppb = s->gas.tvoc_ppb;
@@ -418,6 +536,7 @@ void sys_netapp_sample(sys_netapp_t *a, const sys_sample_t *s)
     if ((v->valid & (MB_V_CLIMATE | MB_V_ACC | MB_V_MAG)) != 0u) {
         v->age_s = 0u;
     }
+    send_motion(a, s);
 }
 
 static void count_seconds(sys_netapp_t *a, uint32_t now_ms)

@@ -137,7 +137,7 @@ static void run(uint32_t ms)        /* 1 ms je Durchlauf, solange etwas unterweg
         for (i = 0; i < (g_n.drv.state < BCM_ST_UP ? 4u : 2u); i++) edge_net_step(&g_n, g_now);
     }
 }
-static int online(void) { return net_mqtt_state(&g_n.net) == MQTT_ST_CONNECTED && g_l.online; }
+static int online(void) { return bcm_drv_is_up(&g_n.drv) && net_mqtt_state(&g_n.net) == MQTT_ST_CONNECTED && g_l.online; }
 static uint32_t until_online(uint32_t max)
 {
     uint32_t t;

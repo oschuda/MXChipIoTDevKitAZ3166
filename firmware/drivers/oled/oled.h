@@ -21,6 +21,7 @@ void oled_init(void);                           /* Display einrichten, leeren un
 void oled_clear(void);
 void oled_text(uint8_t row, const char *s);     /* ab dem linken Rand; ab Zeichen 22 oder einem Zeichen ausserhalb von ASCII 32..126 ist Schluss */
 void oled_show(void);
+void oled_power(int on);                        /* Anzeige aus oder ein, der Inhalt bleibt. Ohne Aenderung kein Buszugriff */
 
 #ifdef __cplusplus
 }

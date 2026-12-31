@@ -30,7 +30,7 @@ Adressen ab 0. Manche Programme zählen ab 1 oder schreiben 40001 für Register 
 | Adresse | Inhalt | Typ | ungültig |
 |---|---|---|---|
 | 0 | Fassung der Tabelle = 1 | uint16 | |
-| 1 | Gültig-Bits: 0 Klima, 1 Beschleunigung, 2 Magnetfeld, 3 SGP30, 4 Multigas | Bits | |
+| 1 | Gültig-Bits: 0 Klima, 1 Beschleunigung, 2 Magnetfeld, 3 SGP30, 4 Multigas, ab 0.12.0: 5 Luftdruck, 6 Drehrate, 7 Empfangspegel | Bits | |
 | 2–3 | Laufzeit in s | uint32 | |
 | 4 | Temperatur in °C × 10 | int16 | `0x8000` |
 | 5 | relative Feuchte in % × 10 | uint16 | `0xFFFF` |
@@ -41,13 +41,18 @@ Adressen ab 0. Manche Programme zählen ab 1 oder schreiben 40001 für Register 
 | 17–20 | NO2, Ethanol, VOC, CO (Multigas, Rohwerte, keine ppm) | uint16 | `0xFFFF` |
 | 21 | Alter der letzten Messung in s, `0xFFFF` = noch keine | uint16 | |
 | 22–24 | Firmware: Major, Minor, Patch | uint16 | |
-| 25–31 | reserviert, 0 | | |
+| 25 | Luftdruck in hPa × 10, nicht auf Meereshöhe umgerechnet (ab 0.12.0) | uint16 | `0xFFFF` |
+| 26–28 | Drehrate X, Y, Z in °/s × 10 (ab 0.12.0) | int16 | `0x8000` |
+| 29 | Empfangspegel des Routers am Board in dBm (ab 0.12.0) | int16 | `0x8000` |
+| 30–31 | Tastendrücke A und B seit dem Start (ab 0.12.0) | uint16 | |
 | 100–102 | Farbe der RGB-LED: Rot, Grün, Blau, je 0 bis 255. **Nur Funktion 03, 06 und 16** | uint16 | |
 | 110–111 | Neustart, nur bei eingeschaltetem Fernneustart, siehe [fernneustart.md](fernneustart.md). **Nur Funktion 03, 111 auch 06** | uint16 | |
 | 120–129 | Sendeleistung, nur bei eingeschalteter Fernverstellung (ab 0.11.0), siehe [sendeleistung.md](sendeleistung.md). **Nur Funktion 03** | uint16, 122–125 int16, 126–127 uint32 | `0x8000` |
 | 130–132 | neue Sendeleistung anfordern. **Nur Funktion 16, alle drei zusammen, nicht lesbar** | uint32, int16 | |
 
 **Maßgeblich ist das Gültig-Bit in Register 1**, nicht der Ersatzwert. Ein Gas-Rohwert kann auch echt `0xFFFF` sein, dann steht sein Bit auf 1.
+
+Vor 0.12.0 waren die Register 25 bis 31 reserviert und immer 0, die Bits 5 bis 7 auch. Die Fassung der Tabelle bleibt 1. Mehr zu den Werten: [sensoren-tasten.md](sensoren-tasten.md).
 
 **32-Bit-Werte: höherwertiges Wort zuerst.**
 

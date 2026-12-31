@@ -26,6 +26,8 @@ Die **Knotenkennung** ist ein Pflichtfeld ohne Vorgabe: Feld `knoten`, im Datens
 
 **Nachtrag Firmware 0.11.0:** Mit `fernleistung_mqtt ein` abonniert das Board zusätzlich `homesphere/edge/<id>/sys/txpower/set` und meldet den Zustand retained auf `…/sys/txpower` ([sendeleistung.md](sendeleistung.md)). Home Assistant legt dafür nichts von selbst an.
 
+**Nachtrag Firmware 0.12.0:** Dazu kommen die Sensoren `lps_press` (Luftdruck) und `wlan_rssi` (Empfangspegel) und zwei Geräteauslöser `homeassistant/device_automation/<id>/button_a/config` und `…/button_b/config` für die Tasten. Bewegungswerte werden nicht angemeldet. Das Broker-Konto braucht dafür das Schreibrecht auf `homeassistant/device_automation/%c/#`. Siehe [sensoren-tasten.md](sensoren-tasten.md).
+
 ## 3. Prüfung gegen den Testbroker (Block 3)
 Testbroker: eigene Mosquitto-Instanz (Kopie des Programms, weil das AppArmor-Profil des Systembrokers Dateien in `~/` blockiert) auf `192.168.178.32:18883`, **nicht anonym**, ACL `pattern write homesphere/edge/%c/#` und `homeassistant/sensor/%c/#` (die Client-ID muss zur Kennung passen). Der Systembroker auf Port 1883 blieb unberührt. Skript `~/mqtt-test/check.py` (außerhalb des Repos): Ersatz-Client in Python, Configs aus dem echten `discovery.c`, Telemetrie von Hand im Format von `sys_netapp_measure` nachgebaut.
 

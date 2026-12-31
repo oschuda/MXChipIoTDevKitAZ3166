@@ -132,6 +132,7 @@ enum {
     P_END,
     S_OFF_BEFORE, S_ON, S_PASSIVE, S_ESCAN, S_DOWN, S_OFF_AFTER,    /* Suchmodus, zusaetzlich zu C_... */
     N_MAC, N_CHECK,                             /* Netzbetrieb: MAC-Adresse nach C_TXPOWER_CHECK, Nachfrage im Betrieb */
+    N_RSSI,                                     /* Netzbetrieb: Empfangspegel */
     N_TXSET, N_TXGET                            /* Netzbetrieb: Obergrenze der Sendeleistung im Betrieb aendern und zuruecklesen */
 };
 
@@ -778,6 +779,7 @@ static void make_request(const bcm_drv_t *d, bcm_request_t *r, uint8_t *p)
 #endif
     case C_TXPOWER:  r->name = "qtxpower"; wr32(p, d->tx_qdbm); break;
 #if BCM_NET
+    case N_RSSI:     r->cmd = 127u; r->set = 0u; break;
     case N_TXGET:
 #endif
     case C_TXPOWER_READ:
@@ -962,6 +964,11 @@ static void cmd_step(bcm_drv_t *d, uint32_t now)
             d->tx_wait = 0u;                    /* alive oben: t_alive folgt erst am Ende dieses Schritts */
             d->checks++;
             start_cmd(d, N_CHECK);
+#if BCM_RSSI_MS
+        } else if (d->cfg.net && d->state == BCM_ST_UP && now - d->t_rssi >= BCM_RSSI_MS) {
+            d->t_rssi = now;
+            start_cmd(d, N_RSSI);
+#endif
 #endif
         } else {
             return;
@@ -1096,6 +1103,13 @@ static void on_net_answer(bcm_drv_t *d, uint8_t c, const bcm_rx_t *rx)
         if (v > d->tx_qdbm) {
             d->tx_refused = 1u;
         }
+        return;
+    }
+    if (c == N_RSSI) {                          /* nur Anzeige: Eine Ablehnung ist kein Ausfall */
+        uint32_t v = rx->status == 0u && rx->data_len >= 4u ? 0u - rd32(rx->data) : 0u;
+
+        d->rssi = (int8_t)(v >= 1u && v <= 100u ? -(int32_t)v : 0);
+        d->alive = 0u;                          /* sonst fragte N_CHECK nie nach, ob der Funk noch an ist */
         return;
     }
     if (rx->status != 0u) {
@@ -1585,6 +1599,10 @@ static void stable_step(bcm_drv_t *d, uint32_t now)
 #if BCM_NET
     if (d->alive) {
         d->t_alive = now;
+    }
+    if (d->state != BCM_ST_UP) {
+        d->rssi = 0;
+        d->t_rssi = now - (BCM_RSSI_MS - 2000u);
     }
 #endif
     d->alive = 0u;

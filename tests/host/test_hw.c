@@ -671,8 +671,29 @@ static void t_qspi(void)
     CHECK(V(0xA0001014u) == 0x0D002503u && V(0x40020800u) == 0x2A800A00u);                               /* zweimal schadet nicht */
 }
 
+/* Tasten: Eingang mit Pull-up an PA4 und PA10; 0 am Pin = gedrueckt; Nachbarpins und Port B bleiben (PA9 UART, PA11, PA12 Konsole) */
+static void t_keys(void)
+{
+    uint32_t k;
+
+    g_case = "Tasten";
+    mock_reset();
+    V(0x40020000u) = 0xA82AAFFFu; V(0x4002000Cu) = 0x64200300u; V(0x40020400u) = 0x000A0283u; V(0x4002040Cu) = 0x00000102u; V(0x40023830u) = 4u;
+    sys_keys_init(); settle();
+    CHECK(V(0x40023830u) == 5u);
+    CHECK(V(0x40020000u) == (0xA82AAFFFu & ~(3u << 20 | 3u << 8)) && V(0x4002000Cu) == ((0x64200300u & ~(3u << 20 | 3u << 8)) | 1u << 20 | 1u << 8));
+    CHECK(V(0x40020400u) == 0x000A0283u && V(0x4002040Cu) == 0x00000102u);
+    for (k = 0; k < 4u; k++) {
+        V(0x40020410u) = k & 1u ? 0xFFFFu : 0u;                                   /* PB0 ist egal */
+        V(0x40020010u) = 0xFBEFu | (k & 1u ? 0u : 1u << 4) | (k & 2u ? 0u : 1u << 10);
+        CHECK(sys_keys_read() == k);
+    }
+    CHECK(m.viol == 0u);
+}
+
 int main(void)
 {
+    t_keys();
     t_flash();
     t_sdio();
     t_uart();

@@ -45,9 +45,10 @@ Host-Tests für die Phase-2-Anwendungslogik (`firmware/app/phase2/app_logic.h/.c
 | `test_sys_supply.c` | Rechenteil der Versorgungsmessung |
 | `test_sys_mem.c` | Höchststand des Stapels (Füllmuster) an einem nachgestellten Bereich |
 | `test_led_ctl.c`, `test_modbus_pdu.c` | LED-Zustand und Modbus-Protokollkern: jede Funktion, Grenzen, Ausnahmen, Zufallseingaben |
+| `test_lps22.c`, `test_panel.c` | Luftdrucksensor (Umrechnung, Ausfälle) und Tasten mit Displayseiten (Entprellung, langer Druck, Rückkehr) |
 | `test_modbus_probe.sh`, `modbus_socket.c` | Abnahmewerkzeug `tools/modbus_probe.py` gegen denselben Protokollkern hinter einem Linux-Socket |
 | `test_layout.py` | Flash-Aufteilung und Watchdog-Budget aus den Quellen |
-| `gegenprobe_sys.py` | baut 232 Fehler ein und erwartet je einen roten Test. Läuft **nicht** in `build.sh`. Ein Namensteil als Angabe wählt aus |
+| `gegenprobe_sys.py` | baut 285 Fehler ein und erwartet je einen roten Test. Läuft **nicht** in `build.sh`. Ein Namensteil als Angabe wählt aus |
 | `nuttx_ref/` | Differenztest desselben Codecs gegen unveränderten NuttX-Code. Braucht `NUTTX_DIR`, läuft **nicht** in `build.sh`. Siehe `nuttx_ref/README.md` |
 | `build.sh` | baut und startet alle Tests zweimal: mit ASan/UBSan (`-O1`) und ohne Sanitizer (`-O2`), unabhängige Teile gleichzeitig (`JOBS`, Vorgabe 3), rund 5 Minuten. Einzelne Teile als Angabe: `sh tests/host/build.sh sys edge_net` |
 

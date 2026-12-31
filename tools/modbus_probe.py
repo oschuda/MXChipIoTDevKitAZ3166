@@ -102,7 +102,7 @@ def show(c):
         raise ValueError(f"Registertabelle Fassung {r[0]}, dieses Werkzeug kennt nur 1")
     if c.regs(4, 11, 4) != c.regs(4, 11, 3):
         print("Hinweis: 03 und 04 verschieden (Messung dazwischen?)")
-    ok = [bool(r[1] >> i & 1) for i in range(5)]
+    ok = [bool(r[1] >> i & 1) for i in range(8)]
 
     def line(name, valid, text):
         print(f"{name:16}{text if valid else 'ungueltig'}")
@@ -113,6 +113,10 @@ def show(c):
     line("Magnetfeld", ok[2], "{} {} {} mG".format(*(s32(r[i], r[i + 1]) for i in (9, 11, 13))))
     line("SGP30", ok[3], f"eCO2 {r[15]} ppm, TVOC {r[16]} ppb")
     line("Multigas", ok[4], "NO2 {} Ethanol {} VOC {} CO {} (roh)".format(*r[17:21]))
+    line("Luftdruck", ok[5], f"{r[25] / 10:.1f} hPa")
+    line("Drehrate", ok[6], "{:.1f} {:.1f} {:.1f} Grad/s".format(*(s16(v) / 10 for v in r[26:29])))
+    line("Empfangspegel", ok[7], f"{s16(r[29])} dBm")
+    print(f"{'Tasten':16}A {r[30]}, B {r[31]}")
     user, rgb = c.coils()
     print(f"{'LEDs':16}gelb {'ein' if user else 'aus'}, RGB {'ein' if rgb else 'aus'}, Farbe {','.join(map(str, c.regs(100, 3)))}")
 

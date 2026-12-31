@@ -524,7 +524,7 @@ static void s12_link_loss(void)
     fresh();
     CHECK("S12", connect_now(5000));
     g_s.hang = 1;
-    run(10000);
+    run(1000);
     CHECK("S12", bcm_drv_is_up(&g_d));                  /* Grenze: ohne Anfrage nicht erkennbar */
     bcm_drv_leave(&g_d);
     (void)run_until(BCM_ST_FAILED, 5000);
@@ -1612,6 +1612,49 @@ static int tx_change(uint8_t q)
     return bcm_drv_tx_status(&g_d);
 }
 /* Sendeleistung im laufenden Netzbetrieb: setzen, zuruecklesen, nie ueber der Startgrenze */
+/* Empfangspegel: 2 s nach dem Verbinden, dann alle 10 s; Unsinn und Ablehnung heissen "unbekannt" und sind kein Ausfall */
+static void s36_rssi(void)
+{
+    static const struct { int32_t chip; int8_t want; } v[] = { { -1, -1 }, { -100, -100 }, { -101, 0 }, { 1, 0 }, { 52, 0 }, { INT32_MIN, 0 }, { -87, -87 } };
+    uint32_t i;
+
+    fresh();
+    CHECK("S36", run_until(BCM_ST_READY, 6000) < 6000u);
+    run(30000);
+    CHECK("S36", g_s.rssi_asked == 0u && connect_now(8000) && g_d.rssi == 0);
+    run(1500);
+    CHECK("S36", g_s.rssi_asked == 0u && g_d.rssi == 0);
+    run(1000);
+    CHECK("S36", g_s.rssi_asked == 1u && g_d.rssi == -52);
+    for (i = 0; i < sizeof v / sizeof v[0]; i++) {
+        g_s.rssi = v[i].chip;
+        run(10000);
+        CHECK("S36", g_s.rssi_asked == i + 2u && g_d.rssi == v[i].want && bcm_drv_is_up(&g_d));
+    }
+    g_s.bad_cmd = 127u; g_s.bad_status = 1u;                        /* abgelehnt */
+    run(25000);
+    CHECK("S36", g_d.rssi == 0 && bcm_drv_is_up(&g_d) && g_d.fail_total == 0u);
+    clear_faults();
+    g_s.rssi = -60;
+    run(10000);
+    CHECK("S36", g_d.rssi == -60);
+    bcm_drv_leave(&g_d);                                            /* getrennt: kein alter Wert */
+    run(200);
+    CHECK("S36", g_d.rssi == 0 && connect_now(8000) && g_d.rssi == 0);
+    run(2500);
+    CHECK("S36", g_d.rssi == -60);
+    g_s.hang = 1;                                                   /* keine Antwort ist dagegen ein Ausfall */
+    (void)run_until(BCM_ST_FAILED, 16000u);
+    CHECK("S36", g_d.state == BCM_ST_FAILED && g_d.err == BCM_ERR_CTRL_TIMEOUT && g_d.rssi == 0);
+    g_s.hang = 0;
+    fresh();                                                        /* Pegelantworten ersetzen die Nachfrage nicht: Funk heimlich aus wird bemerkt */
+    CHECK("S36", connect_now(8000));
+    g_s.radio = 0;
+    (void)run_until(BCM_ST_FAILED, 40000u);
+    CHECK("S36", g_d.state == BCM_ST_FAILED && g_d.err == BCM_ERR_RADIO);
+    violations("S36");
+}
+
 static void s31_tx_running(void)
 {
     uint32_t i, n;
@@ -1815,10 +1858,10 @@ static void s29_net(void)
     fresh();
     CHECK("S29", run_until(BCM_ST_READY, 6000) < 6000u && g_s.requests == 15u && strcmp(g_s.trace[14].name, "cur_etheraddr") == 0);
     CHECK("S29", g_d.mac_ok && memcmp(g_d.mac, g_s.mac, 6u) == 0 && connect_now(8000) && g_s.requests == 22u);
-    run(29000);                                         /* still, aber noch unter der Frist */
-    CHECK("S29", g_d.checks == 0u && g_s.requests == 22u);
+    run(29000);                                         /* still, aber noch unter der Frist; die Pegelabfragen zaehlen nicht als Lebenszeichen */
+    CHECK("S29", g_d.checks == 0u && g_s.rssi_asked == 3u && g_s.requests == 25u);
     run(2000);
-    CHECK("S29", g_d.checks == 1u && g_s.requests == 23u && g_s.trace[22].cmd == 162u && bcm_drv_is_up(&g_d));
+    CHECK("S29", g_d.checks == 1u && g_s.requests == 26u && g_s.trace[25].cmd == 162u && bcm_drv_is_up(&g_d));
     run(100000);
     CHECK("S29", g_d.checks == 4u && bcm_drv_is_up(&g_d));
     for (i = 0; i < 60u; i++) eth[i] = (uint8_t)(7u + i);
@@ -1828,8 +1871,9 @@ static void s29_net(void)
     }
     CHECK("S29", g_d.checks == n && g_eth_n == 60u && g_eth_bad == 0u);
     bcm_drv_leave(&g_d);
+    k = g_s.rssi_asked;
     run(100000);                                        /* ohne Verbindung wird nicht gefragt */
-    CHECK("S29", g_d.checks == n && g_d.state == BCM_ST_READY && g_s.requests == 22u + n + 1u);
+    CHECK("S29", g_d.checks == n && g_d.state == BCM_ST_READY && g_s.rssi_asked == k && g_s.requests == 22u + k + n + 1u);
     violations("S29");
 
     for (i = 0; i < 3u; i++) {                          /* Chip tot oder Funk heimlich aus: erkannt, danach neuer Start */
@@ -1839,7 +1883,7 @@ static void s29_net(void)
         if (i == 1u) g_s.radio = 0;
         if (i == 2u) { g_s.bad_cmd = 162u; g_s.bad_status = 1u; }
         run(29000);
-        CHECK("S29", bcm_drv_is_up(&g_d));
+        CHECK("S29", bcm_drv_is_up(&g_d) == (i != 0u));  /* den toten Chip bemerkt schon die Pegelabfrage */
         run(5500);
         CHECK("S29", g_d.state == BCM_ST_FAILED && !g_s.powered && bcm_drv_join_status(&g_d) == -1);
         CHECK("S29", g_d.err == (i == 0u ? BCM_ERR_CTRL_TIMEOUT : i == 1u ? BCM_ERR_RADIO : BCM_ERR_CTRL_STATUS));
@@ -1973,7 +2017,7 @@ static void s30_net_lock(void)
         CHECK("S30", t < 70000u && g_d.fails == i);
         g_s.hang = 1;
         t = chain_until(WIFI_ST_BACKOFF, 40000);
-        CHECK("S30", t > 25000u && t < 36000u && g_d.err == BCM_ERR_CTRL_TIMEOUT);
+        CHECK("S30", t < 16000u && g_d.err == BCM_ERR_CTRL_TIMEOUT);     /* Pegelabfrage spaetestens nach 10 s */
         g_s.hang = 0;
     }
     CHECK("S30", g_d.state == BCM_ST_LOCKED && g_d.lock == BCM_LOCK_UNSTABLE && g_s.power_ups == BCM_LOCK_FAILS);
@@ -2327,6 +2371,7 @@ int main(void)
 #ifdef EDGE_ONLY_REC                                     /* Gegenprobe: nur Erholung und Sendeleistung */
     g_net = 1u;
     s31_tx_running();
+    s36_rssi();
     s33_recovery();
     s34_rx_fail();
     s35_dump();
@@ -2403,6 +2448,7 @@ int main(void)
     s29_net();
     s30_net_lock();
     s31_tx_running();
+    s36_rssi();
     printf("  Buszugriffe je Schritt: hoechstens %lu (Grenze %u)\n", (unsigned long)g_max_ops, BCM_STEP_BUS_MAX);
     CHECK("Schrittgrenze", g_max_ops <= BCM_STEP_BUS_MAX);
     printf("bcm_drv: %d bestanden, %d fehlgeschlagen\n", g_pass, g_fail);

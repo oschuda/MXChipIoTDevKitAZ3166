@@ -50,6 +50,9 @@
 #define BCM_SCAN_DWELL_MS     150u    /* passive Suche: so lange je Kanal zuhoeren */
 #define BCM_SCAN_TIMEOUT_MS   4000u   /* bis dahin muss die Firmware das Ende der Suche melden */
 #define BCM_IDLE_CHECK_MS     30000u  /* Netzbetrieb: so lange nichts gehoert, dann nachfragen, ob der Chip noch lebt */
+#ifndef BCM_RSSI_MS
+#define BCM_RSSI_MS           10000u  /* Netzbetrieb: Abstand der Abfragen des Empfangspegels, die erste 2 s nach dem Verbinden. 0 = nie */
+#endif
 #define BCM_CREDIT_CHECK_MS   1000u   /* Netzbetrieb: Senden wartet so lange auf Guthaben, dann nachfragen; die Antwort erneuert es */
 #define BCM_PMK_ROUNDS        8u      /* Runden der Kennwortrechnung je Schritt, von 8192 */
 #define BCM_POST_MS            300u    /* so lange darf das Auslesen nach einem Ausfall dauern, danach wird der Chip ausgeschaltet */
@@ -266,6 +269,8 @@ typedef struct {
     uint8_t      tx_want;                     /* gewuenscht; gilt, sobald es in tx_qdbm steht */
     uint8_t      tx_read;                     /* vom Chip zurueckgemeldet, 0 = unbekannt. Eine Grenze, keine gemessene Leistung */
     uint8_t      tx_refused;                  /* 1 = Chip hat den letzten Wert im Betrieb nicht uebernommen */
+    int8_t       rssi;                        /* Empfangspegel des Routers in dBm, 0 = unbekannt */
+    uint32_t     t_rssi;                      /* letzte Abfrage */
     uint8_t      mac_ok;                      /* mac gilt (Netzbetrieb) */
     uint32_t     t_alive;                     /* letzter gueltiger Rahmen */
     uint32_t     checks;                      /* Nachfragen bei stiller Verbindung oder fehlendem Guthaben */

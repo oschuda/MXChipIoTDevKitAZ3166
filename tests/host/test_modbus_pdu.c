@@ -52,24 +52,29 @@ static void t_read(void)
         for (i = 0; i < 3u; i++) CHECK("ungueltig", w(9u + 2u * i) == 0x8000u && w(10u + 2u * i) == 0u);
         for (i = 15u; i < 21u; i++) CHECK("ungueltig", w(i) == 0xFFFFu);
         CHECK("Rest", w(21) == 7u && w(22) == EDGE_VERSION_MAJOR && w(23) == EDGE_VERSION_MINOR && w(24) == EDGE_VERSION_PATCH);
-        for (i = 25u; i < 32u; i++) CHECK("reserviert", w(i) == 0u);
+        CHECK("ungueltig", w(25) == 0xFFFFu && w(26) == 0x8000u && w(27) == 0x8000u && w(28) == 0x8000u && w(29) == 0x8000u);
+        CHECK("Tasten ohne Gueltig-Bit", w(30) == 0u && w(31) == 0u);
     }
-    g_v.valid = 0x1Fu;
+    g_v.valid = 0xFFu;
+    g_v.press_tenth_hpa = 10132u; g_v.gyr_tenth_dps[0] = -3; g_v.gyr_tenth_dps[1] = 20000; g_v.gyr_tenth_dps[2] = 5; g_v.rssi_dbm = -52;
+    g_v.keys[0] = 3u; g_v.keys[1] = 0xFFFFu;
     g_v.temp_tenth_c = -55; g_v.hum_tenth_pct = 1000u;
     g_v.acc_mg[0] = -1; g_v.acc_mg[1] = 16; g_v.acc_mg[2] = 1000;
     g_v.mag_mG[0] = -2; g_v.mag_mG[1] = 49152; g_v.mag_mG[2] = 0x12345678;
     g_v.eco2_ppm = 400u; g_v.tvoc_ppb = 0u; g_v.gas[0] = 1u; g_v.gas[1] = 0xFFFFu; g_v.gas[2] = 3u; g_v.gas[3] = 4u;
     for (k = 0; k < 2u; k++) {
         (void)ask(fns[k], 0u, 32u, NULL, 0u);
-        CHECK("gueltig", w(1) == 0x1Fu && w(4) == 0xFFC9u && w(5) == 1000u && w(6) == 0xFFFFu && w(7) == 16u && w(8) == 1000u);
+        CHECK("gueltig", w(1) == 0xFFu && w(4) == 0xFFC9u && w(5) == 1000u && w(6) == 0xFFFFu && w(7) == 16u && w(8) == 1000u);
         CHECK("32 Bit, hohes Wort zuerst", w(9) == 0xFFFFu && w(10) == 0xFFFEu && w(11) == 0u && w(12) == 0xC000u && w(13) == 0x1234u && w(14) == 0x5678u);
         CHECK("Gas", w(15) == 400u && w(16) == 0u && w(17) == 1u && w(18) == 0xFFFFu && w(19) == 3u && w(20) == 4u);   /* echtes 0xFFFF bei gueltigem Bit */
+        CHECK("Druck, Drehrate, Pegel, Tasten", w(25) == 10132u && w(26) == 0xFFFDu && w(27) == 20000u && w(28) == 5u && w(29) == 0xFFCCu && w(30) == 3u && w(31) == 0xFFFFu);
     }
-    for (i = 0; i < 5u; i++) {                                 /* jedes Bit wirkt nur auf seine Werte */
+    for (i = 0; i < 8u; i++) {                                 /* jedes Bit wirkt nur auf seine Werte */
         g_v.valid = (uint16_t)(1u << i);
         (void)ask(4u, 0u, 32u, NULL, 0u);
         CHECK("Bit einzeln", (w(4) != 0x8000u) == (i == 0u) && (w(8) != 0x8000u) == (i == 1u) && (w(14) != 0u) == (i == 2u) &&
-                             (w(15) != 0xFFFFu) == (i == 3u) && (w(17) != 0xFFFFu) == (i == 4u));
+                             (w(15) != 0xFFFFu) == (i == 3u) && (w(17) != 0xFFFFu) == (i == 4u) &&
+                             (w(25) != 0xFFFFu) == (i == 5u) && (w(26) != 0x8000u) == (i == 6u) && (w(28) != 0x8000u) == (i == 6u) && (w(29) != 0x8000u) == (i == 7u) && w(30) == 3u);
     }
     for (i = 0; i < 32u; i++) CHECK("einzeln", ask(3u, i, 1u, NULL, 0u) == 4u && ask(4u, i, 32u - i, NULL, 0u) == 2u + 2u * (32u - i));
     for (i = 0; i < 40u; i++) CHECK("Rand", (ask(4u, i, 1u, NULL, 0u) == 4u) == (i < 32u));

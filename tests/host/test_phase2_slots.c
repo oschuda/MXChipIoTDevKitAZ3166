@@ -15,7 +15,9 @@ static int g_pass, g_fail;
 #define CHECK(c) do { if (c) g_pass++; else { g_fail++; printf("FAIL Zeile %d: %s  [%s]\n", __LINE__, #c, g_line[0]); } } while (0)
 
 static char     g_line[4][32];
-static int16_t  g_a[3];
+static int16_t  g_a[3], g_g[3];
+static int      g_gyr_rc, g_lps_rc, g_on = 1;
+static uint32_t g_lps_reads;
 static uint32_t g_now, g_frames;
 static int      g_hts_rc, g_acc_rc, g_mag_rc, g_addr, g_too_long;
 static int16_t  g_t;
@@ -35,6 +37,24 @@ HTS221_Error_et HTS221_Set_BduMode(void *h, HTS221_State_et s) { (void)h; (void)
 HTS221_Error_et HTS221_Set_Odr(void *h, HTS221_Odr_et o) { (void)h; (void)o; return HTS221_OK; }
 HTS221_Error_et HTS221_Activate(void *h) { (void)h; return HTS221_OK; }
 mems_status_t LSM6DSL_ACC_GYRO_GetRawAccData(void *h, u8_t *b) { (void)h; memcpy(b, g_a, 6); return g_acc_rc ? MEMS_ERROR : MEMS_SUCCESS; }
+mems_status_t LSM6DSL_ACC_GYRO_GetRawGyroData(void *h, u8_t *b) { (void)h; memcpy(b, g_g, 6); return g_gyr_rc ? MEMS_ERROR : MEMS_SUCCESS; }
+mems_status_t LSM6DSL_ACC_GYRO_W_FS_G(void *h, LSM6DSL_ACC_GYRO_FS_G_t v) { (void)h; (void)v; return MEMS_SUCCESS; }
+mems_status_t LSM6DSL_ACC_GYRO_W_ODR_G(void *h, LSM6DSL_ACC_GYRO_ODR_G_t v) { (void)h; (void)v; return MEMS_SUCCESS; }
+void oled_power(int on) { g_on = on; }
+static int lps_wr(void *c, uint8_t reg, uint8_t v) { (void)c; (void)reg; (void)v; return g_lps_rc; }
+static int lps_rd(void *c, uint8_t reg, uint8_t *b, uint32_t n)
+{
+    static const uint8_t v[4] = { 1u, 0x00u, 0x54u, 0x3Fu };                 /* 1013,25 hPa */
+    (void)c; g_lps_reads++;
+    if (n == 1u) b[0] = reg == 0x0Fu ? 0xB1u : 0u; else memcpy(b, v, 4u);
+    return g_lps_rc;
+}
+static void pages(void *c, uint32_t page, char l[4][22])
+{
+    unsigned i;
+    CHECK(c == &g_p);
+    for (i = 0; i < 4u; i++) (void)snprintf(l[i], 22u, "Seite %u Zeile %u xxxxx", (unsigned)page, i);
+}
 mems_status_t LSM6DSL_ACC_GYRO_W_BDU(void *h, LSM6DSL_ACC_GYRO_BDU_t v) { (void)h; (void)v; return MEMS_SUCCESS; }
 mems_status_t LSM6DSL_ACC_GYRO_W_FS_XL(void *h, LSM6DSL_ACC_GYRO_FS_XL_t v) { (void)h; (void)v; return MEMS_SUCCESS; }
 mems_status_t LSM6DSL_ACC_GYRO_W_ODR_XL(void *h, LSM6DSL_ACC_GYRO_ODR_XL_t v) { (void)h; (void)v; return MEMS_SUCCESS; }
@@ -52,7 +72,10 @@ static void start(void)
 {
     static const app_clock_t k = { now, 0 };
 
+    static const lps22_io_t io = { lps_wr, lps_rd, NULL };
+
     memset(&g_p, 0, sizeof g_p);
+    lps22_init(&g_p.lps, &io); g_p.page_text = pages; g_p.page_ctx = &g_p; g_lps_rc = g_gyr_rc = 0;
     g_hts_rc = g_acc_rc = g_mag_rc = 0; g_t = 215; g_h = 450u; g_addr = 1;
     phase2_start(&g_p, &k);
     g_p.tag = "BI"; g_p.link = "MQ";
@@ -77,7 +100,8 @@ int main(void)
         start(); g_p.tag = tags[i]; frame();
         (void)snprintf(want, sizeof want, "T 21.5C H 45.0%%    %s", tags[i]);
         CHECK(strcmp(g_line[0], want) == 0 && strlen(g_line[0]) == 21u);
-        CHECK(strncmp(g_line[3], "192.168.178.123 #", 17u) == 0);            /* laengste Adresse: Zeile 4 unberuehrt */
+        CHECK(strcmp(g_line[3], "--- hPa #0") == 0);                         /* der erste Rahmen richtet den Sensor nur ein */
+        frame(); CHECK(strcmp(g_line[3], "1013.3 hPa #1") == 0);
     }
     for (i = 0; i < 4u; i++) {                                               /* Zeile 2: verbundene Protokolle, unabhaengig von Zeile 1 */
         start(); g_p.link = tags[i]; frame();
@@ -124,6 +148,22 @@ int main(void)
     start(); app_raise_abort(&g_p.app, APP_ABORT_PLAUS, APP_FAULT_HTS);      /* Sensorabbruch: ohne Kuerzel */
     frame();
     CHECK(strcmp(g_line[0], "ABBRUCH E6") == 0 && strcmp(g_line[1], "HTS") == 0 && strcmp(g_line[2], "Sensoren gestoppt") == 0);
+
+    start(); frame(); frame();                                               /* weitere Seiten, Display aus */
+    g_p.page = 2u; phase2_draw(&g_p); CHECK(strcmp(g_line[0], "Seite 2 Zeile 0 xxxxx") == 0 && strcmp(g_line[3], "Seite 2 Zeile 3 xxxxx") == 0 && g_on == 1);
+    g_p.page = 3u; frame(); CHECK(strcmp(g_line[1], "Seite 3 Zeile 1 xxxxx") == 0);
+    g_p.page = 0u; i = g_frames; phase2_draw(&g_p); CHECK(g_on == 0 && g_frames == i);
+    for (i = 0; i < 3u; i++) g_p.overlay[i] = ov[i];                         /* Warnungen gehen vor, auch bei Display aus und auf Seite 3 */
+    strcpy(ov[0], "WLAN GESPERRT"); frame(); CHECK(g_on == 1 && strcmp(g_line[0], "WLAN GESPERRT      BI") == 0);
+    ov[0][0] = '\0'; g_p.page = 3u; frame(); CHECK(strcmp(g_line[0], "Seite 3 Zeile 0 xxxxx") == 0);
+    g_p.page = 0u; phase2_draw(&g_p); CHECK(g_on == 0);
+    app_raise_abort(&g_p.app, APP_ABORT_PLAUS, APP_FAULT_HTS); frame(); CHECK(g_on == 1 && strcmp(g_line[0], "ABBRUCH E6") == 0);
+    i = g_lps_reads; { unsigned k; for (k = 0; k < 9000u; k++) { g_now++; (void)app_step(&g_p.app); } } CHECK(g_lps_reads == i);        /* nach dem Abbruch kein Zugriff */
+
+    start(); g_g[0] = 32767; g_g[1] = -32768; g_g[2] = 57; frame();          /* Drehrate: +-500 Grad/s sind 28571 Stufen */
+    CHECK(g_p.gyr_ok && g_p.gyr_tenth_dps[0] == 5734 && g_p.gyr_tenth_dps[1] == -5734 && g_p.gyr_tenth_dps[2] == 9);
+    g_gyr_rc = 1; g_lps_rc = -1; for (i = 0; i < 6u; i++) frame();           /* beide duerfen dauerhaft fehlen */
+    CHECK(g_p.app.abort_code == APP_ABORT_NONE && !g_p.gyr_ok && g_p.lsm_ok && !g_p.lps.ok && strncmp(g_line[3], "--- hPa #", 9u) == 0);
 
     CHECK(g_too_long == 0);                                                  /* nichts abgeschnitten */
     printf("test_phase2_slots: %d Pruefungen, %d Fehler\n", g_pass + g_fail, g_fail);

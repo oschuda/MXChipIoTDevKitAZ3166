@@ -26,7 +26,7 @@ extern "C" {
 #define APP_IDX_HTS     0u   /*   0 ms */
 #define APP_IDX_LSM     1u   /* 250 ms */
 #define APP_IDX_LIS     2u   /* 500 ms */
-#define APP_IDX_LPS     3u   /* 750 ms, reserviert, kein Buszugriff */
+#define APP_IDX_LPS     3u   /* 750 ms */
 #define APP_IDX_RENDER  4u   /* 1000 ms */
 
 /* Abbruchcodes (2.19 E, Zuordnung in 2.33 3 A) */

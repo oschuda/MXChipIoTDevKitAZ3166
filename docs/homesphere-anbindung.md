@@ -51,6 +51,8 @@ Diese Angaben braucht HomeSphere:
 |---|---|---|---|
 | `homesphere/edge/<id>/telemetry` | Messwerte als JSON, etwa alle 3 s | 0 | nein |
 | `homesphere/edge/<id>/availability` | `online` oder `offline` | 1 | ja |
+| `homesphere/edge/<id>/motion` | Beschleunigung, Drehrate, Magnetfeld als JSON, etwa alle 3 s (ab 0.12.0) | 0 | nein |
+| `homesphere/edge/<id>/button/a`, `…/button/b` | `press` bei jedem Tastendruck (ab 0.12.0) | 0 | nein |
 
 Mit `homesphere/edge/+/telemetry` und `homesphere/edge/+/availability` empfängt HomeSphere alle Boards. Die Knotenkennung ist der dritte Teil des Topics.
 
@@ -67,6 +69,8 @@ Echte Nachricht eines Boards ohne Gassensor:
 | `v` | Fassung des Formats, zurzeit 1 | | immer |
 | `t` | Temperatur | °C, eine Nachkommastelle | immer |
 | `h` | relative Luftfeuchte | %, eine Nachkommastelle | immer |
+| `p` | Luftdruck am Ort des Boards, nicht auf Meereshöhe umgerechnet | hPa, eine Nachkommastelle | ab 0.12.0, solange der Sensor antwortet |
+| `rssi` | Empfangspegel des Routers am Board | dBm, ganze Zahl, negativ | ab 0.12.0, sobald bekannt |
 | `c` | eCO2 | ppm | nur mit Gassensor SGP30 |
 | `o` | TVOC | ppb | nur mit Gassensor SGP30 |
 | `no2`, `eth`, `voc`, `co` | Rohwerte des Multichannel-Gassensors | **keine ppm**, nur zum Vergleich mit sich selbst | nur mit diesem Sensor |
@@ -77,7 +81,11 @@ Regeln für den Empfang:
 - **Die Nachricht enthält keine Uhrzeit.** Das Board kennt keine. HomeSphere speichert den Zeitpunkt des Empfangs.
 - Zahlen haben einen Punkt als Dezimaltrenner, unabhängig von der Spracheinstellung.
 - Nach dem Verbinden gibt es keinen gespeicherten letzten Messwert. Der erste kommt nach etwa 3 s.
-- Fällt der Klimasensor aus, kommt keine Nachricht. Ein Ersatzwert wird nie gesendet.
+- Fällt der Klimasensor aus, kommt keine `telemetry`, auch nicht mit Luftdruck und Pegel. `motion` kommt weiter. Ein Ersatzwert wird nie gesendet.
+
+**Bewegung (ab 0.12.0):** `{"v":1,"acc":[12,-7,1003],"gyr":[-0.3,1.2,0.0],"mag":[-212,431,-88]}`, jeweils X, Y, Z in mg, °/s und mG. Fällt ein Sensor aus, fehlt sein Feld. Die Werte sind Momentaufnahmen, siehe [sensoren-tasten.md](sensoren-tasten.md).
+
+**Tasten (ab 0.12.0):** Ein Druck ist ein Ereignis, kein Zustand. Ohne Verbindung geht er verloren. Wer keinen verpassen darf, vergleicht die Zähler in den Modbus-Registern 30 und 31.
 
 ### 3.3 Ist der Wert noch aktuell?
 
@@ -102,6 +110,8 @@ Regeln für den Empfang:
 user <HOMESPHERE-KONTO>
 topic read homesphere/edge/+/telemetry
 topic read homesphere/edge/+/availability
+topic read homesphere/edge/+/motion
+topic read homesphere/edge/+/button/+
 ```
 
 Die Rechte des Board-Kontos stehen in [mqtt-anbindung.md](mqtt-anbindung.md), Abschnitt 2.
@@ -210,9 +220,11 @@ Das Board meldet seine Sensoren und LEDs zusätzlich nach dem Discovery-Schema v
 | Topic | Inhalt |
 |---|---|
 | `homeassistant/sensor/<id>/hts_temp/config`, `…/hts_hum/config` | Temperatur, Luftfeuchte |
+| `homeassistant/sensor/<id>/lps_press/config`, `…/wlan_rssi/config` | Luftdruck, Empfangspegel (ab 0.12.0) |
 | `homeassistant/sensor/<id>/sgp30_eco2/config`, `…/sgp30_tvoc/config` | nur mit SGP30 |
 | `homeassistant/sensor/<id>/mgas_no2/config`, `…/mgas_eth/config`, `…/mgas_voc/config`, `…/mgas_co/config` | nur mit Multichannel-Gassensor |
 | `homeassistant/light/<id>/led_user/config`, `…/led_rgb/config` | LEDs |
+| `homeassistant/device_automation/<id>/button_a/config`, `…/button_b/config` | Tasten als Auslöser (ab 0.12.0) |
 
 ```json
 {"name":"Temperatur","uniq_id":"<id>_hts_temp","stat_t":"homesphere/edge/<id>/telemetry","val_tpl":"{{value_json.t}}","unit_of_meas":"°C","dev_cla":"temperature","stat_cla":"measurement","avty_t":"homesphere/edge/<id>/availability","dev":{"ids":"<id>","name":"EdgeNode <id>"}}
@@ -252,7 +264,10 @@ Das Board meldet seine Sensoren und LEDs zusätzlich nach dem Discovery-Schema v
 | 17–20 | NO2, Ethanol, VOC, CO (Multichannel) | uint16 | Rohwerte, keine ppm | `0xFFFF` |
 | 21 | Alter der letzten Messung | uint16 | s | `0xFFFF` = noch keine Messung |
 | 22, 23, 24 | Firmware: Major, Minor, Patch | uint16 | | |
-| 25–31 | reserviert | | 0 | |
+| 25 | Luftdruck (ab 0.12.0) | uint16 | ÷ 10 = hPa | `0xFFFF` |
+| 26, 27, 28 | Drehrate X, Y, Z (ab 0.12.0) | int16 | ÷ 10 = °/s | `0x8000` |
+| 29 | Empfangspegel des Routers am Board (ab 0.12.0) | int16 | dBm | `0x8000` |
+| 30, 31 | Tastendrücke A und B seit dem Start (ab 0.12.0) | uint16 | | |
 
 ### 4.3 Was ist gültig?
 
@@ -265,6 +280,9 @@ Register 1 sagt, welche Werte gelten:
 | 2 | `0x0004` | Magnetfeld |
 | 3 | `0x0008` | eCO2, TVOC |
 | 4 | `0x0010` | Multichannel-Rohwerte |
+| 5 | `0x0020` | Luftdruck |
+| 6 | `0x0040` | Drehrate |
+| 7 | `0x0080` | Empfangspegel |
 
 - **Maßgeblich ist das Bit, nicht der Ersatzwert.** Ein Gas-Rohwert darf echt `0xFFFF` sein.
 - Zusätzlich Register 21 prüfen. Über 15 s gelten die Werte als veraltet.
@@ -273,7 +291,7 @@ Register 1 sagt, welche Werte gelten:
 
 ### 4.4 Abfragen
 
-Ein einziger Befehl genügt: **Funktion 03, Start 0, Anzahl 25**. So stammen alle Werte aus derselben Antwort.
+Ein einziger Befehl genügt: **Funktion 03, Start 0, Anzahl 25**, für die neuen Werte ab 0.12.0 Anzahl 32. Ältere Firmware liefert dort Nullen und nicht gesetzte Gültig-Bits. So stammen alle Werte aus derselben Antwort.
 
 ```
 Anfrage:  00 01  00 00  00 06  01  03  00 00  00 19

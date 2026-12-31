@@ -48,6 +48,7 @@ static int          g_gas;                 /* Konfiguration schaltet den Gassens
 static uint32_t     g_gas_writes, g_gas_reads;
 static int          g_cold;                /* 1 = Kaltstart statt Neustart */
 static uint32_t     g_puts, g_put, g_ticks, g_keep[2] = { 6u, 350u }, g_setup;
+static uint32_t     g_keys, g_key[2], g_draws;
 static sys_supply_t *g_sup;
 
 static void type(const char *s) { while (*s) (void)sys_ring_put(g_ring, static_cast<uint8_t>(*s++)); }
@@ -80,6 +81,12 @@ static void scenario()
     if (g_loop == 13u) { CHECK(g_keep[1] == 100u); g_ms = RS_POWER_MS - 1u; }
     if (g_loop == 14u) { CHECK(g_puts == (g_cold ? 1u : 0u) && g_ticks == 1u); g_ms = RS_POWER_MS; }
     if (g_loop == 20u) CHECK(g_puts == (g_cold ? 2u : 0u) && g_put == 0u && g_ticks == 7u && g_keep[0] == 7u && g_keep[1] >= RS_POWER_MS - 1u);
+    /* Tasten: A zeigt Seite 2 und zaehlt, das Bild kommt sofort. Nach dem Abbruch zaehlen sie weiter, das Abbruchbild bleibt stehen */
+    if (g_loop == 1u) { CHECK(g_p->page_text != nullptr && g_p->page_ctx != nullptr && g_p->page == 1u); g_keys = 1u; }
+    if (g_loop == 3u) CHECK(g_key[0] == 0u && g_draws == 0u);
+    if (g_loop == 9u) { CHECK(g_key[0] == 1u && g_key[1] == 0u && g_draws == 1u && g_p->page == 2u); g_keys = 0u; }
+    if (g_loop == 14u) g_keys = 3u;
+    if (g_loop == 20u) CHECK(g_key[0] == 2u && g_key[1] == 1u && g_draws == 1u);
     if (g_loop == 12u) type("entsperren\r");
     if (g_loop == 15u) g_p->app.frames++;
     if (g_loop == 16u) {
@@ -126,6 +133,12 @@ int  sys_netapp_quiet(const sys_netapp_t *) { return g_quiet; }
 
 void sys_hw_cycles_init(void) {}
 void sys_led_init(void) {}
+void sys_keys_init(void) {}
+uint32_t sys_keys_read(void) { return g_keys; }
+void sys_netapp_key(sys_netapp_t *, uint32_t key) { g_key[key]++; }
+void sys_netapp_page(void *, uint32_t, char (*)[22]) {}
+void phase2_draw(phase2_t *) { g_draws++; }
+int  i2c1_poll_read_reg(uint8_t, uint8_t, uint8_t *, size_t) { return I2C1_POLL_ERR_NACK; }
 static uint32_t g_mem_init;
 static char     g_st[1024];
 extern "C" void sys_mem_init(void) { g_mem_init++; }
@@ -171,6 +184,7 @@ void sys_netapp_init(sys_netapp_t *, const sys_netapp_ports_t *p)
     p->extra_status(p->ctx, st_puts, nullptr);
     CHECK(strstr(g_st, g_cold ? "Speicher: Programm 1 von 2 fest 3 von 4 Stapel max 5 von 6\r\nStartwerte: Flags 12 Kennung 0 Start 7 davor ms 350\r\nFlash: "
                               : "Speicher: Programm 1 von 2 fest 3 von 4 Stapel max 5 von 6\r\nStartwerte: Flags 20 Kennung 3 Start 7 davor ms 350\r\nFlash: ") == g_st && strstr(g_st, "\r\nKonsole: ") != nullptr);
+    CHECK(strstr(g_st, "\r\nLuftdruck: kein Wert Fehler 0\r\nTasten: A 0 B 0 Pins PA4 1 PA10 1\r\n") != nullptr);
     g_sup->cal = 1500u; g_sup->prev = 1500u; g_sup->all = 1650u; g_sup->t_low = 9u; g_sup->sum = 6400u; g_sup->n = 2u; g_sup->dips = 4u;
     g_st[0] = '\0';
     p->bus_status(p->ctx, st_puts, nullptr);

@@ -230,6 +230,27 @@ M = [
     ("startgrund-zu-frueh", P2, "board::millis() >= RS_POWER_MS", "board::millis() >= RS_POWER_MS - 1u", "p2"),
     ("startgrund-kennung-zu-spaet", P2, "    g_marker = sys_reset_marker_take();\n    if (restart_power_on(g_reset_flags, g_marker)) {", "    board::clock_init();\n    g_marker = sys_reset_marker_take();\n    if (restart_power_on(g_reset_flags, g_marker)) {", "p2"),
     ("startgrund-laufzeit-steht", P2, "            sys_reset_keep(1u, g_t_keep);\n", "", "p2"),
+    # Luftdruck, Drehrate, Empfangspegel, Tasten, Displayseiten
+    ("sens-pegel-stoppt-nachfrage", DRV + "bcm_drv.c", "        d->alive = 0u;                          /* sonst", "        /* sonst", "drv"),
+    ("sens-pegel-ablehnung-ausfall", DRV + "bcm_drv.c", "    if (c == N_RSSI) {", "    if (c == N_RSSI && rx->status == 0u) {", "drv"),
+    ("sens-pegel-unsinn", DRV + "bcm_drv.c", "v >= 1u && v <= 100u ?", "v != 0u ?", "drv"),
+    ("sens-pegel-bleibt", DRV + "bcm_drv.c", "        d->rssi = 0;\n        d->t_rssi", "        d->t_rssi", "drv"),
+    ("sens-pegel-einmal", DRV + "bcm_drv.c", "            d->t_rssi = now;\n", "            d->t_rssi = now + 0x7FFFFFFFu;\n", "drv"),
+    ("sens-druck-alt", "firmware/app/phase2/lps22.c", "(b[0] & P_DA) == 0u || ", "", "lps"),
+    ("sens-druck-kennung", "firmware/app/phase2/lps22.c", " || id != 0xB1u", "", "lps"),
+    ("sens-register-druck", "firmware/app/phase2/modbus_pdu.c", "(v->valid & MB_V_PRESS) != 0u ?", "1 ?", "mbpdu"),
+    ("sens-register-drehrate", "firmware/app/phase2/modbus_pdu.c", "v->gyr_tenth_dps[a - 26u]", "v->gyr_tenth_dps[28u - a]", "mbpdu"),
+    ("sens-bewegung-ungueltig", SY + "sys_netapp.c", "if (s->lsm_ok) n = put_vec", "n = put_vec", "sys"),
+    ("sens-pegel-vorzeichen", SY + "sys_netapp.c", ",\\\"rssi\\\":-\", 9u", ",\\\"rssi\\\": \", 9u", "sys"),
+    ("sens-taste-topic", SY + "sys_netapp.c", 'key != 0u ? "button/b" : "button/a"', 'key == 0u ? "button/b" : "button/a"', "sys"),
+    ("sens-taste-zaehler", SY + "sys_netapp.c", "    a->shared.values.keys[key != 0u]++;\n", "    if (a->st == NA_ON) a->shared.values.keys[key != 0u]++;\n", "sys"),
+    ("sens-taste-ohne-anmeldung", "firmware/app/phase2/discovery.c", 'key(d, n + 3u, "b")', 'key(d, n + 3u, "a")', "disc"),
+    ("sens-taste-prellt", "firmware/app/phase2/panel.c", "now_ms - p->t_raw[i] >= PANEL_BOUNCE_MS", "1", "panel"),
+    ("sens-seite-bleibt", "firmware/app/phase2/panel.c", "p->page != 1u && now_ms - p->t_page >= PANEL_BACK_MS", "0", "panel"),
+    ("sens-taste-pin", HW + "sys_keys.c", "a >> 4 & 1u", "a >> 5 & 1u", "hw"),
+    ("sens-taste-ohne-pullup", HW + "sys_keys.c", " | 1u << 8;", ";", "hw"),
+    ("sens-abbruchbild", P2, " && g_p.app.abort_code == APP_ABORT_NONE) {\n                phase2_draw", ") {\n                phase2_draw", "p2"),
+    ("sens-seite-fehlt", P2, "            g_p.page = static_cast<uint8_t>(panel_page(&g_panel));\n", "", "p2"),
     # Versorgung
     ("versorgung-tiefst", SY + "sys_supply.c", "raw > s->top", "raw != s->top", "supply"),
     ("versorgung-zeitpunkt", SY + "sys_supply.c", "top > s->all", "top >= s->all", "supply"),
@@ -328,28 +349,32 @@ BUILD = {
     "sys": """gcc -std=c99 -w -O2 -DEDGE_FAIL_FAST -DEDGE_LWIP_STATS $NET_INC -I$SY -I$CF -I$H/chip_sim -I$H/net_sim -I$H/wpa_ap $NET_SRC $APP_SRC \
   $SY/sys_ring.c $SY/sys_rng.c $SY/sys_sha256.c $SY/sys_flash.c $SY/sys_lock_view.c $SY/sys_blob.c $SY/sys_sdio.c $SY/sys_netapp.c \
   $CF/config_store.c $CF/config_console.c $H/chip_sim/chip_sim.c $H/net_sim/net_sim.c $H/wpa_ap/wpa_ap.c $H/wpa_ap/sim_ap.c $H/test_sys.c "$LWIP"/*.o -lcrypto -o t""",
-    "hw": """for f in sys_flash_stm32 sys_sdio_stm32 sys_uart_rx sys_rng_stm32 sys_led sys_qspi_stm32 sys_reset sys_supply_stm32; do
+    "hw": """for f in sys_flash_stm32 sys_sdio_stm32 sys_uart_rx sys_rng_stm32 sys_led sys_qspi_stm32 sys_reset sys_supply_stm32 sys_keys; do
   gcc -std=gnu99 -w -O2 -DSYS_HW_MOCK -include $H/hw_mock/mock_hw.h $INC -c $HW/$f.c -o $f.o || exit 1; done
 gcc -std=gnu99 -w -O2 -DSYS_HW_MOCK -DLED_USER_ACTIVE_LOW=1 -DLED_RGB_ACTIVE_LOW=1 -Dsys_led_init=low_led_init -Dsys_led_set=low_led_set -Dsys_led_rgb=low_led_rgb \
   -include $H/hw_mock/mock_hw.h $INC -c $HW/sys_led.c -o sys_led_low.o || exit 1
 gcc -std=c99 -w -O2 $INC $H/test_hw.c $SY/sys_flash.c $SY/sys_sdio.c $SY/sys_ring.c $SY/sys_supply.c $CF/edge_config.c $CF/config_store.c sys_*.o -o t""",
     "p2": """D="-DEDGE_NET_ENABLE=1 -DEDGE_NET_PORT=1 -DEDGE_IWDG_ENABLE=1"
 I="-I$H/phase2_stub -Ifirmware/drivers/oled -Ifirmware $INC -Ifirmware/app/phase2 -Ifirmware/net -Ifirmware/third_party/lwip/src/include -Ifirmware/third_party/st-mems"
-for f in $SY/sys_ring.c $SY/sys_flash.c $SY/sys_sdio.c $SY/sys_supply.c firmware/app/phase2/sgp30.c firmware/app/phase2/mgas.c firmware/app/phase2/restart_ctl.c; do gcc -std=c99 -w -O2 $D $I -c $f -o $(basename $f .c).o || exit 1; done
+for f in $SY/sys_ring.c $SY/sys_flash.c $SY/sys_sdio.c $SY/sys_supply.c firmware/app/phase2/sgp30.c firmware/app/phase2/mgas.c firmware/app/phase2/restart_ctl.c firmware/app/phase2/lps22.c firmware/app/phase2/panel.c; do gcc -std=c99 -w -O2 $D $I -c $f -o $(basename $f .c).o || exit 1; done
 g++ -std=gnu++17 -w -O2 $D $I -Dmain=phase2_entry -c firmware/app/phase2/phase2_main.cpp -o m.o &&
-g++ -std=gnu++17 -w -O2 $D $I $H/test_phase2_main.cpp firmware/core/log.cpp m.o sys_*.o sgp30.o mgas.o restart_ctl.o -o t""",
+g++ -std=gnu++17 -w -O2 $D $I $H/test_phase2_main.cpp firmware/core/log.cpp m.o sys_*.o sgp30.o mgas.o restart_ctl.o lps22.o panel.o -o t""",
     "oled": "gcc -std=c99 -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -Ifirmware/drivers/oled firmware/drivers/oled/oled.c $H/test_oled.c -o t",
     "slots": """I="-I$H/phase2_stub -Ifirmware/drivers/oled -Ifirmware/app/phase2 -Ifirmware/net -Ifirmware/drivers/bcm43362 -Ifirmware/app/config -Ifirmware/third_party/lwip/src/include -Ifirmware/third_party/st-mems"; A=firmware/app/phase2
-gcc -std=gnu99 -w -O2 -DEDGE_NET_ENABLE=1 -DEDGE_NET_PORT=1 $I $A/phase2_slots.c $A/app_logic.c $A/net_step.c $A/wifi_step.c $A/mqtt_step.c $H/test_phase2_slots.c -o t""",
+gcc -std=gnu99 -w -O2 -DEDGE_NET_ENABLE=1 -DEDGE_NET_PORT=1 $I $A/phase2_slots.c $A/lps22.c $A/app_logic.c $A/net_step.c $A/wifi_step.c $A/mqtt_step.c $H/test_phase2_slots.c -o t""",
     "layout": "true",
     "supply": "gcc -std=c99 -w -O2 -Ifirmware/sys firmware/sys/sys_supply.c $H/test_sys_supply.c -o t",
     "mem": "gcc -std=c99 -w -O2 -Ifirmware/sys firmware/sys/sys_mem.c $H/test_sys_mem.c -o t",
     "txp": "gcc -std=c99 -w -O2 -Ifirmware/app/phase2 firmware/app/phase2/txp_ctl.c $H/test_txp_ctl.c -o t",
+    "panel": "gcc -std=c99 -w -O2 -Ifirmware/app/phase2 firmware/app/phase2/panel.c $H/test_panel.c -o t",
+    "lps": "gcc -std=c99 -w -O2 -Ifirmware/app/phase2 firmware/app/phase2/lps22.c $H/test_lps22.c -o t",
+    "disc": "gcc -std=c99 -w -O2 -Ifirmware/app/phase2 firmware/app/phase2/discovery.c firmware/app/phase2/net_step.c firmware/app/phase2/wifi_step.c firmware/app/phase2/mqtt_step.c $H/test_discovery.c -o t",
+    "mbpdu": "gcc -std=c99 -w -O2 -Ifirmware/app/phase2 -I$CF firmware/app/phase2/led_ctl.c firmware/app/phase2/restart_ctl.c firmware/app/phase2/txp_ctl.c firmware/app/phase2/modbus_pdu.c $H/test_modbus_pdu.c -o t",
     "restart": "gcc -std=c99 -w -O2 -Ifirmware/app/phase2 firmware/app/phase2/restart_ctl.c $H/test_restart_ctl.c -o t",
     "drv": """D=firmware/drivers/bcm43362; gcc -std=c99 -w -O2 -DEDGE_ONLY_REC -DBCM_HOST_WPA2=0 -I$D -I$H/chip_sim -I$H/port_contract -Ifirmware/app/phase2 $D/bcm_frame.c $D/bcm_drv.c \
   $H/chip_sim/chip_sim.c $H/chip_sim/test_bcm_drv.c $H/port_contract/port_adapter.c firmware/app/phase2/wifi_step.c -o t""",
 }
-RUN = {"wpa2": "timeout 120 ./t", "wcr": "timeout 60 ./t", "wdrv": "timeout 120 ./t", "supply": "timeout 60 ./t", "mem": "timeout 60 ./t", "restart": "timeout 60 ./t", "txp": "timeout 60 ./t", "drv": "timeout 120 ./t", "sys": "timeout 120 ./t", "hw": "timeout 120 ./t", "p2": "timeout 60 ./t", "slots": "timeout 60 ./t", "oled": "timeout 60 ./t", "layout": "python3 tests/host/test_layout.py ."}
+RUN = {"wpa2": "timeout 120 ./t", "wcr": "timeout 60 ./t", "wdrv": "timeout 120 ./t", "supply": "timeout 60 ./t", "mem": "timeout 60 ./t", "restart": "timeout 60 ./t", "panel": "timeout 60 ./t", "lps": "timeout 60 ./t", "disc": "timeout 60 ./t", "mbpdu": "timeout 60 ./t", "txp": "timeout 60 ./t", "drv": "timeout 120 ./t", "sys": "timeout 120 ./t", "hw": "timeout 120 ./t", "p2": "timeout 60 ./t", "slots": "timeout 60 ./t", "oled": "timeout 60 ./t", "layout": "python3 tests/host/test_layout.py ."}
 
 
 def one(base, lwip, mut):

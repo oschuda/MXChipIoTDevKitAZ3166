@@ -12,7 +12,7 @@ CC_BIN="${CC:-gcc}"
 CXX_BIN="${CXX:-g++}"
 # langsame zuerst, damit am Ende nicht einer allein laeuft
 PARTS="schritt_f sys edge_net bcm_drv schritt_e schritt_d schritt_c schritt_b schritt_a modbus_probe modbus_pdu edge_config hw phase2_main
-    app_logic wifi_step mqtt_step net_step port_contract discovery bcm_frame sgp30 mgas led_ctl restart_ctl txp_ctl sys_mem sys_supply phase2_slots oled wpa_crypto wpa2 bcm_wpa2"
+    app_logic wifi_step mqtt_step net_step port_contract discovery bcm_frame sgp30 mgas lps22 panel led_ctl restart_ctl txp_ctl sys_mem sys_supply phase2_slots oled wpa_crypto wpa2 bcm_wpa2"
 
 if [ "${1:-}" != "--teil" ]; then
     OUT=$(mktemp -d)
@@ -108,6 +108,8 @@ sgp30|mgas) cc_run -I"$P2" "$P2/$PART.c" "$HERE/test_$PART.c" ;;
 # LED-Zustand und Modbus-Protokollkern
 led_ctl)    cc_run -I"$P2" "$P2/led_ctl.c" "$HERE/test_led_ctl.c" ;;
 restart_ctl) cc_run -I"$P2" "$P2/restart_ctl.c" "$HERE/test_restart_ctl.c" ;;
+lps22)      cc_run -I"$P2" "$P2/lps22.c" "$HERE/test_lps22.c" ;;
+panel)      cc_run -I"$P2" "$P2/panel.c" "$HERE/test_panel.c" ;;
 txp_ctl)    cc_run -I"$P2" "$P2/txp_ctl.c" "$HERE/test_txp_ctl.c" ;;
 modbus_pdu) cc_run -I"$P2" -I"$CFG" "$P2/led_ctl.c" "$P2/restart_ctl.c" "$P2/txp_ctl.c" "$P2/modbus_pdu.c" "$HERE/test_modbus_pdu.c" ;;
 # Abnahmewerkzeug tools/modbus_probe.py gegen denselben Protokollkern hinter einem Linux-Socket
@@ -134,7 +136,7 @@ sys)
 hw)
     INC="-I$HW -I$SYS -I$CFG -I$DRV"
     MOCK="-std=gnu99 -Wall -Wextra -Werror $O -DSYS_HW_MOCK"
-    for f in sys_flash_stm32 sys_sdio_stm32 sys_uart_rx sys_rng_stm32 sys_led sys_qspi_stm32 sys_reset sys_supply_stm32; do
+    for f in sys_flash_stm32 sys_sdio_stm32 sys_uart_rx sys_rng_stm32 sys_keys sys_led sys_qspi_stm32 sys_reset sys_supply_stm32; do
         "$CC_BIN" $MOCK -include "$HERE/hw_mock/mock_hw.h" $INC -c "$HW/$f.c" -o "$WORK/$f.o"
     done
     # dieselbe Datei mit umgekehrter Polaritaet, unter anderen Namen
@@ -147,7 +149,7 @@ hw)
 phase2_main)
     INC="-I$HERE/phase2_stub -I$ROOT/firmware -I$HW -I$P2 -I$SYS -I$CFG -I$DRV -I$ROOT/firmware/drivers/oled -I$ROOT/firmware/net -I$ROOT/firmware/third_party/lwip/src/include -I$ROOT/firmware/third_party/st-mems"
     DEF="-DEDGE_NET_ENABLE=1 -DEDGE_NET_PORT=1 -DEDGE_IWDG_ENABLE=1"
-    for f in "$SYS/sys_ring.c" "$SYS/sys_flash.c" "$SYS/sys_sdio.c" "$SYS/sys_supply.c" "$P2/sgp30.c" "$P2/mgas.c" "$P2/restart_ctl.c"; do
+    for f in "$SYS/sys_ring.c" "$SYS/sys_flash.c" "$SYS/sys_sdio.c" "$SYS/sys_supply.c" "$P2/sgp30.c" "$P2/mgas.c" "$P2/restart_ctl.c" "$P2/lps22.c" "$P2/panel.c"; do
         "$CC_BIN" -std=c99 -Wall -Wextra -Werror $O $DEF $INC -c "$f" -o "$WORK/$(basename "$f" .c).o"
     done
     "$CXX_BIN" -std=gnu++17 -Wall $O $DEF $INC -Dmain=phase2_entry -c "$P2/phase2_main.cpp" -o "$WORK/phase2_main.o"
@@ -163,7 +165,7 @@ sys_supply) cc_run -I"$SYS" "$SYS/sys_supply.c" "$HERE/test_sys_supply.c" ;;
 # Displayzeilen aus phase2_slots.c mit nachgestellten Sensoren und nachgestelltem Display
 phase2_slots)
     "$CC_BIN" -std=gnu99 -Wall -Wextra -Werror $O -DEDGE_NET_ENABLE=1 -DEDGE_NET_PORT=1 -I"$HERE/phase2_stub" -I"$ROOT/firmware/drivers/oled" -I"$P2" -I"$ROOT/firmware/net" -I"$DRV" -I"$CFG" \
-        -I"$ROOT/firmware/third_party/lwip/src/include" -isystem "$ROOT/firmware/third_party/st-mems" "$P2/phase2_slots.c" "$P2/app_logic.c" $STEPS \
+        -I"$ROOT/firmware/third_party/lwip/src/include" -isystem "$ROOT/firmware/third_party/st-mems" "$P2/phase2_slots.c" "$P2/app_logic.c" "$P2/lps22.c" $STEPS \
         "$HERE/test_phase2_slots.c" -o "$WORK/t"
     "$WORK/t" ;;
 # Displaytreiber gegen ein Modell des SSD1306, dazu die Schrifttabelle gegen ihre Vorlage

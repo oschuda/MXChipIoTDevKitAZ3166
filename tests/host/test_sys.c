@@ -10,6 +10,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "chip_sim.h"
+#include "edge_version.h"
 #include "discovery.h"
 #include "net_sim.h"
 #include "sim_ap.h"
@@ -1066,6 +1067,82 @@ static uint32_t mb_read(uint32_t i, uint32_t at)                             /* 
     app_run(300);
     return c->in_n == 11u && c->in[7] == 3u ? (uint32_t)c->in[9] << 8 | c->in[10] : 0x10000u;
 }
+static int topic_is(const char *name, const char *text)                       /* zuletzt gesendet, nicht retained */
+{
+    char           t[80];
+    uint32_t       n = 0;
+    uint8_t        r = 9, q = 9;
+    const uint8_t *d;
+
+    (void)snprintf(t, sizeof t, "homesphere/edge/edge-test1/%s", name);
+    d = net_sim_last(&g_l, t, &n, &r, &q);
+    if (text == NULL) return d == NULL;
+    if (d == NULL || n != strlen(text) || memcmp(d, text, n) != 0) { printf("  %s: %.*s\n", name, (int)n, d != NULL ? (const char *)d : ""); return 0; }
+    return r == 0u && q == 0u;
+}
+static int page_is(uint32_t page, const char *a, const char *b, const char *c, const char *d)
+{
+    char l[4][22];
+
+    memset(l, '#', sizeof l);
+    sys_netapp_page(&g_app, page, l);
+    if (strcmp(l[0], a) == 0 && strcmp(l[1], b) == 0 && strcmp(l[2], c) == 0 && strcmp(l[3], d) == 0) return 1;
+    printf("  Seite %u: %.21s|%.21s|%.21s|%.21s\n", (unsigned)page, l[0], l[1], l[2], l[3]);
+    return 0;
+}
+static char g_page[4][22];
+/* Luftdruck, Drehrate, Empfangspegel, Tasten und Displayseiten */
+static void t_more(void)
+{
+    sys_sample_t s;
+    uint32_t     n;
+
+    stored_and_online("weitere Messwerte und Tasten");
+    typ("modbus ein"); typ("speichern");
+    CHECK(until_online(200000) < 80000u);
+    app_run(4000);
+    net_sim_mc_open(&g_l, 0u, NS_BROKER); app_run(500);
+    memset(&s, 0, sizeof s);
+    sys_netapp_sample(&g_app, &s); app_run(1000);                            /* nichts gueltig: keine Nachricht */
+    CHECK(topic_is("motion", NULL) && mb_read(0u, 1u) == 0x80u && mb_read(0u, 29u) == 0xFFCCu && mb_read(0u, 25u) == 0xFFFFu && mb_read(0u, 26u) == 0x8000u);
+    s.hts_ok = s.lsm_ok = s.lis_ok = s.gyr_ok = s.press_ok = 1;
+    s.press_tenth_hpa = 10132u; s.acc_mg[0] = 12; s.acc_mg[1] = -7; s.acc_mg[2] = 1003; s.gyr_tenth_dps[0] = -3; s.gyr_tenth_dps[1] = 20000; s.mag_mG[0] = -212; s.mag_mG[1] = 49152;
+    sys_netapp_sample(&g_app, &s);
+    CHECK(sys_netapp_measure(&g_app, 215, 450u) == 0);                       /* Reihenfolge wie in phase2_main.cpp */
+    app_run(2000);
+    CHECK(topic_is("motion", "{\"v\":1,\"acc\":[12,-7,1003],\"gyr\":[-0.3,2000.0,0.0],\"mag\":[-212,49152,0]}"));
+    CHECK(sent_state("{\"v\":1,\"t\":21.5,\"h\":45.0,\"p\":1013.2,\"rssi\":-52}"));
+    CHECK(mb_read(0u, 1u) == 0xE7u && mb_read(0u, 25u) == 10132u && mb_read(0u, 26u) == 0xFFFDu && mb_read(0u, 27u) == 20000u && mb_read(0u, 28u) == 0u);
+    s.lsm_ok = s.lis_ok = 0;                                                 /* was fehlt, fehlt auch in der Nachricht */
+    sys_netapp_sample(&g_app, &s); app_run(2000);
+    CHECK(topic_is("motion", "{\"v\":1,\"gyr\":[-0.3,2000.0,0.0]}"));
+    s.lsm_ok = s.lis_ok = 1;
+    for (n = 0; n < 3u; n++) { s.acc_mg[n] = s.mag_mG[n] = INT32_MIN; s.gyr_tenth_dps[n] = -2147483647; }       /* laengster Fall: kein Ueberlauf */
+    sys_netapp_sample(&g_app, &s); app_run(2000);
+    CHECK(topic_is("motion", "{\"v\":1,\"acc\":[-2147483648,-2147483648,-2147483648],\"gyr\":[-214748364.7,-214748364.7,-214748364.7],\"mag\":[-2147483648,-2147483648,-2147483648]}"));
+
+    CHECK(topic_is("button/a", NULL) && topic_is("button/b", NULL) && mb_read(0u, 30u) == 0u && mb_read(0u, 31u) == 0u);
+    n = g_l.pubs;
+    sys_netapp_key(&g_app, 0u); app_run(1000);
+    CHECK(topic_is("button/a", "press") && topic_is("button/b", NULL) && g_l.pubs == n + 1u && mb_read(0u, 30u) == 1u && mb_read(0u, 31u) == 0u);
+    sys_netapp_key(&g_app, 1u); sys_netapp_key(&g_app, 1u); app_run(1000);
+    CHECK(topic_is("button/b", "press") && g_l.pubs == n + 3u && mb_read(0u, 30u) == 1u && mb_read(0u, 31u) == 2u);
+
+    CHECK(page_is(2u, "IP 192.0.2.50", "Maske 255.255.255.0", "GW 192.0.2.1", "DNS 192.0.2.1"));
+    g_app.shared.values.uptime_s = 93784u;
+    CHECK(page_is(3u, "MAC 02:00:00:43:36:2A", "Laufzeit 1d 02:03:04", "WLAN " SSID, "FW " EDGE_VERSION_STRING "  -52 dBm"));
+    g_app.shared.values.uptime_s = 1234u * 86400u;                           /* passt nicht mehr ganz: ohne Sekunden */
+    CHECK(page_is(3u, "MAC 02:00:00:43:36:2A", "Laufzeit 1234d 00:00", "WLAN " SSID, "FW " EDGE_VERSION_STRING "  -52 dBm"));
+
+    typ("loeschen ja"); app_run(2000);                                       /* Netz aus: Die Tasten zaehlen weiter, die Seiten bleiben lesbar */
+    n = g_l.pubs;
+    sys_netapp_key(&g_app, 0u); app_run(1000);
+    sys_netapp_sample(&g_app, &s);
+    CHECK(g_l.pubs == n && g_app.shared.values.keys[0] == 2u && (g_app.shared.values.valid & MB_V_RSSI) == 0u);
+    CHECK(page_is(2u, "IP ---", "Maske ---", "GW ---", "DNS ---"));
+    sys_netapp_page(&g_app, 3u, g_page); CHECK(strcmp(g_page[0], "MAC ---") == 0 && strcmp(g_page[2], "WLAN ---") == 0 && strcmp(g_page[3], "FW " EDGE_VERSION_STRING) == 0);
+    CHECK(g_s.violations == 0u && g_l.violations == 0u);
+}
 static void t_leds(void)
 {
     sys_sample_t s;
@@ -1113,7 +1190,7 @@ static void t_leds(void)
     s.hts_ok = s.lsm_ok = s.lis_ok = 1; s.temp_tenth_c = -12; s.hum_tenth_pct = 456u; s.acc_mg[0] = -40000; s.acc_mg[1] = 40000; s.acc_mg[2] = -5; s.mag_mG[0] = -70000;
     s.gas.has_mgas = 1u; s.gas.no2 = 70000u; s.gas.co = 5u;
     sys_netapp_sample(&g_app, &s);
-    CHECK(mb_read(0u, 1u) == 0x17u && mb_read(0u, 4u) == 0xFFF4u && mb_read(0u, 5u) == 456u && mb_read(0u, 6u) == 0x8001u && mb_read(0u, 7u) == 0x7FFFu && mb_read(0u, 8u) == 0xFFFBu);
+    CHECK(mb_read(0u, 1u) == 0x97u && mb_read(0u, 4u) == 0xFFF4u && mb_read(0u, 5u) == 456u && mb_read(0u, 6u) == 0x8001u && mb_read(0u, 7u) == 0x7FFFu && mb_read(0u, 8u) == 0xFFFBu);
     CHECK(mb_read(0u, 9u) == 0xFFFEu && mb_read(0u, 10u) == 0xEE90u && mb_read(0u, 15u) == 0xFFFFu && mb_read(0u, 17u) == 0xFFFFu && mb_read(0u, 20u) == 5u);
     app_run(7000);
     CHECK(mb_read(0u, 21u) >= 7u && mb_read(0u, 21u) <= 12u);
@@ -1121,7 +1198,7 @@ static void t_leds(void)
     CHECK(mb_read(0u, 3u) >= up + 9u && mb_read(0u, 3u) <= up + 11u && up > 20u);
     s.hts_ok = 0;                                                            /* kurzer Sensorfehler: LEDs und Verbindung bleiben */
     sys_netapp_sample(&g_app, &s);
-    CHECK(mb_read(0u, 1u) == 0x16u && mb_read(0u, 4u) == 0x8000u && mb_read(0u, 21u) <= 1u && out_is(1, 1) && g_l.mc[0].st == 2);
+    CHECK(mb_read(0u, 1u) == 0x96u && mb_read(0u, 4u) == 0x8000u && mb_read(0u, 21u) <= 1u && out_is(1, 1) && g_l.mc[0].st == 2);
     g_out[0] = '\0'; typ("status");
     CHECK(strstr(g_out, "Modbus: Port 502 offen Gegenstellen 1 Anfragen ") != NULL);
 
@@ -1165,6 +1242,7 @@ static void t_leds(void)
     app_run(1000);
     led_cmd("user", "ON"); led_cmd("rgb", "ON");
     for (i = 0; i < BCM_LOCK_FAILS; i++) { CHECK(until_online(200000) < 80000u); g_s.hang = 1; for (t = 0; t < 60000u && bcm_drv_is_up(&g_app.net.drv); t += 10u) app_run(10); g_s.hang = 0; }
+    app_run(200);                                                            /* bis zum naechsten Netztakt */
     CHECK(g_app.net.drv.state == BCM_ST_LOCKED && tag_is("MQ") && link_is("--") && strcmp(g_oled[0], "WLAN GESPERRT") == 0);
     g_led_edges = 0u; app_run(20000);
     CHECK(g_led_edges >= 29u && g_led_edges <= 31u && g_rgb == 1 && g_app.shared.led.user);
@@ -1344,6 +1422,7 @@ int main(void)
     t_app();
     t_halt();
     t_leds();
+    t_more();
     t_restart();
     t_dump();
     printf("test_sys: %d Pruefungen, %d Fehler\n", g_pass + g_fail, g_fail);

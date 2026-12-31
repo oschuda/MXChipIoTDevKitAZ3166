@@ -5,7 +5,7 @@
  *    0 ms  HTS221 lesen
  *  250 ms  LSM6DSL lesen
  *  500 ms  LIS2MDL lesen
- *  750 ms  reservierter LPS22HB-Slot, KEIN Buszugriff (run = NULL, reserved = 1)
+ *  750 ms  LPS22HB lesen (nur EDGE_NET_PORT, sonst kein Buszugriff)
  * 1000 ms  Pruefung (Abbruchkriterien 6 und 7) und OLED-Anzeige
  */
 #include <stdint.h>
@@ -22,7 +22,7 @@
 #define P2_OFF_HTS      0u
 #define P2_OFF_LSM    250u
 #define P2_OFF_LIS    500u
-#define P2_OFF_LPS    750u   /* reserviert */
+#define P2_OFF_LPS    750u
 #define P2_OFF_RENDER 1000u
 
 #define P2_LINE_N     22u    /* 21 Zeichen je Zeile (OLED_COLS) + NUL */
@@ -94,6 +94,13 @@ static int run_lsm(void *ctx)
             p->acc_mg[i] = app_accel_mg((int16_t)u);
         }
     }
+    p->gyr_ok = (LSM6DSL_ACC_GYRO_GetRawGyroData(NULL, buf) == MEMS_SUCCESS);
+    if (p->gyr_ok) {
+        for (i = 0; i < 3; ++i) {
+            const int16_t g = (int16_t)(uint16_t)(((uint16_t)buf[2 * i + 1] << 8) | (uint16_t)buf[2 * i]);
+            p->gyr_tenth_dps[i] = (int32_t)g * 175 / 1000;      /* 17,5 mdps je Stufe bei +-500 Grad/s */
+        }
+    }
     return rc;
 }
 
@@ -112,6 +119,14 @@ static int run_lis(void *ctx)
     }
     return rc;
 }
+
+#if EDGE_NET_PORT
+static int run_lps(void *ctx)
+{
+    lps22_step(&((phase2_t *)ctx)->lps);
+    return 0;                                   /* ein fehlender Luftdruck haelt nichts an */
+}
+#endif
 
 /* ---- Pruefung und Anzeige (RENDER-Slot) ------------------------------------ */
 
@@ -152,19 +167,32 @@ static void draw_lines(const char *l0, const char *l1, const char *l2, const cha
     oled_show();
 }
 
-static int run_render(void *ctx)
+static void draw(phase2_t *p)
 {
-    phase2_t *p = (phase2_t *)ctx;
     char l0[P2_LINE_N];
     char l1[P2_LINE_N];
     char l2[P2_LINE_N];
     char l3[P2_LINE_N];
     size_t pos;
 
-    if (p->app.abort_code == APP_ABORT_NONE) {
-        check_frame(p);
-    }
+#if EDGE_NET_PORT
+    /* Abbruch und WLAN-Sperre gehen vor: Sie schalten das Display ein und verdraengen die anderen Seiten */
+    if (p->app.abort_code == APP_ABORT_NONE && !(p->overlay[0] != 0 && p->overlay[0][0] != '\0')) {
+        oled_power(p->page != 0u);
+        if (p->page == 0u) {
+            return;
+        }
+        if (p->page > 1u && p->page_text != 0) {
+            char l[4][P2_LINE_N];
 
+            p->page_text(p->page_ctx, p->page, l);
+            draw_lines(l[0], l[1], l[2], l[3]);
+            return;
+        }
+    } else {
+        oled_power(1);
+    }
+#endif
     if (p->app.abort_code != APP_ABORT_NONE) {
         /* Abbruchanzeige: Code, betroffene Sensoren, Hinweis. Kein Neustart. */
         (void)app_fmt_abort_lines(&p->app, l0, sizeof l0, l1, sizeof l1);
@@ -193,23 +221,18 @@ static int run_render(void *ctx)
         }
 
 #if EDGE_NET_ENABLE
-        /* Zeile 3, 21 Zeichen: mit Adresse "192.168.178.123 #1234" (Heartbeat 4 Stellen), ohne Adresse
+        /* Zeile 3, 21 Zeichen: mit Adresse "1013.2 hPa #1234" (Heartbeat 4 Stellen), ohne Adresse
          * "IP --- W:V M:V #12345" (WLAN- und MQTT-Zustand, solange das Board noch verbindet). */
 #if EDGE_NET_PORT
         {
-            uint8_t ip[4];
-            uint32_t i;
-
             if (ip_port_has_addr()) {
-                ip_port_addr(ip);
                 pos = 0u;
-                for (i = 0u; i < 4u; ++i) {
-                    pos = put_int(l3, sizeof l3, pos, (int32_t)ip[i]);
-                    if (i < 3u) {
-                        pos = put_str(l3, sizeof l3, pos, ".");
-                    }
+                if (p->lps.ok) {
+                    pos = app_fmt_tenths((int32_t)p->lps.tenth_hpa, l3, sizeof l3);
+                } else {
+                    pos = put_str(l3, sizeof l3, pos, "---");
                 }
-                pos = put_str(l3, sizeof l3, pos, " #");
+                pos = put_str(l3, sizeof l3, pos, " hPa #");
                 (void)put_int(l3, sizeof l3, pos, (int32_t)(p->app.frames % 10000u));
             } else {
                 char wc[2];
@@ -272,8 +295,22 @@ static int run_render(void *ctx)
     }
 #endif
     draw_lines(l0, l1, l2, l3);
+}
+
+static int run_render(void *ctx)
+{
+    phase2_t *p = (phase2_t *)ctx;
+
+    if (p->app.abort_code == APP_ABORT_NONE) {
+        check_frame(p);
+    }
+    draw(p);
     return 0;
 }
+
+#if EDGE_NET_PORT
+void phase2_draw(phase2_t *p) { draw(p); }
+#endif
 
 /* ---- Konfiguration und Start ----------------------------------------------- */
 
@@ -290,6 +327,9 @@ uint32_t phase2_configure_sensors(stmdev_ctx_t *lis)
     if (LSM6DSL_ACC_GYRO_W_BDU(NULL, LSM6DSL_ACC_GYRO_BDU_BLOCK_UPDATE) != MEMS_SUCCESS) { bad |= 8u; }
     if (LSM6DSL_ACC_GYRO_W_FS_XL(NULL, LSM6DSL_ACC_GYRO_FS_XL_2g) != MEMS_SUCCESS) { bad |= 16u; }
     if (LSM6DSL_ACC_GYRO_W_ODR_XL(NULL, LSM6DSL_ACC_GYRO_ODR_XL_104Hz) != MEMS_SUCCESS) { bad |= 32u; }
+    /* Drehrate +-500 Grad/s, 104 Hz. Ohne Setup-Bit: Ihr Ausfall soll die anderen Sensoren nicht anhalten */
+    (void)LSM6DSL_ACC_GYRO_W_FS_G(NULL, LSM6DSL_ACC_GYRO_FS_G_500dps);
+    (void)LSM6DSL_ACC_GYRO_W_ODR_G(NULL, LSM6DSL_ACC_GYRO_ODR_G_104Hz);
 
     /* LIS2MDL: Blockaktualisierung, 10 Hz, Dauerbetrieb */
     if (lis2mdl_block_data_update_set(lis, 1u) != 0) { bad |= 64u; }
@@ -305,7 +345,12 @@ void phase2_start(phase2_t *p, const app_clock_t *clk)
     app_set_slot(&p->app, APP_IDX_HTS,    P2_OFF_HTS,    APP_SLOT_BUDGET_MS, 0, run_hts, p);
     app_set_slot(&p->app, APP_IDX_LSM,    P2_OFF_LSM,    APP_SLOT_BUDGET_MS, 0, run_lsm, p);
     app_set_slot(&p->app, APP_IDX_LIS,    P2_OFF_LIS,    APP_SLOT_BUDGET_MS, 0, run_lis, p);
+#if EDGE_NET_PORT
+    app_set_slot(&p->app, APP_IDX_LPS,    P2_OFF_LPS,    APP_SLOT_BUDGET_MS, 0, run_lps, p);
+    p->page = 1u;
+#else
     app_set_slot(&p->app, APP_IDX_LPS,    P2_OFF_LPS,    APP_SLOT_BUDGET_MS, 1, 0, 0);
+#endif
     app_set_slot(&p->app, APP_IDX_RENDER, P2_OFF_RENDER, APP_SLOT_BUDGET_MS, 0, run_render, p);
 
     app_stuck_init(&p->stuck);
@@ -313,6 +358,7 @@ void phase2_start(phase2_t *p, const app_clock_t *clk)
     p->hts_ok = 0;
     p->lsm_ok = 0;
     p->lis_ok = 0;
+    p->gyr_ok = 0;
     p->temp_tenth_c = 0;
     p->hum_tenth_pct = 0u;
 #if EDGE_NET_ENABLE

@@ -37,6 +37,10 @@ void sys_led_init(void);
 void sys_led_set(int on);
 void sys_led_rgb(int on, const uint8_t color[3]);
 
+/* Tasten. sys_keys_read: Bit 0 = Taste A (PA4), Bit 1 = Taste B (PA10). 1 = gedrueckt (Pin auf Masse) */
+void     sys_keys_init(void);
+uint32_t sys_keys_read(void);
+
 /* Externen Flash (2 MB) zum Lesen ab SYS_QSPI_MAP einblenden, Rueckgabe ist diese Adresse. Beliebig oft aufrufbar, nie schreibend. */
 #define SYS_QSPI_MAP 0x90000000u
 uint32_t sys_qspi_map(void);

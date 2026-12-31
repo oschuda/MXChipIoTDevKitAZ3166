@@ -26,6 +26,8 @@ extern "C" {
 #include "sensor_port_i2c1.h"
 #include "sgp30.h"
 #include "mgas.h"
+#include "lps22.h"
+#include "panel.h"
 #include "oled.h"
 #if EDGE_NET_PORT
 #include "sys_hw.h"
@@ -78,6 +80,7 @@ uint32_t     g_t_supply;
 uint32_t     g_starts, g_before, g_t_keep;    /* Starts seit dem Einschalten, Laufzeit des vorigen in ms */
 bcm_bus_t    g_bus;
 char         g_lock_lines[3][SYS_LV_LINE];
+panel_t      g_panel;
 
 void port_puts(void *, const char *s)
 {
@@ -181,6 +184,18 @@ void port_status(void *, void (*puts)(void *, const char *), void *ctx)
     port_u32(puts, ctx, "Konsole: verlorene Zeichen ", g_rx.overrun);
     port_u32(puts, ctx, "  SDIO: Fehler ", g_sdio.errors);
     puts(ctx, "\r\n");
+    puts(ctx, "Luftdruck: ");
+    puts(ctx, g_p.lps.ok ? "ok" : "kein Wert");
+    port_u32(puts, ctx, " Fehler ", g_p.lps.errors);
+    port_u32(puts, ctx, "\r\nTasten: A ", g_app.shared.values.keys[0]);
+    port_u32(puts, ctx, " B ", g_app.shared.values.keys[1]);
+    {
+        const uint32_t k = sys_keys_read();       /* 0 = gedrueckt */
+
+        port_u32(puts, ctx, " Pins PA4 ", ~k & 1u);
+        port_u32(puts, ctx, " PA10 ", ~k >> 1 & 1u);
+    }
+    puts(ctx, "\r\n");
     port_status_gas(puts, ctx);
 }
 
@@ -193,6 +208,14 @@ bool    g_mg_on = false;
 int gas_write(void *, uint8_t addr, const uint8_t *b, size_t n)
 {
     return i2c1_poll_write(addr, b, n, nullptr, 0u) == I2C1_POLL_OK ? 0 : -1;
+}
+int lps_write(void *, uint8_t reg, uint8_t v)
+{
+    return i2c1_poll_write(LPS22_ADDR, &reg, 1u, &v, 1u) == I2C1_POLL_OK ? 0 : -1;
+}
+int lps_read(void *, uint8_t reg, uint8_t *b, uint32_t n)
+{
+    return i2c1_poll_read_reg(LPS22_ADDR, reg, b, n) == I2C1_POLL_OK ? 0 : -1;
 }
 int gas_read(void *, uint8_t addr, uint8_t *b, size_t n)
 {
@@ -229,6 +252,7 @@ void net_port_start()
 {
     sys_hw_cycles_init();
     sys_led_init();
+    sys_keys_init();
     sys_ring_init(&g_rx);
     sys_uart_rx_init(&g_rx);
     sys_flash_init(&g_flash, sys_flash_stm32());
@@ -261,6 +285,11 @@ void net_port_start()
     for (uint32_t i = 0u; i < 3u; ++i) {
         g_p.overlay[i] = g_lock_lines[i];
     }
+    lps22_io_t lio = {lps_write, lps_read, nullptr};
+    lps22_init(&g_p.lps, &lio);
+    panel_init(&g_panel, sys_keys_read(), board::millis());
+    g_p.page_text = sys_netapp_page;
+    g_p.page_ctx = &g_app;
     sgp30_io_t io = {gas_write, gas_read, nullptr};
     sgp30_init(&g_gas, &io);
     mgas_io_t mio = {gas_write, gas_read, nullptr};
@@ -403,6 +432,20 @@ int main()
         }
         g_p.tag = sys_netapp_mode_tag(&g_app);
         g_p.link = sys_netapp_link_tag(&g_app);
+        {
+            const uint32_t ev = panel_step(&g_panel, sys_keys_read(), board::millis());
+
+            if ((ev & PANEL_A) != 0u) {
+                sys_netapp_key(&g_app, 0u);
+            }
+            if ((ev & PANEL_B) != 0u) {
+                sys_netapp_key(&g_app, 1u);
+            }
+            g_p.page = static_cast<uint8_t>(panel_page(&g_panel));
+            if ((ev & PANEL_REDRAW) != 0u && g_p.app.abort_code == APP_ABORT_NONE) {
+                phase2_draw(&g_p);
+            }
+        }
 #elif EDGE_NET_ENABLE
         /* Verbindungsschicht: im ABBRUCH pausiert (2.57 A, D). Ohne freigegebenen Funk-Port bleiben die Ports NULL. */
         if (g_p.app.abort_code == APP_ABORT_NONE) {
@@ -441,7 +484,11 @@ int main()
                 for (uint32_t i = 0u; i < 3u; ++i) {
                     s.acc_mg[i] = g_p.acc_mg[i];
                     s.mag_mG[i] = g_p.mag_mG[i];
+                    s.gyr_tenth_dps[i] = g_p.gyr_tenth_dps[i];
                 }
+                s.gyr_ok = g_p.gyr_ok;
+                s.press_ok = g_p.lps.ok;
+                s.press_tenth_hpa = g_p.lps.tenth_hpa;
                 if (g_gas_on && sgp30_ready(&g_gas)) {
                     s.gas.has_sgp30 = 1u;
                     s.gas.eco2_ppm = g_gas.eco2;

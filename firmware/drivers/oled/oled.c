@@ -11,6 +11,7 @@ static const uint8_t FONT[95][5] = {
 #include "oled_font.inc"
 };
 
+static uint8_t g_off;                           /* 1 = mit oled_power ausgeschaltet */
 static uint8_t g_px[OLED_ROWS][OLED_WIDTH];     /* ein Byte sind 8 Pixel untereinander, Bit 0 oben: Aufbau wie im Display */
 
 void oled_clear(void)
@@ -43,6 +44,15 @@ void oled_show(void)
     }
 }
 
+void oled_power(int on)
+{
+    if (g_off == (on == 0)) {
+        return;
+    }
+    g_off = on == 0;
+    oled_port_command(on ? 0xAFu : 0xAEu);
+}
+
 void oled_init(void)
 {
     static const uint8_t setup[] = {
@@ -66,4 +76,5 @@ void oled_init(void)
     oled_clear();
     oled_show();                                /* erst leeren, dann einschalten: kein Flimmern */
     oled_port_command(0xAFu);
+    g_off = 0u;
 }

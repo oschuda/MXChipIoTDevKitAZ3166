@@ -10,10 +10,14 @@ Stand 2026-12-29. Für alle, die das Board an einen MQTT-Broker anbinden, ohne d
 
 | Topic | Inhalt | QoS | retained |
 |---|---|---|---|
-| `homesphere/edge/<id>/telemetry` | `{"v":1,"t":23.4,"h":45.6}` (°C, % relative Feuchte), etwa alle 3 s | 0 | nein |
+| `homesphere/edge/<id>/telemetry` | `{"v":1,"t":23.4,"h":45.6}` (°C, % relative Feuchte), ab 0.12.0 zusätzlich `"p"` (Luftdruck in hPa) und `"rssi"` (Empfangspegel in dBm), etwa alle 3 s | 0 | nein |
+| `homesphere/edge/<id>/motion` | Beschleunigung, Drehrate, Magnetfeld (Firmware ab 0.12.0), siehe [sensoren-tasten.md](sensoren-tasten.md) | 0 | nein |
+| `homesphere/edge/<id>/button/a`, `…/button/b` | `press` bei jedem Tastendruck (Firmware ab 0.12.0) | 0 | nein |
 | `homesphere/edge/<id>/availability` | `online` nach jedem Verbindungsaufbau, bei Ausfall vom Broker als „Last Will“ `offline` | 1 | ja |
 | `homeassistant/sensor/<id>/hts_temp/config` | Home-Assistant-Anmeldung der Temperatur (JSON, höchstens 384 Byte) | 1 | ja |
 | `homeassistant/sensor/<id>/hts_hum/config` | Home-Assistant-Anmeldung der Luftfeuchte | 1 | ja |
+| `homeassistant/sensor/<id>/lps_press/config`, `…/wlan_rssi/config` | Home-Assistant-Anmeldung von Luftdruck und Empfangspegel (Firmware ab 0.12.0) | 1 | ja |
+| `homeassistant/device_automation/<id>/button_a/config`, `…/button_b/config` | Home-Assistant-Anmeldung der Tasten (Firmware ab 0.12.0) | 1 | ja |
 | `homeassistant/sensor/<id>/sgp30_eco2/config`, `…/sgp30_tvoc/config` | nur mit zugeschaltetem Gassensor SGP30 (Firmware ab 0.2.0): eCO2 (ppm) und TVOC (ppb). Die Telemetrie enthält dann zusätzlich `"c"` und `"o"`. Siehe [gassensor.md](gassensor.md) | 1 | ja |
 | `homeassistant/sensor/<id>/mgas_no2/config`, `…/mgas_eth/config`, `…/mgas_voc/config`, `…/mgas_co/config` | nur mit zugeschaltetem Multichannel-Gassensor (Firmware ab 0.3.0): Rohwerte des Wandlers (Einheit `ADC`, keine Geräteklasse, keine ppm). Die Telemetrie enthält dann zusätzlich `"no2"`, `"eth"`, `"voc"`, `"co"`. Siehe [multigas.md](multigas.md) | 1 | ja |
 | `homesphere/edge/<id>/led/user`, `…/led/rgb`, `…/led/farbe` | Zustand der LEDs (Firmware ab 0.5.0): `ON`/`OFF` bzw. `R,G,B` | 1 | ja |
@@ -32,6 +36,7 @@ Das Board **abonniert** `homesphere/edge/<id>/led/+/set` (QoS 1). Befehle und Re
    pattern write homesphere/edge/%c/#
    pattern write homeassistant/sensor/%c/#
    pattern write homeassistant/light/%c/#
+   pattern write homeassistant/device_automation/%c/#
    pattern read homesphere/edge/%c/led/+/set
    ```
    `%c` ist die Client-ID, also die Knotenkennung. Ein Konto, das das Board nur unter seiner eigenen Kennung schreiben lässt, schützt vor Verwechslungen.

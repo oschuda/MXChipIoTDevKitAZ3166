@@ -26,6 +26,9 @@
 #define MB_V_MAG      0x04u
 #define MB_V_SGP30    0x08u
 #define MB_V_MGAS     0x10u
+#define MB_V_PRESS    0x20u
+#define MB_V_GYRO     0x40u
+#define MB_V_RSSI     0x80u
 
 typedef struct {
     uint16_t valid;                           /* MB_V_* */
@@ -35,6 +38,10 @@ typedef struct {
     int32_t  mag_mG[3];
     uint16_t eco2_ppm, tvoc_ppb;
     uint16_t gas[4];                          /* NO2, Ethanol, VOC, CO (Rohwerte) */
+    uint16_t press_tenth_hpa;
+    int16_t  gyr_tenth_dps[3];
+    int16_t  rssi_dbm;                        /* Empfangspegel des Routers am Board */
+    uint16_t keys[2];                         /* Tastendruecke A und B seit dem Start, laeuft ueber */
     uint32_t uptime_s;
     uint16_t age_s;                           /* seit der letzten Messung, 0xFFFF = noch keine */
 } mb_values_t;

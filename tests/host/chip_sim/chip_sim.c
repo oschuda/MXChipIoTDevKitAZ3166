@@ -354,6 +354,7 @@ static void control(chip_sim_t *s, const uint8_t *c, uint32_t n)
         p = z + 1;
     }
     s->requests++;
+    if (cmd == 127u) s->rssi_asked++;
     if (s->trace_n < SIM_TRACE) {
         s->trace[s->trace_n].cmd = cmd;
         s->trace[s->trace_n].set = (uint8_t)((flags & 2u) != 0u);
@@ -499,6 +500,8 @@ static void control(chip_sim_t *s, const uint8_t *c, uint32_t n)
             memcpy(f + 28, s->bssid, 6u);
         } else if (cmd == 162u && len >= 4u) {
             p32(f + 28, (uint32_t)s->radio);
+        } else if (cmd == 127u && len >= 4u) {
+            p32(f + 28, (uint32_t)(s->rssi != 0 ? s->rssi : -52));
         }
     }
     if (cmd == 263u && status == 0u && strcmp(name, "escan") == 0 && !s->scan_fast) {

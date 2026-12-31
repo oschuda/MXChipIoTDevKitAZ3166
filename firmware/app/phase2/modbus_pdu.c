@@ -78,7 +78,11 @@ static uint32_t reg(const mb_values_t *v, const led_ctl_t *led, const restart_ct
     case 22: return EDGE_VERSION_MAJOR;
     case 23: return EDGE_VERSION_MINOR;
     case 24: return EDGE_VERSION_PATCH;
-    default: return 0u;
+    case 25: return (v->valid & MB_V_PRESS) != 0u ? v->press_tenth_hpa : 0xFFFFu;
+    case 26: case 27: case 28:
+        return (v->valid & MB_V_GYRO) != 0u ? (uint16_t)v->gyr_tenth_dps[a - 26u] : 0x8000u;
+    case 29: return (v->valid & MB_V_RSSI) != 0u ? (uint16_t)v->rssi_dbm : 0x8000u;
+    default: return v->keys[a - 30u];         /* 30, 31 */
     }
 }
 

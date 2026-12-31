@@ -2,6 +2,22 @@
 
 Schema: Semantic Versioning, siehe [docs/versionierung.md](docs/versionierung.md). Neueste Version oben.
 
+## 0.12.0
+
+**Nur für Demo und Test** (Stufe C). In Arbeit, am Board nur im Kurztest geprüft.
+
+Neu
+- **Luftdruck** (LPS22HB), **Drehrate** (LSM6DSL) und **Empfangspegel** des Routers am Board, über MQTT und Modbus. Siehe [docs/sensoren-tasten.md](docs/sensoren-tasten.md).
+- MQTT: `telemetry` enthält zusätzlich `p` und `rssi`. Neu ist `motion` mit Beschleunigung, Drehrate und Magnetfeld.
+- Modbus: Register 25 bis 31 und die Gültig-Bits 5 bis 7. Die Tabelle bleibt Fassung 1.
+- **Tasten A und B:** Jeder Druck wird über MQTT gemeldet und für Modbus gezählt.
+- **Displayseiten:** Taste A zeigt das Netzwerk, Taste B das Gerät. Lang B schaltet das Display aus und ein.
+- Home Assistant bekommt Luftdruck, Empfangspegel und die Tasten angemeldet. Das Broker-Konto braucht dafür das Schreibrecht auf `homeassistant/device_automation/%c/#`.
+- `status` zeigt die Zeilen `Luftdruck:` und `Tasten:`, `version` meldet die Funktion `sensoren`.
+
+Geändert
+- Einen WLAN-Chip, der nicht mehr antwortet, bemerkt das Board nach höchstens etwa 13 s, vorher nach gut 30 s.
+
 ## 0.11.0
 
 **Nur für Demo und Test** (Stufe C). In Arbeit, am Board nur im Kurztest geprüft.

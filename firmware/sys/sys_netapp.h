@@ -111,10 +111,19 @@ typedef struct {
     uint32_t  hum_tenth_pct;
     int32_t   acc_mg[3], mag_mG[3];
     sys_gas_t gas;
+    int       gyr_ok, press_ok;
+    int32_t   gyr_tenth_dps[3];
+    uint32_t  press_tenth_hpa;
 } sys_sample_t;
 
-/* In jedem Rahmen rufen, auch wenn Sensoren ausfallen. Wirkt unabhaengig davon, ob das Netz laeuft. */
+/* In jedem Rahmen rufen, auch wenn Sensoren ausfallen. Wirkt unabhaengig davon, ob das Netz laeuft.
+ * Sendet Beschleunigung, Drehrate und Magnetfeld als ".../motion". Vor sys_netapp_measure_gases rufen: Luftdruck ("p") und
+ * Empfangspegel ("rssi") kommen von hier in die Telemetrie. */
 void sys_netapp_sample(sys_netapp_t *a, const sys_sample_t *s);
+/* Taste gedrueckt: 0 = A, 1 = B. Zaehlt fuer Modbus und meldet ".../button/a" bzw. "b" */
+void sys_netapp_key(sys_netapp_t *a, uint32_t key);
+/* Displayseite 2 (Netzwerk) oder 3 (Geraet), je Zeile hoechstens 21 Zeichen. ctx ist sys_netapp_t* */
+void sys_netapp_page(void *ctx, uint32_t page, char lines[4][22]);
 
 /* CFG_OPT_*-Bits der gespeicherten, gueltigen Konfiguration (auch bei ausgeschaltetem Netz), sonst 0. */
 unsigned sys_netapp_options(const sys_netapp_t *a);

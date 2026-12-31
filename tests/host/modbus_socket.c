@@ -36,7 +36,8 @@ static void drop(int fd)
 
 int main(int argc, char **argv)
 {
-    mb_values_t v = { MB_V_CLIMATE | MB_V_ACC | MB_V_MAG, -56, 473, { 12, -7, 1003 }, { -212, 70000, -70000 }, 0, 0, { 0, 0, 0, 0 }, 0, 1 };
+    mb_values_t v = { .valid = MB_V_CLIMATE | MB_V_ACC | MB_V_MAG | MB_V_PRESS | MB_V_GYRO | MB_V_RSSI, .temp_tenth_c = -56, .hum_tenth_pct = 473, .acc_mg = { 12, -7, 1003 },
+                      .mag_mG = { -212, 70000, -70000 }, .age_s = 1, .press_tenth_hpa = 10132, .gyr_tenth_dps = { -3, 20000, 5 }, .rssi_dbm = -52, .keys = { 3, 65535 } };
     led_ctl_t   led;
     txp_ctl_t   txp;
     txp_in_t    in = { 1, 1, 0, 0, 0 };

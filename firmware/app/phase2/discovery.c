@@ -28,9 +28,11 @@ typedef struct {
 } entity_t;
 
 /* Gradzeichen als UTF-8 (2 Byte). Home Assistant verlangt fuer "temperature" eine gueltige Einheit. */
-static const entity_t kEnt[DISCOVERY_COUNT - DISCOVERY_LED] = {
+static const entity_t kEnt[DISCOVERY_COUNT - DISCOVERY_LED - DISCOVERY_KEYS] = {
     { "Temperatur", "hts_temp", "t", "\xC2\xB0" "C", "temperature", 0u },
     { "Luftfeuchte", "hts_hum", "h", "%", "humidity", 0u },
+    { "Luftdruck", "lps_press", "p", "hPa", "atmospheric_pressure", 0u },
+    { "Empfangspegel", "wlan_rssi", "rssi", "dBm", "signal_strength", 0u },
     { "eCO2", "sgp30_eco2", "c", "ppm", "carbon_dioxide", DISC_OPT_SGP30 },
     { "TVOC", "sgp30_tvoc", "o", "ppb", "volatile_organic_compounds_parts", DISC_OPT_SGP30 },
     /* Multichannel: nur Rohwerte des Wandlers (die Bibliothek des Herstellers rechnet nicht in ppm um), daher "ADC" ohne Geraeteklasse */
@@ -118,6 +120,21 @@ static int light(discovery_t *d, uint32_t i, const char *name, const char *led, 
     return s.bad ? -1 : entry(d, i, s.n, "homeassistant/light/", entity);
 }
 
+/* Taste als Geraeteausloeser: Ein Tastendruck ist ein Ereignis, kein Zustand */
+static int key(discovery_t *d, uint32_t i, const char *k)
+{
+    char entity[9] = "button_";
+    sb_t s = { (char *)d->cfg_json[i], 0u, MQTT_PAYLOAD_MAX, 0 };
+
+    strcat(entity, k);
+    put(&s, "{\"atype\":\"trigger\",\"type\":\"button_short_press\",\"stype\":\""); put(&s, entity);
+    put(&s, "\",\"t\":\"homesphere/edge/"); put(&s, d->node); put(&s, "/button/"); put(&s, k);
+    put(&s, "\",\"pl\":\"press\",\"dev\":{\"ids\":\""); put(&s, d->node);
+    put(&s, "\",\"name\":\"EdgeNode "); put(&s, d->node);
+    put(&s, "\"}}");
+    return s.bad ? -1 : entry(d, i, s.n, "homeassistant/device_automation/", entity);
+}
+
 int discovery_build(discovery_t *d, const char *node)
 {
     return discovery_build_ex(d, node, 0u);
@@ -138,7 +155,7 @@ int discovery_build_ex(discovery_t *d, const char *node, unsigned options)
         memset(d, 0, sizeof *d);
         return -1;
     }
-    for (i = 0u; i < DISCOVERY_COUNT - DISCOVERY_LED; i++) {
+    for (i = 0u; i < sizeof kEnt / sizeof kEnt[0]; i++) {
         if (kEnt[i].option != 0u && (options & kEnt[i].option) == 0u) {
             continue;
         }
@@ -148,11 +165,12 @@ int discovery_build_ex(discovery_t *d, const char *node, unsigned options)
         }
         n++;
     }
-    if (light(d, n, "LED gelb", "user", 0) != 0 || light(d, n + 1u, "LED RGB", "rgb", 1) != 0) {
+    if (light(d, n, "LED gelb", "user", 0) != 0 || light(d, n + 1u, "LED RGB", "rgb", 1) != 0 ||
+        key(d, n + 2u, "a") != 0 || key(d, n + 3u, "b") != 0) {
         memset(d, 0, sizeof *d);
         return -1;
     }
-    d->count = n + DISCOVERY_LED;
+    d->count = n + DISCOVERY_LED + DISCOVERY_KEYS;
     return 0;
 }
 

@@ -215,3 +215,13 @@ Den größten Anteil hat lwIP mit `-Os` (14 684 Byte), der eigene Displaytreiber
 | `phase2.bin` | 111 052 Byte | 115 964 Byte |
 | frei bis Sektor 5 | 20 020 Byte | 15 108 Byte |
 | `.bss` samt Stapelreserve | 45 704 Byte | 45 968 Byte |
+
+### M-13: Firmware 0.12.0 mit weiteren Messwerten, Tasten und Displayseiten (2026-12-31)
+
+| Größe | 0.11.0 | 0.12.0 |
+|---|---|---|
+| `phase2.bin` | 115 968 Byte | 119 732 Byte |
+| frei bis Sektor 5 | 15 104 Byte | 11 340 Byte |
+| `.bss` samt Stapelreserve | 45 968 Byte | 51 720 Byte |
+
+Der Zuwachs an RAM kommt vor allem von vier weiteren Anmeldungen für Home Assistant und vier weiteren Plätzen in der MQTT-Warteschlange, je rund 0,5 KB. Von den 256 KB des Chips nutzt die Firmware 128 KB.

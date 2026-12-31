@@ -11,7 +11,7 @@ probe() { python3 "$TOOL" --port $PORT 127.0.0.1 "$@"; }
 has() { echo "$OUT" | grep -qF -- "$1" || { echo "FAIL modbus_probe: '$1' fehlt in:"; echo "$OUT"; exit 1; }; }
 
 OUT=$(probe lesen)
-has "-5.6 C, 47.3 %"; has "12 -7 1003 mg"; has "-212 70000 -70000 mG"; has "gelb aus, RGB aus, Farbe 255,255,255"
+has "-5.6 C, 47.3 %"; has "12 -7 1003 mg"; has "-212 70000 -70000 mG"; has "1013.2 hPa"; has "-0.3 2000.0 0.5 Grad/s"; has "-52 dBm"; has "A 3, B 65535"; has "gelb aus, RGB aus, Farbe 255,255,255"
 OUT=$(probe farbe 255 128 0); has "RGB aus, Farbe 255,128,0"
 OUT=$(probe led rgb ein); has "gelb aus, RGB ein, Farbe 255,128,0"
 OUT=$(probe led gelb ein); has "gelb ein, RGB ein"

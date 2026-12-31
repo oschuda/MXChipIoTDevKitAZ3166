@@ -129,6 +129,8 @@ typedef struct {
     uint32_t scans;
     uint32_t radio_no_limit;        /* Funk eingeschaltet, ohne dass eine Sendeleistung gesetzt war (NuttX tut das) */
     uint32_t radio_no_country;      /* Funk eingeschaltet, ohne dass ein Land gesetzt war (NuttX tut das) */
+    uint32_t rssi_asked;                             /* Abfragen des Empfangspegels, in requests enthalten */
+    int32_t  rssi;                                   /* gemeldeter Empfangspegel, 0 = -52 dBm */
     uint32_t trace_n;
     struct { uint32_t cmd; uint8_t set; char name[32]; uint32_t len; uint8_t data[80]; } trace[SIM_TRACE];
 

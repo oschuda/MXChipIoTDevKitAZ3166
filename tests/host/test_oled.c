@@ -97,6 +97,10 @@ int main(void)
     CHECK(memcmp(&m_ram[1][0], seen['8'], 6u) == 0 && row_is(5u, 0u, 128u, 0u));
     CHECK(m_bad == 0u && m_want == 0u && m_started == 1u);
 
+    k = m_sent;                                 /* aus und wieder an: Das Bild bleibt im Speicher */
+    oled_power(0); CHECK(m_on == 0u && m_sent == k + 1u);
+    oled_power(1); CHECK(m_on == 1u && m_sent == k + 2u && memcmp(&m_ram[1][0], seen['8'], 6u) == 0 && m_bad == 0u);
+
     printf("test_oled: %d ok, %d Fehler\n", g_pass, g_fail);
     return g_fail != 0;
 }

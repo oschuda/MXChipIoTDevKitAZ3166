@@ -1,13 +1,14 @@
 # HomeSphere.EdgeNode
 
-Bare-Metal-Firmware (C/C++) für das MXChip AZ3166 (STM32F412RG, WLAN-Chip BCM43362). Ziel: ein Edge-Node, der Sensoren (HTS221, LSM6DSL, LIS2MDL), ein OLED mit eigenem Treiber (Controller SSD1306) und einen eigenen WLAN-Treiber mit lwIP und MQTT betreibt, ohne Cloud-Abhängigkeit, ohne Betriebssystem und ohne STM32-HAL.
+Bare-Metal-Firmware (C/C++) für das MXChip AZ3166 (STM32F412RG, WLAN-Chip BCM43362). Ziel: ein Edge-Node, der Sensoren (HTS221, LSM6DSL, LIS2MDL, LPS22HB), ein OLED mit eigenem Treiber (Controller SSD1306) und einen eigenen WLAN-Treiber mit lwIP und MQTT betreibt, ohne Cloud-Abhängigkeit, ohne Betriebssystem und ohne STM32-HAL.
 
 Stand der Arbeit, Entscheidungen und Messungen: `PROJEKTPLAN.md` und `docs/`.
 
 ## Status
 
-**Firmware 0.11.0, Stufe C: nur für Demo und Test.**
+**Firmware 0.12.0, Stufe C: nur für Demo und Test.**
 
+- 0.12.0 mit Luftdruck, Drehrate, Empfangspegel, Tasten und Displayseiten ist am Host und in einem Kurztest am Board geprüft ([docs/sensoren-tasten.md](docs/sensoren-tasten.md)).
 - 0.11.0 mit fernverstellbarer Sendeleistung ist am Host und in einem Kurztest am Board geprüft, der Rückfall nur am Host ([docs/sendeleistung.md](docs/sendeleistung.md)).
 - Mit 0.10.0 geprüft: 1 Stunde unter Last ohne Ausfall (Weg A), Kurzlauf mit Weg B. Mit 0.9.0 liefen 9 Stunden ohne Ausfall des WLAN-Chips, mit zwei Abmeldungen durch den Router.
 - Offen: ein ungestörter 8-Stunden-Lauf mit dem endgültigen Abbild.

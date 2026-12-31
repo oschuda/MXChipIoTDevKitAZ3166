@@ -69,6 +69,8 @@ void ip_port_step(uint32_t now_ms, int up, const uint8_t mac[6]);
 
 int  ip_port_has_addr(void);
 void ip_port_addr(uint8_t out[4]);
+/* Je 4 Byte: Adresse, Subnetzmaske, Gateway, erster DNS-Server. 0.0.0.0 = nicht gesetzt */
+void ip_port_info(uint8_t out[16]);
 const ip_stats_t *ip_port_stats(void);
 void ip_port_buffers(ip_buffers_t *b);
 

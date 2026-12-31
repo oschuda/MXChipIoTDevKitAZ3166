@@ -83,7 +83,7 @@ int app_step(app_t *a)
 
     if (s->reserved || s->run == 0) {
         s->skipped++;
-    } else if (a->abort_code != APP_ABORT_NONE && app_is_sensor(idx)) {
+    } else if (a->abort_code != APP_ABORT_NONE && (app_is_sensor(idx) || idx == APP_IDX_LPS)) {
         /* Nach dem Abbruch kein Buszugriff mehr auf die Sensoren */
         s->skipped++;
     } else if (a->abort_code != APP_ABORT_NONE && idx == APP_IDX_RENDER && a->abort_rendered) {

@@ -76,15 +76,15 @@ static void run(net_t *n, uint32_t *seen, uint32_t *t, uint32_t ticks)
     }
 }
 
-/* online, Temperatur, Luftfeuchte in dieser Reihenfolge, alle retained, ab Eintrag from */
+/* online und die vier Basis-Entitaeten in dieser Reihenfolge, alle retained, ab Eintrag from */
 static void check_series(const char *name, uint32_t from)
 {
     const net_msg_t *m = discovery_messages(&g_d);
-    CHECK(name, g_n == from + 3u);
+    uint32_t i;
+    CHECK(name, g_n == from + 1u + DISCOVERY_BASE);
     CHECK(name, strcmp(g_topic[from], "homesphere/edge/" TEST_NODE "/availability") == 0 && strcmp(g_pl[from], "online") == 0);
-    CHECK(name, strcmp(g_topic[from + 1u], m[0].topic) == 0);
-    CHECK(name, strcmp(g_topic[from + 2u], m[1].topic) == 0);
-    CHECK(name, g_retain[from] == 1 && g_retain[from + 1u] == 1 && g_retain[from + 2u] == 1);
+    for (i = 0u; i < DISCOVERY_BASE; i++) CHECK(name, strcmp(g_topic[from + 1u + i], m[i].topic) == 0 && g_retain[from + 1u + i] == 1);
+    CHECK(name, g_retain[from] == 1);
 }
 
 /* D1: Laengen, Topics und Pflichtfelder */
@@ -120,6 +120,10 @@ static void d1_content(void)
     }
     CHECK("D1 Topic Temperatur", strcmp(m[0].topic, "homeassistant/sensor/" TEST_NODE "/hts_temp/config") == 0);
     CHECK("D1 Topic Feuchte", strcmp(m[1].topic, "homeassistant/sensor/" TEST_NODE "/hts_hum/config") == 0);
+    CHECK("D1 Luftdruck", strcmp(m[2].topic, "homeassistant/sensor/" TEST_NODE "/lps_press/config") == 0 && strstr((const char *)m[2].payload, "value_json.p}}") != NULL &&
+          strstr((const char *)m[2].payload, "\"unit_of_meas\":\"hPa\"") != NULL && strstr((const char *)m[2].payload, "\"dev_cla\":\"atmospheric_pressure\"") != NULL);
+    CHECK("D1 Empfangspegel", strcmp(m[3].topic, "homeassistant/sensor/" TEST_NODE "/wlan_rssi/config") == 0 && strstr((const char *)m[3].payload, "value_json.rssi}}") != NULL &&
+          strstr((const char *)m[3].payload, "\"unit_of_meas\":\"dBm\"") != NULL && strstr((const char *)m[3].payload, "\"dev_cla\":\"signal_strength\"") != NULL);
     CHECK("D1 eindeutige Topics", strcmp(m[0].topic, m[1].topic) != 0);
     CHECK("D1 Temperatur-Einheit", strstr((const char *)m[0].payload, "\xC2\xB0" "C") != NULL);
 }
@@ -142,11 +146,11 @@ static void d3_reconnect(void)
     g_up = 0;
     g_join = WIFI_JOIN_PENDING;
     run(&n, &seen, &t, 20u);
-    CHECK("D3 nichts gesendet ohne WLAN", g_n == 3u);
+    CHECK("D3 nichts gesendet ohne WLAN", g_n == 1u + DISCOVERY_BASE);
     g_up = 1;
     g_join = WIFI_JOIN_OK;
     run(&n, &seen, &t, 100u);
-    check_series("D3 Serie erneut", 3u);
+    check_series("D3 Serie erneut", 1u + DISCOVERY_BASE);
 }
 
 /* D4: publish-Fehler mitten in der Serie (Option a): FIFO geleert, nach Neuaufbau vollstaendig */
@@ -156,7 +160,7 @@ static void d4_publish_fail(void)
     setup(&n);
     g_fail_at = 1;                  /* "online" geht, die erste Config scheitert */
     run(&n, &seen, &t, 100u);
-    CHECK("D4 Verlust gezaehlt", mqtt_lost(&n.mqtt) == 2u);
+    CHECK("D4 Verlust gezaehlt", mqtt_lost(&n.mqtt) == DISCOVERY_BASE);
     CHECK("D4 zwei Verbindungsaufbauten", net_mqtt_connects(&n) == 2u);
     check_series("D4 Serie vollstaendig", 1u);
 }
@@ -203,7 +207,7 @@ static void d6_node(void)
           strstr(d.state_topic, TEST_NODE) == NULL);
 }
 
-/* D7: mit Gassensor vier Entitaeten, laengste Kennung passt, FIFO fasst online plus alle vier; ohne Gassensor unveraendert zwei */
+/* D7: Gassensoren stehen zwischen den Basis-Entitaeten und den LEDs, laengste Kennung passt, FIFO fasst online plus alle Eintraege */
 static void d7_gas(void)
 {
     discovery_t d;
@@ -211,16 +215,16 @@ static void d7_gas(void)
     uint32_t    seen = 0u, k;
     const net_msg_t *m;
 
-    CHECK("D7 ohne Gas vier", discovery_build_ex(&d, TEST_NODE, 0u) == 0 && d.count == DISCOVERY_BASE + DISCOVERY_LED);
-    CHECK("D7 ohne Gas gleich discovery_build", discovery_build(&g_d, TEST_NODE) == 0 && g_d.count == DISCOVERY_BASE + DISCOVERY_LED);
-    CHECK("D7 mit Gas sechs", discovery_build_ex(&d, TEST_NODE, DISC_OPT_SGP30) == 0 && d.count == DISCOVERY_BASE + DISCOVERY_SGP30 + DISCOVERY_LED);
+    CHECK("D7 ohne Gas acht", discovery_build_ex(&d, TEST_NODE, 0u) == 0 && d.count == DISCOVERY_BASE + DISCOVERY_LED + DISCOVERY_KEYS);
+    CHECK("D7 ohne Gas gleich discovery_build", discovery_build(&g_d, TEST_NODE) == 0 && g_d.count == DISCOVERY_BASE + DISCOVERY_LED + DISCOVERY_KEYS);
+    CHECK("D7 mit Gas zehn", discovery_build_ex(&d, TEST_NODE, DISC_OPT_SGP30) == 0 && d.count == DISCOVERY_BASE + DISCOVERY_SGP30 + DISCOVERY_LED + DISCOVERY_KEYS);
     m = discovery_messages(&d);
-    CHECK("D7 Topic eCO2", strcmp(m[2].topic, "homeassistant/sensor/" TEST_NODE "/sgp30_eco2/config") == 0);
-    CHECK("D7 Topic TVOC", strcmp(m[3].topic, "homeassistant/sensor/" TEST_NODE "/sgp30_tvoc/config") == 0);
-    CHECK("D7 eCO2 Schluessel und Einheit", strstr((const char *)m[2].payload, "value_json.c}}") != NULL &&
-          strstr((const char *)m[2].payload, "\"unit_of_meas\":\"ppm\"") != NULL && strstr((const char *)m[2].payload, "carbon_dioxide") != NULL);
-    CHECK("D7 TVOC Schluessel und Einheit", strstr((const char *)m[3].payload, "value_json.o}}") != NULL &&
-          strstr((const char *)m[3].payload, "\"unit_of_meas\":\"ppb\"") != NULL);
+    CHECK("D7 Topic eCO2", strcmp(m[4].topic, "homeassistant/sensor/" TEST_NODE "/sgp30_eco2/config") == 0);
+    CHECK("D7 Topic TVOC", strcmp(m[5].topic, "homeassistant/sensor/" TEST_NODE "/sgp30_tvoc/config") == 0);
+    CHECK("D7 eCO2 Schluessel und Einheit", strstr((const char *)m[4].payload, "value_json.c}}") != NULL &&
+          strstr((const char *)m[4].payload, "\"unit_of_meas\":\"ppm\"") != NULL && strstr((const char *)m[4].payload, "carbon_dioxide") != NULL);
+    CHECK("D7 TVOC Schluessel und Einheit", strstr((const char *)m[5].payload, "value_json.o}}") != NULL &&
+          strstr((const char *)m[5].payload, "\"unit_of_meas\":\"ppb\"") != NULL);
     for (k = 0u; k < d.count; k++) {
         const char *s = (const char *)m[k].payload;
         CHECK("D7 Ende", m[k].len == strlen(s) && s[m[k].len - 1u] == '}' && m[k].len <= MQTT_PAYLOAD_MAX && m[k].retain == 1);
@@ -231,21 +235,21 @@ static void d7_gas(void)
         printf("discovery: laengste Kennung mit Gas, %s = %u Byte (Grenze %u)\n", m[k].topic, (unsigned)m[k].len, (unsigned)MQTT_PAYLOAD_MAX);
         CHECK("D7 Grenze", m[k].len <= MQTT_PAYLOAD_MAX && strlen(m[k].topic) <= MQTT_TOPIC_MAX);
     }
-    /* Multichannel allein: zwei Basis plus vier Rohwerte, ohne Geraeteklasse */
-    CHECK("D7 nur Multigas acht", discovery_build_ex(&d, TEST_NODE, DISC_OPT_MGAS) == 0 && d.count == DISCOVERY_BASE + DISCOVERY_MGAS + DISCOVERY_LED);
+    /* Multichannel allein: Basis plus vier Rohwerte, ohne Geraeteklasse */
+    CHECK("D7 nur Multigas zwoelf", discovery_build_ex(&d, TEST_NODE, DISC_OPT_MGAS) == 0 && d.count == DISCOVERY_BASE + DISCOVERY_MGAS + DISCOVERY_LED + DISCOVERY_KEYS);
     m = discovery_messages(&d);
-    CHECK("D7 Multigas Topics", strstr(m[2].topic, "/mgas_no2/") != NULL && strstr(m[3].topic, "/mgas_eth/") != NULL &&
-          strstr(m[4].topic, "/mgas_voc/") != NULL && strstr(m[5].topic, "/mgas_co/") != NULL);
-    CHECK("D7 Multigas Schluessel", strstr((const char *)m[2].payload, "value_json.no2}}") != NULL && strstr((const char *)m[5].payload, "value_json.co}}") != NULL);
-    CHECK("D7 Multigas ohne Geraeteklasse", strstr((const char *)m[2].payload, "dev_cla") == NULL && strstr((const char *)m[2].payload, "\"unit_of_meas\":\"ADC\"") != NULL);
-    CHECK("D7 beide: zehn", discovery_build_ex(&d, TEST_NODE, DISC_OPT_SGP30 | DISC_OPT_MGAS) == 0 && d.count == 10u && DISCOVERY_COUNT == 10u);
+    CHECK("D7 Multigas Topics", strstr(m[4].topic, "/mgas_no2/") != NULL && strstr(m[5].topic, "/mgas_eth/") != NULL &&
+          strstr(m[6].topic, "/mgas_voc/") != NULL && strstr(m[7].topic, "/mgas_co/") != NULL);
+    CHECK("D7 Multigas Schluessel", strstr((const char *)m[4].payload, "value_json.no2}}") != NULL && strstr((const char *)m[7].payload, "value_json.co}}") != NULL);
+    CHECK("D7 Multigas ohne Geraeteklasse", strstr((const char *)m[4].payload, "dev_cla") == NULL && strstr((const char *)m[4].payload, "\"unit_of_meas\":\"ADC\"") != NULL);
+    CHECK("D7 beide: vierzehn", discovery_build_ex(&d, TEST_NODE, DISC_OPT_SGP30 | DISC_OPT_MGAS) == 0 && d.count == 14u && DISCOVERY_COUNT == 14u);
     /* FIFO: online (vom Verbindungsaufbau) plus alle Configs muessen zusammen hineinpassen */
     net_init(&n);
     CHECK("D7 FIFO gross genug", MQTT_OUTBOX_N >= 1u + DISCOVERY_COUNT);
     (void)seen;
 }
 
-/* D8: zwei Lichter am Ende, Schema basic, genau diese Schluessel */
+/* D8: zwei Lichter vor den Tasten, Schema basic, genau diese Schluessel; am Ende die Tasten als Geraeteausloeser */
 static void d8_leds(void)
 {
     static const char *const user =
@@ -255,6 +259,9 @@ static void d8_leds(void)
         "{\"~\":\"homesphere/edge/" TEST_NODE "\",\"name\":\"LED RGB\",\"uniq_id\":\"" TEST_NODE "_led_rgb\",\"cmd_t\":\"~/led/rgb/set\","
         "\"stat_t\":\"~/led/rgb\",\"rgb_cmd_t\":\"~/led/farbe/set\",\"rgb_stat_t\":\"~/led/farbe\",\"avty_t\":\"~/availability\","
         "\"dev\":{\"ids\":\"" TEST_NODE "\",\"name\":\"EdgeNode " TEST_NODE "\"}}";
+    static const char *const taste =
+        "{\"atype\":\"trigger\",\"type\":\"button_short_press\",\"stype\":\"button_a\",\"t\":\"homesphere/edge/" TEST_NODE "/button/a\",\"pl\":\"press\","
+        "\"dev\":{\"ids\":\"" TEST_NODE "\",\"name\":\"EdgeNode " TEST_NODE "\"}}";
     discovery_t      d;
     const net_msg_t *m;
     unsigned         o;
@@ -262,11 +269,16 @@ static void d8_leds(void)
     for (o = 0u; o < 4u; o++) {
         CHECK("D8 Aufbau", discovery_build_ex(&d, TEST_NODE, o) == 0);
         m = discovery_messages(&d);
-        CHECK("D8 Topics", strcmp(m[d.count - 2u].topic, "homeassistant/light/" TEST_NODE "/led_user/config") == 0 &&
-              strcmp(m[d.count - 1u].topic, "homeassistant/light/" TEST_NODE "/led_rgb/config") == 0);
-        CHECK("D8 gelb", m[d.count - 2u].len == strlen(user) && memcmp(m[d.count - 2u].payload, user, strlen(user)) == 0);
-        CHECK("D8 RGB", m[d.count - 1u].len == strlen(rgb) && memcmp(m[d.count - 1u].payload, rgb, strlen(rgb)) == 0);
-        CHECK("D8 retained", m[d.count - 1u].retain == 1 && m[d.count - 2u].retain == 1);
+        CHECK("D8 Topics", strcmp(m[d.count - 4u].topic, "homeassistant/light/" TEST_NODE "/led_user/config") == 0 &&
+              strcmp(m[d.count - 3u].topic, "homeassistant/light/" TEST_NODE "/led_rgb/config") == 0);
+        CHECK("D8 gelb", m[d.count - 4u].len == strlen(user) && memcmp(m[d.count - 4u].payload, user, strlen(user)) == 0);
+        CHECK("D8 RGB", m[d.count - 3u].len == strlen(rgb) && memcmp(m[d.count - 3u].payload, rgb, strlen(rgb)) == 0);
+        CHECK("D8 retained", m[d.count - 3u].retain == 1 && m[d.count - 4u].retain == 1);
+        CHECK("D8 Tasten", strcmp(m[d.count - 2u].topic, "homeassistant/device_automation/" TEST_NODE "/button_a/config") == 0 &&
+              strcmp(m[d.count - 1u].topic, "homeassistant/device_automation/" TEST_NODE "/button_b/config") == 0);
+        CHECK("D8 Taste A", m[d.count - 2u].len == strlen(taste) && memcmp(m[d.count - 2u].payload, taste, strlen(taste)) == 0 && m[d.count - 2u].retain == 1);
+        CHECK("D8 Taste B", m[d.count - 1u].len == strlen(taste) && strstr((const char *)m[d.count - 1u].payload, "/button/b\"") != NULL &&
+              strstr((const char *)m[d.count - 1u].payload, "\"stype\":\"button_b\"") != NULL && m[d.count - 1u].retain == 1);
     }
     CHECK("D8 Stamm", strcmp(d.led_base, "homesphere/edge/" TEST_NODE "/led/") == 0);
 }

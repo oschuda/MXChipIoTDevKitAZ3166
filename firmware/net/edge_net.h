@@ -70,6 +70,10 @@ void edge_net_step(edge_net_t *n, uint32_t now_ms);
 /* Messwerte als JSON. Der neueste Stand gewinnt. 0 = gemerkt, -1 = ungueltig. */
 int  edge_net_state(edge_net_t *n, const uint8_t *json, uint32_t len);
 
+/* Nachricht unter "homesphere/edge/<knoten>/<name>", nicht gespeichert (retained). Entfaellt ohne Verbindung, und solange weniger
+ * als room Plaetze der FIFO frei sind. 0 = eingereiht. */
+int  edge_net_say(edge_net_t *n, const char *name, const uint8_t *data, uint32_t len, uint32_t room);
+
 /* Trennt alles, schaltet den Chip aus und loescht die Zugangsdaten aus dem Speicher. */
 void edge_net_stop(edge_net_t *n);
 

@@ -196,6 +196,19 @@ int edge_net_state(edge_net_t *n, const uint8_t *json, uint32_t len)
     return n->running ? net_queue(&n->net, n->disc.state_topic, json, len) : -1;
 }
 
+int edge_net_say(edge_net_t *n, const char *name, const uint8_t *data, uint32_t len, uint32_t room)
+{
+    char     topic[MQTT_TOPIC_MAX + 1u];
+    uint32_t c = net_mqtt_connects(&n->net);
+
+    if (!n->running || net_mqtt_state(&n->net) != MQTT_ST_CONNECTED || n->announced != c || mqtt_outbox_count(&n->net.mqtt) + room > MQTT_OUTBOX_N) {
+        return -1;
+    }
+    strcpy(topic, n->disc.led_base);
+    strcpy(topic + strlen(topic) - 4u, name);
+    return net_enqueue(&n->net, topic, data, len, 0);
+}
+
 void edge_net_stop(edge_net_t *n)
 {
     if (n->running) {

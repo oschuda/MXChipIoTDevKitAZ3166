@@ -49,7 +49,7 @@ Zusätzlich laufen Systemdienste (`networkd-dispatcher`, `unattended-upgrade-shu
 | Internes Flash | 1 MB | [PLAUSIBEL] (Projektvorgabe, im Datenblatt prüfen) |
 | WLAN-Modul | **EMW3166** (MXCHIP, 802.11 b/g/n). Nutzerangabe „EMW3080“ weicht ab. Radio-Chip laut CNX Software BCM43362 (nicht bestätigt). Bus und Socket-Offloading offen | [PLAUSIBEL] |
 | Temperatur/Feuchte | HTS221 (U7), Schaltplan Blatt 3 | [BEWIESEN] Bestückung (Sichtprüfung) |
-| Druck | LPS22HB (U6), bestückt, im Projekt nicht eingebunden | [BEWIESEN] Bestückung (Sichtprüfung) |
+| Druck | LPS22HB (U6), ab Firmware 0.12.0 in Benutzung | [BEWIESEN] Bestückung (Sichtprüfung) |
 | Beschleunigung/Gyro | LSM6DSL (U4), Schaltplan Blatt 3 | [BEWIESEN] Bestückung (Sichtprüfung) |
 | Magnetometer | LIS2MDL (U5), Schaltplan-Label. Datenblatt DS12144 Rev. 6 passt zum Treiber. Der Baustein am Board ist per WHO_AM_I-Lesetest noch nicht bestätigt | [PLAUSIBEL] Label und Datenblatt, Board offen |
 | Audio-Codec | NAU88C10 | [PLAUSIBEL] (Projektvorgabe) |
@@ -77,7 +77,7 @@ Quelle: Zephyr `az3166_iotdevkit.dts` (Apache-2.0). Status: [BEWIESEN] als Quell
 | – Sensorbus, Zuordnung | Arduino-Sample `BoardInit.ino` hängt LSM6DSL am externen I²C (`DevI2C(D14, D15)`) mit `D4` und `D5` | `D4 = PB_10`: auf dem Schaltplan **IR-LED** (Widerspruch, siehe Abschnitt 7). `D5 = PC_13`: auf dem Schaltplan **LED2**. Die SDK-Angabe „LED3“ für PC_13 ist **falsch**, LED3 liegt an PC0. | [WIDERSPRUCH] zum Schaltplan. Die Sensorbelegung ist in Abschnitt 7 beschrieben. |
 | – LIS2MDL (Magnetometer) | I²C 0x1E | | [PLAUSIBEL], siehe Zeile Magnetometer |
 | – SSD1306 (OLED 128 × 64) | Schaltplan (Blatt 2): D0 an PB8/I2C1_SCL, D1 an PB9/I2C1_SDA, RESET am MCU-Reset (kein GPIO), D2 am SDA-Netz, übrige Datenleitungen und D/C, CS, R/W, E/RD am Massenetz. BS0 und BS2 an GND, BS1 an VDD. Nach Datenblatt SSD1306 Rev 1.1, Tabelle 7-1 (`docs/quellen/pdf/SSD1306.pdf`, S. 14), ist BS0=0, BS1=1, BS2=0 der I²C-Modus. I²C-Adresse 0x3C, weil SA0 (D/C#) an GND liegt. Bus und Pins damit belegt, siehe Abschnitt 7. `oled.h` (VGM128064, MXCHIP) nutzt 4-Draht-GPIO über die Makros `OLED_SPI_DC`, `OLED_SPI_CS`, `OLED_SPI_SCK`, `OLED_SPI_DIN`. Deren Vorgabe ist `MICO_GPIO_NONE`, die Zuordnung steht nicht im SDK-Ausschnitt (geprüft: `mico_board.h`, `mico_board_conf.h`, `PinNames.h`, `PeripheralPins_Extra.h`, `objects.h`, `pins_arduino.h`, `OledDisplay.cpp`). `RST` ist in `oled.h` leer (`OLED_RST_Clr()` ohne Befehl). Die frühere Angabe „I²C 0x3C, Reset PA8“ stammt aus dem Upstream-Beispiel und ist nicht belegt. | | [BEWIESEN] Sichtprüfung Schaltplan + Datenblatt (Bus I²C, Adresse 0x3C). Die Zuordnung zu `oled.h` (SPI-Makros) ist damit obsolet. Die Port-Schicht muss I²C nutzen. |
-| – LPS22HB (Druck) | I²C 0x5C, SA0 an GND (Schaltplan Blatt 3) | | [BEWIESEN] Sichtprüfung Schaltplan, Adresse über Pin-Beschaltung. Im Phase-2-Start nicht eingebunden. |
+| – LPS22HB (Druck) | I²C 0x5C, SA0 an GND (Schaltplan Blatt 3) | | [BEWIESEN] Sichtprüfung Schaltplan, Adresse über Pin-Beschaltung. Ab Firmware 0.12.0 eingebunden. |
 | – HTS221 (Temperatur, Feuchte) | I²C 0x5F, feste Adresse, CS an VDD (Schaltplan Blatt 3) | | [BEWIESEN] Sichtprüfung Schaltplan |
 | – LSM6DSL (Beschleunigung, Gyro) | I²C 0x6A, SA0 an GND, CS an VDD (Schaltplan Blatt 3) | | [BEWIESEN] Sichtprüfung Schaltplan |
 | I²S2 (Zephyr führt es als `spi1`) | WS PB12, CK PB13, SD PB15, ext_SD PB14, MCLK PC6 | NAU88C10 (Audio-Codec), REF-007 | [BEWIESEN] als Quellenaussage |
@@ -90,8 +90,8 @@ Quelle: Zephyr `az3166_iotdevkit.dts` (Apache-2.0). Status: [BEWIESEN] als Quell
 | LED Wi-Fi | PB2 (Schaltplan „LED1“, grün D3) | | [BEWIESEN] Sichtprüfung Schaltplan |
 | LED Azure | PA15: Schaltplan zeigt PA15 als **ELink**, keine LED | | [WIDERSPRUCH] |
 | LED User | PC13 (Schaltplan „LED2“, gelb D5) | | [BEWIESEN] Sichtprüfung Schaltplan. Die frühere Angabe „LED3“ ist falsch. |
-| Taster A | Schaltplan: **PB0/KEY2** (K2). Das Pinout-Blatt nennt PA4 als Button A. Widerspruch, offen | | [WIDERSPRUCH] |
-| Taster B | PA10, aktiv low, Pull-up | | [PLAUSIBEL] |
+| Taster A | **PA4**, aktiv low. Am Board gemessen (2026-12-31): Beim Drücken geht PA4 auf 0, PB0 bleibt auf 1. Das Pinout-Blatt stimmt, der Schaltplan (PB0/KEY2, K2) nicht ([sensoren-tasten.md](sensoren-tasten.md)) | | [BEWIESEN] am Board |
+| Taster B | PA10, aktiv low, Pull-up | | [BEWIESEN] am Board (2026-12-31) |
 | PWM-LEDs | TIM3 CH1 (PB4, rot), TIM2 CH2 (PB3, grün), TIM3 CH2 (PC7, blau) | Ab Firmware 0.5.0 als PWM in Benutzung, siehe [leds.md](leds.md). PB3 und PB4 sind nach dem Reset JTAG-Pins, SWD bleibt frei. | [BEWIESEN] im Registermodell, Polarität und Farbzuordnung am Board offen |
 | Taktbaum | HSE 26 MHz, PLL M=13 N=96 P=2, Systemtakt 96 MHz | | [BEWIESEN] als Quellenaussage |
 | Flash | Ursprung 0x08000000, 1024 KB (Referenz-Linker, REF-012) | | [BEWIESEN] als Quellenaussage |
@@ -128,7 +128,7 @@ Quelle: Zephyr `az3166_iotdevkit.dts` (Apache-2.0). Status: [BEWIESEN] als Quell
 | LED1 (Wi-Fi) | PB2 | [BEWIESEN] Sichtprüfung |
 | LED2 (User) | PC13, gelb (D5) | [BEWIESEN] Sichtprüfung |
 | LED3 | PC0, blau (D4). Die SDK-Angabe „LED3 = PC13“ ist falsch. | [BEWIESEN] Sichtprüfung |
-| Taster A/B | Taster A = PB0 (KEY2, K2), Taster B = PA10 (KEY3, K3) | [BEWIESEN] für Taster B. Taster A widerspricht dem Pinout-Blatt (PA4), **Widerspruch offen** |
+| Taster A/B | Taster A = PB0 (KEY2, K2), Taster B = PA10 (KEY3, K3) | Taster B am Board bestätigt. Taster A liegt am Board an PA4, nicht an PB0 `[BEWIESEN]` |
 | D4 | PB10 ist die IR-LED über Transistor Q1 (S8050) | [BEWIESEN] Sichtprüfung. D4 als Interrupt für LSM6DSL ist damit ein Konflikt. |
 | PA15 | ELink (Blatt 2), keine LED | [BEWIESEN] Sichtprüfung. Die frühere Angabe „LED Azure PA15“ ist **falsch**. |
 | Debug-UART | `PA11/DBG_TXD`, `PA12/DBG_RXD` am DAP-Link | [BEWIESEN] Netzebene |
@@ -139,7 +139,7 @@ Quelle: Zephyr `az3166_iotdevkit.dts` (Apache-2.0). Status: [BEWIESEN] als Quell
 - Controller-Typ des OLED-Moduls: Das Datenblatt SSD1306 passt zum Schaltplan. Ob der Baustein exakt ein SSD1306 ist, muss die Modulbezeichnung oder ein Lesetest bestätigen.
 - Typ des Zielprozessors im EMW3166-Modul.
 - Bustaktrate I²C1.
-- Taster A: PB0 (Schaltplan) gegen PA4 (Pinout-Blatt).
+- Taster A: PB0 (Schaltplan) gegen PA4 (Pinout-Blatt). **Geklärt am Board (2026-12-31): PA4.**
 - WHO_AM_I-Lesetest am Board für LIS2MDL oder LIS3MDL (erfordert eigene Freigabe).
 
 **Schutzregeln (unverändert):** Kein Flash auf das Board. Release-Abbild (`736c657a…`) und Restore-Abbild bleiben unverändert. `<dienst-A>` (PID <PID-A>) und `<dienst-B>` (PID <PID-B>) werden nicht angefasst oder neu gestartet. D7 (WLAN) bleibt gesperrt. E-065 bleibt bis Projektende zurückgestellt.

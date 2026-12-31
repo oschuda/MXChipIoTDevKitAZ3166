@@ -218,6 +218,14 @@ void ip_port_addr(uint8_t out[4])
     memcpy(out, netif_ip4_addr(&g.nif), 4u);
 }
 
+void ip_port_info(uint8_t out[16])
+{
+    memcpy(out, netif_ip4_addr(&g.nif), 4u);
+    memcpy(out + 4, netif_ip4_netmask(&g.nif), 4u);
+    memcpy(out + 8, netif_ip4_gw(&g.nif), 4u);
+    memcpy(out + 12, ip_2_ip4(dns_getserver(0u)), 4u);
+}
+
 const ip_stats_t *ip_port_stats(void) { return &g.st; }
 
 void ip_port_buffers(ip_buffers_t *b)
