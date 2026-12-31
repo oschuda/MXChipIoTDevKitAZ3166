@@ -133,7 +133,7 @@ sys)
 hw)
     INC="-I$HW -I$SYS -I$CFG -I$DRV"
     MOCK="-std=gnu99 -Wall -Wextra -Werror $O -DSYS_HW_MOCK"
-    for f in sys_flash_stm32 sys_sdio_stm32 sys_uart_rx sys_rng_stm32 sys_led sys_reset sys_supply_stm32; do
+    for f in sys_flash_stm32 sys_sdio_stm32 sys_uart_rx sys_rng_stm32 sys_led sys_qspi_stm32 sys_reset sys_supply_stm32; do
         "$CC_BIN" $MOCK -include "$HERE/hw_mock/mock_hw.h" $INC -c "$HW/$f.c" -o "$WORK/$f.o"
     done
     # dieselbe Datei mit umgekehrter Polaritaet, unter anderen Namen

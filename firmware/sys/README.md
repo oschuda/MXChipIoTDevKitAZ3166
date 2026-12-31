@@ -50,8 +50,11 @@ cmake --build build/port
 | `0x08040000` | 6, 7 | Firmware und NVRAM des WLAN-Chips, Kopf `WBLB` (`sys_blob.h`) |
 | `0x080942AA` | 8 | Kalibrierdaten ab Werk (auf unserem Board). Nur gelesen, gesucht in den Sektoren 5 bis 9, wenn der Chip-Bereich keine enthält |
 | `0x080C0000` | 10, 11 | Konfiguration, zwei Kopien (ADR-07) |
+| `0x90002000` | externer Flash | Chip-Firmware 5.90.230.10 ab Werk (auf unserem Board). Nur gelesen, und nur wenn der Chip-Bereich leer ist oder keinen Kopf `WBLB` hat (`sys_blob_select`, `sys_qspi_stm32.c`) |
 
-Die Lage des Bereichs für die Chipfirmware ist ein Vorschlag aus diesem Stand. **Kein Werkzeug beschreibt ihn.** Die Dateien liegen weder im Repository noch im Abbild (Gate G-B unverändert offen). Ihn zu füllen braucht eine Lizenz- und eine Flash-Freigabe. Bis dahin meldet `status` „Chipfirmware: nicht verwendbar“ und das Netz bleibt aus.
+Die Chip-Firmware ist nie Teil des Abbilds. Fehlt sie im Chip-Bereich **und** im externen Flash, meldet `status` „Chipfirmware: nicht verwendbar“ und das Netz bleibt aus. Dann hilft nur, eine zugelassene Fassung in den Chip-Bereich aufzuspielen.
+
+Bleibt der Funk nach dem Aufspielen über eine fremde Firmware aus, das Board einmal vom Strom trennen: Ein Reset setzt den externen Flash nicht zurück. `[PLAUSIBEL]`
 
 ## Offen bis zu einem Board-Lauf
 

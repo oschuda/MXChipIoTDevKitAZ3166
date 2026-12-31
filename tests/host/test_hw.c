@@ -653,6 +653,24 @@ static void t_supply(void)
     V(0x40013C14u) = 0u; PVD_IRQHandler(); CHECK(s.dips == 1u && V(0x40013C14u) == 1u << 16 && m.viol == 0u);
 }
 
+static void t_qspi(void)
+{
+    g_case = "Externer Flash";
+    mock_reset();
+    V(0x40020000u) = 0xA8000000u; V(0x40020400u) = 0x00000280u; V(0x40020800u) = 0x2A000000u;            /* fremde Pins: SWD, LEDs, SDIO */
+    V(0x40020820u) = 0x20000000u; V(0x40020824u) = 0x000C00CCu; V(0x40023830u) = 0x100u;
+    CHECK(sys_qspi_map() == 0x90000000u); settle();
+    CHECK((V(0x40023830u) & 0x107u) == 0x107u && (V(0x40023838u) & 2u) == 2u && (V(0x40023818u) & 2u) == 0u);
+    CHECK(V(0xA0001000u) == 0x01000081u && V(0xA0001004u) == 0x00140700u);
+    CHECK((V(0xA0001014u) & 0xFFu) == 0x03u && (V(0xA0001014u) >> 26 & 3u) == 3u);                       /* nur Lesen, eingeblendet */
+    CHECK(V(0xA0001014u) == 0x0D002503u);
+    CHECK(V(0x40020000u) == 0xA800A000u && V(0x40020820u - 0x800u) == 0xAA000000u);                      /* PA6, PA7 auf AF10, SWD bleibt */
+    CHECK(V(0x40020400u) == 0x00000288u && V(0x40020420u) == 0x00000090u);                               /* PB1 auf AF9 */
+    CHECK(V(0x40020800u) == 0x2A800A00u && V(0x40020820u) == 0x20AA0000u && V(0x40020824u) == 0x000C90CCu);   /* PC4, PC5, PC11; PC7, PC8, PC9, PC12 bleiben */
+    (void)sys_qspi_map(); settle();
+    CHECK(V(0xA0001014u) == 0x0D002503u && V(0x40020800u) == 0x2A800A00u);                               /* zweimal schadet nicht */
+}
+
 int main(void)
 {
     t_flash();
@@ -661,6 +679,7 @@ int main(void)
     t_rng_led();
     t_rgb();
     t_reset();
+    t_qspi();
     t_supply();
     printf("test_hw: %d Pruefungen, %d Fehler\n", g_pass + g_fail, g_fail);
     return g_fail != 0;

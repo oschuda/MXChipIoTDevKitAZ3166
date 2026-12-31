@@ -2,6 +2,20 @@
 
 Schema: Semantic Versioning, siehe [docs/versionierung.md](docs/versionierung.md). Neueste Version oben.
 
+## 0.10.0
+
+**Nur für Demo und Test** (Stufe C). In Arbeit, noch ohne Dauerlauf.
+
+Neu
+- **WLAN ohne aufgespielte Chip-Firmware:** Ist der Chip-Bereich leer oder enthält er noch Werksinhalt, nimmt das Board die Chip-Firmware 5.90.230.10, die der Hersteller im externen Flash abgelegt hat. Zugelassen ist genau eine SHA-256-Prüfsumme, sonst bleibt der Funk aus. Der externe Flash wird nur gelesen.
+- Eine aufgespielte Chip-Firmware geht weiterhin vor. Ist sie beschädigt, ersetzt das Board sie nicht still.
+- `status` nennt den externen Flash in der Zeile `Chipfirmware:`.
+- **Neue Schrift auf dem Display.** Zeilen und Inhalte sind gleich geblieben.
+
+Geändert
+- Eigener Displaytreiber statt des SSD1306-Fremdtreibers.
+- lwIP wird auf kleine Größe übersetzt. Zusammen sind rund 20 000 Byte frei statt 4 348.
+
 ## 0.9.0
 
 **Nur für Demo und Test** (Stufe C). Eigene WPA2-Anmeldung, siehe [docs/plan-weitergebbare-chipfirmware.md](docs/plan-weitergebbare-chipfirmware.md), Teil B.

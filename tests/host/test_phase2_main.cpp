@@ -148,10 +148,20 @@ const sys_rng_hw_t *sys_rng_stm32(void) { static const sys_rng_hw_t h = {}; retu
 int  sys_rng_init(sys_rng_t *, const sys_rng_hw_t *) { return 0; }
 const sys_sdio_hw_t *sys_sdio_stm32(sys_sdio_t *, uint32_t (*)(void)) { static const sys_sdio_hw_t h = {}; return &h; }
 void sys_blob_set_kick(void (*)(void)) {}
-sys_blob_err_t sys_blob_load(const uint8_t *, uint32_t, const uint8_t *, uint32_t, const uint8_t **, uint32_t *, const uint8_t **, uint32_t *) { return SYS_BLOB_EMPTY; }
+uint32_t sys_qspi_map(void) { return SYS_QSPI_MAP; }
+sys_blob_err_t sys_blob_select(const uint8_t *a, uint32_t n, const uint8_t *f, uint32_t fn, const uint8_t *(*ext)(void), const uint8_t **, uint32_t *, const uint8_t **, uint32_t *)
+{
+    CHECK(reinterpret_cast<uintptr_t>(a) == SYS_BLOB_BASE && n == SYS_BLOB_SIZE && reinterpret_cast<uintptr_t>(f) == SYS_BLOB_FACT_BASE && fn == SYS_BLOB_FACT_SIZE);
+    CHECK(ext != nullptr && reinterpret_cast<uintptr_t>(ext()) == 0x90000000u);
+    return SYS_BLOB_EMPTY;
+}
 void sys_netapp_init(sys_netapp_t *, const sys_netapp_ports_t *p)
 {
     g_init++;
+    {
+        const uint8_t *x = nullptr; uint32_t l = 0;
+        CHECK(p->blob(p->ctx, &x, &l, &x, &l) == SYS_BLOB_EMPTY);
+    }
     CHECK(p->start != nullptr && strcmp(p->start, g_cold ? "Einschalten" : "Neustart ueber Modbus") == 0);
     CHECK(g_put == (g_cold ? RS_MARK | RS_POWER : 0u) && g_sup != nullptr);
     CHECK(g_reset == 0u && p->reset != nullptr);

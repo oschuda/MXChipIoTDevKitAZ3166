@@ -276,6 +276,33 @@ Jede Stufe endet mit einem prüfbaren Ergebnis. Bei „Freigabe“ warte ich auf
 
 **Grenzen:** Eine Stunde an einem Board ersetzt keinen Dauerlauf. Ob andere Boards denselben Werksbestand haben, ist `[UNBEKANNT]`. Für Boards ohne ihn bleibt der externe Bezug der Bibliothek von Mbed OS nötig, mit Prüfsumme in MXFlash.
 
+#### Stufe A6: Einbau in Firmware 0.10.0 · geprüft am 2026-12-31
+
+Das Board sucht die Chip-Firmware in fester Reihenfolge:
+
+| Chip-Bereich ab `0x08040000` | Verhalten |
+|---|---|
+| zugelassene Chip-Firmware mit Kopf `WBLB` | wird benutzt (**Weg B**), der externe Flash wird nicht gefragt |
+| leer oder Werksinhalt ohne Kopf | externer Flash, nur 5.90.230.10 mit der Prüfsumme aus Stufe A5 (**Weg A**) |
+| Kopf `WBLB`, aber Inhalt beschädigt | Funk bleibt aus, kein stiller Ersatz durch Weg A |
+| leer, und im externen Flash passt nichts | Funk bleibt aus. **Rückfall auf Weg B:** zugelassene Chip-Firmware aufspielen |
+
+Weg B bleibt damit vollständig erhalten. `status` zeigt den benutzten Weg: Bei Weg A steht in der Zeile `Chipfirmware:` der Zusatz „externer Flash“.
+
+**1 Stunde Last am Board** mit neuem Displaytreiber und lwIP `-Os`, zwei Modbus-Gegenstellen, MQTT und Konsole:
+
+| Kriterium | Gefordert | Gemessen |
+|---|---|---|
+| Ausfälle des WLAN-Chips | 0 | 0 |
+| SDIO-Fehler | 0 | 0 |
+| Wartezeit auf DAT0 | deutlich unter 1 ms | höchstens 62 µs |
+| Lücken in den Messwerten | keine über 30 s | größter Abstand 3,2 s, 1 214 Messwerte |
+| Modbus | fehlerfrei | 7 200 Anfragen, 0 Fehler |
+
+**Wie geprüft wurde:** Im Chip-Bereich des Testboards liegt 5.90.230.24. Für Weg A lief deshalb eine Testfassung (`EDGE_BLOB_EXT_TEST`), die diesen Bereich übergeht. Nach der Laststunde wurde die Auswahl der Chip-Firmware für die Tests umgebaut. Diese überarbeitete Fassung lief am Board mit Weg A rund eine Minute und mit Weg B 11 Minuten, davon 5 Minuten unter Last mit 600 Modbus-Anfragen: 0 Fehler, größter Abstand der Messwerte 3,1 s. Die Anzeige und ein Testbild mit allen leicht verwechselbaren Zeichen hat der Projektinhaber am Display abgenommen.
+
+**Offen:** der ungestörte 8-Stunden-Lauf auf dem endgültigen Abbild. Ein Board mit wirklich leerem Chip-Bereich wurde nicht geprüft.
+
 ### Teil B: Eigene WPA2-Anmeldung
 
 **Teil B beginnt erst, wenn beides erfüllt ist:**

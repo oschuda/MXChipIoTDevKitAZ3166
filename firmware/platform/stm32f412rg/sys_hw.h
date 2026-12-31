@@ -37,6 +37,10 @@ void sys_led_init(void);
 void sys_led_set(int on);
 void sys_led_rgb(int on, const uint8_t color[3]);
 
+/* Externen Flash (2 MB) zum Lesen ab SYS_QSPI_MAP einblenden, Rueckgabe ist diese Adresse. Beliebig oft aufrufbar, nie schreibend. */
+#define SYS_QSPI_MAP 0x90000000u
+uint32_t sys_qspi_map(void);
+
 /* Kennung aus dem Backup-Register lesen und dort loeschen. Einmal nach dem Start rufen (restart_cause). */
 uint32_t sys_reset_marker_take(void);
 void     sys_reset_marker_put(uint32_t marker);

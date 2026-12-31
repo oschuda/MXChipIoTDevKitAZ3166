@@ -87,8 +87,16 @@ void port_puts(void *, const char *s)
 }
 int port_blob(void *, const uint8_t **fw, uint32_t *fw_len, const uint8_t **nv, uint32_t *nv_len)
 {
-    return static_cast<int>(sys_blob_load(reinterpret_cast<const uint8_t *>(SYS_BLOB_BASE), SYS_BLOB_SIZE,
-                                          reinterpret_cast<const uint8_t *>(SYS_BLOB_FACT_BASE), SYS_BLOB_FACT_SIZE, fw, fw_len, nv, nv_len));
+#if EDGE_BLOB_EXT_TEST                        /* nur Pruefstand: so tun, als waere der Chip-Bereich leer */
+    static const uint8_t blank[16] = { 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255 };
+    const uint8_t *area = blank;
+    const uint32_t size = sizeof blank;
+#else
+    const uint8_t *area = reinterpret_cast<const uint8_t *>(SYS_BLOB_BASE);
+    const uint32_t size = SYS_BLOB_SIZE;
+#endif
+    return static_cast<int>(sys_blob_select(area, size, reinterpret_cast<const uint8_t *>(SYS_BLOB_FACT_BASE), SYS_BLOB_FACT_SIZE,
+                                            [] { return reinterpret_cast<const uint8_t *>(sys_qspi_map()); }, fw, fw_len, nv, nv_len));
 }
 void port_reset(void *, uint32_t marker) { sys_reset_now(marker); }
 void port_led(void *, int on) { sys_led_set(on); }

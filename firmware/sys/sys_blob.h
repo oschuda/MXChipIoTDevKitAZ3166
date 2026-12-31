@@ -7,6 +7,9 @@
  *   "WBLB" | fw_len (LE32) | nvram_len (LE32) | 0
  * Verwendet wird der Bereich nur, wenn Laengen UND SHA-256 mit den bekannten Dateien uebereinstimmen. Sonst bleibt das Netz aus.
  * Bekannt sind zwei Chip-Firmwares: 5.90.230.38 (Herstellerdatei) und 5.90.230.24 (Mbed OS, Weitergabe erlaubt).
+ * Ist der Bereich leer oder steht dort etwas ohne Kopf (Werksinhalt), prueft sys_blob_select die Chip-Firmware, die der Hersteller
+ * im externen Flash des Moduls abgelegt hat: 5.90.230.10, eine einzige Pruefsumme. Ein Bereich mit Kopf, aber falschem Inhalt wird
+ * NICHT still ersetzt. Der externe Flash wird nur gelesen.
  * nvram_len 0 heisst: Der Bereich enthaelt keine Kalibrierdaten. Dann sucht sys_blob_load sie im Werksbestand des Boards
  * (SYS_BLOB_FACT_BASE bis vor die Konfiguration, ab Werk in Sektor 8) und nimmt sie nur bei passender Pruefsumme.
  */
@@ -37,6 +40,9 @@
 #define SYS_BLOB_NV_LEN 1066u
 #endif
 
+#define SYS_BLOB_EXT_OFFSET 0x2000u        /* im externen Flash, Partition "RF Firmware" */
+#define SYS_BLOB_EXT_LEN 208660u
+
 typedef enum { SYS_BLOB_OK = 0, SYS_BLOB_EMPTY, SYS_BLOB_HEADER, SYS_BLOB_LENGTH, SYS_BLOB_HASH_FW, SYS_BLOB_HASH_NVRAM,
                SYS_BLOB_NO_NVRAM } sys_blob_err_t;
 
@@ -49,6 +55,11 @@ sys_blob_err_t sys_blob_check(const uint8_t *area, uint32_t size, const uint8_t 
 sys_blob_err_t sys_blob_load(const uint8_t *area, uint32_t size, const uint8_t *flash, uint32_t flash_len, const uint8_t **fw,
                              uint32_t *fw_len, const uint8_t **nvram, uint32_t *nvram_len);
 
+/* Wie sys_blob_load, danach bei leerem oder fremdem Bereich der externe Flash. ext blendet ihn ein und liefert seine Adresse (0: keiner).
+ * Passt auch dort nichts, bleibt es beim Ergebnis fuer den Bereich. */
+sys_blob_err_t sys_blob_select(const uint8_t *area, uint32_t size, const uint8_t *flash, uint32_t flash_len, const uint8_t *(*ext)(void),
+                               const uint8_t **fw, uint32_t *fw_len, const uint8_t **nvram, uint32_t *nvram_len);
+
 /* Die Pruefsumme ueber 213 KB kann laenger dauern als die Watchdog-Frist (Dauer ungemessen): kick wird je 4 KB gerufen. */
 void sys_blob_set_kick(void (*kick)(void));
 
@@ -58,5 +69,14 @@ sys_blob_err_t sys_blob_check_ref(const uint8_t *area, uint32_t size, const sys_
                                   uint32_t *fw_len, const uint8_t **nvram, uint32_t *nvram_len);
 sys_blob_err_t sys_blob_load_ref(const uint8_t *area, uint32_t size, const uint8_t *flash, uint32_t flash_len, const sys_blob_ref_t *ref,
                                  uint32_t refs, const uint8_t **fw, uint32_t *fw_len, const uint8_t **nvram, uint32_t *nvram_len);
+/* Firmware ohne Kopf bei p, Kalibrierdaten aus flash */
+sys_blob_err_t sys_blob_raw_ref(const uint8_t *p, const uint8_t *flash, uint32_t flash_len, const sys_blob_ref_t *ref, const uint8_t **fw,
+                                uint32_t *fw_len, const uint8_t **nvram, uint32_t *nvram_len);
+/* Darf der externe Flash an die Stelle des Bereichs treten? */
+int sys_blob_may_replace(sys_blob_err_t e, const uint8_t *area, uint32_t size);
+/* Zweiter Teil von sys_blob_select: e ist das Ergebnis fuer den Bereich, ref gilt fuer die Firmware im externen Flash. */
+sys_blob_err_t sys_blob_ext_ref(sys_blob_err_t e, const uint8_t *area, uint32_t size, const uint8_t *flash, uint32_t flash_len,
+                                const uint8_t *(*ext)(void), const sys_blob_ref_t *ref, const uint8_t **fw, uint32_t *fw_len,
+                                const uint8_t **nvram, uint32_t *nvram_len);
 
 #endif

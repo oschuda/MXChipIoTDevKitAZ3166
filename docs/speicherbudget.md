@@ -197,3 +197,13 @@ Firmware 0.7.2: `phase2.bin` 122 544 Byte, frei 8 528 Byte.
 | frei bis Sektor 5 | 7 868 Byte | 4 348 Byte |
 
 Mit `-O3` für alle neuen Dateien wären es 135 104 Byte, also zu viel. Deshalb werden `wpa2.c` und `bcm_drv.c` mit `-Os` übersetzt. `sys_sha1.c` und `sys_aes.c` nutzen `-O2 -fno-inline-small-functions`, weil sie sonst am Board zu lange rechnen. lwIP bleibt bei `-O3`, dort liegt mit gemessenen 14 680 Byte die nächste Reserve.
+
+### M-11: Firmware 0.10.0 mit eigenem Displaytreiber und lwIP `-Os` (2026-12-31)
+
+| Größe | 0.9.0 | 0.10.0 |
+|---|---|---|
+| `phase2.bin` | 126 724 Byte | 111 052 Byte |
+| frei bis Sektor 5 | 4 348 Byte | 20 020 Byte |
+| `.bss` samt Stapelreserve | 45 712 Byte | 45 704 Byte |
+
+Den größten Anteil hat lwIP mit `-Os` (14 684 Byte), der eigene Displaytreiber spart 1 736 Byte. Der Zugriff auf den externen Flash kostet einen kleinen Teil davon wieder. Unter einer Stunde Last sind die Höchststände von Netzpuffer (1 848 von 8 192 Byte) und Stapel (2 544 Byte) gleich geblieben `[BEWIESEN]`. Modbus antwortete im Mittel nach 7,2 ms, vorher nach 7,6 ms.

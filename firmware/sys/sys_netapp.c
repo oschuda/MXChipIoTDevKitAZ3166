@@ -269,7 +269,9 @@ static void on_status(void *ctx)
     }
     say(a, "Zufall: "); say(a, sys_rng_ok(a->p.rng) ? "ok" : "GESPERRT");
     say(a, " Fehler "); put_u32(a, a->p.rng->errors); say(a, "\r\n");
-    say(a, "Chipfirmware: "); say(a, a->blob_err == SYS_BLOB_OK ? "geprueft" : "nicht verwendbar"); say(a, "\r\n");
+    say(a, "Chipfirmware: "); say(a, a->blob_err == SYS_BLOB_OK ? "geprueft" : "nicht verwendbar");
+    if (a->chip_fw_len == SYS_BLOB_EXT_LEN) say(a, ", externer Flash");
+    say(a, "\r\n");
     say(a, "Chipdaten: Firmware Byte "); put_u32(a, a->chip_fw_len); say(a, " Kalibrierdaten ");
     say(a, a->blob_err == SYS_BLOB_OK ? (a->nv_factory ? "Werksbestand" : "Chipbereich") :
            a->blob_err == SYS_BLOB_NO_NVRAM ? "nicht gefunden" : "ungeprueft"); say(a, "\r\n");

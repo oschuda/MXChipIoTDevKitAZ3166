@@ -117,7 +117,17 @@ M = [
     ("blob-werk-ausgerichtet", SY + "sys_blob.c", "len - ref->nv_len; i++)", "len - ref->nv_len; i += 4u)", "sys"),
     ("blob-werk-ohne-tritt", SY + "sys_blob.c", "if ((i & 4095u) == 0u && g_kick != 0) g_kick();", "", "sys"),
     ("blob-zweite-fassung", SY + "sys_blob.c", "{ ref++; refs--; }", "refs = 0u;", "sys"),
-    ("blob-ohne-kalibrierdaten", SY + "sys_blob.c", "if (n == 0) return SYS_BLOB_NO_NVRAM;", "", "sys"),
+    ("extern-ersetzt-beschaedigtes", SY + "sys_blob.c", "return e == SYS_BLOB_EMPTY || (e == SYS_BLOB_HEADER &&", "return e != SYS_BLOB_OK || (e == SYS_BLOB_HEADER &&", "sys"),
+    ("extern-nie", SY + "sys_blob.c", "if (!sys_blob_may_replace(e, a, size) || ext == 0) return e;", "return e;", "sys"),
+    ("extern-immer", SY + "sys_blob.c", "if (!sys_blob_may_replace(e, a, size) || ext == 0) return e;", "if (ext == 0) return e;", "sys"),
+    ("extern-falsche-stelle", SY + "sys_blob.c", "p + SYS_BLOB_EXT_OFFSET", "p", "sys"),
+    ("extern-ohne-pruefsumme", SY + "sys_blob.c", "if (!hash_is(p, ref->fw_len, ref->h_fw)) return SYS_BLOB_HASH_FW;", "(void)hash_is(p, ref->fw_len, ref->h_fw);", "sys"),
+    ("extern-schreibbefehl", HW + "sys_qspi_stm32.c", "1u << 8 | 0x03u", "1u << 8 | 0x02u", "hw"),
+    ("extern-nicht-eingeblendet", HW + "sys_qspi_stm32.c", "3u << 26", "1u << 26", "hw"),
+    ("extern-pin", HW + "sys_qspi_stm32.c", "pin(2u, 11u, 9u);", "pin(2u, 12u, 9u);", "hw"),
+    ("extern-nicht-verdrahtet", P2, "[] { return reinterpret_cast<const uint8_t *>(sys_qspi_map()); }", "nullptr", "p2"),
+    ("blob-ohne-kalibrierdaten", SY + "sys_blob.c", "        if (n == 0) return SYS_BLOB_NO_NVRAM;", "", "sys"),
+    ("extern-ohne-kalibrierdaten", SY + "sys_blob.c", "    n = find_nv(flash, flash_len, ref);\n    if (n == 0) return SYS_BLOB_NO_NVRAM;", "    n = find_nv(flash, flash_len, ref);", "sys"),
     ("blob-herkunft", SY + "sys_netapp.c", "a->nv_factory = nv != fw", "a->nv_factory = nv == fw", "sys"),
     ("layout-werksbestand", SY + "sys_blob.h", "0xA0000u ", "0xC0000u ", "layout"),
     ("blob-ignoriert", SY + "sys_netapp.c", "if (a->blob_err != SYS_BLOB_OK)", "if (0)", "sys"),
@@ -299,7 +309,7 @@ BUILD = {
     "sys": """gcc -std=c99 -w -O2 -DEDGE_FAIL_FAST -DEDGE_LWIP_STATS $NET_INC -I$SY -I$CF -I$H/chip_sim -I$H/net_sim -I$H/wpa_ap $NET_SRC $APP_SRC \
   $SY/sys_ring.c $SY/sys_rng.c $SY/sys_sha256.c $SY/sys_flash.c $SY/sys_lock_view.c $SY/sys_blob.c $SY/sys_sdio.c $SY/sys_netapp.c \
   $CF/config_store.c $CF/config_console.c $H/chip_sim/chip_sim.c $H/net_sim/net_sim.c $H/wpa_ap/wpa_ap.c $H/wpa_ap/sim_ap.c $H/test_sys.c "$LWIP"/*.o -lcrypto -o t""",
-    "hw": """for f in sys_flash_stm32 sys_sdio_stm32 sys_uart_rx sys_rng_stm32 sys_led sys_reset sys_supply_stm32; do
+    "hw": """for f in sys_flash_stm32 sys_sdio_stm32 sys_uart_rx sys_rng_stm32 sys_led sys_qspi_stm32 sys_reset sys_supply_stm32; do
   gcc -std=gnu99 -w -O2 -DSYS_HW_MOCK -include $H/hw_mock/mock_hw.h $INC -c $HW/$f.c -o $f.o || exit 1; done
 gcc -std=gnu99 -w -O2 -DSYS_HW_MOCK -DLED_USER_ACTIVE_LOW=1 -DLED_RGB_ACTIVE_LOW=1 -Dsys_led_init=low_led_init -Dsys_led_set=low_led_set -Dsys_led_rgb=low_led_rgb \
   -include $H/hw_mock/mock_hw.h $INC -c $HW/sys_led.c -o sys_led_low.o || exit 1

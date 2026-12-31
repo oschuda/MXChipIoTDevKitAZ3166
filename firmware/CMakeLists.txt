@@ -35,6 +35,8 @@ option(EDGE_NET_PORT "SDIO, lwIP, Konsole, Flash und Zufall in phase2.elf einbin
 # Lokale Soll-Werte fuer Chip-Firmware und NVRAM (Laengen, SHA-256), siehe firmware/sys/sys_blob.h und
 # docs/compliance/wlan-entkopplung.md. Leer = die eingebauten Werte. Die Dateien selbst gehoeren nie in den Build.
 set(EDGE_BLOB_REF_HEADER "" CACHE FILEPATH "Optional: Kopfdatei mit den Soll-Werten fuer Chip-Firmware und NVRAM")
+# Nur Pruefstand: den Chip-Bereich uebergehen und immer die Chip-Firmware aus dem externen Flash nehmen. Aendert die Versionskennung.
+option(EDGE_BLOB_EXT_TEST "Chip-Bereich ignorieren (Pruefstand). Standard OFF" OFF)
 if(EDGE_NET_PORT AND NOT EDGE_NET_ENABLE)
     message(FATAL_ERROR "EDGE_NET_PORT=ON braucht EDGE_NET_ENABLE=ON")
 endif()

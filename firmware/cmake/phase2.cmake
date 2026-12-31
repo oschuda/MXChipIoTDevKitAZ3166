@@ -66,7 +66,7 @@ if(EDGE_NET_PORT)
         list(APPEND LWIP_FILES core/${f}.c)
     endforeach()
     list(TRANSFORM LWIP_FILES PREPEND ${LWIP_DIR}/)
-    set_source_files_properties(${LWIP_FILES} PROPERTIES COMPILE_OPTIONS "-Wno-unused-parameter")
+    set_source_files_properties(${LWIP_FILES} PROPERTIES COMPILE_OPTIONS "-Wno-unused-parameter;-Os")
     # Texte, Pruefregeln, WLAN-Treiber und WPA2-Anmeldung: klein uebersetzen, nichts davon ist an kurze Fristen gebunden. Das Abbild muss unter 131072 Byte bleiben,
     # in Sektor 5 (ab 0x08020000) liegen auf dem Board noch Herstellerdaten.
     set_source_files_properties(${SYS_DIR}/sys_netapp.c ${PHASE2_DIR}/discovery.c
@@ -80,6 +80,7 @@ if(EDGE_NET_PORT)
         ${PLATFORM_DIR}/sys_flash_stm32.c
         ${PLATFORM_DIR}/sys_led.c
         ${PLATFORM_DIR}/sys_mem_stm32.c
+        ${PLATFORM_DIR}/sys_qspi_stm32.c
         ${PLATFORM_DIR}/sys_reset.c
         ${PLATFORM_DIR}/sys_rng_stm32.c
         ${PLATFORM_DIR}/sys_sdio_stm32.c
@@ -118,7 +119,7 @@ if(EDGE_NET_PORT)
         ${CMAKE_CURRENT_SOURCE_DIR}/drivers/bcm43362
         ${LWIP_DIR}/include
     )
-    target_compile_definitions(phase2.elf PRIVATE EDGE_NET_PORT=1)
+    target_compile_definitions(phase2.elf PRIVATE EDGE_NET_PORT=1 EDGE_BLOB_EXT_TEST=$<BOOL:${EDGE_BLOB_EXT_TEST}>)
     if(EDGE_BLOB_REF_HEADER)
         if(NOT EXISTS "${EDGE_BLOB_REF_HEADER}")
             message(FATAL_ERROR "EDGE_BLOB_REF_HEADER zeigt auf keine Datei: ${EDGE_BLOB_REF_HEADER}")

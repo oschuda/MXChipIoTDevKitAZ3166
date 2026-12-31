@@ -14,6 +14,9 @@ static const uint8_t H_FW[32] = {
 static const uint8_t H_FW2[32] = {                                                 /* 5.90.230.24 aus Mbed OS 6.17.0 */
     0xbf,0x86,0x1a,0xb4,0xa3,0xfc,0xae,0x44,0xab,0xe4,0x4e,0x78,0xab,0x93,0xb9,0xf3,
     0x2b,0x9c,0xdb,0x2f,0xce,0x5f,0x72,0x0f,0xa8,0xc1,0x9c,0xbc,0x53,0x7f,0x01,0x74 };
+static const uint8_t H_EXT[32] = {                                                 /* 5.90.230.10, Werksbestand im externen Flash */
+    0x39,0x0c,0xf2,0x55,0x32,0xda,0x25,0x49,0xe6,0xd0,0x13,0x43,0x2b,0x86,0xee,0xd4,
+    0xe0,0x7b,0x10,0xe8,0x17,0xf6,0xbd,0xb9,0x72,0x00,0x1b,0x66,0x57,0xef,0x54,0xee };
 static const uint8_t H_NV[32] = {
     0xe2,0xfc,0xa9,0xd5,0x49,0x00,0xc3,0x50,0x42,0x01,0x03,0x64,0xd9,0x87,0x99,0x1f,
     0xbb,0x37,0x79,0x4c,0xe6,0x8d,0xc6,0x93,0x48,0xf2,0x94,0x6f,0x27,0xd8,0x4f,0xe4 };
@@ -104,4 +107,51 @@ sys_blob_err_t sys_blob_check(const uint8_t *a, uint32_t size, const uint8_t **f
                               const uint8_t **nv, uint32_t *nv_len)
 {
     return sys_blob_load(a, size, 0, 0u, fw, fw_len, nv, nv_len);
+}
+
+sys_blob_err_t sys_blob_raw_ref(const uint8_t *p, const uint8_t *flash, uint32_t flash_len, const sys_blob_ref_t *ref, const uint8_t **fw,
+                                uint32_t *fw_len, const uint8_t **nv, uint32_t *nv_len)
+{
+    const uint8_t *n;
+
+    if (!hash_is(p, ref->fw_len, ref->h_fw)) return SYS_BLOB_HASH_FW;
+    n = find_nv(flash, flash_len, ref);
+    if (n == 0) return SYS_BLOB_NO_NVRAM;
+    *fw = p; *fw_len = ref->fw_len;
+    *nv = n; *nv_len = ref->nv_len;
+    return SYS_BLOB_OK;
+}
+
+int sys_blob_may_replace(sys_blob_err_t e, const uint8_t *a, uint32_t size)
+{
+    return e == SYS_BLOB_EMPTY || (e == SYS_BLOB_HEADER && (size < 4u || memcmp(a, "WBLB", 4u) != 0));
+}
+
+sys_blob_err_t sys_blob_ext_ref(sys_blob_err_t e, const uint8_t *a, uint32_t size, const uint8_t *flash, uint32_t flash_len,
+                                const uint8_t *(*ext)(void), const sys_blob_ref_t *ref, const uint8_t **fw, uint32_t *fw_len,
+                                const uint8_t **nv, uint32_t *nv_len)
+{
+    const uint8_t *p;
+    sys_blob_err_t x;
+
+    if (!sys_blob_may_replace(e, a, size) || ext == 0) return e;
+    p = ext();
+    if (p == 0) return e;
+    x = sys_blob_raw_ref(p + SYS_BLOB_EXT_OFFSET, flash, flash_len, ref, fw, fw_len, nv, nv_len);
+    return x == SYS_BLOB_HASH_FW ? e : x;
+}
+
+sys_blob_err_t sys_blob_select(const uint8_t *a, uint32_t size, const uint8_t *flash, uint32_t flash_len, const uint8_t *(*ext)(void),
+                               const uint8_t **fw, uint32_t *fw_len, const uint8_t **nv, uint32_t *nv_len)
+{
+    sys_blob_err_t e = sys_blob_load(a, size, flash, flash_len, fw, fw_len, nv, nv_len);
+
+#ifndef SYS_BLOB_REF_HEADER                   /* mit eigenen Soll-Werten gilt nur der Bereich */
+    static const sys_blob_ref_t ref = { SYS_BLOB_EXT_LEN, SYS_BLOB_NV_LEN, H_EXT, H_NV };
+
+    e = sys_blob_ext_ref(e, a, size, flash, flash_len, ext, &ref, fw, fw_len, nv, nv_len);
+#else
+    (void)ext;
+#endif
+    return e;
 }

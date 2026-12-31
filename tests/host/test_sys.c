@@ -600,6 +600,57 @@ static void t_blob_factory(void)
 #undef PUT
 }
 
+/* Chip-Firmware im externen Flash: wann er gefragt wird und was dort gilt */
+static uint8_t  g_ext[SYS_BLOB_EXT_OFFSET + FW_LEN];      /* die Testfirmware ist laenger als SYS_BLOB_EXT_LEN */
+static uint32_t g_ext_asked;
+static const uint8_t *p_ext(void) { g_ext_asked++; return g_ext; }
+static const uint8_t *p_none(void) { return 0; }
+static void t_blob_ext(void)
+{
+    static uint8_t  flash[0x9000];
+    sys_blob_ref_t  ref;
+    uint8_t         hnv[32];
+    const uint8_t  *fw = 0, *nv = 0;
+    uint32_t        fl = 0, nl = 0;
+
+    g_case = "Chip-Firmware im externen Flash";
+    memset(flash, 0xFF, sizeof flash);
+    memcpy(flash + 5u, g_nv, NV_LEN); memcpy(flash + 5u, "manfid=", 7u);
+    hash_of(flash + 5u, NV_LEN, hnv);
+    ref.fw_len = FW_LEN; ref.nv_len = NV_LEN; ref.h_fw = g_hfw; ref.h_nv = hnv;
+#define RAW() sys_blob_raw_ref(g_fw, flash, sizeof flash, &ref, &fw, &fl, &nv, &nl)
+    CHECK(RAW() == SYS_BLOB_OK && fw == g_fw && fl == FW_LEN && nv == flash + 5u && nl == NV_LEN);
+    g_fw[FW_LEN - 1u] ^= 1u; fw = nv = 0; CHECK(RAW() == SYS_BLOB_HASH_FW && fw == 0 && nv == 0); g_fw[FW_LEN - 1u] ^= 1u;
+    flash[60] ^= 1u; CHECK(RAW() == SYS_BLOB_NO_NVRAM && fw == 0 && nv == 0); flash[60] ^= 1u;
+#undef RAW
+#define EXT(e, x) sys_blob_ext_ref(e, g_area, sizeof g_area, flash, sizeof flash, x, &ref, &fw, &fl, &nv, &nl)
+    memset(g_area, 0xFF, sizeof g_area); memset(g_ext, 0x5A, sizeof g_ext); memcpy(g_ext + SYS_BLOB_EXT_OFFSET, g_fw, FW_LEN);
+    fw = nv = 0; fl = nl = 0u;
+    CHECK(EXT(SYS_BLOB_EMPTY, p_ext) == SYS_BLOB_OK && fw == g_ext + SYS_BLOB_EXT_OFFSET && fl == FW_LEN && nv == flash + 5u && nl == NV_LEN);
+    fw = nv = 0;
+    CHECK(EXT(SYS_BLOB_EMPTY, p_none) == SYS_BLOB_EMPTY && EXT(SYS_BLOB_HASH_FW, p_ext) == SYS_BLOB_HASH_FW && EXT(SYS_BLOB_OK, p_ext) == SYS_BLOB_OK && fw == 0);
+    flash[60] ^= 1u; CHECK(EXT(SYS_BLOB_EMPTY, p_ext) == SYS_BLOB_NO_NVRAM && fw == 0); flash[60] ^= 1u;       /* sagt, was wirklich fehlt */
+    g_ext[SYS_BLOB_EXT_OFFSET] ^= 1u; CHECK(EXT(SYS_BLOB_EMPTY, p_ext) == SYS_BLOB_EMPTY && fw == 0);
+#undef EXT
+#define SEL(x) (g_ext_asked = 0u, g_kicks = 0u, sys_blob_select(g_area, sizeof g_area, flash, sizeof flash, x, &fw, &fl, &nv, &nl))
+    sys_blob_set_kick(count_kick);
+    memset(g_ext, 0x5A, sizeof g_ext);
+    memset(g_area, 0xFF, sizeof g_area);
+    CHECK(SEL(p_ext) == SYS_BLOB_EMPTY && g_ext_asked == 1u && fw == 0);                              /* leer: gefragt, falsche Pruefsumme, nichts angenommen */
+    CHECK(g_kicks == (SYS_BLOB_EXT_LEN + 4095u) / 4096u);                                             /* der ganze Umfang wird geprueft */
+    CHECK(SEL(0) == SYS_BLOB_EMPTY);
+    memset(g_area, 0x00, 64u);
+    CHECK(SEL(p_ext) == SYS_BLOB_HEADER && g_ext_asked == 1u);                                        /* Werksinhalt ohne Kopf: ebenso */
+    build_area(FW_LEN, NV_LEN);
+    CHECK(SEL(p_ext) == SYS_BLOB_HASH_FW && g_ext_asked == 0u);                                       /* unser Kopf, falscher Inhalt: kein stiller Ersatz */
+    g_area[4] ^= 4u; CHECK(SEL(p_ext) == SYS_BLOB_LENGTH && g_ext_asked == 0u);
+    build_area(FW_LEN, NV_LEN); g_area[12] = 1u; CHECK(SEL(p_ext) == SYS_BLOB_HEADER && g_ext_asked == 0u);
+    CHECK(sys_blob_may_replace(SYS_BLOB_HEADER, g_area, 3u) && !sys_blob_may_replace(SYS_BLOB_OK, g_area, 64u));
+    CHECK(!sys_blob_may_replace(SYS_BLOB_NO_NVRAM, g_area, 64u) && !sys_blob_may_replace(SYS_BLOB_HASH_NVRAM, g_area, 64u));
+    sys_blob_set_kick(0);
+#undef SEL
+}
+
 static sys_netapp_t   g_app;
 static int            g_blob_area;            /* 1: Kalibrierdaten liegen hinter der Firmware */
 static int            g_blob_err, g_led, g_oled_n;
@@ -794,6 +845,8 @@ static void t_app(void)
     g_blob_err = SYS_BLOB_OK;
     app_up(); CHECK(g_app.st == NA_ON && until_online(200000) < 80000u);
     typ("status"); CHECK(strstr(g_out, "Chipdaten: Firmware Byte 213732 Kalibrierdaten Werksbestand\r\n") != NULL);
+    CHECK(strstr(g_out, "Chipfirmware: geprueft\r\n") != NULL);
+    g_app.chip_fw_len = SYS_BLOB_EXT_LEN; typ("status"); CHECK(strstr(g_out, "Chipfirmware: geprueft, externer Flash\r\n") != NULL);
     build_area(FW_LEN, NV_LEN); g_blob_area = 1;
     app_up(); CHECK(g_app.st == NA_ON && until_online(200000) < 80000u);
     typ("status"); CHECK(strstr(g_out, "Kalibrierdaten Chipbereich\r\n") != NULL);
@@ -1284,6 +1337,7 @@ int main(void)
     t_lock_view();
     t_blob();
     t_blob_factory();
+    t_blob_ext();
     t_sdio_unit();
     t_sdio_diag();
     r_reset();
