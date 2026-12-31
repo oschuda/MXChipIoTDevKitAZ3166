@@ -351,8 +351,26 @@ Gleiche Last wie im Gegenversuch, zwei Gegenstellen. Geplant waren 8 Stunden unt
 - **Folge:** Der Lauf gilt als bestanden (Entscheidung vom 2026-12-31), Voraussetzung für Teil A des Plans [plan-weitergebbare-chipfirmware.md](plan-weitergebbare-chipfirmware.md) erfüllt.
 - **Einstufung:** Alle gemessenen Werte erfüllen Stufe A. Der Maßstab verlangt aber 8 Stunden unter Last, deshalb bleibt es bei Stufe C. Der volle Lauf folgt nach dem Umbau der Chip-Firmware.
 
+### Langer Lauf mit 0.9.0: kein Chip-Ausfall, zwei Unterbrechungen von außen (2026-12-31, 03:02 bis 12:02 Uhr)
+
+Neue Chip-Firmware 5.90.230.24 und eigene WPA2-Anmeldung. Neun Stunden durchgehend unter Last, zwei Gegenstellen. Um 10:45 und 11:10 Uhr meldete der Router das Board ab (Grund 3). Zu dieser Zeit liefen laut Betreiber Updates am WLAN-Controller.
+
+| | bis 10:45 Uhr (7,7 h) | ganzer Lauf (9,0 h) |
+|---|---|---|
+| Chip-Ausfälle, Fehler auf dem SDIO-Bus | 0 / 0 | 0 / 0 |
+| Verbindung zum Broker | eine einzige, ohne Unterbrechung | nach beiden Abmeldungen je 37 s später wieder da, ohne Eingriff |
+| vom Board ersetzte Messwerte | 0 | 25 |
+| Modbus: beantwortete Anfragen / Fehler | keine Fehler | 64 655 / 30, alle bei den Abmeldungen |
+| längste Antwortzeit in den sieben vollen Stunden davor | 458 ms | 3 094 ms |
+| Netzpuffer | Höchststand 1 848 von 8 192 Byte | unverändert, keine Fehler |
+
+- **Einstufung: Stufe C.** Zwei Lücken über 30 s ergeben nach dem Maßstab immer C, auch bei einer Ursache von außen.
+- **Lücke in der Messung:** Der Mitschnitt der MQTT-Messwerte lief bis 11:53 Uhr am falschen Broker und enthält für diese Zeit nichts. Dass vor 10:45 Uhr kein Messwert fehlte, stützt sich auf die Zähler des Boards und das Verbindungsprotokoll des Brokers `[PLAUSIBEL]`. Von 11:53 bis 12:02 Uhr: 189 Messwerte, keine Lücke.
+- **Schlüsselwechsel:** In den neun Stunden erneuerte der Router den Gruppenschlüssel nie. Am Board ist der Wechsel deshalb nicht beobachtet, nur gegen `hostapd` auf dem Host.
+- Für Stufe A fehlt ein ungestörter Lauf über 8 Stunden mit Mitschnitt der Messwerte.
+
 ### Einstufung und Fernneustart
 
-- **Es bleibt bei Stufe C: nur Demo und Test,** bis der Auslöser gefunden ist oder die Ausfälle nachweislich selten genug sind.
+- **Es bleibt bei Stufe C: nur Demo und Test,** bis ein ungestörter Lauf über 8 Stunden unter Last den Maßstab für Stufe A erfüllt. Die früheren Ausfälle sind seit 0.7.2 nicht mehr aufgetreten.
 - Der **Fernneustart (Firmware 0.6.0)** darf auf dieser Grundlage nur für Demo und Test gebaut und benutzt werden. Er ist keine Freigabe für einen kritischen Betrieb und ändert die Einstufung nicht.
 - Er hilft nicht gegen diese Ausfälle: Während eines Ausfalls und bei gesperrtem WLAN erreicht der Befehl das Board nicht.

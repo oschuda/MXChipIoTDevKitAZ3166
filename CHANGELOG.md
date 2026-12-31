@@ -16,6 +16,10 @@ Geändert
 - In der Zeile `WLAN:` heißt die Nachfrage bei stiller Verbindung jetzt Schritt 41 statt 38.
 - `bcm_drv.c` wird auf kleine Größe übersetzt, sonst passt das Abbild nicht.
 
+Geprüft
+- 9 Stunden unter Last ohne Ausfall des WLAN-Chips. Nach zwei Abmeldungen durch den Router verband sich das Board von selbst neu.
+- Nicht am Board beobachtet: ein Wechsel des Gruppenschlüssels durch den Router. Er ist nur am Host gegen `hostapd` geprüft.
+
 ## 0.8.0
 
 **Nur für Demo und Test** (Stufe C). Vorbereitung für die Weitergabe, siehe [docs/plan-weitergebbare-chipfirmware.md](docs/plan-weitergebbare-chipfirmware.md).

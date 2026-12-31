@@ -318,7 +318,7 @@ Hier ändert sich nur unser Code, die Chip-Firmware bleibt die aus Teil A. **Ref
 
 - Die Chip-Firmware reicht EAPOL-Rahmen durch und nimmt unsere Schlüssel an. Stufe B5 entfällt damit.
 - Zwei Anmeldungen mit falschem Kennwort wurden abgewiesen, danach verband sich das Board mit dem richtigen.
-- Nach einer selbst ausgelösten Trennung verband es sich in unter 6 s neu, ohne den PMK neu zu rechnen. Der Versuch „Router aus und ein“ steht aus.
+- Nach einer selbst ausgelösten Trennung verband es sich in unter 6 s neu, ohne den PMK neu zu rechnen. „Router aus und ein“ ist durch Updates am WLAN-Controller belegt: Der Router meldete das Board zweimal ab, nach je 37 s war es wieder am Broker.
 
 | Rechenzeit je Schritt | erste Fassung | beschleunigt | Grenze |
 |---|---|---|---|
@@ -341,6 +341,11 @@ Nur wenn B4 an der Chip-Firmware scheitert oder die Fassung von 2019 Vorteile ve
 - Verglichen werden Ausfälle, SDIO-Fehler, Modbus-Antwortzeiten, verlorene Messwerte und die Zahl der Schlüsselwechsel.
 
 **Bestanden, wenn:** nicht schlechter als Teil A und jeder Schlüsselwechsel ohne Verbindungsabbruch.
+
+**Ergebnis (2026-12-31): Laststunde bestanden, langer Lauf ohne Fehler der Firmware, aber nicht ungestört.** Neun Stunden Last ohne Chip-Ausfall und ohne SDIO-Fehler. Zwei Abmeldungen kamen vom Router. Werte und Einschränkungen stehen in [modbus.md](modbus.md).
+
+- **Schlüsselwechsel am Board: nicht beobachtet.** Der Router erneuerte den Gruppenschlüssel in neun Stunden nie. Auf einen Versuch mit eigenem Testrouter wurde verzichtet (Entscheidung vom 2026-12-31). Belegt ist der Wechsel nur gegen `hostapd`.
+- Die Einstufung bleibt C, bis ein ungestörter Lauf über 8 Stunden vorliegt.
 
 ## 6. Risiken
 
