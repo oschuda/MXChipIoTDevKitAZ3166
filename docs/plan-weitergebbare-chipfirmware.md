@@ -243,6 +243,39 @@ Jede Stufe endet mit einem prüfbaren Ergebnis. Bei „Freigabe“ warte ich auf
 - **Nicht geprüft:** der Weg vom Werksabbild. Er löscht die Zugangsdaten, und die liegen nur auf dem Board. Dafür muss jemand sie danach neu eintragen.
 - **Sektor 5:** Beim Testboard liegen dort keine Kalibrierdaten. Bei anderen Boards ist das `[UNBEKANNT]`. Der Hersteller schreibt sie an eine feste Stelle seiner Firmware, deshalb ist es unwahrscheinlich.
 
+#### Stufe A5: Chip-Firmware aus dem Werksbestand des externen Flash · geprüft am 2026-12-31
+
+**Ergebnis: bestanden.** Im externen Flash des Testboards liegt ab Werk die Chip-Firmware 5.90.230.10. Sie läuft mit unserem Treiber und der eigenen WPA2-Anmeldung. Damit ist ein Weg offen, bei dem **keine** Chip-Firmware weitergegeben wird. In 0.9.0 ist er **nicht** enthalten, geprüft wurde nur mit einer Testfassung.
+
+| Merkmal | Wert |
+|---|---|
+| Lage | externer QSPI-Flash, ab `0x2000`, eingeblendet ab `0x90002000`, nur gelesen |
+| Länge | 208 660 Byte |
+| SHA-256 | `390cf25532da2549e6d013432b86eed4e07b10e817f6bdb972001b6657ef54ee` |
+| Version | 5.90.230.10 vom 10.09.2014 |
+
+**Stufe 1, Funk aus:** Prüfsumme richtig, Land `DE` und die Leistungsgrenzen 1, 9, 10 und 13 dBm gesetzt und genau so zurückgelesen, 0 SDIO-Fehler.
+
+**Stufe 2, Funk an, 1 Stunde Last:**
+
+| Kriterium | Gefordert | Gemessen |
+|---|---|---|
+| Ausfälle des WLAN-Chips | 0 | 0 |
+| SDIO-Fehler | 0 | 0 |
+| Wartezeit auf DAT0 | deutlich unter 1 ms | höchstens 82 µs |
+| Lücken in den Messwerten | keine über 30 s | größter Abstand 3,1 s, 1 212 Messwerte |
+| Modbus, zwei Gegenstellen | fehlerfrei | 7 200 Anfragen, 0 Fehler |
+| WPA2 | funktioniert | Nachricht 1: 4,96 ms, Nachricht 3: 9,34 ms, wie mit 5.90.230.24 |
+
+**Auffällig, ohne Folgen:** Die Kennung `FWID` im Versionstext schwankt von Start zu Start um einzelne Bits. Im Abbild steht an ihrer Stelle 0, die Chip-Firmware schreibt den Wert erst beim Start. Bei 5.90.230.24 kam das auch vor. Die Ursache ist `[UNBEKANNT]`. Zur Erkennung taugt nur die SHA-256-Prüfsumme.
+
+**Bedingungen für den Einbau:**
+- Zugelassen ist nur die Prüfsumme oben. Stimmt sie nicht, bleibt der Funk aus, und die Konsole nennt den Grund.
+- Der externe Flash wird nie beschrieben.
+- Eine Chip-Firmware im internen Bereich ab `0x08040000` geht vor.
+
+**Grenzen:** Eine Stunde an einem Board ersetzt keinen Dauerlauf. Ob andere Boards denselben Werksbestand haben, ist `[UNBEKANNT]`. Für Boards ohne ihn bleibt der externe Bezug der Bibliothek von Mbed OS nötig, mit Prüfsumme in MXFlash.
+
 ### Teil B: Eigene WPA2-Anmeldung
 
 **Teil B beginnt erst, wenn beides erfüllt ist:**
