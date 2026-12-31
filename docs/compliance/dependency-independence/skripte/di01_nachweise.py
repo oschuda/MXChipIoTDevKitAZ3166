@@ -57,7 +57,11 @@ rows = {l.split()[0]: l.split()[1:3] for l in run("arm-none-eabi-size", "-A", st
 sizes = {k: int(v[0]) for k, v in rows.items()}
 for s, ps in parts.items():
     ps.sort(key=lambda x: (x[0], x[2] == "*strings*"))
-    ends = sorted({a for a, _, _ in ps} | {int(rows[s][1]) + sizes[s]})
+    stop = int(rows[s][1]) + sizes[s]
+    late = [p for p in ps if p[0] >= stop]                             # mit -Os stehen dort nur Texte, die anderswo zusammengelegt sind
+    assert all(who == "*strings*" for _, _, who in late), (s, late)
+    ps = [p for p in ps if p[0] < stop]
+    ends = sorted({a for a, _, _ in ps} | {stop})
     done = set()
     for a, e, who in ps:
         nxt = next(x for x in ends if x > a)
