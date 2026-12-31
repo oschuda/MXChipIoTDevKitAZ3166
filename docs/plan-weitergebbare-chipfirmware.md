@@ -191,6 +191,25 @@ Jede Stufe endet mit einem prüfbaren Ergebnis. Bei „Freigabe“ warte ich auf
 
 **Rückweg:** alten Bereich und 0.7.2 zurückspielen, beides liegt geprüft vor.
 
+**Ergebnis (2026-12-31): bestanden bis auf den Router-Versuch.** Board am PC, aufgespielt über das USB-Laufwerk des ST-LINK. Geprüft mit eigenen Prüffassungen ([tests/board/chipdaten](../tests/board/chipdaten/README.md)), danach mit Firmware 0.8.0.
+
+| Prüfung | alt, 5.90.230.38 | neu, 5.90.230.24 |
+|---|---|---|
+| Sektoren 5, 8, 9 gleich der Originalsicherung | ja | ja, auch nach dem Schreiben |
+| Kalibrierdaten | Chip-Bereich | **Werksbestand, `0x080942AA`** |
+| Start, Zurücklesen, Funk danach aus | ja, 536 ms | ja, 541 ms |
+| Land `DE` und Leistungsgrenze bestätigt | ja | ja |
+| Kanalliste | 1 bis 13 | 1 bis 13 |
+| passive Suche, stärkstes Signal | −39 dBm | −40 dBm |
+| richtiges Kennwort | 3 von 3, rund 3 s | 3 von 3, rund 3 s |
+| falsches Kennwort abgelehnt, mit Grund | 3 von 3 | 3 von 3 abgelehnt, Grund in 2 von 3 |
+| SDIO-Fehler | 0 | 0 |
+
+- Firmware 0.8.0 verbindet sich mit der neuen Fassung, MQTT und Modbus liefern Werte. Die Konfiguration blieb erhalten `[BEWIESEN]`.
+- **Offen:** Einmal nannte die neue Fassung bei falschem Kennwort keinen Grund, der Versuch endete nach 25 s durch Zeitablauf. Bei drei Versuchen ist das kein belegter Unterschied.
+- Beide Fassungen melden den Funk nach dem Setzen von Land und Leistung schon vor dem Einschaltbefehl als an. Der Suchmodus des Treibers bricht deshalb am Board ab. Der Netzbetrieb fragt diesen Wert an dieser Stelle nicht ab.
+- Router aus und ein ist nicht geprüft.
+
 #### Stufe A3: Dauerprüfung
 
 - Eine Stunde Last. Der 8-Stunden-Lauf folgt erst nach Teil B in Stufe B6 (Entscheidung vom 2026-12-31).
