@@ -6,7 +6,7 @@
  * (je auf 4 Byte aufgefuellt):
  *   "WBLB" | fw_len (LE32) | nvram_len (LE32) | 0
  * Verwendet wird der Bereich nur, wenn Laengen UND SHA-256 mit den bekannten Dateien uebereinstimmen. Sonst bleibt das Netz aus.
- * Bekannt sind zwei Chip-Firmwares: 5.90.230.38 (Herstellerdatei) und 5.90.230.24 (Mbed OS, Weitergabe erlaubt).
+ * Bekannt sind zwei Chip-Firmwares: 5.90.230.38 (Herstellerdatei) und 5.90.230.24 (Mbed OS).
  * Ist der Bereich leer oder steht dort etwas ohne Kopf (Werksinhalt), prueft sys_blob_select die Chip-Firmware, die der Hersteller
  * im externen Flash des Moduls abgelegt hat: 5.90.230.10, eine einzige Pruefsumme. Ein Bereich mit Kopf, aber falschem Inhalt wird
  * NICHT still ersetzt. Der externe Flash wird nur gelesen.

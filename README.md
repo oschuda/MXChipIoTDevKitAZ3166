@@ -1,8 +1,17 @@
 # HomeSphere.EdgeNode
 
-Bare-Metal-Firmware (C/C++) für das MXChip AZ3166 (STM32F412RG, WLAN-Chip BCM43362). Ziel: ein Edge-Node, der Sensoren (HTS221, LSM6DSL, LIS2MDL), ein OLED (SSD1306) und einen eigenen WLAN-Treiber mit lwIP und MQTT betreibt, ohne Cloud-Abhängigkeit, ohne Betriebssystem und ohne STM32-HAL.
+Bare-Metal-Firmware (C/C++) für das MXChip AZ3166 (STM32F412RG, WLAN-Chip BCM43362). Ziel: ein Edge-Node, der Sensoren (HTS221, LSM6DSL, LIS2MDL), ein OLED mit eigenem Treiber (Controller SSD1306) und einen eigenen WLAN-Treiber mit lwIP und MQTT betreibt, ohne Cloud-Abhängigkeit, ohne Betriebssystem und ohne STM32-HAL.
 
 Stand der Arbeit, Entscheidungen und Messungen: `PROJEKTPLAN.md` und `docs/`.
+
+## Status
+
+**Firmware 0.10.0, Stufe C: nur für Demo und Test.**
+
+- Geprüft: 1 Stunde unter Last ohne Ausfall (Weg A), Kurzlauf mit Weg B. Mit 0.9.0 liefen 9 Stunden ohne Ausfall des WLAN-Chips, mit zwei Abmeldungen durch den Router.
+- Offen: ein ungestörter 8-Stunden-Lauf mit dem endgültigen Abbild.
+- Der Wechsel des Gruppenschlüssels ist nur am Host gegen `hostapd` geprüft, nicht am Board. Die dritte Nachricht der WPA2-Anmeldung braucht 9,3 ms.
+- Nur WPA2 mit AES. Nur IPv4, IPv6 wird nicht unterstützt.
 
 ## Lizenz
 
@@ -11,13 +20,14 @@ Der **eigene Code** steht unter der **MIT-Lizenz**: siehe `LICENSE` (Copyright (
 Die MIT-Lizenz gilt **nicht** für:
 
 - **Fremdkomponenten** in `firmware/third_party/` (lwIP, ST-Treiber) und die Laufzeitteile der Werkzeugkette im Abbild: Lizenztexte und Herkunft in `THIRD-PARTY-NOTICES`.
-- **Bibliothek mit der Firmware des WLAN-Chips** in `firmware/third_party/mbed-wiced/`: fremde Binärdatei aus Mbed OS, unverändert, unter der Permissive Binary License 1.0. Bedingungen und offene Fragen: `NOTICE.md` in diesem Ordner.
+- **Firmware des WLAN-Chips:** liegt weder im Repository noch im Abbild.
 
-### WLAN-Chip: was beiliegt und was nicht
+### WLAN-Chip: woher seine Firmware kommt
 
-- **Chip-Firmware 5.90.230.24:** steckt in der Bibliothek aus Mbed OS. `tools/chipfw_from_lib.py` entnimmt sie auf Ihrem Rechner und prüft Länge und SHA-256.
-- **Kalibrierdaten:** liegen nicht bei. Die Firmware liest sie zur Laufzeit aus dem Flash des eigenen AZ3166 (Sektor 8) und prüft die Prüfsumme. **Fehlt der Inhalt oder weicht er ab, etwa bei einer anderen Boardrevision, bleibt der Funk aus.** Geprüft ist das an einem Board.
-- **Nicht enthalten:** die Originalfirmware des Herstellers, Sicherungen ihres Flash-Inhalts und die ältere Chip-Firmware 5.90.230.38.
+- **Werksbestand (Weg A):** Ist keine Chip-Firmware aufgespielt, nutzt das Board die Version 5.90.230.10 aus seinem eigenen externen Flash.
+- **Selbst aufgespielt (Weg B):** Version 5.90.230.24 aus einer Bibliothek von Mbed OS, die Sie selbst herunterladen. Sie geht vor. Anleitung, Prüfsummen und offene Lizenzfragen: `docs/compliance/chip-firmware-extern.md`.
+- **Kalibrierdaten:** liest die Firmware aus dem Flash des eigenen AZ3166 (Sektor 8).
+- **Alles nur bei passender Prüfsumme.** Fehlt ein Inhalt oder weicht er ab, etwa bei einer anderen Boardrevision, bleibt der Funk aus. Geprüft ist das an einem Board.
 - **Vor einer kommerziellen Weitergabe** Lizenz und Funkzulassung juristisch prüfen lassen. Dieses Projekt sagt für fremde Teile keine Rechte zu.
 
 Teile des Codes wurden KI-gestützt erzeugt. Architektur, Spezifikation, Review, Tests und Freigabe liegen beim Projektinhaber (`docs/adr/ADR-08-lizenzpruefung.md`, E2).

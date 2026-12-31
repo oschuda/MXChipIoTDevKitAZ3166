@@ -2,7 +2,8 @@
 login.txt
 
 # Chip-Firmware und Kalibrierdaten niemals ins Repository (ADR-08 Regel 5).
-# Einzige Ausnahme: die unveraenderte Bibliothek in firmware/third_party/mbed-wiced (nicht MIT)
+# Auch keine Bibliothek, in der sie steckt: externer Bezug, siehe docs/compliance/chip-firmware-extern.md
+libwiced_*
 43362A2*
 wifi_nvram*
 *.blob

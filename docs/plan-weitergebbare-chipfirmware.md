@@ -2,7 +2,7 @@
 
 Stand 2026-12-30. Status: **Reihenfolge freigegeben am 2026-12-30** (8-Stunden-Lauf, Teil A, Teil B). Am selben Abend auch die Freigaben für Teil A und Teil B im Voraus erteilt (Boardzugriffe in A2, A4 und B4, Testwerkzeuge in B2). Die Bedingungen zwischen den Stufen gelten unverändert: Ist eine nicht erfüllt, wird angehalten. Nicht umfasst ist Stufe B5. Grundlage ist Firmware 0.7.2.
 
-> **Kurzfassung:** Die Suche nach Vorarbeiten hat den Plan geändert. Für das EMW3166 gibt es eine Chip-Firmware unter einer Lizenz, die Weitergabe erlaubt (Mbed OS). Die passenden Kalibrierdaten liegen ab Werk im Flash des Boards und müssen nicht mitgeliefert werden. Das Projekt wird damit voraussichtlich **ohne** WPA2-Umbau weitergebbar (Teil A). Die eigene WPA2-Anmeldung folgt danach als eigener Schritt (Teil B) und wird gegen Referenzen getestet.
+> **Kurzfassung:** Die Suche nach Vorarbeiten hat den Plan geändert. Für das EMW3166 gibt es eine Chip-Firmware in einer Bibliothek von Mbed OS, deren Lizenz die Weitergabe der unveränderten Bibliothek erlaubt. Die passenden Kalibrierdaten liegen ab Werk im Flash des Boards und müssen nicht mitgeliefert werden. Das Projekt wird damit voraussichtlich **ohne** WPA2-Umbau weitergebbar (Teil A). Die eigene WPA2-Anmeldung folgt danach als eigener Schritt (Teil B) und wird gegen Referenzen getestet.
 
 Marken wie im übrigen Projekt: `[BEWIESEN]`, `[PLAUSIBEL]`, `[UNBEKANNT]`.
 
@@ -13,7 +13,7 @@ Das AZ3166-Projekt soll sich an andere weitergeben lassen, ohne dass eine Datei 
 | Baustein | heute | nach Teil A | nach Teil B |
 |---|---|---|---|
 | Treiber auf dem STM32 | eigener Code, MIT | unverändert | unverändert |
-| Firmware im WLAN-Chip | `43362A2`, 5.90.230.38, Lizenz ungeklärt | 5.90.230.24 aus Mbed OS, Weitergabe erlaubt | unverändert |
+| Firmware im WLAN-Chip | `43362A2`, 5.90.230.38, Lizenz ungeklärt | 5.90.230.24 aus Mbed OS, externer Bezug | unverändert |
 | Kalibrierdaten (NVRAM) | Datei von MXCHIP, als proprietär gekennzeichnet | aus dem Werksbestand des jeweiligen Boards gelesen, **nicht mitgeliefert** | unverändert |
 | WPA2-Anmeldung | im Chip | im Chip | **eigener Code auf dem STM32** |
 
@@ -90,7 +90,8 @@ Das AZ3166-Projekt soll sich an andere weitergeben lassen, ohne dass eine Datei 
 | Bestandteil | Weitergabe kostenlos | Verkauf |
 |---|---|---|
 | Eigener Code (MIT) | frei | frei |
-| Chip-Firmware aus Mbed OS mit Lizenztext | nach Lizenztext erlaubt | nach Lizenztext erlaubt, vorher prüfen lassen |
+| Bibliothek von Mbed OS, unverändert, mit Lizenztext | nach Lizenztext erlaubt, wird trotzdem nicht beigelegt | vorher prüfen lassen |
+| Daraus entnommene Chip-Firmware | nicht ausdrücklich geregelt `[UNBEKANNT]`, wird nicht weitergegeben | vorher prüfen lassen |
 | Kalibrierdaten | werden nicht mitgeliefert | werden nicht mitgeliefert, Nutzung vorher prüfen lassen |
 | Heutige Chip-Firmware 5.90.230.38 | **blockiert** | **blockiert** |
 | Regulierungsdaten (CLM) | keine eigene Datei gefunden | keine eigene Datei gefunden |
@@ -166,7 +167,7 @@ Jede Stufe endet mit einem prüfbaren Ergebnis. Bei „Freigabe“ warte ich auf
 - 8-Stunden-Lauf mit 0.7.2 abschließen. Gestartet am 2026-12-30 um 19:27 Uhr. Nach 4,9 Stunden durch Ausschalten des PCs unterbrochen, bis dahin ohne Ausfall, gewertet als bestanden (2026-12-31, siehe [modbus.md](modbus.md)). Die Fortsetzung wurde am 2026-12-31 auf Wunsch beendet: Zuerst kommen Teil A und B, der 8-Stunden-Lauf folgt am Ende.
 - Nachweis: Protokoll über volle 8 Stunden, getrennt nach WLAN-Ausfällen, gescheiterten Verbindungsversuchen und Modbus-Fehlern.
 - MXFlash mit 0.7.2 bauen. Damit gibt es eine fertige Rückfallversion.
-- ADR-08 ergänzen: Chip-Firmware aus Mbed OS mit Herkunft, Lizenz und Prüfsumme, dazu der Weg für die Kalibrierdaten. Die Bibliothek liegt seit 2026-12-31 unverändert mit eigener Lizenz in `firmware/third_party/mbed-wiced/`, die entnommene Datei nicht.
+- ADR-08 ergänzen: Chip-Firmware aus Mbed OS mit Herkunft, Lizenz und Prüfsumme, dazu der Weg für die Kalibrierdaten. Bibliothek und entnommene Datei liegen nicht im Repository, siehe [chip-firmware-extern.md](compliance/chip-firmware-extern.md).
 
 **Ergebnis:** bekannte, wiederherstellbare Grundlage.
 

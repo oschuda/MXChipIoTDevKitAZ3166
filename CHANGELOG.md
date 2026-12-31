@@ -14,6 +14,7 @@ Neu
 
 Geändert
 - Eigener Displaytreiber statt des SSD1306-Fremdtreibers.
+- Die Bibliothek von Mbed OS liegt nicht mehr bei. Wer sie braucht, lädt sie selbst herunter, siehe [docs/compliance/chip-firmware-extern.md](docs/compliance/chip-firmware-extern.md). `tools/chipfw_from_lib.py` verlangt jetzt ihren Pfad.
 - lwIP wird auf kleine Größe übersetzt. Zusammen sind rund 20 000 Byte frei statt 4 348.
 
 ## 0.9.0
@@ -39,7 +40,7 @@ Geprüft
 **Nur für Demo und Test** (Stufe C). Vorbereitung für die Weitergabe, siehe [docs/plan-weitergebbare-chipfirmware.md](docs/plan-weitergebbare-chipfirmware.md).
 
 Neu
-- **Zweite Chip-Firmware zugelassen:** 5.90.230.24 aus Mbed OS 6.17.0, deren Lizenz die Weitergabe erlaubt. Die bisherige 5.90.230.38 läuft weiter.
+- **Zweite Chip-Firmware zugelassen:** 5.90.230.24 aus einer Bibliothek von Mbed OS 6.17.0. Die bisherige 5.90.230.38 läuft weiter.
 - **Kalibrierdaten aus dem Werksbestand:** Enthält der Chip-Bereich keine, sucht das Board sie in seinem eigenen Flash und nimmt sie nur bei passender Prüfsumme an. Fehlen sie, bleibt der Funk aus.
 - `status` zeigt die Zeile `Chipdaten:` mit der Länge der Chip-Firmware und der Herkunft der Kalibrierdaten.
 - Werkzeug `tools/chipfw_from_lib.py` entnimmt die Chip-Firmware aus der unveränderten Bibliothek von Mbed OS.

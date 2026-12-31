@@ -16,7 +16,7 @@ Externe Komponenten haben unterschiedliche Lizenzen. Das Referenzprojekt enthäl
 
 **Regel 4: Referenz-Code.** Nur lesen. Kein Kopieren von Quelltext. Fakten (Pins, Adressen, Register) werden mit Quelle dokumentiert. Nachweis für den WLAN-Treiber: `docs/compliance/bcm43362-clean-room.md`.
 
-**Regel 5: Binärdateien.** Vorkompilierte Dateien (WLAN-Firmware, `libwiced_sdk_bin.a`) werden **nicht** in den Quellcode- oder Build-Baum übernommen und stehen **nicht** unter der MIT-Lizenz des Projekts. Jede Integration braucht eine ausdrückliche Einzelfreigabe in diesem ADR. Voraussetzung ist der Herstellerlizenztext. Einzige Einzelfreigabe: `libwiced_drivers.a` aus Mbed OS in `firmware/third_party/mbed-wiced/` (2026-12-31, siehe E3).
+**Regel 5: Binärdateien.** Vorkompilierte Dateien (WLAN-Firmware, `libwiced_sdk_bin.a`) werden **nicht** in den Quellcode- oder Build-Baum übernommen und stehen **nicht** unter der MIT-Lizenz des Projekts. Jede Integration braucht eine ausdrückliche Einzelfreigabe in diesem ADR. Voraussetzung ist der Herstellerlizenztext. Eine Einzelfreigabe besteht nicht. Die für `libwiced_drivers.a` aus Mbed OS vom 2026-12-31 ist aufgehoben (siehe E3).
 
 **Regel 6: Keine Cloud-Komponenten.** Siehe Projektvorgabe.
 
@@ -41,11 +41,12 @@ Externe Komponenten haben unterschiedliche Lizenzen. Das Referenzprojekt enthäl
 - **Schnittstelle:** Der Treiber `bcm_drv` bekommt Firmware und NVRAM nur als Zeiger. Die Geräteschicht holt sie über den Rückruf `blob` in `sys_netapp`. Im **Test** ersetzen erfundene Daten (`sys_blob_check_ref`, `chip_sim`) die Herstellerdatei. Alle Host-Tests laufen ohne die Datei. Einzelheiten: `docs/compliance/wlan-entkopplung.md`.
 - Die Lizenzfrage für die Herstellerdatei bleibt offen (DI-02, F1 bis F3). Option 1 beseitigt sie nicht, sie verhindert nur, dass die Datei im MIT-Repository landet.
 
-**Ergänzung 2026-12-31, weitergebbare Fassung:** Als zweite Chip-Firmware ist `43362A2` in Version 5.90.230.24 zugelassen (215 312 Byte, SHA-256 `bf861ab4a3fcae44abe44e78ab93b9f32b9cdb2fce5f720fa8c19cbc537f0174`).
+**Ergänzung 2026-12-31, zweite Chip-Firmware (Weg B):** Als zweite Chip-Firmware ist `43362A2` in Version 5.90.230.24 zugelassen (215 312 Byte, SHA-256 `bf861ab4a3fcae44abe44e78ab93b9f32b9cdb2fce5f720fa8c19cbc537f0174`).
 
-- **Herkunft:** `libwiced_drivers.a` für `TARGET_WIO_EMW3166` aus Mbed OS 6.17.0 (3 071 406 Byte, SHA-256 `aad283f694c5e6d120ff7f1f9b6842f93f091912736b19a1a855ef5ef790965c`), Permissive Binary License 1.0: Weitergabe in Binärform unverändert und mit Lizenztext erlaubt.
-- **Ablage (Entscheidung des Projektinhabers 2026-12-31):** Die **unveränderte Bibliothek** liegt mit Lizenztext und Vermerk in `firmware/third_party/mbed-wiced/`. Sie steht nicht unter MIT und wird nicht gelinkt. `tools/chipfw_from_lib.py` entnimmt die Chip-Firmware auf dem Rechner des Anwenders. Die entnommene Einzeldatei, die ältere Fassung 5.90.230.38, Kalibrierdaten und Flash-Sicherungen bleiben draußen.
-- **Offen:** Ob Entnahme, Aufspielen und Weitergabe eines eingerichteten Boards von der Lizenz gedeckt sind, sagt ihr Text nicht ausdrücklich `[UNBEKANNT]`. Sie verlangt für Entwicklungspakete eine Datei `DEPENDENCIES`, die es in Mbed OS 6.17.0 nicht gibt. Vor einer kommerziellen Weitergabe juristisch prüfen. Einzelheiten: `firmware/third_party/mbed-wiced/NOTICE.md`.
+- **Herkunft:** `libwiced_drivers.a` für `TARGET_WIO_EMW3166` aus Mbed OS 6.17.0 (3 071 406 Byte, SHA-256 `aad283f694c5e6d120ff7f1f9b6842f93f091912736b19a1a855ef5ef790965c`), Permissive Binary License 1.0. Ihr Text erlaubt die Weitergabe der **unveränderten** Bibliothek in Binärform mit Lizenztext. Über Teile daraus sagt er nichts.
+- **Bezug (Entscheidung des Projektinhabers 2026-12-31):** nur **extern**. Die Bibliothek liegt weder im Repository noch in seiner Historie. Der Anwender lädt sie selbst herunter, `tools/chipfw_from_lib.py` prüft sie und entnimmt die Chip-Firmware auf seinem Rechner. Eine frühere Entscheidung vom selben Tag, sie beizulegen, ist damit aufgehoben.
+- **Weg A, dritte Chip-Firmware:** 5.90.230.10 (208 660 Byte, SHA-256 `390cf25532da2549e6d013432b86eed4e07b10e817f6bdb972001b6657ef54ee`) aus dem Werksbestand im externen Flash. Sie wird nur gelesen und nicht weitergegeben. Ein Lizenztext liegt nicht vor `[UNBEKANNT]`.
+- **Offen:** Ob Entnahme, Aufspielen und Weitergabe eines eingerichteten Boards von der Lizenz gedeckt sind, sagt ihr Text nicht ausdrücklich `[UNBEKANNT]`. Sie verlangt für Entwicklungspakete eine Datei `DEPENDENCIES`, die es in Mbed OS 6.17.0 nicht gibt. Vor einer kommerziellen Weitergabe juristisch prüfen. Einzelheiten: `docs/compliance/chip-firmware-extern.md`.
 - **Kalibrierdaten:** werden nicht mitgeliefert. Das Board liest sie aus seinem eigenen Werksbestand (`sys_blob_load`) und prüft die Prüfsumme. Die Kalibrierdaten derselben Bibliothek gehören zu einem anderen Board und werden nicht verwendet.
 - **Stand:** am Host und an einem Board geprüft. Einzelheiten: [Plan](../plan-weitergebbare-chipfirmware.md).
 
@@ -78,7 +79,7 @@ Externe Komponenten haben unterschiedliche Lizenzen. Das Referenzprojekt enthäl
 | ST-Treiber HTS221, LSM6DSL, LIS2MDL | BSD-3-Clause | Köpfe, `st-mems/NOTICE.md`, `LICENSE-ST-lis2mdl-pid.txt` | [BEWIESEN] |
 | SSD1306 (bis 0.9.0, danach eigener Treiber) | MIT | bis 0.9.0 `ssd1306/LICENSE`, `LICENSE-4ilo.md` | [BEWIESEN] |
 | `newlib` (12 Objekte), GCC-Startobjekte | siehe `docs/compliance/laufzeit-lizenzen.md` | Quelltextköpfe | [BEWIESEN] soweit dort angegeben |
-| `libwiced_drivers.a` aus Mbed OS 6.17.0 (`firmware/third_party/mbed-wiced/`) | Permissive Binary License 1.0, nur unverändert in Binärform | Lizenztext, Git-Kennungen verglichen | [BEWIESEN], offene Fragen siehe E3 |
+| `libwiced_drivers.a` aus Mbed OS 6.17.0 (extern, nicht beigelegt) | Permissive Binary License 1.0, nur unverändert in Binärform | Lizenztext, Git-Kennungen verglichen | [BEWIESEN], offene Fragen siehe E3 |
 | WLAN-Firmware `43362A2_bin.c` 5.90.230.38 | **unbekannt**, nicht Teil des Repositorys (E3) | kein Lizenzhinweis im Blob | [UNBEKANNT] |
 | NVRAM-Vorlage `wifi_nvram_image.h` | **widersprüchlich**, ersetzt durch Variante B (E4) | Köpfe in `board/AZ3166` und `board/MK3166` | [WIDERSPRUCH] |
 | WICED-Bibliothek `libwiced_sdk_bin.a` | **unbekannt** | keine LICENSE-Datei | [UNBEKANNT] |

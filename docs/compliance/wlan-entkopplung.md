@@ -2,7 +2,7 @@
 
 **Stand:** 2026-12-17 · **Bezug:** ADR-08 E3 und E4, DI-02 R1 und R2 · Gilt für Firmware und NVRAM des WLAN-Chips BCM43362 auf dem AZ3166.
 
-> **Nachtrag 2026-12-31:** Eine zweite Chip-Firmware (5.90.230.24) ist zugelassen. Sie steckt in der unveränderten Bibliothek aus Mbed OS, die mit eigener Lizenz in `firmware/third_party/mbed-wiced/` liegt (ADR-08 E3). Die Kalibrierdaten liest das Board aus seinem Werksbestand. Was unten über „die Herstellerdatei“ steht, gilt weiter für die ältere Fassung 5.90.230.38.
+> **Nachtrag 2026-12-31:** Eine zweite Chip-Firmware (5.90.230.24) ist zugelassen. Sie steckt in der unveränderten Bibliothek aus Mbed OS, die der Anwender selbst herunterlädt (ADR-08 E3). Ab 0.10.0 nutzt das Board ohne aufgespielte Chip-Firmware den Werksbestand 5.90.230.10 aus seinem externen Flash. Beide Wege: `docs/compliance/chip-firmware-extern.md`. Die Kalibrierdaten liest das Board aus seinem Werksbestand. Was unten über „die Herstellerdatei“ steht, gilt weiter für die ältere Fassung 5.90.230.38.
 
 ## 1. Grundsatz
 

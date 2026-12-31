@@ -25,7 +25,8 @@ Lizenzangaben aus GitHub-Metadaten sind `[BEWIESEN]` nur für die Repository-Liz
 |---|---|---|---|---|
 | NetX Duo (TCP/IP) | `lib/netxduo/` | MIT (Lizenzdatei `eclipse-threadx/netxduo` gelesen) | Kandidat für ADR-01/02/03 | [BEWIESEN] |
 | WICED SDK (WLAN-Treiber) | `lib/wiced_sdk/inc/`, `CMakeLists.txt` | **Keine LICENSE-Datei** im Verzeichnis | Nur mit Herstellerlizenz | [UNBEKANNT] |
-| WLAN-Firmware 5.90.230.24 (Binär, in `libwiced_drivers.a`) | `firmware/third_party/mbed-wiced/`, Quelle Mbed OS 6.17.0 | Permissive Binary License 1.0 | **Beigelegt**, unverändert, nicht MIT, nicht gelinkt (2026-12-31, ADR-08 E3). Offene Fragen: `NOTICE.md` dort | [BEWIESEN] (Lizenztext, Git-Kennungen) |
+| WLAN-Firmware 5.90.230.24 (Binär, in `libwiced_drivers.a`) | Mbed OS 6.17.0, externer Bezug | Permissive Binary License 1.0 | **Nicht beigelegt**, nicht gelinkt (Weg B, ADR-08 E3). Offene Fragen: `docs/compliance/chip-firmware-extern.md` | [BEWIESEN] (Lizenztext, Git-Kennungen) |
+| WLAN-Firmware 5.90.230.10 (Binär, 208 660 Byte) | externer Flash des Boards, Werksbestand | Kein Lizenztext vorhanden | **Nicht beigelegt**, das Board liest seinen eigenen Inhalt (Weg A, ADR-08 E3) | [UNBEKANNT] |
 | WLAN-Firmware 5.90.230.38 (Binär, 213 732 Byte) | `lib/wiced_sdk/binary_build/src/43362A2_bin.c` | **Kein Lizenzhinweis** im Blob | **Nicht übernehmen** ohne Einzelfreigabe (ADR-08, Regel 5) | [UNBEKANNT] |
 | Vorkompilierte WICED-Bibliothek (492 828 Byte) | `lib/wiced_sdk/lib/libwiced_sdk_bin.a` | Keine Lizenzdatei | **Nicht übernehmen** ohne Einzelfreigabe (ADR-08, Regel 5) | [UNBEKANNT] |
 | CMSIS Core (GCC) | `lib/stm32cubef4/Drivers/CMSIS/Include/cmsis_gcc.h` | Apache-2.0 (SPDX im Header) | Nutzbar mit Lizenzhinweis | [BEWIESEN] |
