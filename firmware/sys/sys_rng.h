@@ -1,8 +1,8 @@
 /*
  * sys_rng.h - Zufallszahlen aus dem Hardware-Generator (STM32F412RG) mit Pruefung, fail-closed, C99.
  *
- * Verwendet nur fuer lwIP (Portnummern, DNS-Kennungen, TCP-Anfangsnummern, DHCP-Kennung). Die Schluessel der WPA2-Aushandlung
- * entstehen in der Firmware des Chips (Herkunft [UNBEKANNT]). Ist die Quelle ausgefallen, bleibt sie ausgefallen bis
+ * Verwendet fuer lwIP (Portnummern, DNS-Kennungen, TCP-Anfangsnummern, DHCP-Kennung) und fuer die Zufallszahl der
+ * WPA2-Anmeldung (wpa2.c). Ist die Quelle ausgefallen, bleibt sie ausgefallen bis
  * zum Neustart: sys_rng_ok() ist dann 0 und das Netz wird nicht gestartet oder beendet.
  * Der Hardwarezugriff steht in sys_rng_stm32.c; Verhalten des echten Generators ist ungemessen.
  */

@@ -30,6 +30,10 @@ Host-Tests für die Phase-2-Anwendungslogik (`firmware/app/phase2/app_logic.h/.c
 | `test_sgp30.c` | Gassensor (`firmware/app/phase2/sgp30.c`) gegen einen simulierten SGP30: CRC-8 (Datenblattwert `0xBEEF` = `0x92`), absolute Feuchte, Aufwärmphase mit festen Werten, 1-Hz-Takt, Feuchteübergabe, fehlender Sensor mit 30-s-Wiederholung, Pruefsummen- und Busfehler, Abschalten, Zeitüberlauf. 163 Prüfungen. Kein Sensor |
 | `test_edge_config.c` | Konfiguration (`firmware/app/config/`): Pflichtfelder ohne Vorgabe, Datensatz mit Prüfsumme, zwei Kopien mit Stromausfall an jeder Stelle und fehlerhaftem Flash, Konsole ohne Echo. 612 Prüfungen |
 | `test_config_record.sh` | Werkzeug `firmware/tools/config_record.py` gegen den C-Leser: zwei gültige Datensätze, 27 Ablehnungen, keine Werte in der Ausgabe |
+| `test_wpa_crypto.c`, `test_wpa_crypto.py` | SHA-1, HMAC, PBKDF2, PRF, AES und Schlüssel-Auspacken gegen veröffentlichte Beispiele (FIPS 180-4, FIPS 197, RFC 2202, RFC 3394, IEEE 802.11) und 5 100 Zufallsfälle aus Python/OpenSSL |
+| `test_wpa2.c`, `wpa_ap/` | Eigene WPA2-Anmeldung (`wpa2.c`) gegen einen selbst geschriebenen Testrouter, der die Krypto von OpenSSL benutzt: Ablauf, Schlüsselwechsel, Wiederholungen, Fälschungen, 300 000 Zufallsrahmen. Braucht `libssl-dev` |
+| `test_bcm_wpa2.c` | Dieselbe Anmeldung im WLAN-Treiber gegen Chip-Simulator und Testrouter: Reihenfolge Antwort vor Schlüssel, falsches Kennwort, verlorene Nachrichten, Zufallsstörungen, kein Schlüssel bleibt im Speicher |
+| `hostapd/` | `wpa2.c` gegen das **echte** Programm `hostapd` mit simulierten Funkkarten. Braucht root und `mac80211_hwsim`, läuft **nicht** in `build.sh`: `sudo sh tests/host/hostapd/lauf.sh` |
 | `test_edge_net.c`, `net_sim/` | **Netzbetrieb** vom Chipstart bis zur MQTT-Nachricht, mit Treiber und lwIP. Siehe `net_sim/README.md`. 2 609 Prüfungen mit `-O2`, 2 059 mit Sanitizern |
 | `test_sys.c` | Bausteine aus `firmware/sys/`: Ringpuffer, SHA-256, Zufallsquelle, Flash mit Watchdog-Budget, Sperranzeige, Prüfung der Chipfirmware, SDIO-Bus gegen den simulierten Chip und der Ablauf Konsole → Flash → Netz → Sperre → Neustart. 242 030 Prüfungen. Prüft keine Register, kein DMA, keine Zeiten. Kein Board |
 | `test_hw.c`, `hw_mock/` | Die Hardwareschichten (`platform/stm32f412rg/sys_*.c`) gegen ein Registermodell mit Störungen: Flash, SDIO mit DMA und Karteninterrupt, Konsolenempfang, Zufallsgenerator, LED. Belegt Reihenfolge, Masken und Fehlerwege, **nicht** das Verhalten des STM32 |
@@ -41,7 +45,7 @@ Host-Tests für die Phase-2-Anwendungslogik (`firmware/app/phase2/app_logic.h/.c
 | `test_led_ctl.c`, `test_modbus_pdu.c` | LED-Zustand und Modbus-Protokollkern: jede Funktion, Grenzen, Ausnahmen, Zufallseingaben |
 | `test_modbus_probe.sh`, `modbus_socket.c` | Abnahmewerkzeug `tools/modbus_probe.py` gegen denselben Protokollkern hinter einem Linux-Socket |
 | `test_layout.py` | Flash-Aufteilung und Watchdog-Budget aus den Quellen |
-| `gegenprobe_sys.py` | baut 178 Fehler ein und erwartet je einen roten Test. Läuft **nicht** in `build.sh`. Ein Namensteil als Angabe wählt aus |
+| `gegenprobe_sys.py` | baut 232 Fehler ein und erwartet je einen roten Test. Läuft **nicht** in `build.sh`. Ein Namensteil als Angabe wählt aus |
 | `nuttx_ref/` | Differenztest desselben Codecs gegen unveränderten NuttX-Code. Braucht `NUTTX_DIR`, läuft **nicht** in `build.sh`. Siehe `nuttx_ref/README.md` |
 | `build.sh` | baut und startet alle Tests zweimal: mit ASan/UBSan (`-O1`) und ohne Sanitizer (`-O2`), unabhängige Teile gleichzeitig (`JOBS`, Vorgabe 3), rund 5 Minuten. Einzelne Teile als Angabe: `sh tests/host/build.sh sys edge_net` |
 

@@ -12,6 +12,7 @@
 #include "lwip/dns.h"
 #include "lwip/stats.h"
 #include "net_sim.h"
+#include "sim_ap.h"
 
 static int g_fail, g_pass;
 static const char *g_case = "";
@@ -25,6 +26,7 @@ static const char *g_case = "";
 
 static uint8_t     g_fw[FW_LEN], g_nv[NV_LEN];
 static chip_sim_t  g_s;
+static sim_ap_t    g_ap;
 static net_sim_t   g_l;
 static edge_net_t  g_n;
 static edge_shared_t g_sh;
@@ -37,6 +39,7 @@ uint32_t edge_rand(void)
     g_rnd ^= g_rnd << 13; g_rnd ^= g_rnd >> 17; g_rnd ^= g_rnd << 5;
     return g_rnd * 0x9E3779B1u;
 }
+int edge_random(uint8_t *out, uint32_t len) { while (len-- != 0u) *out++ = (uint8_t)(edge_rand() >> 13); return 0; }
 void edge_net_assert(const char *msg) { printf("ASSERT in lwIP (%s): %s\n", g_case, msg); exit(2); }
 
 static int has(const void *p, size_t n, const char *s)
@@ -100,6 +103,7 @@ static void world(const char *name)
     led_ctl_init(&g_sh.led);
     chip_sim_init(&g_s);
     g_s.fw = g_fw; g_s.fw_len = FW_LEN; g_s.nvram = g_nv; g_s.nvram_len = NV_LEN; g_s.ap_ssid = SSID; g_s.ap_psk = PSK;
+    sim_ap_attach(&g_ap, &g_s);
     net_sim_init(&g_l, to_chip, &g_s, g_s.mac);
     g_l.user = "edge"; g_l.pass = BPW;
     g_s.on_eth = from_chip; g_s.eth_ctx = &g_l;
@@ -174,7 +178,7 @@ static int state_fresh(void)        /* der neueste gesendete Messwert ist hoechs
     }
     return 0;
 }
-/* Sucht in allen statischen Daten ausser denen der beiden Simulatoren, also auch in lwIP und seinem Heap. */
+/* Sucht in allen statischen Daten ausser denen der drei Simulatoren, also auch in lwIP und seinem Heap. */
 extern char __data_start, _end;
 #if defined(__SANITIZE_ADDRESS__)
 __attribute__((no_sanitize("address"), no_sanitize("undefined")))      /* liest mit Absicht ueber Objektgrenzen */
@@ -185,7 +189,7 @@ static int left_in_ram(const char *s)
     uint32_t i;
 
     for (; p < e; p++) {
-        if ((p >= (char *)&g_s && p < (char *)(&g_s + 1)) || (p >= (char *)&g_l && p < (char *)(&g_l + 1))) continue;
+        if ((p >= (char *)&g_s && p < (char *)(&g_s + 1)) || (p >= (char *)&g_l && p < (char *)(&g_l + 1)) || (p >= (char *)&g_ap && p < (char *)(&g_ap + 1))) continue;
         for (i = 0; s[i] != '\0' && p + i < e && p[i] == s[i]; i++) { }
         if (s[i] == '\0') return 1;
     }

@@ -184,7 +184,7 @@ void chip_sim_event(chip_sim_t *s, uint32_t type, uint32_t status, uint32_t reas
 
 void chip_sim_lose(chip_sim_t *s, uint32_t type, uint32_t reason)
 {
-    s->assoc = 0;
+    s->assoc = s->keyed = 0;
     event_at(s, type, 0u, reason, 0u, 0u);
     event_at(s, 16u, 0u, reason, 0u, 1u);
 }
@@ -195,6 +195,9 @@ int chip_sim_eth(chip_sim_t *s, const uint8_t *eth, uint32_t len, uint32_t delay
 
     if (!s->powered || !s->assoc || s->hang || len + 16u > SIM_FRAME || s->q_n >= SIM_Q - 8u) {
         return -1;                              /* wie im Funk: der Rahmen ist verloren */
+    }
+    if (s->wpa_ctx != NULL && s->keyed != 3 && !s->leak && !(eth[12] == 0x88u && eth[13] == 0x8Eu)) {
+        return -1;                              /* nicht zu entschluesseln */
     }
     f = q_new(s, 16u + len, 2u, delay);
     if (f == NULL) {
@@ -228,6 +231,9 @@ void chip_sim_time(chip_sim_t *s, uint32_t now_ms)
     if (s->lose_after != 0u && s->assoc && s->now - s->t_assoc >= s->lose_after) {
         chip_sim_lose(s, s->lose_type != 0u ? s->lose_type : 5u, 2u);
     }
+    if (s->wpa_ctx != NULL && s->assoc) {
+        s->wpa_time(s->wpa_ctx, s->now);
+    }
     for (i = 0u; i < s->q_n; i++) {
         if (!s->q[i].seen && (int32_t)(s->now - s->q[i].due) >= 0) {
             s->q[i].seen = 1u;
@@ -256,6 +262,8 @@ static void boot_check(chip_sim_t *s)
         }
     }
     s->running = 1;
+    s->sup_wpa = s->wpa_ctx != NULL;            /* Vorgabe unbekannt: der Treiber muss sie selbst setzen */
+    s->wpaie_len = 0u;
     s->announced = 0;
     s->t_run = s->now;
     s->boots++;
@@ -269,7 +277,14 @@ static void join(chip_sim_t *s, const uint8_t *p, uint32_t len)
         bad(s, "SET_SSID mit falschem Aufbau", len);
         return;
     }
-    if (!s->radio || s->infra != 1u || s->wpa_auth != 0x80u || s->wsec != 4u || s->sup_wpa != 1u || s->pmk[0] == '\0') {
+    if (s->wpa_ctx != NULL) {
+        static const uint8_t want[22] = { 0x30,0x14, 1,0, 0,0x0F,0xAC,4, 1,0, 0,0x0F,0xAC,4, 1,0, 0,0x0F,0xAC,2, 0,0 };
+
+        if (!s->radio || s->infra != 1u || s->wpa_auth != 0x80u || s->wsec != 4u || s->sup_wpa != 0u || s->pmk[0] != '\0' ||
+            s->wpaie_len != 22u || memcmp(s->wpaie, want, 22u) != 0) {
+            bad(s, "SET_SSID ohne vollstaendige Vorbereitung (eigene Anmeldung)", n);
+        }
+    } else if (!s->radio || s->infra != 1u || s->wpa_auth != 0x80u || s->wsec != 4u || s->sup_wpa != 1u || s->pmk[0] == '\0') {
         bad(s, "SET_SSID ohne vollstaendige Vorbereitung", n);
     }
     if (s->ap_silent) {
@@ -281,6 +296,15 @@ static void join(chip_sim_t *s, const uint8_t *p, uint32_t len)
     }
     if (s->ap_status != 0u) {
         event_at(s, 0u, s->ap_status, 0u, 0u, 300u);
+        return;
+    }
+    if (s->wpa_ctx != NULL) {
+        s->assoc = 1;
+        s->keyed = 0;
+        s->t_assoc = s->now;
+        event_at(s, 16u, 0u, 0u, 1u, 200u);
+        event_at(s, 0u, 0u, 0u, 0u, 201u);
+        s->wpa_assoc(s->wpa_ctx);
         return;
     }
     if (strcmp(s->pmk, s->ap_psk) != 0) {
@@ -354,6 +378,15 @@ static void control(chip_sim_t *s, const uint8_t *c, uint32_t n)
             memcpy(s->evmask, p, 17u);
         } else if (strcmp(name, "bsscfg:sup_wpa") == 0 && plen == 8u) {
             s->sup_wpa = g32(p + 4);
+        } else if (strcmp(name, "wpaie") == 0 && plen <= sizeof s->wpaie) {
+            memcpy(s->wpaie, p, plen);
+            s->wpaie_len = plen;
+        } else if (strcmp(name, "wsec_key") == 0) {
+            if (s->wpa_ctx == NULL || !s->assoc || plen != 164u) {
+                bad(s, "wsec_key: Aufbau oder Zeitpunkt", plen);
+            } else if (s->wpa_key(s->wpa_ctx, p) != 0) {
+                bad(s, "wsec_key: falscher Schluessel", s->requests);
+            }
         } else if (strcmp(name, "country") == 0 && cmd == 263u) {
             if (plen != 4u || p[2] != 0u || p[3] != 0u) {
                 bad(s, "Land mit falschem Aufbau", plen);
@@ -404,6 +437,11 @@ static void control(chip_sim_t *s, const uint8_t *c, uint32_t n)
                 radio_off(s);
             }
             break;
+        case 23u:
+            if (!s->assoc) {
+                status = 0xFFFFFFEFu;
+            }
+            break;
         case 49u:  s->passive = g32(p); break;
         case 20u:  s->infra = g32(p); break;
         case 134u: s->wsec = g32(p); break;
@@ -419,7 +457,7 @@ static void control(chip_sim_t *s, const uint8_t *c, uint32_t n)
             break;
         case 52u:
             if (s->assoc) {
-                s->assoc = 0;
+                s->assoc = s->keyed = 0;
                 event_at(s, 16u, 0u, 2u, 0u, 5u);
             } else if (s->disassoc_error) {
                 status = 0xFFFFFFEFu;
@@ -457,6 +495,8 @@ static void control(chip_sim_t *s, const uint8_t *c, uint32_t n)
             uint8_t v[4];
             p32(v, s->tx_zero ? 0u : s->qtxpower);
             memcpy(f + 28, v, len < 4u ? len : 4u);
+        } else if (cmd == 23u && len >= 6u) {
+            memcpy(f + 28, s->bssid, 6u);
         } else if (cmd == 162u && len >= 4u) {
             p32(f + 28, (uint32_t)s->radio);
         }
@@ -498,6 +538,19 @@ static int frame_in(chip_sim_t *s, const uint8_t *f, uint32_t len)
         control(s, f + off, n - off);
     } else if (f[5] == 2u && n >= off + 4u && f[off] == 0x20u && f[off + 3] == 0u) {
         uint8_t *e;
+        if (s->wpa_ctx != NULL) {
+            const uint8_t *q = f + off + 4u;
+
+            if (n - off - 4u >= 14u && q[12] == 0x88u && q[13] == 0x8Eu) {
+                if (!s->hang && s->assoc) {
+                    s->wpa_eapol(s->wpa_ctx, q, n - off - 4u);
+                }
+                return 0;
+            }
+            if (s->assoc && s->keyed != 3) {
+                bad(s, "Datenrahmen vor den Schluesseln", s->data_frames);
+            }
+        }
         s->data_frames++;
         if (s->on_eth != NULL) {
             if (!s->hang && s->assoc) {

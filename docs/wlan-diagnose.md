@@ -3,7 +3,7 @@
 Ab Firmware 0.5.1. `status` zeigt zwei Zeilen, und das Board schreibt sie bei jedem Abbruch auch von selbst auf die Konsole:
 
 ```
-WLAN: Ausfaelle gesamt 2 Grund 11 Schritt 38 Zustand 5 Abmeldungen 1 Ereignis 6 Status 0 Grund 7 Nachfragen 3 wiederholt 0 verworfen 0
+WLAN: Ausfaelle gesamt 2 Grund 11 Schritt 41 Zustand 5 Abmeldungen 1 Ereignis 6 Status 0 Grund 7 Nachfragen 3 wiederholt 0 verworfen 0
 SDIO: Fehler gesamt 12 Suche 0 zuletzt lesen Funktion 2 Adresse 0 Laenge 64 Code 2
 ```
 
@@ -21,7 +21,7 @@ Die Zähler beginnen nach dem Speichern der Konfiguration neu, die der SDIO-Zeil
 |---|---|
 | Ausfaelle gesamt | So oft hat der Treiber den WLAN-Chip aufgegeben und neu gestartet. In der Zeile `Treiber:` steht dagegen nur die Zahl seit dem letzten stabilen Betrieb |
 | Grund (erster) | `bcm_err_t` in `bcm_drv.h`: 1 Busfehler, 11 Chip antwortet nicht auf einen Befehl, 12 Chip lehnt ab, 13 unlesbare Rahmen |
-| Schritt | laufender oder zuletzt beantworteter Befehl, Nummer aus der Aufzählung `C_NONE…` in `bcm_drv.c`, 38 = Nachfrage bei stiller Verbindung |
+| Schritt | laufender oder zuletzt beantworteter Befehl, Nummer aus der Aufzählung `C_NONE…` in `bcm_drv.c`, 41 = Nachfrage bei stiller Verbindung (bis 0.8.0: 38) |
 | Zustand | `bcm_state_t` vor dem Ausfall: 1 Start, 2 Einstellungen, 3 bereit, 4 Anmeldung, 5 verbunden |
 | Abmeldungen | So oft endete eine stehende Verbindung durch eine Meldung des Chips, der Chip selbst lief weiter |
 | Ereignis, Status, Grund | diese Meldung: 5/6 Deauth, 11/12 Disassoc, 16 Link, 46 Schlüssel. Bei Deauth und Disassoc ist „Grund“ der Code nach IEEE 802.11 |
@@ -29,6 +29,22 @@ Die Zähler beginnen nach dem Speichern der Konfiguration neu, die der SDIO-Zeil
 | wiederholt, verworfen | erneut gesendete Befehle, unlesbare Rahmen |
 | SDIO zuletzt | erster Fehler der letzten Fehlerfolge |
 | Code | 1 Prüfsumme Befehl, 2 Prüfsumme Daten, 4 keine Antwort auf Befehl, 8 Frist Daten, 16 Sendepuffer leer, 32 Empfangspuffer voll, ab 16 777 216 Fehlerantwort des Chips, ab 33 554 432 DMA, ab 2 147 483 648 eigene Frist |
+
+## Anmeldung (ab 0.9.0)
+
+Seit 0.9.0 rechnet das Board die WPA2-Anmeldung selbst, der WLAN-Chip verschlüsselt nur noch.
+
+```
+WPA2: letzte 5 N1 1 N3 1 Gruppe 12 verworfen 0 Grund 0 Kennwort 2 Schritte 1024
+```
+
+| Angabe | Bedeutung |
+|---|---|
+| letzte | zuletzt beantwortete Nachricht: 1 = Beginn der Anmeldung, 3 = Schlüssel erhalten, 5 = neuer Gruppenschlüssel. Bleibt es bei 1, stimmt fast immer das Kennwort nicht |
+| N1, N3, Gruppe | beantwortete Nachrichten dieser Verbindung. „Gruppe“ zählt die Schlüsselwechsel des Routers |
+| verworfen, Grund | abgelehnte Nachrichten und der letzte Grund: 1 Form, 2 kein Zufall, 3 Prüfsumme, 4 Wiederholung, 5 passt nicht zum Stand, 6 Schlüsseldaten, 7 falsche Verschlüsselung |
+| Kennwort | 1 = der Schlüssel aus Netzname und Kennwort wird noch gerechnet, 2 = fertig |
+| Schritte | Rechenschritte dafür, je 8 Runden, insgesamt 1 024 |
 
 ## Empfang (ab 0.5.3)
 

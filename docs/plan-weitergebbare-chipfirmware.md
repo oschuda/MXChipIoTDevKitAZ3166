@@ -213,6 +213,16 @@ Jede Stufe endet mit einem prüfbaren Ergebnis. Bei „Freigabe“ warte ich auf
 #### Stufe A3: Dauerprüfung
 
 - Eine Stunde Last. Der 8-Stunden-Lauf folgt erst nach Teil B in Stufe B6 (Entscheidung vom 2026-12-31).
+
+**Ergebnis (2026-12-31): bestanden.** Firmware 0.8.0 mit Chip-Firmware 5.90.230.24, 1,0 h Last mit zwei Modbus-Gegenstellen und MQTT `[BEWIESEN]`:
+
+| Messwert | 0.8.0, 1 h Last | 0.7.2, 8 h (davon 4,9 h Last) |
+|---|---|---|
+| WLAN-Ausfälle, Abmeldungen | 0, 0 | 0, 0 |
+| Lücken bei den Messwerten | keine | längster Abstand 3,2 s |
+| Modbus-Fehler, längste Antwort | 0 von 7 200, 163 ms | längste 227 ms |
+| Netzpuffer, Höchststand | 1 848 von 8 192 Byte | 1 848 Byte |
+| SDIO-Fehler | 0 | – |
 - 5.90.230.24 ist **älter** als die heutige Fassung. Fehler, die dazwischen behoben wurden, können wieder auftreten.
 
 **Bestanden, wenn:** nicht schlechter als 0.7.2.
@@ -225,6 +235,13 @@ Jede Stufe endet mit einem prüfbaren Ergebnis. Bei „Freigabe“ warte ich auf
 - Bibliotheksdatei, Lizenztext und Herkunftsangabe liegen dem Installer bei, als Fremdbestandteil gekennzeichnet. `THIRD-PARTY-NOTICES`, Hilfe, README und Changelog nachziehen.
 
 **Ergebnis:** Installer, dem keine Datei mit ungeklärter Lizenz beiliegt.
+
+**Stand (2026-12-31): umgesetzt in MXFlash 0.11.0, am Board geprüft bis auf den Weg vom Werkszustand.**
+
+- MXFlash entnimmt die Chip-Firmware aus der beiliegenden Bibliothek, prüft beide Prüfsummen und setzt das Abbild (512 KB) zusammen. Der Chip-Bereich ist bytegleich mit dem aus `tools/blob_area.py` `[BEWIESEN]`.
+- Aufgespielt mit dem Programmteil von MXFlash: Das Board startet mit 0.8.0, findet die Kalibrierdaten im Werksbestand, verbindet sich, die Einstellungen sind erhalten `[BEWIESEN]`.
+- **Nicht geprüft:** der Weg vom Werksabbild. Er löscht die Zugangsdaten, und die liegen nur auf dem Board. Dafür muss jemand sie danach neu eintragen.
+- **Sektor 5:** Beim Testboard liegen dort keine Kalibrierdaten. Bei anderen Boards ist das `[UNBEKANNT]`. Der Hersteller schreibt sie an eine feste Stelle seiner Firmware, deshalb ist es unwahrscheinlich.
 
 ### Teil B: Eigene WPA2-Anmeldung
 
@@ -241,6 +258,8 @@ Jede Stufe endet mit einem prüfbaren Ergebnis. Bei „Freigabe“ warte ich auf
 
 **Weiter, wenn:** alle Beispiele stimmen und der Code unter 2,5 KB bleibt.
 
+**Ergebnis (2026-12-31): bestanden.** 441 Prüfungen, dazu 5 100 Zufallsfälle gegen Python/OpenSSL ohne Abweichung. Größe 2 144 Byte (`sys_sha1.c` 1 312, `sys_aes.c` 832).
+
 #### Stufe B2: Aushandlung (nur Host)
 
 - `wpa2.c` mit allen Regeln aus Abschnitt 4.
@@ -249,6 +268,22 @@ Jede Stufe endet mit einem prüfbaren Ergebnis. Bei „Freigabe“ warte ich auf
 - Zufällig verfälschte Rahmen mit Speicherprüfung (ASan, UBSan).
 
 **Weiter, wenn:** Anmeldung und Schlüsselwechsel fehlerfrei laufen und jede Sicherheitsregel ihre Gegenprobe erkennt.
+
+**Ergebnis (2026-12-31): bestanden.**
+
+- Eigener Testrouter mit der Krypto von OpenSSL: 603 368 Prüfungen, davon 300 000 Zufallsrahmen, kein Fehler.
+- **Echtes `hostapd` 2.10** mit simulierten Funkkarten (`tests/host/hostapd/lauf.sh`), sechs Fälle, alle bestanden `[BEWIESEN]`:
+
+| Fall | Ergebnis |
+|---|---|
+| Verbinden | verbunden, kein Paket verloren |
+| Neuer Gruppenschlüssel alle 2 s | 5 Wechsel, kein Paket verloren, Rundsendungen lesbar |
+| Neuer Paarschlüssel alle 3 s | 3 Wechsel ohne Trennung, höchstens 5 % der Pakete verloren |
+| Falsches Kennwort | nie verbunden, kein Schlüssel gesetzt |
+| Antwort auf Nachricht 1 verloren | verbunden nach der Wiederholung |
+| Antwort auf Nachricht 3 verloren | Router trennt einmal, danach verbunden. Der Linux-Kern verschlüsselt die Wiederholung schon, `hostapd` kann sie nicht lesen. Ob es der WLAN-Chip ebenso macht, ist `[UNBEKANNT]`, der Weg über die neue Anmeldung fängt es ab |
+
+- **Bewusst weggelassen:** Der Vergleich der Netzbeschreibung aus Nachricht 3 mit der aus dem Beacon. Er schützt davor, dass ein Angreifer eine schwächere Verschlüsselung aushandelt. Das ist hier ausgeschlossen, weil nur WPA2-PSK mit AES für beide Schlüssel angenommen wird.
 
 #### Stufe B3: Einbau in den Treiber (nur Host)
 
@@ -262,6 +297,8 @@ Jede Stufe endet mit einem prüfbaren Ergebnis. Bei „Freigabe“ warte ich auf
 | mindestens 4 096 Byte | **Go**, lwIP bleibt unverändert |
 | weniger, oder zu groß | lwIP auf `-Os`. Das ändert den zeitlichen Ablauf, deshalb **eigene Version** ohne WPA2-Umbau und eigene Laststunde am Board (mit Freigabe), erst danach weiter |
 | auch mit `-Os` unter 4 096 Byte | **No-Go.** Kein stilles Streichen von Funktionen. Dann entscheidest du zwischen Sektor 5, weniger Umfang und Zielmodul |
+
+**Ergebnis (2026-12-31): Go.** Firmware 0.9.0 mit 126 340 Byte, frei 4 732 Byte, lwIP unverändert. Dafür wird `bcm_drv.c` mit `-Os` übersetzt. Alle 64 Testteile ohne Fehler, 232 von 232 eingebauten Fehlern erkannt, davon 45 zur neuen Anmeldung.
 
 Dazu die Rechenzeit: höchstens 5 ms je Schritt der Hauptschleife. Am Host geht das nur über die Zahl der Runden je Schritt, der echte Wert kommt in Stufe B4.
 

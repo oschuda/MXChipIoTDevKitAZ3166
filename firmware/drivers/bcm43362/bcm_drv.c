@@ -120,7 +120,12 @@ enum {
     C_COUNTRY, C_COUNTRY_READ, C_TXPOWER, C_TXPOWER_READ,
     C_RADIO_UP, C_TXPOWER_CHECK,                /* Funk erst nach bestaetigtem Land und bestaetigter Leistung */
     C_CONFIG_END,
+#if BCM_HOST_WPA2
+    J_SUP_WPA, J_WPAIE, J_WPA_AUTH, J_WSEC, J_AUTH, J_DISASSOC, J_SSID,
+    J_BSSID, K_PTK, K_GTK,                      /* nach der Anmeldung am Netz; Schluessel auch spaeter im Betrieb */
+#else
     J_SUP_WPA, J_WPA_AUTH, J_WSEC, J_AUTH, J_DISASSOC, J_PMK, J_SSID,
+#endif
     J_END,
     L_DISASSOC,
     P_VERSION, P_MAC, P_RADIO,                  /* Abfragemodus: nur Lesebefehle */
@@ -139,11 +144,19 @@ enum {
 #define EV_ESCAN        69u
 #define ESCAN_PARTIAL   8u
 #define ESCAN_LEN       74u
+#if BCM_HOST_WPA2
+#define KEY_LEN         164u                    /* Aufbau eines Schluessels fuer "wsec_key" */
+#define REQ_MAX         KEY_LEN
+#else
 #define REQ_MAX         76u                     /* groesste Nutzlast einer Anfrage, auf 4 Byte gerundet */
+#endif
 #define SUP_OTHER       512u
 
 static const uint8_t k_events[] = {
-    EV_SET_SSID, EV_DEAUTH, EV_DEAUTH_IND, EV_DISASSOC, EV_DISASSOC_IND, EV_LINK, EV_PSK_SUP
+    EV_SET_SSID, EV_DEAUTH, EV_DEAUTH_IND, EV_DISASSOC, EV_DISASSOC_IND, EV_LINK
+#if !BCM_HOST_WPA2
+    , EV_PSK_SUP
+#endif
 };
 
 static void wr32(uint8_t *p, uint32_t v)
@@ -175,7 +188,17 @@ static uint32_t bus_len(uint32_t n)
 
 static uint32_t nvram_size(const bcm_drv_t *d) { return (d->cfg.nvram_len + 63u) & ~63u; }
 
+#if BCM_HOST_WPA2
+/* Sitzung beendet: alle Schluessel weg. Der PMK bleibt fuer das naechste Verbinden. */
+static void wipe_psk(bcm_drv_t *d)
+{
+    wpa2_stop(&d->wpa);
+    sys_wipe(d->eap, sizeof d->eap);
+    d->eap_len = d->eap_early = d->keys = d->bssid_ok = 0u;
+}
+#else
 static void wipe_psk(bcm_drv_t *d) { memset(d->psk, 0, sizeof d->psk); }
+#endif
 
 static int failed(const bcm_drv_t *d) { return d->state >= BCM_ST_FAILED; }
 
@@ -752,10 +775,36 @@ static void make_request(const bcm_drv_t *d, bcm_request_t *r, uint8_t *p)
     case C_TXPOWER_READ:
     case C_TXPOWER_CHECK: r->name = "qtxpower"; r->set = 0u; break;
     case C_RADIO_UP: r->cmd = 2u; r->data_len = 0u; break;
+#if BCM_HOST_WPA2
+    case J_SUP_WPA:  r->name = "bsscfg:sup_wpa"; r->data_len = 8u; break;       /* der Chip meldet sich nicht selbst an */
+    case J_WPAIE:    r->name = "wpaie"; r->data_len = WPA2_RSN_LEN; memcpy(p, wpa2_rsn, WPA2_RSN_LEN); break;
+    case J_BSSID:    r->cmd = 23u; r->set = 0u; r->data_len = 6u; break;
+    case K_PTK:
+    case K_GTK:                                 /* Aufbau: Linux brcmfmac v6.6, brcmf_wsec_key_le */
+        r->name = "wsec_key";
+        r->data_len = KEY_LEN;
+        wr32(p + 4, 16u);
+        p[112] = 4u;                            /* AES-CCM */
+        if (d->cmd == K_PTK) {
+            memcpy(p + 8, d->wpa.tk, 16u);
+            memcpy(p + 156, d->wpa.aa, 6u);
+        } else {
+            wr32(p, d->wpa.gtk_index);
+            memcpy(p + 8, d->wpa.gtk, 16u);
+            p[116] = 2u;                        /* Gruppenschluessel */
+            p[132] = 1u;                        /* Empfangszaehler gilt: obere 32 Bit, dann untere 16 */
+            wr32(p + 140, rd32(d->wpa.gtk_rsc + 2));
+            p[144] = d->wpa.gtk_rsc[0];
+            p[145] = d->wpa.gtk_rsc[1];
+        }
+        break;
+#else
     case J_SUP_WPA:  r->name = "bsscfg:sup_wpa"; r->data_len = 8u; p[4] = 1u; break;
+#endif
     case J_WPA_AUTH: r->cmd = 165u; p[0] = 0x80u; break;        /* WPA2-PSK */
     case J_WSEC:     r->cmd = 134u; p[0] = 4u; break;           /* AES */
     case J_AUTH:     r->cmd = 22u; break;                       /* offen, kein WEP */
+#if !BCM_HOST_WPA2
     case J_PMK:
         r->cmd = 268u;
         r->data_len = 68u;
@@ -764,6 +813,7 @@ static void make_request(const bcm_drv_t *d, bcm_request_t *r, uint8_t *p)
         p[2] = 1u;                                              /* Klartext-Passphrase, der Chip rechnet */
         memcpy(p + 4, d->psk, i);
         break;
+#endif
     case J_SSID:
         r->cmd = 26u;
         r->data_len = 36u;
@@ -851,15 +901,39 @@ static void cmd_step(bcm_drv_t *d, uint32_t now)
         if (d->state < BCM_ST_READY) {
             return;
         }
+#if BCM_HOST_WPA2
+        if (d->eap_len != 0u && d->state >= BCM_ST_JOINING) {       /* zuerst die Antwort, dann die Schluessel */
+            n = bcm_build_data(&d->link, d->eap, d->eap_len, d->buf, BCM_TX_MAX);
+            if (n > 0 && send_buf(d, (uint32_t)n) == 0) {
+                d->eap_len = 0u;
+            }
+            return;
+        }
+        if (d->join_pending && d->pmk == 2u) {
+#else
         if (d->join_pending) {                  /* enthaelt selbst ein Trennen */
+#endif
             d->join_pending = 0u;
             d->leave_pending = 0u;
             d->state = BCM_ST_JOINING;
             d->assoc = d->keyed = d->ssid_sent = 0u;
+#if BCM_HOST_WPA2
+            wipe_psk(d);
+            d->wpa.last = 0u;
+#endif
             start_cmd(d, J_SUP_WPA);
         } else if (d->leave_pending) {
             d->leave_pending = 0u;
             start_cmd(d, L_DISASSOC);
+#if BCM_HOST_WPA2
+        } else if (d->state == BCM_ST_JOINING && d->assoc && !d->bssid_ok) {
+            start_cmd(d, J_BSSID);
+        } else if (d->keys != 0u && d->state >= BCM_ST_JOINING) {
+            uint8_t k = (d->keys & WPA2_SET_PTK) != 0u ? (uint8_t)WPA2_SET_PTK : (uint8_t)WPA2_SET_GTK;
+
+            d->keys = (uint8_t)(d->keys & ~k);  /* kommt inzwischen ein neuer Schluessel, folgt er danach */
+            start_cmd(d, k == WPA2_SET_PTK ? K_PTK : K_GTK);
+#endif
 #if BCM_NET
         } else if (d->cfg.net && d->state == BCM_ST_UP && !d->alive &&
                    now - d->t_alive > (d->tx_wait ? BCM_CREDIT_CHECK_MS : BCM_IDLE_CHECK_MS)) {
@@ -893,9 +967,16 @@ static void cmd_step(bcm_drv_t *d, uint32_t now)
                 d->ssid_sent = 1u;
             }
         }
+#if BCM_HOST_WPA2
+        if (d->cmd == K_PTK || d->cmd == K_GTK) {
+            sys_wipe(d->buf, (uint32_t)n);      /* Schluessel nicht in Puffer und Stapel stehen lassen */
+            sys_wipe(p, sizeof p);
+        }
+#else
         if (d->cmd == J_PMK) {
             memset(d->buf, 0, (size_t)n);       /* Kennwort nicht im Puffer stehen lassen */
         }
+#endif
     }
 }
 
@@ -1071,6 +1152,71 @@ static void on_scan_event(bcm_drv_t *d, const bcm_rx_t *rx)
     }
 }
 
+#if BCM_HOST_WPA2
+/* EAPOL-Rahmen: n Byte ab d->buf + at */
+static void eapol_in(bcm_drv_t *d, uint32_t at, uint32_t n)
+{
+    uint32_t bits, len = 0u;
+
+    if (!d->bssid_ok) {                         /* Nachricht 1 darf der Meldung "verbunden" vorauslaufen */
+        if (n <= sizeof d->eap) {
+            memcpy(d->eap, d->buf + at, n);
+            d->eap_early = (uint8_t)n;
+        }
+        return;
+    }
+    bits = wpa2_rx(&d->wpa, d->buf + at, n, d->eap, &len);
+    if (bits != 0u) {
+        d->eap_len = (uint8_t)len;
+        d->keys |= (uint8_t)(bits & (WPA2_SET_PTK | WPA2_SET_GTK));
+    } else if (d->wpa.err == WPA2_E_RNG && d->state == BCM_ST_JOINING) {
+        join_reason(d, BCM_JOIN_KEY);
+        join_failed(d);
+        d->leave_pending = 1u;
+    }
+}
+
+/* Antwort auf die Fragen nach dem Router und auf gesetzte Schluessel */
+static void on_key_answer(bcm_drv_t *d, uint8_t c, const bcm_rx_t *rx)
+{
+    if (d->join_pending || d->state < BCM_ST_JOINING) {
+        return;                                 /* ueberholt */
+    }
+    if (rx->status != 0u || (c == J_BSSID && rx->data_len < 6u)) {
+        join_reason(d, BCM_JOIN_CHIP);          /* ohne beide Schluessel geht nichts in den Betrieb, auch nicht beim Erneuern */
+        d->state = BCM_ST_JOINING;
+        join_failed(d);
+        d->leave_pending = 1u;
+        return;
+    }
+    if (c == J_BSSID) {
+        if (!d->assoc) {
+            return;
+        }
+        wpa2_start(&d->wpa, rx->data, d->mac);
+        d->wpa.rng = d->cfg.rng;
+        d->wpa.rng_ctx = d->cfg.rng_ctx;
+        d->bssid_ok = 1u;
+        if (d->eap_early != 0u) {
+            uint32_t n = d->eap_early;
+
+            d->eap_early = 0u;
+            memcpy(d->buf, d->eap, n);
+            eapol_in(d, 0u, n);
+        }
+        return;
+    }
+    if (c == K_PTK && (d->keys & WPA2_SET_PTK) == 0u) {
+        wpa2_tk_done(&d->wpa);
+    }
+    if (d->state == BCM_ST_JOINING && d->assoc && d->keys == 0u && d->wpa.have_ptk && d->wpa.have_gtk) {
+        d->keyed = 1u;
+        d->state = BCM_ST_UP;
+        d->join_rc = 0;
+    }
+}
+#endif
+
 static void on_answer(bcm_drv_t *d, const bcm_rx_t *rx)
 {
     uint8_t c = d->cmd;
@@ -1134,10 +1280,20 @@ static void on_answer(bcm_drv_t *d, const bcm_rx_t *rx)
         }
         return;
     }
+#if BCM_HOST_WPA2
+    if (c >= J_BSSID && c < J_END) {
+        on_key_answer(d, c, rx);
+        if (c != J_BSSID) {
+            sys_wipe(d->buf, sizeof d->buf);    /* die Antwort kann den Schluessel wiederholen */
+        }
+        return;
+    }
+#else
     if (c == J_PMK && !d->join_pending) {       /* ein neuer Join hat schon sein eigenes Kennwort */
         wipe_psk(d);
     }
-#if BCM_NET
+#endif
+#if BCM_NET && !BCM_HOST_WPA2
     if (c == J_PMK) {                           /* die Antwort kann das Kennwort wiederholen */
         memset(d->buf, 0, sizeof d->buf);
     }
@@ -1174,6 +1330,7 @@ static void on_event(bcm_drv_t *d, const bcm_rx_t *rx)
             }
         }
         break;
+#if !BCM_HOST_WPA2
     case EV_PSK_SUP:
         if (d->state == BCM_ST_JOINING && d->ssid_sent) {
             if (rx->event_reason != 0u) {
@@ -1186,6 +1343,7 @@ static void on_event(bcm_drv_t *d, const bcm_rx_t *rx)
             down = 1;
         }
         break;
+#endif
     case EV_LINK:
         down = rx->event_reason != 0u || (rx->event_flags & 1u) == 0u;
         break;
@@ -1209,6 +1367,13 @@ static void on_event(bcm_drv_t *d, const bcm_rx_t *rx)
             join_reason(d, BCM_JOIN_LOST);
             d->join_rc = -1;
         }
+#if BCM_HOST_WPA2
+        if (d->state == BCM_ST_JOINING && d->bssid_ok) {            /* meist gefiel dem Router Nachricht 2 nicht */
+            join_reason(d, d->wpa.last != 0u ? BCM_JOIN_KEY : BCM_JOIN_REFUSED);
+            join_failed(d);
+        }
+        wipe_psk(d);
+#endif
     }
     if (d->state == BCM_ST_JOINING && !d->join_pending && d->assoc && d->keyed) {
         d->state = BCM_ST_UP;
@@ -1338,6 +1503,14 @@ static void rx_step(bcm_drv_t *d)
         on_event(d, &rx);
         break;
     case BCM_RX_DATA:
+#if BCM_HOST_WPA2
+        if (rx.data_len >= 14u && rx.data[12] == 0x88u && rx.data[13] == 0x8Eu) {      /* nie an den Netzstapel */
+            if (d->state == BCM_ST_UP || (d->state == BCM_ST_JOINING && d->ssid_sent && !d->join_pending)) {
+                eapol_in(d, (uint32_t)(rx.data - d->buf), rx.data_len);
+            }
+            break;
+        }
+#endif
         if (d->cfg.on_eth != NULL && d->state == BCM_ST_UP) {
             d->cfg.on_eth(d->cfg.eth_ctx, rx.data, rx.data_len);
         }
@@ -1543,6 +1716,12 @@ void bcm_drv_step(bcm_drv_t *d, uint32_t now_ms)
     if (d == NULL) {
         return;
     }
+#if BCM_HOST_WPA2
+    if (d->pmk == 1u) {                         /* laeuft neben dem Chipstart her */
+        d->pmk_steps++;
+        d->pmk = (uint8_t)(1 + wpa2_pmk_step(&d->wpa, BCM_PMK_ROUNDS));
+    }
+#endif
 #if BCM_NET
     if (d->post != 0u) {
         if (d->post == 1u) {
@@ -1605,6 +1784,10 @@ int bcm_drv_join(bcm_drv_t *d, const char *ssid, const char *psk)
 {
     size_t ns;
     size_t np;
+#if BCM_HOST_WPA2
+    sys_sha1_t h;
+    uint8_t    id[20];
+#endif
 
     if (d == NULL || ssid == NULL || psk == NULL || d->bus.power == NULL || d->state == BCM_ST_LOCKED ||
         d->cfg.probe || d->cfg.scan_only) {
@@ -1615,13 +1798,33 @@ int bcm_drv_join(bcm_drv_t *d, const char *ssid, const char *psk)
     if (ns < 1u || ns > 32u || np < 8u || np > 63u) {
         return -1;
     }
+#if BCM_HOST_WPA2
+    if (!d->cfg.net || d->cfg.rng == NULL) {
+        return -1;                              /* braucht die eigene Adresse und Zufall */
+    }
+#endif
     if (d->state == BCM_ST_OFF || d->state == BCM_ST_FAILED) {
         boot_begin(d);
     } else if (d->state > BCM_ST_READY) {
         d->state = BCM_ST_READY;
     }
     memcpy(d->ssid, ssid, ns + 1u);
+#if BCM_HOST_WPA2
+    wipe_psk(d);
+    sys_sha1_begin(&h);
+    sys_sha1_add(&h, (const uint8_t *)ssid, (uint32_t)ns + 1u);
+    sys_sha1_add(&h, (const uint8_t *)psk, (uint32_t)np);
+    sys_sha1_end(&h, id);
+    sys_wipe(&h, sizeof h);
+    if (d->pmk == 0u || memcmp(id, d->pmk_id, sizeof id) != 0) {
+        memcpy(d->pmk_id, id, sizeof id);
+        d->pmk = 1u;
+        d->pmk_steps = 0u;
+        wpa2_pmk_begin(&d->wpa, ssid, psk);
+    }
+#else
     memcpy(d->psk, psk, np + 1u);
+#endif
     d->join_pending = 1u;
     d->join_rc = 1;
     join_reason(d, BCM_JOIN_NONE);
@@ -1639,6 +1842,11 @@ void bcm_drv_leave(bcm_drv_t *d)
     }
     d->join_pending = 0u;
     d->join_rc = -1;
+#if BCM_HOST_WPA2
+    if (d->state == BCM_ST_JOINING && d->wpa.last == 1u) {
+        join_reason(d, BCM_JOIN_KEY);           /* Frist des Aufrufers um, und der Router hat Nachricht 2 nie bestaetigt */
+    }
+#endif
     wipe_psk(d);
     if (d->state == BCM_ST_JOINING || d->state == BCM_ST_UP) {
         d->state = BCM_ST_READY;

@@ -219,6 +219,52 @@ M = [
     ("dump-schaltet-ab", HW + "sys_sdio_stm32.c", "if (on == 2) { host_on(); return 0; }", "", "hw"),
     ("dump-meldung-wiederholt", SY + "sys_netapp.c", "a->net.drv.dump.fresh = 0u; ", "", "sys"),
     ("dump-status-mit-text", SY + "sys_netapp.c", "    put_dump(a, 0);\n", "    put_dump(a, 1);\n", "sys"),
+    # WPA2-Anmeldung: Handschlag, Krypto, Einbau in den Treiber
+    ("wpa-ohne-pruefsumme", DRV + "wpa2.c", "        if (sys_differ(got, want, 16u)) {\n            return drop(w, WPA2_E_MIC);\n        }\n", "", "wpa2"),
+    ("wpa-pruefsumme-n3", DRV + "wpa2.c", "fresh = !sys_differ(got, want, 16u);", "fresh = 1;", "wpa2"),
+    ("wpa-pruefsumme-kurz", DRV + "wpa2.c", "        if (sys_differ(got, want, 16u)) {", "        if (sys_differ(got, want, 1u)) {", "wpa2"),
+    ("wpa-pruefsumme-nicht-genullt", DRV + "wpa2.c", "    memset(f + O_MIC, 0, 16u);\n", "", "wpa2"),
+    ("wpa-zaehler-egal", DRV + "wpa2.c", "memcmp(f + O_REPLAY, w->replay, 8u) <= 0", "0", "wpa2"),
+    ("wpa-zaehler-gleich", DRV + "wpa2.c", "w->replay, 8u) <= 0", "w->replay, 8u) < 0", "wpa2"),
+    ("wpa-zaehler-zu-frueh", DRV + "wpa2.c", "    memcpy(got, f + O_MIC, 16u);\n", "    memcpy(w->replay, f + O_REPLAY, 8u); w->have_replay = 1u;\n    memcpy(got, f + O_MIC, 16u);\n", "wpa2"),
+    ("wpa-krack-paar", DRV + "wpa2.c", "        bits |= WPA2_SET_PTK;\n    }\n", "    }\n    if (pair) bits |= WPA2_SET_PTK;\n", "wpa2"),
+    ("wpa-krack-gruppe", DRV + "wpa2.c", "if (!w->have_gtk || w->gtk_index != (k[0] & 3u) || sys_differ(w->gtk, k + 2, 16u)) {", "{", "wpa2"),
+    ("wpa-zufall-egal", DRV + "wpa2.c", "w->rng(w->rng_ctx, w->snonce, 32u) != 0", "(w->rng(w->rng_ctx, w->snonce, 32u), 0)", "wpa2"),
+    ("wpa-zufall-je-wiederholung", DRV + "wpa2.c", "if (!w->have_t || memcmp(w->anonce, f + O_NONCE, 32u) != 0) {", "{", "wpa2"),
+    ("wpa-zufall-bleibt", DRV + "wpa2.c", "        w->have_t = 0u;\n        w->have_ptk = 1u;", "        w->have_ptk = 1u;", "wpa2"),
+    ("wpa-fremder-absender", DRV + "wpa2.c", "memcmp(f + 6, w->aa, 6u) != 0 || ", "", "wpa2"),
+    ("wpa-fremdes-ziel", DRV + "wpa2.c", "memcmp(f, w->spa, 6u) != 0 || ", "", "wpa2"),
+    ("wpa-laenge-rahmen", DRV + "wpa2.c", "body > len - O_DESC || ", "", "wpa2"),
+    ("wpa-laenge-daten", DRV + "wpa2.c", "dlen > body - (O_DATA - O_DESC) || ", "", "wpa2"),
+    ("wpa-laenge-element", DRV + "wpa2.c", "        if (l > n - 2u) return WPA2_E_KEYDATA;\n", "", "wpa2"),
+    ("wpa-liste-zu-lang", DRV + "wpa2.c", "    if (count > *n / 4u) return -1;\n", "", "wpa2"),
+    ("wpa-tkip-gruppe", DRV + "wpa2.c", "    if (suite(&p, &n, 1u, 4u) != 1) return 0;\n", "    if (suite(&p, &n, 1u, 4u) < 0) return 0;\n", "wpa2"),
+    ("wpa-tkip-schluessel", DRV + "wpa2.c", "if (l != 22u) return WPA2_E_CIPHER;", "if (l < 22u) return WPA2_E_CIPHER;", "wpa2"),
+    ("wpa-ohne-netzbeschreibung", DRV + "wpa2.c", " || (need_rsn && !rsn)", "", "wpa2"),
+    ("wpa-schluessel-0", DRV + "wpa2.c", " || ((*k)[0] & 3u) == 0u", "", "wpa2"),
+    ("wpa-zufall-router-egal", DRV + "wpa2.c", "if (memcmp(f + O_NONCE, w->anonce, 32u) != 0) {", "if (0) {", "wpa2"),
+    ("wpa-rahmen-bleibt", DRV + "wpa2.c", "    sys_wipe(eth, len);\n", "", "wpa2"),
+    ("wpa-schluessel-bleiben", DRV + "wpa2.c", "    sys_wipe(w->kek, sizeof w->kek);\n", "", "wpa2"),
+    ("wpa-unverschluesselt", DRV + "wpa2.c", "I_ACK | I_MIC | I_SECURE | I_ENC | (pair", "I_ACK | I_MIC | I_SECURE | (info & I_ENC) | (pair", "wpa2"),
+    ("wpa-unwrap-pruefwert", SY + "sys_aes.c", "    return bad ? -1 : 0;", "    return 0;", "wcr"),
+    ("wpa-pbkdf2-runden", SY + "sys_sha1.h", "#define SYS_PBKDF2_ROUNDS 8192u", "#define SYS_PBKDF2_ROUNDS 8191u", "wcr"),
+    ("wpa-pbkdf2-rest", SY + "sys_sha1.c", "            sys_wipe(p->in, sizeof p->in + sizeof p->out + sizeof p->u + sizeof p->t);\n", "", "wcr"),
+    ("wpa-daten-vor-schluessel", DRV + "bcm_drv.c", "    if (d == NULL || d->state != BCM_ST_UP) {\n        return BCM_E_ARG;", "    if (d == NULL || d->state < BCM_ST_JOINING) {\n        return BCM_E_ARG;", "wdrv"),
+    ("wpa-empfang-vor-schluessel", DRV + "bcm_drv.c", "d->cfg.on_eth != NULL && d->state == BCM_ST_UP", "d->cfg.on_eth != NULL", "wdrv"),
+    ("wpa-eapol-zum-netz", DRV + "bcm_drv.c", "rx.data[13] == 0x8Eu) {", "rx.data[13] == 0x8Eu && d->state != BCM_ST_UP) {", "wdrv"),
+    ("wpa-schluessel-vor-antwort", DRV + "bcm_drv.c", "        if (d->eap_len != 0u && d->state >= BCM_ST_JOINING) {", "        if (d->eap_len != 0u && d->keys == 0u && d->state >= BCM_ST_JOINING) {", "wdrv"),
+    ("wpa-up-mit-einem-schluessel", DRV + "bcm_drv.c", "d->assoc && d->keys == 0u && d->wpa.have_ptk", "d->assoc && d->wpa.have_ptk", "wdrv"),
+    ("wpa-chip-fehler-egal", DRV + "bcm_drv.c", "if (rx->status != 0u || (c == J_BSSID && rx->data_len < 6u)) {", "if (0) {", "wdrv"),
+    ("wpa-ohne-zufall-weiter", DRV + "bcm_drv.c", "    if (!d->cfg.net || d->cfg.rng == NULL) {", "    if (!d->cfg.net) {", "wdrv"),
+    ("wpa-ohne-frueh", DRV + "bcm_drv.c", "            d->eap_early = (uint8_t)n;\n", "", "wdrv"),
+    ("wpa-frueh-zu-lang", DRV + "bcm_drv.c", "        if (n <= sizeof d->eap) {", "        if (1) {", "wdrv"),
+    ("wpa-tk-bleibt", DRV + "bcm_drv.c", "        wpa2_tk_done(&d->wpa);\n", "        ;\n", "wdrv"),
+    ("wpa-pmk-veraltet", DRV + "bcm_drv.c", "if (d->pmk == 0u || memcmp(id, d->pmk_id, sizeof id) != 0) {", "if (d->pmk == 0u) {", "wdrv"),
+    ("wpa-pmk-jedes-mal", DRV + "bcm_drv.c", "if (d->pmk == 0u || memcmp(id, d->pmk_id, sizeof id) != 0) {", "{", "wdrv"),
+    ("wpa-kein-grund", DRV + "bcm_drv.c", "join_reason(d, d->wpa.last != 0u ? BCM_JOIN_KEY : BCM_JOIN_REFUSED);", ";", "wdrv"),
+    ("wpa-frist-ohne-grund", DRV + "bcm_drv.c", "    if (d->state == BCM_ST_JOINING && d->wpa.last == 1u) {\n        join_reason", "    if (0) {\n        join_reason", "wdrv"),
+    ("wpa-chip-meldet-selbst-an", DRV + "bcm_drv.c", "r->data_len = 8u; break;       /* der Chip", "r->data_len = 8u; p[4] = 1u; break;       /* der Chip", "wdrv"),
+    ("wpa-zufall-ersatz", SY + "sys_netapp.c", "if (i % 4u == 0u && (g_rng == 0 || sys_rng_u32(g_rng, &v) != 0)) return -1;", "if (i % 4u == 0u) v = edge_rand();", "sys"),
     # Flash-Layout
     ("layout-grenze", HW + "linker/STM32F412RGHx_FLASH.ld", "<= 0x08040000", "<= 0x08060000", "layout"),
     ("layout-blob", SY + "sys_blob.h", "0x08040000u", "0x08050000u", "layout"),
@@ -240,9 +286,14 @@ SY=firmware/sys; HW=firmware/platform/stm32f412rg; CF=firmware/app/config; DR=fi
 INC="-I$HW -I$SY -I$CF -I$DR"
 """
 BUILD = {
-    "sys": """gcc -std=c99 -w -O2 -DEDGE_FAIL_FAST -DEDGE_LWIP_STATS $NET_INC -I$SY -I$CF -I$H/chip_sim -I$H/net_sim $NET_SRC $APP_SRC \
+    # mit AddressSanitizer: Fehler bei den Laengen fallen nur so sicher auf
+    "wpa2": "gcc -std=c99 -w -O1 -fsanitize=address,undefined -fno-sanitize-recover=all -DFUZZ=20000 -I$SY -I$DR -I$H/wpa_ap $SY/sys_sha1.c $SY/sys_aes.c $DR/wpa2.c $H/wpa_ap/wpa_ap.c $H/test_wpa2.c -lcrypto -o t",
+    "wcr": "gcc -std=c99 -w -O2 -I$SY $SY/sys_sha1.c $SY/sys_aes.c $H/test_wpa_crypto.c -o t",
+    "wdrv": """gcc -std=c99 -w -O1 -fsanitize=address,undefined -fno-sanitize-recover=all -I$SY -I$DR -I$H/wpa_ap -I$H/chip_sim $SY/sys_sha1.c $SY/sys_aes.c $DR/wpa2.c $DR/bcm_frame.c $DR/bcm_drv.c \
+  $H/chip_sim/chip_sim.c $H/wpa_ap/wpa_ap.c $H/wpa_ap/sim_ap.c $H/test_bcm_wpa2.c -lcrypto -o t""",
+    "sys": """gcc -std=c99 -w -O2 -DEDGE_FAIL_FAST -DEDGE_LWIP_STATS $NET_INC -I$SY -I$CF -I$H/chip_sim -I$H/net_sim -I$H/wpa_ap $NET_SRC $APP_SRC \
   $SY/sys_ring.c $SY/sys_rng.c $SY/sys_sha256.c $SY/sys_flash.c $SY/sys_lock_view.c $SY/sys_blob.c $SY/sys_sdio.c $SY/sys_netapp.c \
-  $CF/config_store.c $CF/config_console.c $H/chip_sim/chip_sim.c $H/net_sim/net_sim.c $H/test_sys.c "$LWIP"/*.o -o t""",
+  $CF/config_store.c $CF/config_console.c $H/chip_sim/chip_sim.c $H/net_sim/net_sim.c $H/wpa_ap/wpa_ap.c $H/wpa_ap/sim_ap.c $H/test_sys.c "$LWIP"/*.o -lcrypto -o t""",
     "hw": """for f in sys_flash_stm32 sys_sdio_stm32 sys_uart_rx sys_rng_stm32 sys_led sys_reset sys_supply_stm32; do
   gcc -std=gnu99 -w -O2 -DSYS_HW_MOCK -include $H/hw_mock/mock_hw.h $INC -c $HW/$f.c -o $f.o || exit 1; done
 gcc -std=gnu99 -w -O2 -DSYS_HW_MOCK -DLED_USER_ACTIVE_LOW=1 -DLED_RGB_ACTIVE_LOW=1 -Dsys_led_init=low_led_init -Dsys_led_set=low_led_set -Dsys_led_rgb=low_led_rgb \
@@ -259,10 +310,10 @@ gcc -std=gnu99 -w -O2 -DEDGE_NET_ENABLE=1 -DEDGE_NET_PORT=1 $I $A/phase2_slots.c
     "supply": "gcc -std=c99 -w -O2 -Ifirmware/sys firmware/sys/sys_supply.c $H/test_sys_supply.c -o t",
     "mem": "gcc -std=c99 -w -O2 -Ifirmware/sys firmware/sys/sys_mem.c $H/test_sys_mem.c -o t",
     "restart": "gcc -std=c99 -w -O2 -Ifirmware/app/phase2 firmware/app/phase2/restart_ctl.c $H/test_restart_ctl.c -o t",
-    "drv": """D=firmware/drivers/bcm43362; gcc -std=c99 -w -O2 -DEDGE_ONLY_REC -I$D -I$H/chip_sim -I$H/port_contract -Ifirmware/app/phase2 $D/bcm_frame.c $D/bcm_drv.c \
+    "drv": """D=firmware/drivers/bcm43362; gcc -std=c99 -w -O2 -DEDGE_ONLY_REC -DBCM_HOST_WPA2=0 -I$D -I$H/chip_sim -I$H/port_contract -Ifirmware/app/phase2 $D/bcm_frame.c $D/bcm_drv.c \
   $H/chip_sim/chip_sim.c $H/chip_sim/test_bcm_drv.c $H/port_contract/port_adapter.c firmware/app/phase2/wifi_step.c -o t""",
 }
-RUN = {"supply": "timeout 60 ./t", "mem": "timeout 60 ./t", "restart": "timeout 60 ./t", "drv": "timeout 120 ./t", "sys": "timeout 120 ./t", "hw": "timeout 120 ./t", "p2": "timeout 60 ./t", "slots": "timeout 60 ./t", "layout": "python3 tests/host/test_layout.py ."}
+RUN = {"wpa2": "timeout 120 ./t", "wcr": "timeout 60 ./t", "wdrv": "timeout 120 ./t", "supply": "timeout 60 ./t", "mem": "timeout 60 ./t", "restart": "timeout 60 ./t", "drv": "timeout 120 ./t", "sys": "timeout 120 ./t", "hw": "timeout 120 ./t", "p2": "timeout 60 ./t", "slots": "timeout 60 ./t", "layout": "python3 tests/host/test_layout.py ."}
 
 
 def one(base, lwip, mut):
@@ -305,7 +356,10 @@ def main():
             if rc != 0:
                 sys.exit("ohne eingebauten Fehler schon rot: %s\n%s" % (kind, out[-2000:]))
         with concurrent.futures.ThreadPoolExecutor(3) as pool:
-            res = list(pool.map(lambda m: one(base, lwip, m), muts))
+            res = []
+            for r in pool.map(lambda m: one(base, lwip, m), muts):
+                res.append(r)
+                print("%d/%d %s %s" % (len(res), len(muts), r[0], r[1].split("\n")[0]), file=sys.stderr, flush=True)
     found = sum(1 for _, r in res if r == "erkannt")
     for n, r in res:
         if r != "erkannt":

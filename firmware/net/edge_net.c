@@ -10,6 +10,8 @@ static int  w_poll(void *x)     { return bcm_drv_join_status(x); }
 static int  w_is_up(void *x)    { return bcm_drv_is_up(x); }
 static void w_leave(void *x)    { bcm_drv_leave(x); }
 
+static int  rng(void *x, uint8_t *out, uint32_t len) { (void)x; return edge_random(out, len); }
+
 static void on_eth(void *ctx, const uint8_t *eth, uint16_t len)
 {
     (void)ctx;
@@ -89,6 +91,7 @@ int edge_net_start(edge_net_t *n, const bcm_bus_t *bus, const edge_blob_t *blob,
         memcpy(d.mac, c->mac, 6u);
     }
     d.on_eth = on_eth;
+    d.rng = rng;
     memcpy(d.country, c->country, 3u);
     d.tx_dbm = c->tx_dbm;
     if (bcm_drv_init(&n->drv, bus, &d) != 0) {

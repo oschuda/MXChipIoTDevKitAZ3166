@@ -188,3 +188,12 @@ Kleiner wurde das Abbild, weil `phase2_main.cpp` und `config_console.c` jetzt mi
 Der Zuwachs im RAM (rund 1 300 Byte) ist vor allem der Puffer für das Chipprotokoll. Frei bis zur Grenze sind 9 088 Byte. Reserven: Die meisten Dateien werden mit `-O3` übersetzt, darunter lwIP. Ein Wechsel auf `-Os` ist bewusst zurückgestellt, bis die Messungen zu den WLAN-Ausfällen fertig sind, denn er ändert den zeitlichen Ablauf.
 
 Firmware 0.7.2: `phase2.bin` 122 544 Byte, frei 8 528 Byte.
+
+### M-10: Firmware 0.8.0 und 0.9.0 (2026-12-31)
+
+| Größe | 0.8.0 | 0.9.0 mit eigener WPA2-Anmeldung |
+|---|---|---|
+| `phase2.bin` | 123 204 Byte | 126 340 Byte |
+| frei bis Sektor 5 | 7 868 Byte | 4 732 Byte |
+
+Mit `-O3` für alle neuen Dateien wären es 135 104 Byte, also zu viel. Deshalb werden `sys_sha1.c`, `sys_aes.c`, `wpa2.c` und `bcm_drv.c` mit `-Os` übersetzt. lwIP bleibt bei `-O3`, dort liegt mit gemessenen 14 680 Byte die nächste Reserve.

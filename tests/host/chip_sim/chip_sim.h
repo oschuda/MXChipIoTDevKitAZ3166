@@ -96,6 +96,16 @@ typedef struct {
     void   (*on_eth)(void *ctx, const uint8_t *eth, uint32_t len);      /* Gegenstelle im Funknetz. NULL = Echo */
     void    *eth_ctx;
 
+    /* Anmeldung durch den Treiber (sim_ap.c setzt das): Der Chip verbindet nur, EAPOL geht durch, Datenrahmen erst mit beiden Schluesseln */
+    void    *wpa_ctx;               /* NULL = der Chip meldet sich selbst an */
+    void   (*wpa_assoc)(void *ctx);
+    void   (*wpa_eapol)(void *ctx, const uint8_t *eth, uint32_t len);
+    int    (*wpa_key)(void *ctx, const uint8_t *k);     /* 164 Byte von "wsec_key", 0 = gut */
+    void   (*wpa_time)(void *ctx, uint32_t now);
+    uint8_t  bssid[6];
+    int      keyed;                 /* 1 = Paarschluessel, 2 = Gruppenschluessel */
+    int      leak;                  /* 1 = auch Datenrahmen vor den Schluesseln zustellen */
+
     /* --- Beobachtung --- */
     uint32_t violations;
     char     what[96];              /* erster Verstoss */
@@ -160,6 +170,8 @@ typedef struct {
     char     country[3];            /* leer nach jedem Start */
     uint32_t infra, wpa_auth, wsec, sup_wpa;
     char     pmk[65];
+    uint8_t  wpaie[64];
+    uint32_t wpaie_len;
     int      assoc;
     uint32_t t_assoc;
 } chip_sim_t;

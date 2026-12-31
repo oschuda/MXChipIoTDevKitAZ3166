@@ -12,7 +12,7 @@ CC_BIN="${CC:-gcc}"
 CXX_BIN="${CXX:-g++}"
 # langsame zuerst, damit am Ende nicht einer allein laeuft
 PARTS="schritt_f sys edge_net bcm_drv schritt_e schritt_d schritt_c schritt_b schritt_a modbus_probe modbus_pdu edge_config hw phase2_main
-    app_logic wifi_step mqtt_step net_step port_contract discovery bcm_frame sgp30 mgas led_ctl restart_ctl sys_mem sys_supply phase2_slots"
+    app_logic wifi_step mqtt_step net_step port_contract discovery bcm_frame sgp30 mgas led_ctl restart_ctl sys_mem sys_supply phase2_slots wpa_crypto wpa2 bcm_wpa2"
 
 if [ "${1:-}" != "--teil" ]; then
     OUT=$(mktemp -d)
@@ -87,10 +87,22 @@ discovery)  cc_run -I"$P2" "$P2/discovery.c" $STEPS "$HERE/test_discovery.c" ;;
 # Rahmen-Codec fuer den WLAN-Chip, feste Vektoren. Vergleich gegen NuttX: nuttx_ref/build_diff.sh
 bcm_frame)  cc_run -I"$DRV" "$DRV/bcm_frame.c" "$HERE/test_bcm_frame.c" ;;
 # Treiberablauf gegen den simulierten Chip (Start, Upload, Join, Fehlerpfade)
-bcm_drv)    cc_run -I"$DRV" -I"$SIM" -I"$PC" -I"$P2" "$DRV/bcm_frame.c" "$DRV/bcm_drv.c" "$SIM/chip_sim.c" "$SIM/test_bcm_drv.c" \
+bcm_drv)    cc_run -DBCM_HOST_WPA2=0 -I"$DRV" -I"$SIM" -I"$PC" -I"$P2" "$DRV/bcm_frame.c" "$DRV/bcm_drv.c" "$SIM/chip_sim.c" "$SIM/test_bcm_drv.c" \
                 "$PC/port_adapter.c" "$P2/wifi_step.c" ;;
 # Ablauf der Board-Testprogramme fuer Schritt A bis F gegen den simulierten Chip
 schritt_?)  cc_run -Wno-unused-function -I"$HERE" -I"$SIM" "$HERE/test_$PART.c" "$SIM/chip_sim.c" ;;
+# Krypto der WPA2-Anmeldung: veroeffentlichte Beispiele, dann Zufallsvergleich mit Python (OpenSSL)
+wpa_crypto)
+    "$CC_BIN" $STRICT -I"$SYS" "$SYS/sys_sha1.c" "$SYS/sys_aes.c" "$HERE/test_wpa_crypto.c" -o "$WORK/t"
+    "$WORK/t"
+    python3 "$HERE/test_wpa_crypto.py" "$WORK/t" 300 ;;
+# WPA2-Anmeldung gegen einen Testrouter, der mit OpenSSL rechnet (braucht libssl-dev)
+wpa2)
+    cc_run -I"$DRV" -I"$SYS" -I"$HERE/wpa_ap" "$SYS/sys_sha1.c" "$SYS/sys_aes.c" "$DRV/wpa2.c" "$HERE/wpa_ap/wpa_ap.c" "$HERE/test_wpa2.c" -lcrypto ;;
+# Treiber mit eigener WPA2-Anmeldung gegen simulierten Chip und Testrouter
+bcm_wpa2)
+    cc_run -I"$DRV" -I"$SYS" -I"$SIM" -I"$HERE/wpa_ap" "$SYS/sys_sha1.c" "$SYS/sys_aes.c" "$DRV/wpa2.c" "$DRV/bcm_frame.c" "$DRV/bcm_drv.c" \
+        "$SIM/chip_sim.c" "$HERE/wpa_ap/wpa_ap.c" "$HERE/wpa_ap/sim_ap.c" "$HERE/test_bcm_wpa2.c" -lcrypto ;;
 # Gassensoren gegen simulierte Sensoren
 sgp30|mgas) cc_run -I"$P2" "$P2/$PART.c" "$HERE/test_$PART.c" ;;
 # LED-Zustand und Modbus-Protokollkern
@@ -103,20 +115,20 @@ modbus_probe)
     sh "$HERE/test_modbus_probe.sh" "$WORK/modbus_socket" ;;
 # Konfiguration (Pruefung, Datensatz, Speicher, Konsole) und das Werkzeug, das den Datensatz fuer Schritt F baut
 edge_config)
-    "$CC_BIN" $STRICT -I"$CFG" -I"$DRV" "$CFG/edge_config.c" "$CFG/config_store.c" "$CFG/config_console.c" "$DRV/bcm_drv.c" "$DRV/bcm_frame.c" \
+    "$CC_BIN" $STRICT -DBCM_HOST_WPA2=0 -I"$CFG" -I"$DRV" "$CFG/edge_config.c" "$CFG/config_store.c" "$CFG/config_console.c" "$DRV/bcm_drv.c" "$DRV/bcm_frame.c" \
         "$HERE/test_edge_config.c" -o "$WORK/edge_config"
     sh "$HERE/test_config_record.sh" "$WORK/edge_config" ;;
 # Netzbetrieb: Treiber, lwIP, MQTT, Modbus und die Automaten gegen simulierten Chip, Accesspoint, Broker und Gegenstellen
 edge_net)
     lwip
-    cc_run -DEDGE_LWIP_STATS $NET_INC -I"$SIM" -I"$HERE/net_sim" $NET_SRC $APP_SRC "$SIM/chip_sim.c" "$HERE/net_sim/net_sim.c" \
-        "$HERE/test_edge_net.c" "$WORK"/lwip/*.o ;;
+    cc_run -DEDGE_LWIP_STATS $NET_INC -I"$SIM" -I"$HERE/net_sim" -I"$HERE/wpa_ap" $NET_SRC $APP_SRC "$SIM/chip_sim.c" "$HERE/net_sim/net_sim.c" \
+        "$HERE/wpa_ap/wpa_ap.c" "$HERE/wpa_ap/sim_ap.c" "$HERE/test_edge_net.c" "$WORK"/lwip/*.o -lcrypto ;;
 # Bausteine fuer phase2.elf (firmware/sys): Ring, SHA-256, Zufall, Flash, Anzeige, Blob, SDIO-Bus und der Gesamtablauf
 sys)
     lwip
-    cc_run -DEDGE_LWIP_STATS $NET_INC -I"$SYS" -I"$SIM" -I"$HERE/net_sim" $NET_SRC $APP_SRC "$SYS/sys_ring.c" "$SYS/sys_rng.c" \
+    cc_run -DEDGE_LWIP_STATS $NET_INC -I"$SYS" -I"$SIM" -I"$HERE/net_sim" -I"$HERE/wpa_ap" $NET_SRC $APP_SRC "$SYS/sys_ring.c" "$SYS/sys_rng.c" \
         "$SYS/sys_sha256.c" "$SYS/sys_flash.c" "$SYS/sys_lock_view.c" "$SYS/sys_blob.c" "$SYS/sys_sdio.c" "$SYS/sys_netapp.c" \
-        "$CFG/config_store.c" "$CFG/config_console.c" "$SIM/chip_sim.c" "$HERE/net_sim/net_sim.c" "$HERE/test_sys.c" "$WORK"/lwip/*.o ;;
+        "$CFG/config_store.c" "$CFG/config_console.c" "$SIM/chip_sim.c" "$HERE/net_sim/net_sim.c" "$HERE/wpa_ap/wpa_ap.c" "$HERE/wpa_ap/sim_ap.c" "$HERE/test_sys.c" "$WORK"/lwip/*.o -lcrypto ;;
 # Hardwareschichten gegen ein Registermodell
 hw)
     INC="-I$HW -I$SYS -I$CFG -I$DRV"

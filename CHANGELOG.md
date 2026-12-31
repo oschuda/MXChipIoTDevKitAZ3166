@@ -2,6 +2,20 @@
 
 Schema: Semantic Versioning, siehe [docs/versionierung.md](docs/versionierung.md). Neueste Version oben.
 
+## 0.9.0
+
+**Nur für Demo und Test** (Stufe C). Eigene WPA2-Anmeldung, siehe [docs/plan-weitergebbare-chipfirmware.md](docs/plan-weitergebbare-chipfirmware.md), Teil B.
+
+Neu
+- **Das Board rechnet die WPA2-Anmeldung selbst.** Bisher erledigte das der WLAN-Chip. Nur WPA2 mit AES, wie bisher. Der Chip verschlüsselt weiterhin die Funkdaten.
+- Ein falsches Kennwort erkennt das Board jetzt auch dann, wenn der Router die Verbindung ohne Begründung ablehnt.
+- `status` zeigt die Zeile `WPA2:`, siehe [docs/wlan-diagnose.md](docs/wlan-diagnose.md).
+
+Geändert
+- Nach dem Start rechnet das Board einige Sekunden am Schlüssel aus Netzname und Kennwort, in kleinen Schritten neben den Messungen. Beim erneuten Verbinden entfällt das.
+- In der Zeile `WLAN:` heißt die Nachfrage bei stiller Verbindung jetzt Schritt 41 statt 38.
+- `bcm_drv.c` wird auf kleine Größe übersetzt, sonst passt das Abbild nicht.
+
 ## 0.8.0
 
 **Nur für Demo und Test** (Stufe C). Vorbereitung für die Weitergabe, siehe [docs/plan-weitergebbare-chipfirmware.md](docs/plan-weitergebbare-chipfirmware.md).

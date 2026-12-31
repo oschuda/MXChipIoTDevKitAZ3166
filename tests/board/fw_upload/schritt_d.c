@@ -38,6 +38,7 @@ static const uint8_t g_want_nv[32] = {
 #include "fw_start.h"
 
 #include "../../../firmware/drivers/bcm43362/bcm_frame.c"
+#define BCM_HOST_WPA2 0          /* Anmeldung im Chip, wie damals am Board geprueft */
 #include "../../../firmware/drivers/bcm43362/bcm_drv.c"
 
 #ifndef SCHRITT_D_HOST           /* Abbild ohne C-Bibliothek */

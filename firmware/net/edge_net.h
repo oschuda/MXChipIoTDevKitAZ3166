@@ -48,6 +48,10 @@ typedef struct {
     char        restart_topic[MQTT_TOPIC_MAX + 1u];     /* leer = Fernneustart aus, dann auch kein Abo */
 } edge_net_t;
 
+/* Zufall fuer die WPA2-Anmeldung, stellt die Anwendung. 0 = ok. Anders als edge_rand() ohne Ersatz: Ist die Quelle gesperrt,
+ * kommt -1, und es gibt keine Verbindung. */
+int  edge_random(uint8_t *out, uint32_t len);
+
 #define EDGE_NET_CONFIG (-1)        /* Konfiguration fehlt oder ist ungueltig: Der Chip bleibt aus */
 #define EDGE_NET_DRIVER (-2)        /* Treiber lehnt ab (Bus unvollstaendig, Land, Leistung) */
 

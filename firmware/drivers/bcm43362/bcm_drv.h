@@ -20,6 +20,14 @@
 #ifndef BCM_NET
 #define BCM_NET 1
 #endif
+/* 1 = WPA2-Anmeldung auf dem Mikrocontroller (wpa2.c), nur im Netzbetrieb. 0 = der Chip meldet sich selbst an, wie bis 0.8.0:
+ * fuer die geprueften Testprogramme und zum Vergleich. Im Abbild steckt immer nur einer der beiden Wege. */
+#ifndef BCM_HOST_WPA2
+#define BCM_HOST_WPA2 BCM_NET
+#endif
+#if BCM_HOST_WPA2
+#include "wpa2.h"
+#endif
 
 #define BCM_RAM_SIZE          0x3C000u
 #define BCM_NVRAM_MAX         4096u
@@ -43,6 +51,7 @@
 #define BCM_SCAN_TIMEOUT_MS   4000u   /* bis dahin muss die Firmware das Ende der Suche melden */
 #define BCM_IDLE_CHECK_MS     30000u  /* Netzbetrieb: so lange nichts gehoert, dann nachfragen, ob der Chip noch lebt */
 #define BCM_CREDIT_CHECK_MS   1000u   /* Netzbetrieb: Senden wartet so lange auf Guthaben, dann nachfragen; die Antwort erneuert es */
+#define BCM_PMK_ROUNDS        8u      /* Runden der Kennwortrechnung je Schritt, von 8192 */
 #define BCM_POST_MS            300u    /* so lange darf das Auslesen nach einem Ausfall dauern, danach wird der Chip ausgeschaltet */
 #define BCM_DUMP_LOG           1024u   /* so viel vom Ende des Chipprotokolls wird aufgehoben */
 #define BCM_COUNTRY_TRIES     3u      /* Ruecklesen des Landes; der Chip darf kurz nach dem Setzen ablehnen */
@@ -96,6 +105,10 @@ typedef struct {
     uint8_t        mac_set;                   /* 1 = eigene MAC-Adresse (mac) vor dem Einschalten des Funks setzen und
                                                * zuruecklesen; nur mit net. 0 = die Adresse des Chips bleibt */
     uint8_t        mac[6];
+#endif
+#if BCM_HOST_WPA2
+    int          (*rng)(void *ctx, uint8_t *out, uint32_t len);            /* Pflicht: gepruefter Zufall, 0 = ok. Sonst scheitert jeder Join */
+    void          *rng_ctx;
 #endif
 } bcm_config_t;
 
@@ -200,7 +213,20 @@ typedef struct {
     uint8_t      keyed;
     int8_t       join_rc;                     /* 0 verbunden, 1 laeuft, -1 Fehler */
     char         ssid[33];
+#if BCM_HOST_WPA2
+    /* Kennwort und PMK: Das Kennwort selbst wird nicht aufgehoben. pmk_id erkennt, ob der gerechnete PMK noch passt. */
+    wpa2_t       wpa;
+    uint8_t      pmk_id[20];
+    uint8_t      pmk;                         /* 0 keiner, 1 wird gerechnet, 2 fertig */
+    uint8_t      bssid_ok;                    /* 1 = Router bekannt, Handschlag laeuft */
+    uint8_t      keys;                        /* noch in den Chip: WPA2_SET_PTK, WPA2_SET_GTK */
+    uint8_t      eap_len;                     /* Antwort in eap wartet auf den Bus */
+    uint8_t      eap_early;                   /* Nachricht 1 in eap kam, bevor der Router bekannt war */
+    uint8_t      eap[WPA2_TX_MAX];
+    uint32_t     pmk_steps;                   /* Diagnose: Schritte der letzten Kennwortrechnung */
+#else
     char         psk[64];
+#endif
 
     uint8_t      tx_qdbm;                     /* geltende Obergrenze der Sendeleistung in Viertel-dBm, nach dem Kuerzen */
     char         version[64];                 /* Versionstext der Chip-Firmware */

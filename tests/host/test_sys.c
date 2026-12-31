@@ -12,6 +12,7 @@
 #include "chip_sim.h"
 #include "discovery.h"
 #include "net_sim.h"
+#include "sim_ap.h"
 #include "sys_flash.h"
 #include "sys_netapp.h"
 #include "sys_ring.h"
@@ -174,6 +175,18 @@ static void t_rng(void)
 
         for (i = 0; i < 4096u; i++) { (void)sys_rng_u32(&g, &v); for (b = 0; b < 32u; b++) ones[b] += (v >> b) & 1u; }
         for (b = 0; b < 32u; b++) CHECK(ones[b] > 1700u && ones[b] < 2400u);
+    }
+    {                                                                       /* Zufall fuer die WPA2-Anmeldung: kein Ersatz, wenn die Quelle fehlt */
+        uint8_t e[40] = { 0 }, z = 0u;
+
+        sys_netapp_bind_rng(&g);
+        CHECK(edge_random(e, 33u) == 0 && e[33] == 0u);
+        for (i = 0; i < 33u; i++) z |= e[i];
+        CHECK(z != 0u && memcmp(e, e + 4, 16u) != 0);
+        g_r.repeat = 1;
+        CHECK(edge_random(e, 32u) == -1 && !sys_rng_ok(&g) && edge_random(e, 1u) == -1);
+        sys_netapp_bind_rng(0);
+        CHECK(edge_random(e, 4u) == -1);
     }
 }
 
@@ -392,6 +405,7 @@ static void t_blob(void)
 
 /* ------------------------------------------------------------------ SDIO-Bus gegen den simulierten Chip */
 static chip_sim_t  g_s;
+static sim_ap_t    g_ap;
 static net_sim_t   g_l;
 static uint32_t    g_now, g_t0;
 static uint32_t    g_cmd52, g_cmd53, g_unaligned;
@@ -427,6 +441,7 @@ static void world(const char *name)
     g_case = name;
     chip_sim_init(&g_s);
     g_s.fw = g_fw; g_s.fw_len = FW_LEN; g_s.nvram = g_nv; g_s.nvram_len = NV_LEN; g_s.ap_ssid = SSID; g_s.ap_psk = PSK;
+    sim_ap_attach(&g_ap, &g_s);
     net_sim_init(&g_l, to_chip, &g_s, g_s.mac);
     g_l.user = "edge"; g_l.pass = BPW;
     g_s.on_eth = from_chip; g_s.eth_ctx = &g_l;

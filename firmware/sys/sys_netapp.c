@@ -18,6 +18,18 @@ uint32_t edge_rand(void)
     return g_fallback;
 }
 
+/* WPA2-Anmeldung: nur gepruefter Zufall, sonst keine Verbindung */
+int edge_random(uint8_t *out, uint32_t len)
+{
+    uint32_t v = 0u, i;
+
+    for (i = 0u; i < len; i++) {
+        if (i % 4u == 0u && (g_rng == 0 || sys_rng_u32(g_rng, &v) != 0)) return -1;
+        out[i] = (uint8_t)(v >> (8u * (i % 4u)));
+    }
+    return 0;
+}
+
 const char *sys_netapp_state_name(sys_na_state_t s)
 {
     switch (s) {
@@ -228,6 +240,17 @@ static void report_wlan(sys_netapp_t *a)
     a->seen_lost = d->link_lost;
 }
 
+/* Eigene WPA2-Anmeldung, seit der letzten Verbindung. Letzte: 1 = Nachricht 1, 3 = Nachricht 3, 5 = Gruppenschluessel;
+ * Grund: wpa2_err_t der letzten verworfenen Nachricht */
+static void put_wpa(sys_netapp_t *a)
+{
+    const bcm_drv_t *d = &a->net.drv;
+    const pair_t     t[] = { { "WPA2: letzte ", d->wpa.last }, { " N1 ", d->wpa.n1 }, { " N3 ", d->wpa.n3 }, { " Gruppe ", d->wpa.n5 },
+                             { " verworfen ", d->wpa.bad }, { " Grund ", d->wpa.err }, { " Kennwort ", d->pmk }, { " Schritte ", d->pmk_steps } };
+
+    PAIRS(a, t);
+}
+
 static void on_status(void *ctx)
 {
     sys_netapp_t *a = (sys_netapp_t *)ctx;
@@ -242,6 +265,7 @@ static void on_status(void *ctx)
         say(a, " Fehlstarts "); put_u32(a, a->net.drv.start_fails);
         say(a, " Ausfaelle "); put_u32(a, a->net.drv.fails); say(a, "\r\n");
         put_wlan(a);
+        put_wpa(a);
     }
     say(a, "Zufall: "); say(a, sys_rng_ok(a->p.rng) ? "ok" : "GESPERRT");
     say(a, " Fehler "); put_u32(a, a->p.rng->errors); say(a, "\r\n");

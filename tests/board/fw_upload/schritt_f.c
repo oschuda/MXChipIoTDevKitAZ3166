@@ -12,6 +12,7 @@
  * Zeitgeber, Versorgung und Abschalten wie in Schritt E (funk.h). Ein Start, ein Verbindungsversuch je Lauf.
  * Auf dem Host laeuft derselbe Ablauf gegen den simulierten Chip (tests/host/test_schritt_f.c).
  */
+#define BCM_HOST_WPA2 0          /* Anmeldung im Chip, wie damals am Board geprueft */
 #define BUFW      512u           /* 2048 Byte */
 #define FW_LEN    213732u
 #define NV_LEN    1066u
