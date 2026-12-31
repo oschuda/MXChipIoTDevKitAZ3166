@@ -64,4 +64,5 @@ IPv6: ein Multicast ok Modbus gesperrt 0 Adresse FE80::FF:FE43:362A gueltig Adre
 ## Prüfstand
 
 - `[BEWIESEN]` am Host gegen den simulierten Chip und einen eigenen IPv6-Router: Adressbildung, Nachbarsuche, MLD, Ping, Modbus aus erlaubten und gesperrten Netzen (auch hinter Erweiterungsköpfen), WLAN-Abbruch, doppelte Adresse, zurückgeschicktes Multicast, abgelaufenes Präfix, Paketverlust, Ab- und Wiedereinschalten.
-- `[UNBEKANNT]` am Board: Es ist noch nicht geprüft, ob der WLAN-Chip `mcast_list` annimmt und Multicast durchlässt.
+- `[BEWIESEN]` am Board (Kurztest, 2026-12-31, DFR0512, Chip-Firmware 5.90.230.24): Der WLAN-Chip nimmt `mcast_list` an und lässt die Nachbarsuche durch. Von einem Rechner im selben Netz über `fe80::…`: 15 von 15 Pings beantwortet (die ersten bis 1 s, danach unter 11 ms bei 1 400 Byte), 20 von 20 Modbus-Abfragen in höchstens 16 ms, Messwerte wie über IPv4. Displayseite geprüft. MQTT lief dabei weiter, keine WLAN-, SDIO- oder Speicherfehler. Nach `ipv6 aus` antwortet das Board über IPv6 nicht mehr.
+- `[UNBEKANNT]` am Board: Adressen aus Präfixen des Routers, die Modbus-Sperre für fremde Netze und der Dauerbetrieb. Im Testnetz meldet kein Router ein IPv6-Präfix.

@@ -4,7 +4,7 @@ Schema: Semantic Versioning, siehe [docs/versionierung.md](docs/versionierung.md
 
 ## 0.13.0
 
-**Nur für Demo und Test** (Stufe C). In Arbeit, nur am Host geprüft.
+**Nur für Demo und Test** (Stufe C). In Arbeit, am Board nur im Kurztest geprüft.
 
 Neu
 - **IPv6 zusätzlich zu IPv4**, ab Werk aus (`ipv6 ein`). Das Board bildet seine Adressen selbst aus den Präfixen des Routers. Siehe [docs/ipv6.md](docs/ipv6.md).
