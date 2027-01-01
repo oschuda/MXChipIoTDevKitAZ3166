@@ -86,7 +86,7 @@ Nachweis für den WLAN-Treiber: [bcm43362-clean-room.md](compliance/bcm43362-cle
 | Infineon `wifi-host-driver`, Commit `bd99da7b…` | WLAN-Treiber | gemischt: Apache-2.0 in den Quelldateien, Permissive Binary License 1.0 für Ressourcen, Infineon-EULA im Wurzelverzeichnis. Geltung `[UNBEKANNT]` |
 | `zephyrproject-rtos/zephyr`, Board-Dateien AZ3166 | Pins, Takt | Apache-2.0 (GitHub-Metadaten) |
 | `microsoft/devkit-sdk` | Sensoren, Vergleich | MIT, mit Fremdteilen |
-| `eclipse-threadx/iot-devkit`, `threadx`, `netxduo`, `samplex` | Aufbau, Alternativen für ADR-01 und ADR-03 | MIT (bei `iot-devkit` nur GitHub-Metadaten) |
+| [`eclipse-threadx/iot-devkit`](https://github.com/eclipse-threadx/iot-devkit), [`eclipse-threadx/threadx`](https://github.com/eclipse-threadx/threadx), [`eclipse-threadx/netxduo`](https://github.com/eclipse-threadx/netxduo), [`eclipse-threadx/samplex`](https://github.com/eclipse-threadx/samplex) | Aufbau, Alternativen für ADR-01 und ADR-03 | MIT (bei `iot-devkit` nur GitHub-Metadaten) |
 | `microsoft/ELL` | Spracherkennung (ADR-04, nicht umgesetzt) | MIT |
 | STM32-HAL | Reihenfolge von Registerzugriffen | BSD-3-Clause-artig `[PLAUSIBEL]`, nicht je Datei geprüft |
 
