@@ -302,7 +302,7 @@ Weg B bleibt damit vollständig erhalten. `status` zeigt den benutzten Weg: Bei 
 
 **Wie geprüft wurde:** Im Chip-Bereich des Testboards liegt 5.90.230.24. Für Weg A lief deshalb eine Testfassung (`EDGE_BLOB_EXT_TEST`), die diesen Bereich übergeht. Nach der Laststunde wurde die Auswahl der Chip-Firmware für die Tests umgebaut. Diese überarbeitete Fassung lief am Board mit Weg A rund eine Minute und mit Weg B 11 Minuten, davon 5 Minuten unter Last mit 600 Modbus-Anfragen: 0 Fehler, größter Abstand der Messwerte 3,1 s. Die Anzeige und ein Testbild mit allen leicht verwechselbaren Zeichen hat der Projektinhaber am Display abgenommen.
 
-**Offen:** der ungestörte 8-Stunden-Lauf auf dem endgültigen Abbild. Ein Board mit wirklich leerem Chip-Bereich wurde nicht geprüft.
+**Erledigt am 2027-01-01:** der ungestörte lange Lauf auf dem endgültigen Abbild (0.13.0, Weg B). **Offen:** Ein Board mit wirklich leerem Chip-Bereich wurde nicht geprüft.
 
 ### Teil B: Eigene WPA2-Anmeldung
 
@@ -406,7 +406,7 @@ Nur wenn B4 an der Chip-Firmware scheitert oder die Fassung von 2019 Vorteile ve
 **Ergebnis (2026-12-31): Laststunde bestanden, langer Lauf ohne Fehler der Firmware, aber nicht ungestört.** Neun Stunden Last ohne Chip-Ausfall und ohne SDIO-Fehler. Zwei Abmeldungen kamen vom Router. Werte und Einschränkungen stehen in [modbus.md](modbus.md).
 
 - **Schlüsselwechsel am Board: nicht beobachtet.** Der Router erneuerte den Gruppenschlüssel in neun Stunden nie. Auf einen Versuch mit eigenem Testrouter wurde verzichtet (Entscheidung vom 2026-12-31). Belegt ist der Wechsel nur gegen `hostapd`.
-- Die Einstufung bleibt C, bis ein ungestörter Lauf über 8 Stunden vorliegt.
+- Nachtrag 2027-01-01: Der ungestörte Lauf liegt vor, 11 Stunden mit 0.13.0 ohne Lücke und ohne Ausfall. Ergebnis Stufe B, siehe [modbus.md](modbus.md).
 
 ## 6. Risiken
 

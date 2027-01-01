@@ -379,8 +379,27 @@ Neue Chip-Firmware 5.90.230.24 und eigene WPA2-Anmeldung. Neun Stunden durchgehe
 - **Schlüsselwechsel:** In den neun Stunden erneuerte der Router den Gruppenschlüssel nie. Am Board ist der Wechsel deshalb nicht beobachtet, nur gegen `hostapd` auf dem Host.
 - Für Stufe A fehlt ein ungestörter Lauf über 8 Stunden mit Mitschnitt der Messwerte.
 
+### Langer Lauf mit 0.13.0: 11 Stunden ohne Lücke, Stufe B (2026-12-31, 19:50 Uhr, bis 2027-01-01, 06:50 Uhr)
+
+Ungestörter Lauf mit dem endgültigen Abbild, elf Stunden durchgehend unter Last, zwei Gegenstellen. Im Chip-Bereich liegt Chip-Firmware 5.90.230.24 (Weg B). IPv6 war aus, Gassensoren waren nicht angeschlossen, die Obergrenze der Sendeleistung stand auf 13 dBm. Die Messwerte wurden am Broker lückenlos mitgeschnitten.
+
+| | Ergebnis |
+|---|---|
+| Lücken über 4,5 s | 0 |
+| MQTT-Messwerte / größter Abstand | 13 329 / 3,6 s (Takt 3 s) |
+| Chip-Ausfälle, Abmeldungen, Fehler auf dem SDIO-Bus | 0 / 0 / 0 |
+| Neustarts, neue Verbindungen zum Broker | 0 / 0 |
+| Modbus: Anfragen / Fehler | 79 234 / 0 |
+| Modbus: Antwortzeit je Stunde im Mittel / längste im ganzen Lauf | 7,0 bis 8,6 ms / 1 303 ms |
+| Netzpuffer | Höchststand 1 920, ab 03:30 Uhr 2 024 von 8 192 Byte, keine gescheiterte Anforderung |
+| Stapel, Versorgung | Höchststand 2 608 Byte unverändert, tiefster Wert 3 233 mV |
+
+- **Einstufung: Stufe B.** Lücken, Ausfälle und Fehler erfüllen Stufe A. Der Heap-Höchststand stieg aber nach der ersten Laststunde noch einmal, um 104 Byte zwischen 03:20 und 03:30 Uhr. Das ist nach dem Maßstab eine Warnung und schließt Stufe A aus, bis sie erklärt ist.
+- **Ursache des Anstiegs `[UNBEKANNT]`.** Gegen ein Speicherleck spricht, dass der Höchststand davor gut sieben Stunden und danach über drei Stunden unverändert blieb `[PLAUSIBEL]`. Naheliegend ist ein seltenes Zusammentreffen mehrerer noch unbestätigter Pakete, belegt ist das nicht.
+- **Nicht geprüft:** IPv6 im Dauerlauf, angeschlossene Gassensoren und der Wechsel des Gruppenschlüssels. Den Schlüssel erneuerte der Router auch in diesem Lauf nie.
+
 ### Einstufung und Fernneustart
 
-- **Es bleibt bei Stufe C: nur Demo und Test,** bis ein ungestörter Lauf über 8 Stunden unter Last den Maßstab für Stufe A erfüllt. Die früheren Ausfälle sind seit 0.7.2 nicht mehr aufgetreten.
-- Der **Fernneustart (Firmware 0.6.0)** darf auf dieser Grundlage nur für Demo und Test gebaut und benutzt werden. Er ist keine Freigabe für einen kritischen Betrieb und ändert die Einstufung nicht.
+- **Firmware 0.13.0 hat Stufe B: eingeschränkt, nur für Anlagen, die Ausfälle vertragen.** Das gilt für Messwerte und Anzeige im geprüften Umfang, also ohne IPv6 und ohne Gassensoren, und stützt sich auf ein einziges Board. Für Stufe A fehlt die Erklärung des Heap-Anstiegs. Frühere Fassungen behalten Stufe C. Die früheren Ausfälle sind seit 0.7.2 nicht mehr aufgetreten.
+- Der **Fernneustart (Firmware 0.6.0)** bleibt nur für Demo und Test. Er war nicht Teil des langen Laufs. Er ist keine Freigabe für einen kritischen Betrieb und ändert die Einstufung nicht.
 - Er hilft nicht gegen diese Ausfälle: Während eines Ausfalls und bei gesperrtem WLAN erreicht der Befehl das Board nicht.

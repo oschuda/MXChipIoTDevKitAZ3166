@@ -16,11 +16,11 @@ Alle Aussagen „am Board“ stammen von **einem** Testboard (DFR0512). Für and
 
 | ID | Frage | Status |
 |---|---|---|
-| E-072 | Hält Firmware 0.13.0 einen ungestörten Lauf über 8 Stunden unter Last durch? Der Lauf begann am 2026-12-31 um 19:50 Uhr, die Auswertung steht aus. Bis dahin gilt Stufe C | `[UNBEKANNT]` |
+| E-072 | Warum stieg im langen Lauf mit 0.13.0 der Heap-Höchststand nach sieben Stunden einmal um 104 Byte? Der Lauf selbst ist bestanden (E-108). Bis zur Klärung gilt Stufe B | `[UNBEKANNT]` |
 | E-073 | Haben andere Boards denselben Werksbestand (Chip-Firmware und Kalibrierdaten)? | `[UNBEKANNT]` |
 | E-074 | Nimmt Home Assistant die Anmeldungen an? Am Broker liegen sie, eine echte Instanz wurde nicht geprüft | `[UNBEKANNT]` |
 | E-075 | Arbeiten die Gassensoren SGP30 und Grove Multichannel am Board? Geprüft nur gegen simulierte Sensoren | `[UNBEKANNT]` |
-| E-076 | Übersteht die Verbindung am Board einen Wechsel des Gruppenschlüssels? Der Router erneuerte ihn in 9 Stunden nie. Am Host gegen `hostapd` bestanden | `[UNBEKANNT]` am Board |
+| E-076 | Übersteht die Verbindung am Board einen Wechsel des Gruppenschlüssels? Der Router erneuerte ihn in 9 und in 11 Stunden nie. Am Host gegen `hostapd` bestanden | `[UNBEKANNT]` am Board |
 | E-077 | Wie stark sinkt die Abstrahlung bei kleinerer Sendeleistung wirklich? | `[UNBEKANNT]` |
 | E-078 | Wie genau ist der Luftdruck? Ein Vergleichsgerät fehlte | `[UNBEKANNT]` |
 | E-079 | IPv6 am Board: Adressen aus Router-Präfixen und die Modbus-Sperre für fremde Netze. Im Testnetz meldet kein Router ein Präfix | `[UNBEKANNT]` am Board, am Host bestanden |
@@ -72,6 +72,7 @@ Alle Aussagen „am Board“ stammen von **einem** Testboard (DFR0512). Für and
 | E-105 | Die Stücklisten zu 0.13.0 entsprechen dem Schema CycloneDX 1.5 | Host | `[BEWIESEN]` | [SBOM](compliance/dependency-independence/sbom/README.md) |
 | E-106 | Kein Objekt unter GPL oder LGPL im Abbild, ausgenommen die GCC-Startobjekte mit Laufzeitausnahme | Build | `[BEWIESEN]` für die Zuordnung, Objekte nicht nachgebaut | [laufzeit-lizenzen.md](compliance/laufzeit-lizenzen.md), Abschnitt 7 |
 | E-107 | Die Firmware des WLAN-Chips und `libwiced_drivers.a` liegen weder im Repository noch in seiner Historie | Host | `[BEWIESEN]` | `git log --all --name-only`, 2027-01-01 |
+| E-108 | 0.13.0 lief 11 h ungestört unter Last: keine Lücke in 13 329 Messwerten, kein Ausfall, 79 234 Modbus-Anfragen ohne Fehler. Ohne IPv6 und ohne Gassensoren. Stufe B wegen E-072 | Real (Board) | `[BEWIESEN]` | 2026-12-31 bis 2027-01-01, [modbus.md](modbus.md) |
 
 ## 2. Überholte Einträge
 

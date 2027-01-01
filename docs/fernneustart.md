@@ -2,7 +2,7 @@
 
 Ab Firmware 0.6.0. Das Board lässt sich neu starten, ohne die Reset-Taste zu drücken. Marken: `[BEWIESEN]` (am Host oder am Board geprüft), `[UNBEKANNT]`.
 
-**Nur für Demo und Test** (Stufe C, siehe [modbus.md](modbus.md)). Der Fernneustart ist keine Maßnahme gegen die Ausfälle des WLAN-Chips: Während eines Ausfalls erreicht der Befehl das Board nicht.
+**Nur für Demo und Test**, unabhängig von der Einstufung der Messwerte in [modbus.md](modbus.md). Der Fernneustart ist keine Maßnahme gegen die Ausfälle des WLAN-Chips: Während eines Ausfalls erreicht der Befehl das Board nicht.
 
 ## Einschalten
 

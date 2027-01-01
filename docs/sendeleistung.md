@@ -2,7 +2,7 @@
 
 Ab Firmware 0.11.0. Die Obergrenze der Sendeleistung lässt sich im laufenden Betrieb senken und wieder anheben, höchstens bis zum gespeicherten Wert. Marken: `[BEWIESEN]` (am Host oder am Board geprüft), `[UNBEKANNT]`.
 
-**Nur für Demo und Test** (Stufe C). Alle Werte sind **Grenzen, keine gemessene Leistung**. Je nach Datenrate sendet der WLAN-Chip von sich aus schwächer. Wie stark die Abstrahlung wirklich sinkt, ist `[UNBEKANNT]`: Das zeigt nur der Empfangspegel der Gegenseite.
+**Nur für Demo und Test**, unabhängig von der Einstufung der Messwerte in [modbus.md](modbus.md). Alle Werte sind **Grenzen, keine gemessene Leistung**. Je nach Datenrate sendet der WLAN-Chip von sich aus schwächer. Wie stark die Abstrahlung wirklich sinkt, ist `[UNBEKANNT]`: Das zeigt nur der Empfangspegel der Gegenseite.
 
 ## Einschalten
 
