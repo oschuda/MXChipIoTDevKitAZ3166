@@ -1,5 +1,7 @@
 # Mess-Stubs (Testpfad, kein Produktionscode)
 
+> **Vermerk 2027-01-01:** Diese Stubs dienten den Größenmessungen vor Phase 2 und werden heute nicht mehr gebraucht. Pins und Adressen sind inzwischen am Board bestätigt ([hardware.md](../../docs/hardware.md)), aktuelle Größen stehen im [Speicherbudget](../../docs/speicherbudget.md).
+
 Dieser Ordner enthält Stubs, mit denen die Speicher- und Stack-Anteile der Treiber gemessen werden.
 
 - `sensor_bus_stub.c`: Bus-Callbacks für HTS221, LSM6DSL und LIS2MDL mit den echten Signaturen. Die Übertragung ist eine leere Schleife, ohne Hardware.

@@ -1,10 +1,17 @@
 # ADR-06: Flashweg
 
-**Status:** Entwurf · **Stand:** 2026-12-14
+**Status:** umgesetzt · **Stand:** 2026-12-14
 
-## Aktueller Stand (2026-12-14, maßgeblich)
+## Aktueller Stand (2027-01-01, maßgeblich)
 
-Spätere Abschnitte sind der Verlauf und bleiben als Protokoll stehen. Wo sie abweichen, gilt dieser Block.
+- **Für Anwender:** `phase2.bin` auf das USB-Laufwerk `AZ3166` kopieren, danach das Board stromlos machen. Am Board erprobt. MXFlash nutzt denselben Weg.
+- **Für Entwickler:** Skripte über SWD in `tools/` (`flash-phase2.sh` für das Abbild, `write-config-sector10.sh`, `restore-*.sh`). Jeder Einsatz braucht eine ausdrückliche Freigabe.
+- **Option A gilt:** Das Abbild beginnt bei `0x08000000`, die Herstellerfirmware ist ersetzt. Ein vollständiger Rückweg zu ihr ist nicht erprobt `[UNBEKANNT]`.
+- **Flash-Aufteilung:** [firmware/sys/README.md](../../firmware/sys/README.md).
+
+## Stand vom 2026-12-14 (überholt, soweit oben anders)
+
+Spätere Abschnitte sind der Verlauf und bleiben als Protokoll stehen. Wo sie abweichen, galt damals dieser Block.
 
 - **Entscheidung:** Option A, eigener Start ab `0x08000000`.
 - **RDP:** Level 0 (E-052). Die frühere Aussage „Level 1“ war falsch. Die Bitlage ist am RM0402 Rev 7 bestätigt.

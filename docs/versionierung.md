@@ -27,21 +27,24 @@ Die Fassung des Konfigurationssatzes ist **unabhängig** von der Firmwareversion
 
 - Die Nummer wird **von Hand** erhöht, nie aus Datum, Commit oder Uhrzeit gebildet. So ist ein Abbild bei gleichem Quelltext **bytegleich** (die Prüfsummen in den Flash-Skripten und in MXFlash bleiben nachvollziehbar).
 - Jede Änderung der Nummer steht im [CHANGELOG.md](../CHANGELOG.md).
-- Neue Funktionen melden sich in `EDGE_FEATURES`. MXFlash richtet sich danach, nicht nach dem Vergleich von Nummern (`Funktionen: gassensor multigas mac modbus led fernneustart fernleistung sensoren` → Gassensor, Multichannel, MAC-Adresse, Protokolle, Fernneustart und Fernverstellung der Sendeleistung einstellbar, LEDs schaltbar, Luftdruck, Drehrate, Empfangspegel und Tasten vorhanden).
+- Neue Funktionen melden sich in `EDGE_FEATURES`. MXFlash richtet sich danach, nicht nach dem Vergleich von Nummern (`Funktionen: gassensor multigas mac modbus led fernneustart fernleistung sensoren ipv6` → Gassensor, Multichannel, MAC-Adresse, Protokolle, Fernneustart und Fernverstellung der Sendeleistung einstellbar, LEDs schaltbar, Luftdruck, Drehrate, Empfangspegel und Tasten vorhanden, IPv6 zuschaltbar).
 - MXFlash trägt die Prüfsumme und die Versionskennung der eingebetteten `phase2.bin` in `FirmwareCopy.Phase2Sha256` ein; ein Test prüft, dass beides zusammenpasst.
 
 ## Ablauf bei einer neuen Firmwareversion
 
 1. Nummer in `edge_version.h` erhöhen, Eintrag im `CHANGELOG.md`.
 2. Host-Tests (`sh tests/host/build.sh`).
-3. Abbild bauen (siehe `docs/compliance/werkzeuge-und-build.md`), SHA-256 notieren.
-4. In MXFlash: `BoardKonfig/Firmware/phase2.bin` ersetzen, `FirmwareCopy.Phase2Sha256` anpassen, Programmversion erhöhen, `AppAssets.History` ergänzen, Tests, Installer bauen.
-5. Aufspielen auf das Board nur nach ausdrücklicher Freigabe (siehe `docs/compliance/freigabe-checkliste-board-test.md`).
+3. Abbild bauen (Aufruf in [firmware/sys/README.md](../firmware/sys/README.md)), SHA-256 notieren, Größe im [Speicherbudget](speicherbudget.md) eintragen.
+4. Stücklisten neu erzeugen ([sbom](compliance/dependency-independence/sbom/README.md)) und [abhaengigkeiten.md](abhaengigkeiten.md) abgleichen.
+5. In MXFlash: `BoardKonfig/Firmware/phase2.bin` ersetzen, `FirmwareCopy.Phase2Sha256` anpassen, Programmversion erhöhen, `AppAssets.History` ergänzen, Tests, Installer bauen.
+6. Aufspielen auf das Board nur nach ausdrücklicher Freigabe.
+7. Nach dem Boardtest README, `README.en.md`, Wiki (beide Sprachen) und das [Evidenzregister](evidenz.md) nachziehen.
 
 ## Rückwärts- und Vorwärtsverträglichkeit
 
-- Neue Firmware liest alle Konfigurationen der Fassung 2, auch die ohne Optionsbyte.
+- Neue Firmware liest alle Konfigurationen der Fassungen 2 und 3, auch die ohne Optionsbyte.
 - Ältere Firmware (vor 0.2.0) lehnt eine Konfiguration **mit** gesetzter Option (Gassensor) als ungültig ab. Wer von 0.2.0 zurück auf eine ältere Firmware geht, muss das Board neu einrichten, falls der Gassensor aktiv war. Ohne Option bleibt die Konfiguration gültig.
+- Firmware vor 0.3.0 lehnt Konfigurationen mit eingeschaltetem Multichannel-Gassensor als ungültig ab, Firmware vor 0.4.0 solche mit eigener MAC-Adresse.
 - Firmware vor 0.5.0 lehnt Konfigurationen mit eingeschaltetem Modbus oder abgeschaltetem MQTT als ungültig ab. Ohne beides bleibt der Datensatz bytegleich.
 - Firmware vor 0.6.0 lehnt Konfigurationen mit eingeschaltetem Fernneustart als ungültig ab.
 - Firmware vor 0.11.0 lehnt Konfigurationen mit eingeschalteter Fernverstellung der Sendeleistung als ungültig ab.

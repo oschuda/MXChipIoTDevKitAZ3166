@@ -1,5 +1,7 @@
 # Schritt A: Takt, 2048-Byte-Blöcke und ganzes Chip-RAM
 
+> **Historisches Dokument, Stand siehe unten (Vermerk 2027-01-01).** Schrittweise Inbetriebnahme des WLAN-Chips. Heute betreibt ihn die Firmware selbst ([Evidenzregister](../../../docs/evidenz.md), E-080). Der Text bleibt als Nachweis unverändert.
+
 Stand: 2026-12-15. **Auf dem Board ausgeführt und bestanden: 10 von 10 Prüfungen im ersten und einzigen Lauf.** Die Freigabe galt für diesen einen Lauf und ist verbraucht. Ein weiterer Lauf braucht eine neue.
 
 ## Ergebnis `[BEWIESEN]`

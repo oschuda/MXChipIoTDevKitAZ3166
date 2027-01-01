@@ -1,5 +1,7 @@
 # NVRAM des BCM43362: Vergleich der beiden Fassungen
 
+> **Historisches Dokument, Stand siehe unten (Vermerk 2027-01-01).** „Funk bleibt gesperrt“ gilt nicht mehr. Die Firmware nutzt heute die Kalibrierdaten aus dem Werksbestand des eigenen Boards ([chip-firmware-extern.md](../../../docs/compliance/chip-firmware-extern.md)). Der Text bleibt als Nachweis unverändert.
+
 Stand: 2026-12-16. Reine Auswertung auf dem Host, ohne Board-Zugriff und ohne Funk. Hier stehen nur Schlüsselnamen, Abweichungen und Prüfsummen, **keine NVRAM-Werte**.
 
 ## Ergebnis

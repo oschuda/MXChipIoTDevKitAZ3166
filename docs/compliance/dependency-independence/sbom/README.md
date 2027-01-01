@@ -1,4 +1,4 @@
-# SBOMs für Firmware 0.13.0 (Stufe C)
+# SBOMs für Firmware 0.13.0
 
 **Stand:** 2026-12-31, Quelltext-Commit `c7d62be`, `phase2.bin` mit SHA-256 `cd5bb5fc8936fd0a43fa79b2f7c8769337bae214788d6fc666e09ae694dbd0af` (121 812 Byte). Format: CycloneDX 1.5.
 

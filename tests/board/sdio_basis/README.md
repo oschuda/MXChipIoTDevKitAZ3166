@@ -1,5 +1,7 @@
 # SDIO-Basistest STM32F412 ↔ BCM43362 (Stufe 3, Schritt 1)
 
+> **Historisches Dokument, Stand siehe unten (Vermerk 2027-01-01).** Erster SDIO-Test im RAM. Heute betreibt der eigene Treiber den WLAN-Chip im Dauerbetrieb ([Evidenzregister](../../../docs/evidenz.md), E-080). Der Text bleibt als Nachweis unverändert.
+
 Stand: 2026-12-15. Läuft auf dem AZ3166 **nur im RAM**. Polling ohne DMA und ohne Interrupts. Kein Firmware-Upload, kein Funk, kein WPA2, kein MQTT.
 
 **Ergebnis `[BEWIESEN]`:** Der STM32F412 erreicht den BCM43362 über SDIO, mit 1 und 4 Bit, von 400 kHz bis 8 MHz. 125 von 125 Prüfungen bestanden (dritter Lauf).

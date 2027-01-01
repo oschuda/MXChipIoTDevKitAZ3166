@@ -1,6 +1,6 @@
 # Messwerte des AZ3166 in HomeSphere lesen: MQTT und Modbus TCP
 
-Stand 2026-12-30, Firmware 0.7.2. Die Anleitung richtet sich an Entwickler von HomeSphere. Kenntnisse der Firmware sind nicht nötig. In spitzen Klammern stehen Platzhalter, zum Beispiel `<BROKER>`.
+Stand 2027-01-01, Firmware 0.13.0. Die Beispielprogramme sind mit 0.7.2 geprüft, Topics und Register von damals gelten unverändert weiter. Die Anleitung richtet sich an Entwickler von HomeSphere. Kenntnisse der Firmware sind nicht nötig. In spitzen Klammern stehen Platzhalter, zum Beispiel `<BROKER>`.
 
 ## 1. Welcher Weg wofür
 
@@ -11,7 +11,9 @@ Das Board (AZ3166, „EdgeNode“) misst etwa alle 3 s und bietet die Werte übe
 | Wer baut die Verbindung auf? | Board und HomeSphere verbinden sich beide mit einem Broker | HomeSphere verbindet sich direkt mit dem Board |
 | Ablauf | Das Board sendet jede Messung von selbst | HomeSphere fragt ab |
 | Temperatur, Luftfeuchte | ja | ja |
-| Beschleunigung, Magnetfeld | **nein** | ja |
+| Luftdruck, Empfangspegel (ab 0.12.0) | ja | ja |
+| Beschleunigung, Magnetfeld, Drehrate | ja, im Topic `motion` (ab 0.12.0) | ja (Drehrate ab 0.12.0) |
+| Tastendrücke (ab 0.12.0) | als Ereignis | als Zähler |
 | Gaswerte (nur mit zusätzlichem Sensor) | ja | ja |
 | Laufzeit, Firmwareversion | nein | ja |
 | Ausfall erkennen | Broker meldet `offline` | Abfrage scheitert |
@@ -19,9 +21,9 @@ Das Board (AZ3166, „EdgeNode“) misst etwa alle 3 s und bietet die Werte übe
 | Anmeldung | Benutzer und Kennwort am Broker | keine |
 | Verschlüsselung | keine | keine |
 
-**Empfehlung:** MQTT für Temperatur und Luftfeuchte verwenden. Modbus dazunehmen, wenn HomeSphere Beschleunigung, Magnetfeld oder Laufzeit braucht oder kein Broker laufen soll. Denselben Messwert nicht aus beiden Wegen speichern, sonst steht er doppelt in der Datenbank.
+**Empfehlung:** MQTT für die Messwerte verwenden. Modbus dazunehmen, wenn HomeSphere Laufzeit, Firmwareversion oder Tastenzähler braucht oder kein Broker laufen soll. Denselben Messwert nicht aus beiden Wegen speichern, sonst steht er doppelt in der Datenbank.
 
-**Grenze:** Die Firmware ist nur für Demo und Test freigegeben. Alarme und Heizungsregelung sollten sich nicht allein auf dieses Board stützen.
+**Grenze:** Firmware 0.13.0 ist für Messwerte und Anzeige freigegeben, nur mit IPv4 und ohne Gassensoren ([modbus.md](modbus.md)). Alarme und Heizungsregelung sollten sich nicht allein auf dieses Board stützen.
 
 ## 2. Board vorbereiten
 
@@ -58,10 +60,10 @@ Mit `homesphere/edge/+/telemetry` und `homesphere/edge/+/availability` empfängt
 
 ### 3.2 Messwerte
 
-Echte Nachricht eines Boards ohne Gassensor:
+Nachricht eines Boards ohne Gassensor (ab 0.12.0, davor ohne `p` und `rssi`):
 
 ```json
-{"v":1,"t":24.3,"h":53.8}
+{"v":1,"t":24.3,"h":53.8,"p":1013.2,"rssi":-52}
 ```
 
 | Feld | Bedeutung | Einheit | vorhanden |

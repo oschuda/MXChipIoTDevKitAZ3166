@@ -1,5 +1,7 @@
 # Abschluss der Host-Arbeit: WLAN und MQTT (kein Projektabschluss)
 
+> **Historisches Dokument, Stand siehe unten (Vermerk 2027-01-01).** Seitdem läuft der Netzbetrieb am Board: Firmware 0.13.0 lief 11 Stunden unter Last ohne Ausfall. Aussagen wie „nie auf dem Board gelaufen“ gelten nicht mehr. Heutiger Stand: [README](README.md) und [Evidenzregister](docs/evidenz.md), Messwerte in [modbus.md](docs/modbus.md). Der Text bleibt als Nachweis unverändert.
+
 Stand: 2026-12-16 · Projekt HomeSphere.EdgeNode, Board MXChip AZ3166
 
 **Dies ist nicht der Projektabschluss.** Ein `ABSCHLUSS.md` entsteht erst, wenn die Läufe auf dem Board, auch die von `phase2.elf`, gemessen sind. Bis dahin gilt dieses Dokument.

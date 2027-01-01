@@ -2,6 +2,8 @@
 
 **Status:** Vorschlag, abhängig von ADR-01 und ADR-08 · **Stand:** 2026-12-14
 
+> **Stand 2027-01-01: überholt.** Umgesetzt ist ein eigener Treiber für den BCM43362 über SDIO mit lwIP und eigener WPA2-Anmeldung, ohne WICED und ohne NetX Duo. Er lief am Board 11 Stunden unter Last ohne Ausfall ([Evidenzregister](../evidenz.md), E-080 und E-108). Herkunft: [bcm43362-clean-room.md](../compliance/bcm43362-clean-room.md).
+
 ## Kontext
 
 Der AZ3166 nutzt das WLAN-Modul **EMW3166** (MXCHIP, 802.11 b/g/n) mit Broadcom-Chip (BCM43362 laut CNX Software, nicht unabhängig bestätigt). Quellen: Mouser DS0047EN, Seeed-Datenblatt, Zephyr-Doku.

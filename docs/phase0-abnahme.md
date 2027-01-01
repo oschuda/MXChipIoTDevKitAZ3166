@@ -1,5 +1,7 @@
 # Phase 0: Abschlussbericht
 
+> **Historisches Dokument, Stand siehe unten (Vermerk 2027-01-01).** Phase 0 ist längst durchlaufen, die offenen Punkte von damals sind erledigt oder überholt. Heutiger Stand: [README](../README.md) und [Evidenzregister](evidenz.md). Der Text bleibt als Nachweis unverändert.
+
 **Stand:** 2026-12-14
 **Ergebnis:** Phase 0 ist **nicht vollständig abgenommen**. Die Architekturentscheidung für den Kern ist getroffen. Offen sind die Speichermessung, die Lizenz der WLAN-Binärdateien und die Hardwareprüfung auf dem Board.
 

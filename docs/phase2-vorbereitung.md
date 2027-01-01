@@ -1,5 +1,7 @@
 # Phase 2: Vorbereitung (freigegeben)
 
+> **Historisches Dokument, Stand siehe unten (Vermerk 2027-01-01).** Arbeitsprotokoll vom Dezember 2026. Überholt sind vor allem: ThreadX ab Messstufe S3 (es blieb bei Bare Metal), der fremde Displaytreiber (seit 0.10.0 ein eigener), die Sperre des WLAN-Pfads und alle Größenangaben. Heutiger Stand: [README](../README.md) und [Evidenzregister](evidenz.md), [Speicherbudget](speicherbudget.md). Der Text bleibt als Nachweis unverändert.
+
 **Stand:** 2026-12-15
 **Status:** **Freigegeben durch Nutzerentscheidung 2026-12-15.** E-071 gilt nach dem geänderten Kriterium als bestanden, Phase-1-Abnahme erfolgt. E-065 (Passwortrotation) ist bis Projektabschluss zurückgestellt, das trägt die Freigabe. Vor jeder Firmware-Änderung am Board: D8 (ST-Treiber-Lizenzen) prüfen. Gate-Bedingungen: `docs/adr/gate-entscheidungen.md`, Abschnitt 3.
 

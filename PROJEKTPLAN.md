@@ -2,11 +2,41 @@
 
 Eigenständige C++-Firmware für das MXChip IoT DevKit AZ3166
 
-**Stand:** 2026-12-14
-**Status:** Phase 0 fachlich abgeschlossen. Formale Abnahme offen: Speichermessung (AP 6), Lizenz der WLAN-Binärdateien, Hardwarecheck auf dem Board. Übergang in Phase 1 nach Toolchain- und USB-Freigabe. Restpunkte in `docs/phase0-abnahme.md`.
+**Stand:** 2027-01-01, Firmware 0.13.0
+**Status:** Sensoren, Anzeige, WLAN, MQTT und Modbus TCP laufen am Board. Freigegeben für Messwerte und Anzeige im geprüften Umfang (Stufe A, [README](README.md#status)).
 **Zielplattform:** MXChip AZ3166 (STM32F412RG, ARM Cortex-M4F, 256 KB RAM, 1 MB Flash)
-**Entwicklungshost:** Raspberry Pi 3B+ unter `<Entwicklungshost-IP>`, Ubuntu 22.04.5 LTS, 32-Bit-Userland (`armv7l`), Stand der Inventur 2026-12-14 (siehe `docs/hardware.md`)
+**Entwicklungshost:** Raspberry Pi CM4, Ubuntu 25.04 (64 Bit), bis Dezember 2026 ein Raspberry Pi 3B+ ([docs/hardware.md](docs/hardware.md))
 **Zielbetrieb:** Autonom über WLAN, lokale Kommunikation, keine Cloud-Abhängigkeit
+
+---
+
+## Heutiger Stand
+
+| Phase | Stand |
+|---|---|
+| 0 Bestandsaufnahme, 1 Grundgerüst | abgeschlossen |
+| 2 Hardwaretreiber | Klima, Luftdruck, Beschleunigung, Drehrate, Magnetfeld, Display, Tasten und LEDs laufen am Board. Audio-Codec, Infrarot und Motor nicht begonnen |
+| 3 Sensoranwendung | Messen und Anzeigen laufen. Taupunkt, Filter, Grenzwerte und Ereignisse nicht umgesetzt |
+| 4 WLAN und MQTT | abgeschlossen: eigener WLAN-Treiber, lwIP, MQTT. Zusätzlich Modbus TCP, IPv6 zuschaltbar, Fernneustart und Sendeleistung aus der Ferne |
+| 5 Audio und Sprache | zurückgestellt |
+| 6 Integration | HomeSphere liest Modbus. Dauerlauf 11 Stunden bestanden, die geplanten 72 Stunden mit Netzausfällen stehen aus |
+| 7 Erweiterungen | zwei Gassensoren eingebaut, am Board ungeprüft |
+
+**Abweichungen vom Plan unten**
+
+| Entscheidung | Geplant | Umgesetzt |
+|---|---|---|
+| AD-01 Laufzeitmodell | ThreadX ab Messstufe S3 | ohne Betriebssystem |
+| AD-02 WLAN | Treiber des Herstellers (WICED) | eigener Treiber und eigene WPA2-Anmeldung |
+| AD-03 MQTT | eigene Minimalumsetzung | MQTT-Client von lwIP mit drei eigenen Korrekturen |
+| AD-06 Flashweg | ST-LINK vom Pi | Kopieren auf das USB-Laufwerk, SWD nur für Entwickler |
+| AD-07 Konfiguration | offen | interner Flash, Sektoren 10 und 11, zwei Kopien |
+| AD-08 Lizenz | offen | MIT für den eigenen Code |
+| Topics (Abschnitt 8.1) | ein Topic je Messwert, Telemetrie mit QoS 1 | gemeinsames Topic `telemetry` mit QoS 0, Meldungen mit Retain mit QoS 1 ([docs/mqtt-anbindung.md](docs/mqtt-anbindung.md)) |
+
+Speicher: [docs/speicherbudget.md](docs/speicherbudget.md). Belege: [docs/evidenz.md](docs/evidenz.md). Offene Lizenzfragen: [OFFENE-PUNKTE.md](docs/compliance/dependency-independence/OFFENE-PUNKTE.md).
+
+> **Ab hier steht der Ausgangsplan vom 2026-12-14.** Er bleibt zum Vergleich stehen. Ziele, Anforderungen und Prüfregeln gelten weiter. Bei Technik, Terminen und Rechner gilt die Übersicht oben.
 
 ---
 

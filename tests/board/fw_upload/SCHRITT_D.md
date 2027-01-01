@@ -1,5 +1,7 @@
 # Schritt D: Treiber auf dem Board, drei Kontrollabfragen ohne Funk
 
+> **Historisches Dokument, Stand siehe unten (Vermerk 2027-01-01).** Schrittweise Inbetriebnahme des WLAN-Chips. Heute betreibt ihn die Firmware selbst ([Evidenzregister](../../../docs/evidenz.md), E-080). Der Text bleibt als Nachweis unverändert.
+
 Stand: 2026-12-16. **Auf dem Board ausgeführt und bestanden: 10 von 10 Prüfungen im ersten und einzigen Lauf.** Lizenz- und SWD-Freigabe galten für diesen einen Lauf und sind verbraucht. Ein weiterer Lauf braucht beide neu.
 
 **Ziel:** Der eigene Treiber `bcm_drv.c` startet den Chip zum ersten Mal selbst und tauscht die ersten drei Anfragen und Antworten mit der Chip-Firmware aus. Danach wird der Chip abgeschaltet.

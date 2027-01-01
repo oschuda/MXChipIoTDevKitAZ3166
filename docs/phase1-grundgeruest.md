@@ -1,5 +1,7 @@
 # Phase 1: Firmware-Grundgerüst (Status)
 
+> **Historisches Dokument, Stand siehe unten (Vermerk 2027-01-01).** Beschrieben ist das Grundgerüst vor Sensoren und Netz. Heutiger Stand: [README](../README.md) und [Evidenzregister](evidenz.md). Der Text bleibt als Nachweis unverändert.
+
 **Stand:** 2026-12-14, nach adversarialem Review und Korrekturlauf
 **Status:** **Abgenommen 2026-12-15 (Nutzerentscheidung).** E-071 gilt nach dem geänderten Kriterium (Option b) als bestanden. Das ursprüngliche Kriterium (Startzeile und POR-Bit) bleibt nicht erfüllt. Der Zeitbezug des Neustarts ist offen (siehe E-071). IWDG-Test bestanden (E-067). Remote-USB-Reset (E-069) lieferte einen Pin-Reset mit Konsolenlog des Release-Abbilds, aber keinen Kaltstart. Es fehlt weiterhin der echte Kaltstart (POR/BOR).
 

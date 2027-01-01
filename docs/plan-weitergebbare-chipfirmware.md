@@ -1,5 +1,7 @@
 # Plan: Weitergebbare Chip-Firmware und eigene WPA2-Anmeldung
 
+> **Vermerk 2027-01-01:** Der Plan ist bis Stufe B4 umgesetzt (Firmware 0.8.0 bis 0.10.0). Die Dauerprüfung erfolgte mit 0.13.0: 11 Stunden unter Last mit Weg B, siehe [modbus.md](modbus.md). Mit Weg A gibt es nur eine Laststunde. Stufe B5 ist nicht begonnen und nur bei Bedarf vorgesehen.
+
 Stand 2026-12-30. Status: **Reihenfolge freigegeben am 2026-12-30** (8-Stunden-Lauf, Teil A, Teil B). Am selben Abend auch die Freigaben für Teil A und Teil B im Voraus erteilt (Boardzugriffe in A2, A4 und B4, Testwerkzeuge in B2). Die Bedingungen zwischen den Stufen gelten unverändert: Ist eine nicht erfüllt, wird angehalten. Nicht umfasst ist Stufe B5. Grundlage ist Firmware 0.7.2.
 
 > **Kurzfassung:** Die Suche nach Vorarbeiten hat den Plan geändert. Für das EMW3166 gibt es eine Chip-Firmware in einer Bibliothek von Mbed OS, deren Lizenz die Weitergabe der unveränderten Bibliothek erlaubt. Die passenden Kalibrierdaten liegen ab Werk im Flash des Boards und müssen nicht mitgeliefert werden. Das Projekt wird damit voraussichtlich **ohne** WPA2-Umbau weitergebbar (Teil A). Die eigene WPA2-Anmeldung folgt danach als eigener Schritt (Teil B) und wird gegen Referenzen getestet.

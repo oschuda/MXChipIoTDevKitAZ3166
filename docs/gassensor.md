@@ -2,7 +2,7 @@
 
 Eine zweite, unabhängige Option ist der Multichannel-Gassensor: [multigas.md](multigas.md).
 
-Stand: Firmware 0.2.0. **Auf dem Board noch nicht geprüft** `[UNBEKANNT]`. Geprüft ist der Ablauf gegen einen simulierten Sensor auf dem Host (`tests/host/test_sgp30.c`, 163 Prüfungen) `[BEWIESEN]` für die Logik, nicht für den Sensor.
+Ab Firmware 0.2.0, Stand 2027-01-01 (0.13.0). **Auf dem Board noch nicht geprüft** `[UNBEKANNT]`. Geprüft ist der Ablauf gegen einen simulierten Sensor auf dem Host (`tests/host/test_sgp30.c`, 163 Prüfungen) `[BEWIESEN]` für die Logik, nicht für den Sensor.
 
 ## Was es ist
 
@@ -19,7 +19,7 @@ Die Funktion ist **zuschaltbar** und standardmäßig **aus**. Ohne Zuschaltung s
 | SDA | PB9 (Kantenstecker Fläche 34, Arduino D14) |
 | SCL | PB8 (Kantenstecker Fläche 33, Arduino D15) |
 
-Der Sensor teilt sich den Bus I2C1 mit OLED (`0x3C`), HTS221 (`0x5F`), LSM6DSL (`0x6A`) und LIS2MDL (`0x1E`). Auf dem Bus liegen schon Pull-ups (10 kΩ). Module mit Spannungsregler und Pegelwandler (zum Beispiel Grove) können an 3,3 V betrieben werden. Ein nackter Sensor-Chip verträgt nur etwa 1,8 V. Anschließen nur bei ausgeschaltetem Board.
+Der Sensor teilt sich den Bus I2C1 mit OLED (`0x3C`), HTS221 (`0x5F`), LSM6DSL (`0x6A`), LIS2MDL (`0x1E`) und LPS22HB (`0x5C`). Auf dem Bus liegen schon Pull-ups (10 kΩ). Module mit Spannungsregler und Pegelwandler (zum Beispiel Grove) können an 3,3 V betrieben werden. Ein nackter Sensor-Chip verträgt nur etwa 1,8 V. Anschließen nur bei ausgeschaltetem Board.
 
 ## Zuschalten
 
@@ -45,7 +45,7 @@ speichern
 
 ## MQTT und Home Assistant
 
-Telemetrie: `{"v":1,"t":23.4,"h":45.6,"c":612,"o":35}` (`c` = eCO2 in ppm, `o` = TVOC in ppb).
+Telemetrie: `{"v":1,"t":23.4,"h":45.6,"p":1013.2,"c":612,"o":35,"rssi":-52}` (`c` = eCO2 in ppm, `o` = TVOC in ppb).
 
 Zusätzliche Anmeldungen (retained, nur mit Gassensor): `homeassistant/sensor/<id>/sgp30_eco2/config` (Geräteklasse `carbon_dioxide`, ppm) und `homeassistant/sensor/<id>/sgp30_tvoc/config` (`volatile_organic_compounds_parts`, ppb). Die ACL `homeassistant/sensor/%c/#` deckt beides ab. Längste Nachricht mit 16 Zeichen Knotenkennung: 354 Byte (Grenze 384).
 

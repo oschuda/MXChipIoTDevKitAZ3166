@@ -1,5 +1,7 @@
 # Konfigurationsablauf, ccode-Befund und Voraussetzungen für den Board-Lauf (reine Planung)
 
+> **Historisches Dokument, Stand siehe unten (Vermerk 2027-01-01).** Der Board-Lauf hat stattgefunden, seit 2026-12-24 mit eingeschaltetem Funk. Seit 0.8.0 läuft eine andere Chip-Firmware ([chip-firmware-extern.md](chip-firmware-extern.md)). Datensatz heute: [ADR-07](../adr/ADR-07-konfigurationsspeicher.md). Der Text bleibt als Nachweis unverändert.
+
 Stand: Host-Prüfung auf dem Entwicklungsrechner (CM4). **Es gab keinen Board-, SWD-, ST-LINK-, OpenOCD-, USB- oder Flash-Zugriff und keinen Funkbetrieb.** Dieses Dokument gibt nichts frei. Marken: `[BEWIESEN]`, `[PLAUSIBEL]`, `[UNBEKANNT]`, `[WIDERSPRUCH]`.
 
 ## 1. Konfigurationsablauf (Fassung 2, 316 Byte)

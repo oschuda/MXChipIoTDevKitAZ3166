@@ -1,5 +1,7 @@
 # Fragen zum Schaltplan (MXChip AZ3166)
 
+> **Historisches Dokument, Stand siehe unten (Vermerk 2027-01-01).** Die Fragen zu Display, Sensorbus, Tasten und LEDs sind beantwortet, teils durch den Schaltplan, teils am Board. Ergebnisse: [hardware.md](hardware.md). Der Text bleibt als Nachweis unverändert.
+
 Stand: 2026-12-15. Zweck: Abgleich der Pin- und Bus-Annahmen im Firmware-Projekt mit dem Schaltplan. Alle Annahmen stammen bisher aus SDK-Quellcode oder Datenblättern, nicht aus dem Schaltplan.
 
 Bitte je Frage antworten mit: Pin/Port (z. B. PB8), Quelle (Schaltplan-Seite, Netzname, Stecker) und ob die Angabe bestätigt ist.

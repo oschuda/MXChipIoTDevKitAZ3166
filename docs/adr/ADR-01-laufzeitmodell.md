@@ -2,6 +2,8 @@
 
 **Status:** Freigegeben unter Vorbehalt (Entscheidung des Nutzers, 2026-12-14) · **Stand:** 2026-12-14
 
+> **Stand 2027-01-01: überholt.** Die Firmware blieb ohne Betriebssystem (Superloop, `NO_SYS` in lwIP). ThreadX und NetX Duo wurden nicht eingebaut. Der eigene WLAN-Treiber mit lwIP braucht weit weniger RAM als hier angenommen, gemessene Werte: [speicherbudget.md](../speicherbudget.md). Der Text unten ist die Entscheidung von 2026-12-14.
+
 ## Kontext
 
 256 KB SRAM sind die harte Grenze. Der WLAN-Pfad des AZ3166 läuft auf dem MCU: WICED-Treiber plus NetX Duo unter ThreadX (`docs/referenzen.md`, REF-003). Das Referenzprojekt SampleX zeigt die Anwendungsstruktur mit Threads und Modulen (REF-009).

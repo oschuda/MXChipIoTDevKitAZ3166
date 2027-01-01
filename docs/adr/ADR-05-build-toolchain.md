@@ -2,6 +2,8 @@
 
 **Status:** Entschieden (Toolchain aus Ubuntu-Paketen, Installation nach Freigabe) · **Stand:** 2026-12-14
 
+> **Stand 2027-01-01:** Gebaut wird auf einem Raspberry Pi CM4 mit Ubuntu 25.04 (64 Bit), GCC 14.2.1 und newlib 4.5.0 (E-104). Die Entscheidung für Pakete aus Ubuntu gilt weiter, die Versionen unten sind überholt. Aktuelle Liste: [abhaengigkeiten.md](../abhaengigkeiten.md), Abschnitt 3.
+
 ## Kontext
 
 Build läuft auf dem Pi 3B+. Die Inventur hat gezeigt: Ubuntu 22.04.5 LTS mit 32-Bit-Userland (`armv7l`), nicht ARM64. Reproduzierbarkeit ist Pflicht.

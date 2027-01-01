@@ -1,6 +1,6 @@
 # Fremde Treiberquellen: STMicroelectronics MEMS (HTS221, LSM6DSL, LIS2MDL)
 
-**Stand:** 2026-12-17 (Status aktualisiert; Herkunft und Messungen vom 2026-12-15) · **Status:** HTS221, LSM6DSL und LIS2MDL sind übernommen und in den Build von `phase2.elf` eingebunden (`firmware/cmake/phase2.cmake`). LPS22HB ist geprüft, aber nicht übernommen. Lizenz BSD-3-Clause, Hinweise für die Weitergabe in `THIRD-PARTY-NOTICES`.
+**Stand:** 2027-01-01, im Betrieb am Board seit Dezember 2026. Display und Luftdruck laufen seit 0.10.0 und 0.12.0 mit eigenen Treibern, nicht mit den unten geprüften Quellen. Übriger Text vom 2026-12-17 (Status aktualisiert; Herkunft und Messungen vom 2026-12-15) · **Status:** HTS221, LSM6DSL und LIS2MDL sind übernommen und in den Build von `phase2.elf` eingebunden (`firmware/cmake/phase2.cmake`). LPS22HB ist geprüft, aber nicht übernommen. Lizenz BSD-3-Clause, Hinweise für die Weitergabe in `THIRD-PARTY-NOTICES`.
 
 ## Herkunft
 
@@ -39,7 +39,7 @@ Die Dateien tragen den Lizenzkopf von STMicroelectronics mit der BSD-3-Clause-Kl
 - **Datei:** `HTS221_driver.h`, Zeile 49.
 - **Änderung:** `#define USE_FULL_ASSERT_HTS221` ist auskommentiert (`// Variante B (Kandidat): deaktiviert, siehe NOTICE.md. #define USE_FULL_ASSERT_HTS221`). Sonst ist die Datei identisch zur Herkunft.
 - **Grund:** Mit aktivem Schalter ruft jeder `HTS221_assert_param`-Aufruf `HTS221_assert_failed` auf. Diese Funktion ruft `printf` auf und läuft bei einem Fehler in einer Endlosschleife. Die `printf`/stdio/malloc-Kette wiegt im Abbild 5 390 B (`docs/phase2-vorbereitung.md`, Abschnitt 2.19).
-- **Status:** im Repo-Pfad `firmware/third_party/st-mems/HTS221_driver.h` übernommen. Der Schalter ist dort deaktiviert. Nicht geflasht.
+- **Status:** im Repo-Pfad `firmware/third_party/st-mems/HTS221_driver.h` übernommen. Der Schalter ist dort deaktiviert.
 - **Hashes:** Original `dbf08e37…`, geändert `ec5cee97…` (Tabelle oben). `HTS221_driver.c` ist unverändert (`bfacef80…`).
 - **Lizenz:** Die BSD-3-Clause-Pflichten (Copyright-Hinweis und Lizenztext) bleiben erhalten; der Lizenzkopf ist unverändert.
 

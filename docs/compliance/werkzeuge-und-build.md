@@ -1,5 +1,7 @@
 # Build-Optimierung und Werkzeug-Bestandsaufnahme
 
+> **Stand 2027-01-01:** Maßgeblich für Werkzeuge und Versionen ist [abhaengigkeiten.md](../abhaengigkeiten.md), Abschnitt 3. Seit 0.13.0 gilt `-Os` für alles außer den Rechenteilen für Anmeldung und Prüfsummen (`firmware/cmake/phase2.cmake`), siehe [speicherbudget.md](../speicherbudget.md), M-14. Die Messungen unten sind der Verlauf vom Dezember 2026.
+
 **Stand:** 2026-12-17, Basis `8b43398` · Bezug: Entscheidung D10 in `docs/adr/gate-entscheidungen.md`, DI-01 Befund 7 · Alle Aussagen stammen aus Versionsabfragen, Paketdatenbank und Probebauten im temporären Ordner. **Kein Hardwarezugriff** (kein ST-LINK, SWD, OpenOCD mit Konfiguration, `st-info`, `dfu-util -l`), keine Quelländerung.
 
 ## 1. Optimierungsstufe bei Größenmessungen
@@ -90,5 +92,5 @@ Reine Host-Arbeit, **kein Board-, SWD-, ST-LINK-, OpenOCD-, USB- oder Flash-Zugr
 | Abweichung zur früheren Freigabe | Frühere Messung: 108 996 Byte, `76c63bae9165fd9625298c3fce5fd8fa77c26949096c046485883d9ff219db73` (Toolchain Arm 10.3.1). Der Unterschied kommt `[PLAUSIBEL]` von GCC 14 statt 10.3.1; GCC 10.3.1 ist nicht beschafft. Bitgleiche Abbilder sind nur mit derselben Toolchain zu erwarten. Frühere Freigaben gelten wegen der Codeänderung ohnehin nicht mehr |
 | GCC-14-Ausgaben (frischer Bau, 17 Zeilen `warning:`) | **9 Compiler-Warnungen:** 1× `-Wmaybe-uninitialized` in `firmware/platform/stm32f412rg/sys_flash_stm32.c:153` (schon vor Fassung 2 vorhanden) und 8× `-Wstringop-overflow=` in `firmware/third_party/lwip/src/core/ipv4/dhcp.c:1453` (eine Zeile, 8 Inlining-Stellen). **4 Linker-Hinweise** (`_close`, `_lseek`, `_read`, `_write` nicht implementiert, newlib-nano), je einmal für `edgenode.elf` und `phase2.elf`, also 8 Zeilen. Ursachen der Compiler-Warnungen nicht untersucht `[UNBEKANNT]`, nichts geändert. `check_phase2_symbols`: keine verbotenen Libc-Symbole |
 | Stromversorgung dieses Rechners (CM4) | `get_throttled`: 30-Minuten-Messung alle 5 s, **360 von 360 Messungen `0x0`** (bis 13:36 Uhr), erneute Abfrage um 14:51 Uhr `0x0`, jeweils bei geringer Last. **Nicht** der Rechner am Board: dessen letzter Wert war `0x50005` (Unterspannung) und ist **ungeprüft** auf Stand heute; er wurde nicht abgefragt |
-| Testbroker | Mosquitto-Kopie in `~/mqtt-test` auf `192.168.178.32:18883`, nicht anonym; Systembroker auf Port 1883 unberührt, siehe `docs/mqtt-homeassistant.md` |
+| Testbroker | Mosquitto-Kopie in `~/mqtt-test` auf Port 18883 des Entwicklungsrechners, nicht anonym; Systembroker auf Port 1883 unberührt, siehe `docs/mqtt-homeassistant.md` |
 | Git | lokale Commits auf dem CM4-Klon (`722e798`, `f1d9448`, `1ad1a4e`, `de0c1d7` und folgende), kein Push, keine Mitautorenzeile. Die Windows-Arbeitskopie ist nicht nachgezogen |

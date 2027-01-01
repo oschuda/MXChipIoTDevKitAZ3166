@@ -1,5 +1,7 @@
 # Shim und Port-Adapter für WLAN/MQTT (Entwurf)
 
+> **Historisches Dokument, Stand siehe unten (Vermerk 2027-01-01).** Entwurf der Schnittstelle vor dem eigenen WLAN-Treiber. Der Test läuft weiter in `tests/host/build.sh`, die heutige Anbindung steht in `firmware/net/`. Der Text bleibt als Nachweis unverändert.
+
 Stand: 2026-12-15. Liegt unter `tests/host/port_contract/`.
 
 Kein Board-Code: Der Adapter ist nicht an einen Treiber gebunden und wird nicht in `phase2.elf` gebaut.

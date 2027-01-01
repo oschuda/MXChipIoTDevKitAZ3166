@@ -1,6 +1,6 @@
 # Simuliertes Netz und Test des Netzbetriebs
 
-Stand: 2026-12-16. Prüft auf dem Host den ganzen Weg von der Konfiguration bis zur MQTT-Nachricht. Kein Board, kein Funk, kein echtes Netz, keine Verbindung nach außen.
+Stand 2027-01-01. Prüft auf dem Host den ganzen Weg von der Konfiguration bis zur MQTT-Nachricht. Kein Board, kein Funk, kein echtes Netz, keine Verbindung nach außen.
 
 ```
 edge_net ─► wifi_step ─► bcm_drv.c ─► chip_sim ─► net_sim (ARP, DHCP, DNS, TCP, MQTT-Broker)
@@ -10,7 +10,7 @@ edge_net ─► wifi_step ─► bcm_drv.c ─► chip_sim ─► net_sim (ARP, 
 | Datei | Zweck |
 |---|---|
 | `net_sim.c/.h` | Gegenstelle, eigener Code ohne lwIP, damit sich Fehler nicht gegenseitig aufheben. Zählt Regelverstöße des Geräts |
-| `../test_edge_net.c` | 13 Testgruppen (n00–n12) |
+| `../test_edge_net.c` | Testgruppen ab n00, die wichtigsten stehen unten |
 | `../../../firmware/net/` | der geprüfte Code: `edge_net` (Zusammenbau), `ip_port` (lwIP), `lwipopts.h` (Einstellungen) |
 
 Adressen und Namen sind Beispiele aus RFC 5737 und RFC 2606. Alles hängt nur an der simulierten Zeit und festen Startwerten. Jeder Lauf ergibt dasselbe.
@@ -32,6 +32,7 @@ Adressen und Namen sind Beispiele aus RFC 5737 und RFC 2606. Alles hängt nur an
 | n10 | knappes Sendeguthaben: Rahmen warten, keiner geht verloren |
 | n11 | zwölf Stunden Dauerlauf mit Abbrüchen, DHCP-Verlängerung alle 15 Minuten |
 | n12 | Sendewarteschlange für sich: Reihenfolge, Überlauf, Leeren bei Verbindungsverlust |
+| n15 bis n18 | LED-Befehle über MQTT, Modbus-Server, zerstückelte Nachrichten, beide Protokolle unter Last |
 
 Nach jedem Fall: keine Regelverstöße, weder Kennwörter noch Netzname in irgendeiner statischen Variable außerhalb der Simulatoren (auch nicht in freien Puffern von lwIP), Chip aus, alle Puffer von lwIP frei.
 
@@ -53,10 +54,12 @@ Nach jedem Fall: keine Regelverstöße, weder Kennwörter noch Netzname in irgen
 ## Grenzen
 
 - Der Simulator spricht nur, was das Gerät braucht: ein Broker, eine Verbindung, TCP ohne Optionen, keine Staukontrolle.
-- Kommt die Verbindungsantwort des Brokers (CONNACK) in mehreren Segmenten an, trennt lwIP. Echte Broker senden die vier Byte üblicherweise zusammen. Gegen einen echten Broker ist **nicht** geprüft.
+- Kommt die Verbindungsantwort des Brokers in mehreren Segmenten an, sammelt der MQTT-Client sie seit der dritten lwIP-Korrektur (n17). Gegen einen echten Broker läuft die Firmware am Board ([modbus.md](../../../docs/modbus.md)).
 - Keine Suche nach doppelt vergebenen Adressen.
 - Kein TLS.
 
 ## Gegenprobe
 
-32 eingebaute Fehler in `firmware/net/`, Treiber und den beiden lwIP-Korrekturen. 31 werden erkannt, darunter die zurückgenommene Korrektur der Endlosschleife daran, dass der Test nicht endet. Einer ist wirkungslos: Er überschreibt den freien Speicher nur in anderer Reihenfolge. Zehn blieben zunächst unentdeckt, dafür sind Fälle in n05, n07, n10 und n12 ergänzt, ebenso die Suche nach Kennwörtern im ganzen Speicher.
+Stand 2026-12-16: 32 eingebaute Fehler in `firmware/net/`, Treiber und den beiden lwIP-Korrekturen. 31 werden erkannt, darunter die zurückgenommene Korrektur der Endlosschleife daran, dass der Test nicht endet. Einer ist wirkungslos: Er überschreibt den freien Speicher nur in anderer Reihenfolge. Zehn blieben zunächst unentdeckt, dafür sind Fälle in n05, n07, n10 und n12 ergänzt, ebenso die Suche nach Kennwörtern im ganzen Speicher.
+
+Heute erledigt das `../gegenprobe_sys.py` für die ganze Firmware mit 285 eingebauten Fehlern.

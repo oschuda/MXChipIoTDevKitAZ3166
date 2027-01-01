@@ -1,88 +1,25 @@
 # Speicherbudget
 
-Stand: 2026-12-14. Werte mit Status. Rechnungen sind `[BEWIESEN]` nur als Rechnung, die Messung auf dem Board fehlt noch.
+Stand 2027-01-01, Firmware 0.13.0. Zuerst der heutige Stand, dann die Messungen je Version, am Ende die überholten Rechnungen aus der Planung.
 
-## Stand 2026-12-14 (maßgeblich)
+## Heutiger Stand (0.13.0)
 
-- Hardware: 256 KB SRAM laut RM0402 Rev 7 und CMSIS (E-062). Der Linker nutzt vorerst **128 KB**; die oberen 128 KB sind auf diesem Board ungetestet.
-- Die Prozentangaben unten beziehen sich auf 128 KB. Die Netzwerkwerte (~47 KB) sind Schätzungen ohne WICED-Puffer.
-- Messung M-2 (Korrekturlauf): Release 3160 B Flash, iwdg-test 3768 B Flash, je 40 B statisches RAM (E-063). Stack ungemessen.
-- Sektor 0 (16 KB) ist die Grenze von `tools/flash.sh`. Mit Treibern (Phase 2) wird sie voraussichtlich überschritten (G5).
-
-## SRAM (256 KB)
-
-| Verbraucher | Rechnung | Richtwert | Status |
+| Speicher | Belegt | Grenze | Frei |
 |---|---|---|---|
-| Stack Haupt-/ISR | festzulegen | 8–16 KB | [UNBEKANNT] |
-| WLAN-Puffer (EMW3166) | Datenblatt DS0047EN prüfen. Liegt der Puffer im Modul oder im STM32-SRAM? | offen | [UNBEKANNT] |
-| MQTT Senden/Empfangen | 2 × 1 KB | 2 KB | [PLAUSIBEL] |
-| OLED-Framebuffer 128 × 64, 1 Bit/Pixel | 128 × 64 / 8 | 1 KB | [BEWIESEN] (Rechnung) |
-| Audio-Ringpuffer 16 kHz, 16 Bit, 1 s | 16000 × 2 B | 32 KB | [PLAUSIBEL] |
-| Audio-Frames 20 ms, Doppelpuffer | 320 × 2 B × 2 | 1,3 KB | [PLAUSIBEL] |
-| KWS-Arbeitspuffer | modellabhängig | offen | [UNBEKANNT] |
-| Sensor-Historie | Struktur × Anzahl | < 2 KB | [PLAUSIBEL] |
-| Diagnose-Ringpuffer | festzulegen | 4 KB | [UNBEKANNT] |
+| Flash, Abbild `phase2.bin` | 121 812 Byte | 131 072 Byte (Sektoren 0 bis 4) | 9 260 Byte |
+| RAM, feste Daten | 53 736 Byte | 131 072 Byte im Linkerskript | 77 336 Byte für den Stapel |
+| Stapel, Höchststand | 2 608 Byte | 77 336 Byte | 74 728 Byte |
+| Netzpuffer (Heap von lwIP), Höchststand | 2 024 Byte, nach absichtlichen Störungen 2 560 Byte | 8 192 Byte | 5 632 Byte |
+| Empfangspuffer, Höchststand | 2 | 8 | 6 |
 
-## Flash (1 MB intern)
+Abbild und feste Daten nennt `status` in der Zeile `Speicher:`. Die Höchststände stammen vom Board, aus dem Lauf über 11 Stunden unter Last (2026-12-31 bis 2027-01-01), IPv6 aus, ohne Gassensoren `[BEWIESEN]`.
 
-| Verbraucher | Wert | Status |
-|---|---|---|
-| Firmware | offen | [UNBEKANNT] |
-| Sprachmodell | offen | [UNBEKANNT] |
-| Konfiguration | offen | [UNBEKANNT] |
-| Externes SPI-Flash (1 MB + 2 MB laut Quelle) | Zuordnung offen, möglicher Ablageort für Sprachmodell und Konfiguration | [PLAUSIBEL] |
+- **Die nächste Grenze im Flash ist Sektor 5** ab `0x08020000`. Dort liegen auf dem Board noch Herstellerdaten. Das Linkerskript verhindert ein größeres Abbild nicht, es bricht erst bei `0x08040000` ab.
+- **Der Chip hat 256 KB RAM** (E-062), die Firmware nutzt 128 KB. Die oberen 128 KB sind auf diesem Board ungetestet.
+- **Übersetzt wird mit `-Os`**, ausgenommen die Rechenteile `sys_aes.c`, `sys_sha1.c` und `sys_sha256.c`.
+- **Externer Flash:** wird nur gelesen (Chip-Firmware ab Werk) und zählt hier nicht mit.
 
-## Wichtig: SRAM-Grenze auf 128 KB gesetzt (2026-12-14)
-
-Der Referenz-Linker nutzt 128 KB SRAM ab 0x20000000 (REF-012). Das Firmware-Linker-Skript übernimmt diese Grenze. Die Rechnungen unten sind dagegen zu prüfen:
-
-- Netzwerkpfad ≈ 47 KB entspricht rund **37 %** von 128 KB (zuvor bezogen auf 256 KB: 18 %).
-- Verbleibend für Stacks, Audio, KWS, Anwendung und Reserve: ≈ 80 KB, ohne Puffer für Fehlerdiagnose.
-- Die Speichermessung (ADR-01, Vorbehalt) ist damit dringlicher. Eine Erweiterung auf 256 KB ist nur nach Prüfung im Referenzhandbuch möglich [UNBEKANNT].
-- **Revisionsbedingung:** ADR-01 wird revidiert, wenn die Messung eines der Kriterien in ADR-01 erfüllt (WLAN-Stack > 64 KB ohne Audio/KWS; Summe > 120 KB; Stack-Reserve < 1 KB). Dann gilt der Bare-Metal-Fallback mit reduzierten Puffern.
-- **Messung:** `tools/build.sh` gibt jetzt Flash- und RAM-Belegung gegen die 1024-KB/128-KB-Grenze aus (`arm-none-eabi-size -B`). Die `.map`-Datei wird in `build/<typ>/speicher-*.map.txt` gesichert.
-
-## Revision 2026-12-14: Netzwerkpfad und Audio
-
-**Korrektur:** Die Annahme „WLAN-Socket-Offloading entlastet den SRAM“ ist widerlegt. Der WLAN-Treiber (WICED) und der TCP/IP-Stack (NetX Duo) laufen auf dem MCU (REF-003). Der Netzwerkpfad belegt daher SRAM. Die Größe ist noch nicht gemessen.
-
-| Verbraucher | Berechnung | Richtwert | Status |
-|---|---|---|---|
-| NetX-Duo-Paketpuffer TX (16 Pakete) | 16 × (MTU + sizeof(NX_PACKET)), MTU ≈ 1500 angenommen, NX_PACKET ≈ 100 B angenommen | ≈ 25,6 KB | [PLAUSIBEL] (Annahmen) |
-| NetX-Duo-Paketpuffer RX (12 Pakete) | 12 × (MTU + sizeof(NX_PACKET)) | ≈ 19,2 KB | [PLAUSIBEL] (Annahmen) |
-| NetX-IP-Stack | fest 2048 B (Quelle REF-003) | 2 KB | [BEWIESEN] |
-| ARP-Cache | fest 512 B (Quelle REF-003) | 0,5 KB | [BEWIESEN] |
-| Netzwerkpfad gesamt | Summe der obigen Werte | ≈ 47 KB, rund 18 % des SRAM | [PLAUSIBEL] |
-| Thread-Stack Hauptanwendung | 4096 B (SampleX, REF-009) | 4 KB | [BEWIESEN] als Quellenaussage |
-| MQTT-Client-Stack und Puffer | Werte in `cloud_config.h` nicht gelesen | offen | [UNBEKANNT] |
-| WLAN-Treiber (WICED) Laufzeitpuffer | nicht gelesen | offen | [UNBEKANNT] |
-
-**Wichtig:** Die Paketgröße `WICED_LINK_MTU` ist nicht bekannt. Die Rechnung ist eine Annahme und wird durch die erste Speichermessung auf dem Board ersetzt.
-
-**Audio-Pufferstrategie (Rechnungen):**
-
-| Abtastrate | Bytes pro Sekunde (16 Bit mono) | 1 s Ringpuffer | 2 s Ringpuffer |
-|---|---|---|---|
-| 8 kHz | 16 000 | 16 KB | 32 KB |
-| 16 kHz | 32 000 | 32 KB | 64 KB |
-
-**Sliding-Window-Strategie (auf Basis der ELL-Parameter, REF-008):**
-
-Nur Merkmale werden über das Fenster gehalten, nicht das Rohsignal. Die Rohdaten werden blockweise verarbeitet.
-
-| Größe | Rechnung (16 kHz) | Ergebnis | Status |
-|---|---|---|---|
-| Rohblock (Hop 512 Samples, int16) | 512 × 2 B | 1 KB, Dauer 32 ms | [BEWIESEN] als ELL-Parameter |
-| Merkmalsframe (80 Mel-Werte, int8) | 80 × 1 B | 80 B pro Frame | [PLAUSIBEL] |
-| Fenster 40 Frames, int8 | 40 × 80 B | 3,2 KB | [PLAUSIBEL] |
-| Fenster 40 Frames, float32 (Vergleich) | 40 × 80 × 4 B | 12,8 KB | [PLAUSIBEL] |
-| Entscheidungsfenster | 40 × 32 ms | 1,28 s | [BEWIESEN] als ELL-Parameter |
-
-**Bei 8 kHz:** Gleiche Merkmalsgröße, aber doppelte Dauer pro Block (64 ms) und Fenster 2,56 s. Speicher bleibt gleich, die Frequenzauflösung halbiert sich. Im Test vergleichen.
-
-Hinweis: Die Tabelle nimmt ELL-Parameter als Startpunkt. Die Werte für das eigene Modell werden durch Training bestimmt.
-
-Status aller Rechnungen: [PLAUSIBEL] (Auslegung), nicht gemessen.
+Die Flash-Aufteilung steht in [firmware/sys/README.md](../firmware/sys/README.md).
 
 ## Messungen
 
@@ -235,3 +172,91 @@ Der Zuwachs an RAM kommt vor allem von vier weiteren Anmeldungen für Home Assis
 | `.bss` samt Stapelreserve | 51 720 Byte | 53 212 Byte |
 
 IPv6 mit MLD kostet in lwIP rund 15 KB. Mit der bisherigen Übersetzung (`-O3` für die meisten eigenen Dateien) wäre das Abbild mit 134 884 Byte schon ohne Bedienung und Anzeige zu groß gewesen. Deshalb gilt `-Os` jetzt für alles außer `sys_aes.c`, `sys_sha1.c` und `sys_sha256.c`. IGMP hätte in der Messung weitere 1 344 Byte gekostet und ist nicht enthalten.
+
+## Überholt: Rechnungen aus der Planung (2026-12-14)
+
+> Diese Rechnungen gingen von ThreadX, NetX Duo, WICED und einer Spracherkennung aus. Nichts davon ist gebaut worden. Sie bleiben nur als Nachweis stehen. Die Abschnitte zu Audio gelten weiter als Ausgangspunkt, falls die Spracherkennung wieder aufgenommen wird ([ADR-04](adr/ADR-04-keyword-spotting.md)).
+
+Stand: 2026-12-14. Werte mit Status. Rechnungen sind `[BEWIESEN]` nur als Rechnung, die Messung auf dem Board fehlt noch.
+
+### Stand 2026-12-14 (damals maßgeblich)
+
+- Hardware: 256 KB SRAM laut RM0402 Rev 7 und CMSIS (E-062). Der Linker nutzt vorerst **128 KB**; die oberen 128 KB sind auf diesem Board ungetestet.
+- Die Prozentangaben unten beziehen sich auf 128 KB. Die Netzwerkwerte (~47 KB) sind Schätzungen ohne WICED-Puffer.
+- Messung M-2 (Korrekturlauf): Release 3160 B Flash, iwdg-test 3768 B Flash, je 40 B statisches RAM (E-063). Stack ungemessen.
+- Sektor 0 (16 KB) ist die Grenze von `tools/flash.sh`. Mit Treibern (Phase 2) wird sie voraussichtlich überschritten (G5).
+
+### SRAM (256 KB)
+
+| Verbraucher | Rechnung | Richtwert | Status |
+|---|---|---|---|
+| Stack Haupt-/ISR | festzulegen | 8–16 KB | [UNBEKANNT] |
+| WLAN-Puffer (EMW3166) | Datenblatt DS0047EN prüfen. Liegt der Puffer im Modul oder im STM32-SRAM? | offen | [UNBEKANNT] |
+| MQTT Senden/Empfangen | 2 × 1 KB | 2 KB | [PLAUSIBEL] |
+| OLED-Framebuffer 128 × 64, 1 Bit/Pixel | 128 × 64 / 8 | 1 KB | [BEWIESEN] (Rechnung) |
+| Audio-Ringpuffer 16 kHz, 16 Bit, 1 s | 16000 × 2 B | 32 KB | [PLAUSIBEL] |
+| Audio-Frames 20 ms, Doppelpuffer | 320 × 2 B × 2 | 1,3 KB | [PLAUSIBEL] |
+| KWS-Arbeitspuffer | modellabhängig | offen | [UNBEKANNT] |
+| Sensor-Historie | Struktur × Anzahl | < 2 KB | [PLAUSIBEL] |
+| Diagnose-Ringpuffer | festzulegen | 4 KB | [UNBEKANNT] |
+
+### Flash (1 MB intern)
+
+| Verbraucher | Wert | Status |
+|---|---|---|
+| Firmware | offen | [UNBEKANNT] |
+| Sprachmodell | offen | [UNBEKANNT] |
+| Konfiguration | offen | [UNBEKANNT] |
+| Externes SPI-Flash (1 MB + 2 MB laut Quelle) | Zuordnung offen, möglicher Ablageort für Sprachmodell und Konfiguration | [PLAUSIBEL] |
+
+### Wichtig: SRAM-Grenze auf 128 KB gesetzt (2026-12-14)
+
+Der Referenz-Linker nutzt 128 KB SRAM ab 0x20000000 (REF-012). Das Firmware-Linker-Skript übernimmt diese Grenze. Die Rechnungen unten sind dagegen zu prüfen:
+
+- Netzwerkpfad ≈ 47 KB entspricht rund **37 %** von 128 KB (zuvor bezogen auf 256 KB: 18 %).
+- Verbleibend für Stacks, Audio, KWS, Anwendung und Reserve: ≈ 80 KB, ohne Puffer für Fehlerdiagnose.
+- Die Speichermessung (ADR-01, Vorbehalt) ist damit dringlicher. Eine Erweiterung auf 256 KB ist nur nach Prüfung im Referenzhandbuch möglich [UNBEKANNT].
+- **Revisionsbedingung:** ADR-01 wird revidiert, wenn die Messung eines der Kriterien in ADR-01 erfüllt (WLAN-Stack > 64 KB ohne Audio/KWS; Summe > 120 KB; Stack-Reserve < 1 KB). Dann gilt der Bare-Metal-Fallback mit reduzierten Puffern.
+- **Messung:** `tools/build.sh` gibt jetzt Flash- und RAM-Belegung gegen die 1024-KB/128-KB-Grenze aus (`arm-none-eabi-size -B`). Die `.map`-Datei wird in `build/<typ>/speicher-*.map.txt` gesichert.
+
+### Revision 2026-12-14: Netzwerkpfad und Audio
+
+**Korrektur:** Die Annahme „WLAN-Socket-Offloading entlastet den SRAM“ ist widerlegt. Der WLAN-Treiber (WICED) und der TCP/IP-Stack (NetX Duo) laufen auf dem MCU (REF-003). Der Netzwerkpfad belegt daher SRAM. Die Größe ist noch nicht gemessen.
+
+| Verbraucher | Berechnung | Richtwert | Status |
+|---|---|---|---|
+| NetX-Duo-Paketpuffer TX (16 Pakete) | 16 × (MTU + sizeof(NX_PACKET)), MTU ≈ 1500 angenommen, NX_PACKET ≈ 100 B angenommen | ≈ 25,6 KB | [PLAUSIBEL] (Annahmen) |
+| NetX-Duo-Paketpuffer RX (12 Pakete) | 12 × (MTU + sizeof(NX_PACKET)) | ≈ 19,2 KB | [PLAUSIBEL] (Annahmen) |
+| NetX-IP-Stack | fest 2048 B (Quelle REF-003) | 2 KB | [BEWIESEN] |
+| ARP-Cache | fest 512 B (Quelle REF-003) | 0,5 KB | [BEWIESEN] |
+| Netzwerkpfad gesamt | Summe der obigen Werte | ≈ 47 KB, rund 18 % des SRAM | [PLAUSIBEL] |
+| Thread-Stack Hauptanwendung | 4096 B (SampleX, REF-009) | 4 KB | [BEWIESEN] als Quellenaussage |
+| MQTT-Client-Stack und Puffer | Werte in `cloud_config.h` nicht gelesen | offen | [UNBEKANNT] |
+| WLAN-Treiber (WICED) Laufzeitpuffer | nicht gelesen | offen | [UNBEKANNT] |
+
+**Wichtig:** Die Paketgröße `WICED_LINK_MTU` ist nicht bekannt. Die Rechnung ist eine Annahme und wird durch die erste Speichermessung auf dem Board ersetzt.
+
+**Audio-Pufferstrategie (Rechnungen):**
+
+| Abtastrate | Bytes pro Sekunde (16 Bit mono) | 1 s Ringpuffer | 2 s Ringpuffer |
+|---|---|---|---|
+| 8 kHz | 16 000 | 16 KB | 32 KB |
+| 16 kHz | 32 000 | 32 KB | 64 KB |
+
+**Sliding-Window-Strategie (auf Basis der ELL-Parameter, REF-008):**
+
+Nur Merkmale werden über das Fenster gehalten, nicht das Rohsignal. Die Rohdaten werden blockweise verarbeitet.
+
+| Größe | Rechnung (16 kHz) | Ergebnis | Status |
+|---|---|---|---|
+| Rohblock (Hop 512 Samples, int16) | 512 × 2 B | 1 KB, Dauer 32 ms | [BEWIESEN] als ELL-Parameter |
+| Merkmalsframe (80 Mel-Werte, int8) | 80 × 1 B | 80 B pro Frame | [PLAUSIBEL] |
+| Fenster 40 Frames, int8 | 40 × 80 B | 3,2 KB | [PLAUSIBEL] |
+| Fenster 40 Frames, float32 (Vergleich) | 40 × 80 × 4 B | 12,8 KB | [PLAUSIBEL] |
+| Entscheidungsfenster | 40 × 32 ms | 1,28 s | [BEWIESEN] als ELL-Parameter |
+
+**Bei 8 kHz:** Gleiche Merkmalsgröße, aber doppelte Dauer pro Block (64 ms) und Fenster 2,56 s. Speicher bleibt gleich, die Frequenzauflösung halbiert sich. Im Test vergleichen.
+
+Hinweis: Die Tabelle nimmt ELL-Parameter als Startpunkt. Die Werte für das eigene Modell werden durch Training bestimmt.
+
+Status aller Rechnungen: [PLAUSIBEL] (Auslegung), nicht gemessen.

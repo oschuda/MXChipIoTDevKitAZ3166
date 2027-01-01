@@ -1,5 +1,7 @@
 # Schritt C: Start der Chip-Firmware bis zur Bereitschaft
 
+> **Historisches Dokument, Stand siehe unten (Vermerk 2027-01-01).** Schrittweise Inbetriebnahme des WLAN-Chips. Heute betreibt ihn die Firmware selbst ([Evidenzregister](../../../docs/evidenz.md), E-080). Der Text bleibt als Nachweis unverändert.
+
 Stand: 2026-12-16. **Auf dem Board ausgeführt und bestanden: 13 von 13 Prüfungen im ersten und einzigen Lauf.** Lizenz- und SWD-Freigabe galten für diesen einen Lauf und sind verbraucht. Ein weiterer Lauf braucht beide neu.
 
 **Ziel:** Firmware und NVRAM laden, den ARM-Kern des BCM43362 starten und warten, bis sich die Firmware bereit meldet. Danach wird der Chip abgeschaltet.

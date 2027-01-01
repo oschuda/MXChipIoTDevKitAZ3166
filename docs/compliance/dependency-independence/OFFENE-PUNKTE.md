@@ -2,6 +2,35 @@
 
 **Stand:** 2026-12-17 auf Basis `f9e450c` · Sammelstelle für alles, was nach DI-01 und DI-02 noch **nicht belegt oder nicht entschieden** ist. Technische Nutzbarkeit und rechtlicher Status stehen getrennt. Keine Rechtsberatung. Kennzeichnung: `BEWIESEN`, `PLAUSIBEL`, `UNBEKANNT`.
 
+## Stand 2027-01-01 (Firmware 0.13.0)
+
+Die Abschnitte 0 bis 5 stammen vom Dezember 2026 und bleiben als Verlauf stehen. Wo sie abweichen, gilt diese Übersicht.
+
+**Erledigt oder überholt**
+
+| Punkt | Heute |
+|---|---|
+| Funkbetrieb „nicht erprobt“, Board-Läufe gesperrt (0, 0a, 2) | in Betrieb seit Dezember 2026. 0.13.0 hat Stufe A für Messwerte und Anzeige im geprüften Umfang ([modbus.md](../../modbus.md)) |
+| F11, Herkunft der Schrift `Font_6x8` | entfallen: seit 0.10.0 eigener Displaytreiber mit eigener Schrift |
+| `ccode`-Widerspruch, NVRAM Variante B mit 69 offenen Punkten | wird derzeit nicht gebraucht: Das Board liest die Kalibrierdaten aus seinem Werksbestand |
+| Laufzeitobjekte und Werkzeugversionen (GCC 10.3.1, newlib 3.3.0) | neu geprüft für GCC 14.2.1 und newlib 4.5.0 ([laufzeit-lizenzen.md](../laufzeit-lizenzen.md), Abschnitt 7) |
+| Löschzeit der 128-KB-Sektoren, Skripte für Abbild und Chip-Bereich | gemessen (E-101), Skripte liegen in `tools/` |
+| Option A oder D für den Flash | Option A, umgesetzt |
+| Abbild-Prüfsummen und Größen | 121 812 Byte, `cd5bb5fc…` ([speicherbudget.md](../../speicherbudget.md)) |
+
+**Weiter offen**
+
+| Punkt | Stand |
+|---|---|
+| Rechte an der Chip-Firmware (F1 bis F3) | 5.90.230.24: Die Lizenz gilt für die ganze Bibliothek, ob sie Entnahme und Weitergabe eines eingerichteten Boards deckt, ist `UNBEKANNT`. 5.90.230.10: kein Lizenztext. Beide liegen nicht bei ([chip-firmware-extern.md](../chip-firmware-extern.md)) |
+| 5.90.230.38 | wird noch angenommen, wenn sie schon auf dem Board liegt. Ob das entfallen soll, entscheidet der Projektinhaber |
+| F7, F8, F12, F15, F16 und Lizenzlage von `wifi-host-driver` | unverändert, keine juristische Prüfung erfolgt |
+| Funkzulassung, CE und FCC | nicht geprüft |
+| Anzeige in einer echten Home-Assistant-Instanz | offen (E-074) |
+| Rückweg zur Herstellerfirmware | nicht erprobt |
+
+**Vermerk in Abschnitt 0 („nicht freigegeben für Dritte“):** Der Projektinhaber hat ihn nicht aufgehoben. Der eigene Code ist seit 2026-12-17 unter MIT veröffentlicht, das Repository ist öffentlich. Ein fertiges Abbild zum Herunterladen gibt es nicht.
+
 ## 0. Für privaten Lab- und Heimbetrieb zurückgestellt (Vermerk 2026-12-23, Projektinhaber)
 
 Das Projekt wird zunächst **nur im privaten Lab- und Heimbetrieb** betrieben. **Nicht freigegeben** sind Weitergabe an Dritte, Inverkehrbringen und jede Funkzulassung. Alle früheren Nachweise und Einträge in den Abschnitten 1 bis 5 bleiben unverändert stehen. Zurückgestellt heißt: **nicht bearbeitet und nicht geklärt**, nicht „erledigt“. Keine Rechtsberatung; die Aussagen unten sind keine Rechtsbewertung.

@@ -1,6 +1,6 @@
 # Modbus TCP
 
-Ab Firmware 0.5.0. Das Board ist Modbus-**Server** (Slave) auf Port 502 über WLAN. Steuerung, Leitsystem oder Home Assistant fragen Messwerte ab und schalten die LEDs. Marken: `[BEWIESEN]` (am Host geprüft), `[UNBEKANNT]`. Entscheidung und Gründe: [ADR-09](adr/ADR-09-modbus.md).
+Ab Firmware 0.5.0. Das Board ist Modbus-**Server** (Slave) auf Port 502 über WLAN. Steuerung, Leitsystem oder Home Assistant fragen Messwerte ab und schalten die LEDs. Marken: `[BEWIESEN]` (geprüft, am Host oder am Board, steht jeweils dabei), `[UNBEKANNT]`. Entscheidung und Gründe: [ADR-09](adr/ADR-09-modbus.md).
 
 ## Sicherheit
 

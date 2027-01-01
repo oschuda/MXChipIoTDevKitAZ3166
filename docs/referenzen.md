@@ -1,5 +1,7 @@
 # Referenzen und übernommene Erkenntnisse
 
+> **Vermerk 2027-01-01:** Die Quellenaussagen gelten weiter. Aussagen zum geplanten Aufbau mit ThreadX, NetX Duo und WICED sind überholt: Gebaut wurde ohne Betriebssystem, mit eigenem WLAN-Treiber und lwIP. Aktuelle Liste der Quellen und Lizenzen: [abhaengigkeiten.md](abhaengigkeiten.md).
+
 Stand: 2026-12-14. Quellen: GitHub-Repositories über `gh`, nur lesend. Es wird kein Quelltext übernommen. Fakten werden mit Herkunft dokumentiert. Die Analyse ist mit den genannten Ausnahmen vollständig (siehe Abschnitt 3).
 
 Pflichtfelder je Erkenntnis: Herkunft (Repo, Datei), technische Bedeutung, Lizenz, eigene Umsetzung.

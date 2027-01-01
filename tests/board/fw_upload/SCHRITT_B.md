@@ -1,5 +1,7 @@
 # Schritt B: Firmware-Upload und zweimal Zurücklesen
 
+> **Historisches Dokument, Stand siehe unten (Vermerk 2027-01-01).** Schrittweise Inbetriebnahme des WLAN-Chips. Heute betreibt ihn die Firmware selbst ([Evidenzregister](../../../docs/evidenz.md), E-080). Der Text bleibt als Nachweis unverändert.
+
 Stand: 2026-12-15. **Auf dem Board ausgeführt und bestanden: 11 von 11 Prüfungen im ersten und einzigen Lauf.** Lizenz- und SWD-Freigabe galten für diesen einen Lauf und sind verbraucht. Ein weiterer Lauf braucht beide neu.
 
 ## Ergebnis `[BEWIESEN]`

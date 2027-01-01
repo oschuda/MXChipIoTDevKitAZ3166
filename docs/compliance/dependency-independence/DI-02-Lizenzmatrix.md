@@ -1,5 +1,7 @@
 # DI-02: Lizenzmatrix
 
+> **Vermerk 2027-01-01:** Bewertung vom 2026-12-17, seitdem nicht neu erstellt. Geändert haben sich vor allem: Der fremde Displaytreiber samt Schrift ist entfallen (0.10.0), die WLAN-Chip-Firmware kommt vom eigenen Board oder aus Mbed OS (ADR-08, E3), gebaut wird mit GCC 14.2.1 und newlib 4.5.0. Aktuelle Komponenten und Lizenzen: [abhaengigkeiten.md](../../abhaengigkeiten.md). Keine Rechtsberatung.
+
 Projekt HomeSphere.EdgeNode · Stand 2026-12-17 · Basis: `main` `f9e450c` (Fortschreibung; Erstfassung `34512e4`), DI-01-Ergebnisse im selben Ordner · Geschrieben für: den Projektinhaber, intern, als Vorlage für eine mögliche rechtliche Prüfung
 
 **Fortschreibung 2026-12-17 auf Stand `f9e450c`.** Die Erstfassung (Stand `34512e4`) liegt unverändert in `archiv-34512e4/`. Seitdem gelten: eigener Code unter MIT, Rechteinhaber Erik Denzler, Evolved Digital (ADR-08 E1); `THIRD-PARTY-NOTICES`; Laufzeitprüfung (`../laufzeit-lizenzen.md`); Clean-Room-Doku (`../bcm43362-clean-room.md`); Entkopplung und NVRAM-Vorlage (`../wlan-entkopplung.md`, `../nvram-variante-b.md`); KI-Faktenlage (`../ki-beteiligung.md`). Geändert sind die mit **[neu]** markierten Stellen; offene Punkte sind gesammelt in `OFFENE-PUNKTE.md`.

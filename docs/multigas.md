@@ -31,11 +31,11 @@ multigas ein
 speichern
 ```
 
-`multigas aus` schaltet ab. Der Wert steht im Konfigurationssatz (Byte 22, Bit 1) und gilt nach `speichern`. `zeigen` meldet `Multigas: ein|aus`, `status` den Zustand (`aus`, `suche`, `heizt`, `ok`, `fehlt`) mit den vier Rohwerten und der Fehlerzahl. `version` nennt `Funktionen: gassensor multigas`.
+`multigas aus` schaltet ab. Der Wert steht im Konfigurationssatz (Byte 22, Bit 1) und gilt nach `speichern`. `zeigen` meldet `Multigas: ein|aus`, `status` den Zustand (`aus`, `suche`, `heizt`, `ok`, `fehlt`) mit den vier Rohwerten und der Fehlerzahl. `version` nennt `multigas` in der Zeile `Funktionen:`.
 
 ## Telemetrie und Anmeldung
 
-`{"v":1,"t":21.5,"h":45.0,"c":612,"o":35,"no2":310,"eth":420,"voc":388,"co":251}` — jeder Teil nur, wenn sein Sensor gültige Werte liefert. Mit beiden Sensoren acht Home-Assistant-Entitäten; die Ausgangswarteschlange fasst dafür 10 Nachrichten.
+`{"v":1,"t":21.5,"h":45.0,"c":612,"o":35,"no2":310,"eth":420,"voc":388,"co":251}` — jeder Teil nur, wenn sein Sensor gültige Werte liefert. Ab 0.12.0 kommen `p` und `rssi` dazu. Die Ausgangswarteschlange fasst 16 Nachrichten, genug für alle Anmeldungen mit beiden Gassensoren.
 
 ## Grenzen
 

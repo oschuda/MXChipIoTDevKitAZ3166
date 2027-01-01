@@ -1,5 +1,7 @@
 # Schritt E: Funk zum ersten Mal einschalten und passiv suchen
 
+> **Historisches Dokument, Stand siehe unten (Vermerk 2027-01-01).** Schrittweise Inbetriebnahme des WLAN-Chips. Der Lauf am Board wurde nicht mehr gebraucht, weil der Netzbetrieb Funk und Anmeldung abdeckt ([Evidenzregister](../../../docs/evidenz.md), E-080 und E-090). Der Text bleibt als Nachweis unverändert.
+
 Stand: 2026-12-16, **Auf dem Host abgeschlossen: Programm gebaut und geprüft. Auf dem Board nicht ausgeführt.** Der Board-Lauf ist zurückgestellt und kein Meilenstein der Planung (`PLAN.md`, Abschnitt 8). Er braucht eine eigene Lizenz- und SWD-Freigabe für genau einen Lauf. Ein Versuch am 2026-12-16 endete vor jedem Gerätezugriff (Abschnitt „Versuch am 2026-12-16“). Die Freigaben für A bis D sind verbraucht und galten nie für Funk.
 
 **Ziel:** Drei Fragen am echten Chip beantworten:

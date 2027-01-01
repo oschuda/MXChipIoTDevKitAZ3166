@@ -1,5 +1,7 @@
 # NVRAM Variante B: Eingabeblatt für Gruppe A (zum Ausfüllen)
 
+> **Zurückgestellt (Vermerk 2027-01-01).** Gehört zu [NVRAM Variante B](nvram-variante-b.md), die derzeit nicht gebraucht wird. Die Firmware liest die Kalibrierdaten aus dem Werksbestand des eigenen Boards.
+
 **Stand:** 2026-12-17, Basis `57ba942` · Bezug: `docs/compliance/nvram-variante-b.md`, `docs/compliance/nvram-b.params`, ADR-08 E4.
 
 ## Stand der Gruppe-A-Punkte (Fortschreibung 2026-12-17, zweite Entscheidungsrunde)

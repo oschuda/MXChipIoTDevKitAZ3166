@@ -78,7 +78,7 @@ Externe Komponenten haben unterschiedliche Lizenzen. Das Referenzprojekt enthäl
 | lwIP 2.2.1 (`firmware/third_party/lwip/`) | BSD-3-Clause, eine nur eingebundene Kopfdatei mit eigenem freizügigem Text | `COPYING` und alle Dateiköpfe geprüft, siehe `NOTICE.md` | [BEWIESEN] |
 | ST-Treiber HTS221, LSM6DSL, LIS2MDL | BSD-3-Clause | Köpfe, `st-mems/NOTICE.md`, `LICENSE-ST-lis2mdl-pid.txt` | [BEWIESEN] |
 | SSD1306 (bis 0.9.0, danach eigener Treiber) | MIT | bis 0.9.0 `ssd1306/LICENSE`, `LICENSE-4ilo.md` | [BEWIESEN] |
-| `newlib` (12 Objekte), GCC-Startobjekte | siehe `docs/compliance/laufzeit-lizenzen.md` | Quelltextköpfe | [BEWIESEN] soweit dort angegeben |
+| `newlib` (11 Objekte im Bau mit newlib 4.5.0), GCC-Startobjekte | siehe `docs/compliance/laufzeit-lizenzen.md` | Quelltextköpfe | [BEWIESEN] soweit dort angegeben |
 | `libwiced_drivers.a` aus Mbed OS 6.17.0 (extern, nicht beigelegt) | Permissive Binary License 1.0, nur unverändert in Binärform | Lizenztext, Git-Kennungen verglichen | [BEWIESEN], offene Fragen siehe E3 |
 | WLAN-Firmware `43362A2_bin.c` 5.90.230.38 | **unbekannt**, nicht Teil des Repositorys (E3) | kein Lizenzhinweis im Blob | [UNBEKANNT] |
 | NVRAM-Vorlage `wifi_nvram_image.h` | **widersprüchlich**, ersetzt durch Variante B (E4) | Köpfe in `board/AZ3166` und `board/MK3166` | [WIDERSPRUCH] |

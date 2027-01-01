@@ -1,5 +1,7 @@
 # Testaufbau ohne CM4: Konfigurationspfad, lokales Schema, Prüfschritte (Planung)
 
+> **Historisches Dokument, Stand siehe unten (Vermerk 2027-01-01).** Die hier geplanten Schritte sind durch den laufenden Betrieb überholt: Konfiguration, Funk und MQTT arbeiten am Board. Heute wird über Konsole oder MXFlash eingerichtet, siehe [mqtt-anbindung.md](mqtt-anbindung.md). Die Sperren im Text beschreiben den Stand vom 2026-12-23. Der Text bleibt als Nachweis unverändert.
+
 Stand 2026-12-23. Reine Dokumentation und Host-Prüfung. Es gab keinen Schreibzugriff auf das Board und keinen Funkbetrieb. Marken: `[BEWIESEN]`, `[PLAUSIBEL]`, `[UNBEKANNT]`.
 
 ## 1. Befund: Woher kommen WLAN- und MQTT-Parameter

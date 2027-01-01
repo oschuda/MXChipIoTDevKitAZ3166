@@ -1,6 +1,6 @@
 # ADR-09: Modbus TCP und LED-Befehle
 
-**Status:** angenommen (Plan vom Projektinhaber freigegeben) · **Stand:** 2026-12-29 · Firmware 0.5.0
+**Status:** angenommen (Plan vom Projektinhaber freigegeben) · **Stand:** 2026-12-29 (Firmware 0.5.0), ergänzt bis 0.13.0
 
 ## Kontext
 
@@ -51,3 +51,4 @@ Die RGB-LED zeigt nach jedem Start des Netzes 5 s lang die Einstellung (Blau MQT
 - **Nachtrag 0.6.0:** Entscheidung 3 gilt mit einer Ausnahme weiter: Bei eingeschaltetem Schalter nehmen beide Protokolle auch einen Neustart an ([fernneustart.md](../fernneustart.md)). `MQTT_REQ_MAX_IN_FLIGHT` ist wegen des zweiten Abonnements 17.
 - **Nachtrag 0.11.0:** Zweite Ausnahme von Entscheidung 3: Mit eigenem Schalter je Protokoll lässt sich die Sendeleistung verstellen, nur im RAM und höchstens bis zum gespeicherten Wert ([sendeleistung.md](../sendeleistung.md)). `MQTT_REQ_MAX_IN_FLIGHT` ist wegen des dritten Abonnements und der Zustandsmeldung 19.
 - Speicherbedarf: [speicherbudget.md](../speicherbudget.md), Messung M-5.
+- **Nachtrag 0.13.0:** Über IPv6 nimmt der Server nur Gegenstellen aus `fe80::/64` und dem eigenen ULA-Netz an ([ipv6.md](../ipv6.md)). Seit dem Lauf über 11 Stunden hat die Firmware Stufe A im geprüften Umfang ([modbus.md](../modbus.md)).

@@ -4,7 +4,7 @@ Ab Firmware 0.4.0 lässt sich jedem Board eine eigene MAC-Adresse für den WLAN-
 
 ## Format der Projektadressen
 
-`02:ED:00:II:II:II`, mit `II:II:II` als laufendem Index (24 Bit): `02:ED:00:00:00:01`, `…:02`, … `…:FF`, `02:ED:00:00:01:00`. Das erste Byte `02` heißt „lokal vergeben, Einzeladresse“. Jede andere Adresse mit **geradem** ersten Byte ist erlaubt; abgelehnt werden Gruppenadressen (erstes Byte ungerade, auch `FF:…`) und `00:00:00:00:00:00`. MXFlash schlägt den nächsten freien Index vor ([MXFlash](../README.md) im eigenen Repository).
+`02:ED:00:II:II:II`, mit `II:II:II` als laufendem Index (24 Bit): `02:ED:00:00:00:01`, `…:02`, … `…:FF`, `02:ED:00:00:01:00`. Das erste Byte `02` heißt „lokal vergeben, Einzeladresse“. Jede andere Adresse mit **geradem** ersten Byte ist erlaubt; abgelehnt werden Gruppenadressen (erstes Byte ungerade, auch `FF:…`) und `00:00:00:00:00:00`. MXFlash schlägt den nächsten freien Index vor (eigenes Programm, nicht in diesem Repository).
 
 ## Bedienung
 

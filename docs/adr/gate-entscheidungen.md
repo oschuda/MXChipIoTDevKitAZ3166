@@ -1,5 +1,7 @@
 # Gate-Entscheidungen vor Phase 2 (Vorlage)
 
+> **Vermerk 2027-01-01:** Die Entscheidungen bleiben als Protokoll stehen. Phase 2 und der Netzbetrieb sind seitdem umgesetzt. Nicht mehr aktuell sind ThreadX ab Messstufe S3 (es blieb bei Bare Metal) und Gate G-F (am Board gemessen, E-101). Zur Chip-Firmware gilt ADR-08, Abschnitt E3.
+
 **Stand:** 2026-12-14 · **Status:** Entscheidungen D1 bis D8 vom Nutzer am 2026-12-14 eingetragen. Phase 2 bleibt gesperrt, bis die Gate-Bedingungen in Abschnitt 3 erfüllt sind.
 
 Diese Datei sammelt die offenen Punkte aus `ADR-01-laufzeitmodell.md` und `ADR-08-lizenzpruefung.md`, damit sie parallel geklärt werden können. Die ADRs selbst ändern sich erst, wenn eine Entscheidung hier festgehalten ist.

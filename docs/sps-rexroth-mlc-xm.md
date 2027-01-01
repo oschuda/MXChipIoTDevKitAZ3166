@@ -1,10 +1,10 @@
 # AZ3166-Board mit einer Bosch Rexroth SPS auslesen (MLC, XM)
 
-Diese Anleitung zeigt, was an einer IndraMotion MLC oder IndraControl XM (Projektierung mit IndraWorks, IndraLogic 2G) zu tun ist, um die Messwerte des Boards über **Modbus TCP** zu lesen. Stand 2026-12-30, Board-Firmware 0.7.2.
+Diese Anleitung zeigt, was an einer IndraMotion MLC oder IndraControl XM (Projektierung mit IndraWorks, IndraLogic 2G) zu tun ist, um die Messwerte des Boards über **Modbus TCP** zu lesen. Stand 2027-01-01, Board-Firmware 0.13.0. Die Register 0 bis 24 sind seit 0.5.0 gleich.
 
 `<IP>` steht überall für die Adresse des Boards im WLAN.
 
-> **Einsatzgrenze:** Das Board ist derzeit nur für Demo und Test freigegeben. Es ist nicht für Sicherheitsfunktionen, Verriegelungen oder Regelkreise geeignet: Die Verbindung läuft über WLAN und darf jederzeit ausfallen.
+> **Einsatzgrenze:** Firmware 0.13.0 ist für Messwerte und Anzeige freigegeben, nur mit IPv4 und ohne Gassensoren ([modbus.md](modbus.md)). Das Board ist nicht für Sicherheitsfunktionen, Verriegelungen oder Regelkreise geeignet: Die Verbindung läuft über WLAN und darf jederzeit ausfallen.
 
 ## 1. Rollen und Verbindungsdaten
 
@@ -57,7 +57,7 @@ Modbus TCP hat weder Anmeldung noch Verschlüsselung. Port 502 nie ins Internet 
 | Register | Inhalt | Typ | Umrechnung |
 |---|---|---|---|
 | 0 | Fassung der Tabelle | UINT | muss **1** sein |
-| 1 | Gültig-Bits: 0 Klima, 1 Beschleunigung, 2 Magnetfeld, 3 SGP30, 4 Multigas | WORD | Bit = 1: Wert gültig |
+| 1 | Gültig-Bits: 0 Klima, 1 Beschleunigung, 2 Magnetfeld, 3 SGP30, 4 Multigas, ab 0.12.0: 5 Luftdruck, 6 Drehrate, 7 Empfangspegel | WORD | Bit = 1: Wert gültig |
 | 2–3 | Laufzeit | UDINT | Sekunden |
 | 4 | Temperatur | INT | ÷ 10 = °C |
 | 5 | relative Feuchte | UINT | ÷ 10 = % |
@@ -67,6 +67,12 @@ Modbus TCP hat weder Anmeldung noch Verschlüsselung. Port 502 nie ins Internet 
 | 17–20 | NO2, Ethanol, VOC, CO (Multigas, nur falls angeschlossen) | UINT | Rohwerte, keine ppm |
 | 21 | Alter der letzten Messung | UINT | Sekunden, 65535 = noch keine |
 | 22, 23, 24 | Firmware Major, Minor, Patch | UINT | |
+| 25 | Luftdruck (ab 0.12.0) | UINT | ÷ 10 = hPa |
+| 26, 27, 28 | Drehrate X, Y, Z (ab 0.12.0) | INT | ÷ 10 = °/s |
+| 29 | Empfangspegel (ab 0.12.0) | INT | dBm |
+| 30, 31 | Tastendrücke A und B (ab 0.12.0) | UINT | Zähler seit dem Start |
+
+**Für die Register 25 bis 31** die Anzahl von 25 auf 32 erhöhen und `awReg` in Abschnitt 5 entsprechend vergrößern.
 
 - **32-Bit-Werte:** Das höherwertige Wort steht im ersten Register.
 - **Ohne gesetztes Gültig-Bit den Wert nicht verwenden.** Er enthält dann einen Ersatzwert, z. B. −3276,8 °C oder 6553,5 %.

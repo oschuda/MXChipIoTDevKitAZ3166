@@ -70,5 +70,5 @@ Voraussetzung: Ihre rechtmäßig beschaffte Herstellerdatei, **außerhalb** jede
 | `43362A2_bin.c` im Index, in der Historie, im Arbeitsbaum | **nein** (nie vorhanden; Prüfung aller Referenzen). Es gibt nichts aus dem Index zu entfernen |
 | Schnittstelle zum Bereitstellen | vorhanden (Flash-Bereich, `sys_blob`, Rückruf `blob`), jetzt mit lokaler Soll-Kopfdatei |
 | Host-Tests ohne Herstellerdatei | ja (Simulator, erfundene Daten, `test_blob_local.sh`) |
-| Funkbetrieb mit echter Firmware | **nicht erprobt und nicht freigegeben**. Lizenz offen (F1 bis F3) |
-| Eigener NVRAM | Vorlage vorhanden; **2 von 27 Werten entschieden** (`macaddr`, `ccode`), 69 Punkte offen |
+| Funkbetrieb mit echter Firmware | damals nicht erprobt. **Seit Dezember 2026 in Betrieb**, heute mit 5.90.230.24 oder 5.90.230.10. Lizenzfragen: ADR-08, E3 |
+| Eigener NVRAM | Vorlage vorhanden; **2 von 27 Werten entschieden** (`macaddr`, `ccode`), 69 Punkte offen. Wird derzeit nicht gebraucht, das Board nutzt seinen Werksbestand |

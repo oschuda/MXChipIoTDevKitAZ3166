@@ -1,5 +1,7 @@
 # Checkliste und Prüfplan: Flash-Backup, Restore und Freigabepunkte (reine Planung)
 
+> **Historisches Dokument, Stand siehe unten (Vermerk 2027-01-01).** Das Board wurde seitdem mehrfach beschrieben, die Herstellerfirmware ist ersetzt. Ein vollständiger Rückweg zur Herstellerfirmware ist weiterhin nicht erprobt. Jeder Zugriff braucht eine eigene Freigabe. Der Text bleibt als Nachweis unverändert.
+
 **Stand:** 2026-12-17, Basis `57ba942` · Planungsnotiz. **Nichts davon wurde ausgeführt.** Es gab keinen Board-, SWD-, ST-LINK-, OpenOCD- oder Flashzugriff und es wurde nichts in den Flash geschrieben. Das Dokument legt fest, was **vor** jedem künftigen Board- oder Restore-Test vorliegen muss. Es ist keine Freigabe. Jeder Zugriff am Board braucht eine ausdrückliche Freigabe des Projektinhabers mit Ziel (Abschnitt 8).
 
 Kennzeichnung: `BEWIESEN` (aus Backup, Linker, Code, Doku gemessen oder gelesen), `PLAUSIBEL`, `UNBEKANNT`. Der Build- und Flashrechner heißt hier „Rechner am Board“ (Raspberry Pi bzw. CM4).

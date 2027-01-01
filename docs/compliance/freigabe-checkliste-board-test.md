@@ -1,5 +1,7 @@
 # Freigabe-Checkliste vor dem ersten Schreib- oder Funkschritt am Board
 
+> **Historisches Dokument, Stand siehe unten (Vermerk 2027-01-01).** Der erste Schreib- und Funkschritt ist erfolgt, die Sperren im Text sind insoweit überholt. Die Regel bleibt: Jeder Zugriff auf das Board über SWD oder Flash-Skripte braucht eine ausdrückliche Freigabe. Der Text bleibt als Nachweis unverändert.
+
 Stand 2026-12-23. Reine Planung. **Nichts ist freigegeben.** Jede Stufe ist eine eigene Freigabe des Auftraggebers. Es gab keinen Schreibzugriff auf das Board und keinen Funkbetrieb. Marken: `[BEWIESEN]`, `[PLAUSIBEL]`, `[UNBEKANNT]`.
 
 Verwandte Dokumente: `board-lauf-voraussetzungen.md` (Abschnitt 6.4, Zustandsabzug), `flash-restore-checkliste.md`, `../testaufbau-standalone.md`.

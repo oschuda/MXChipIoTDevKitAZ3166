@@ -1,5 +1,7 @@
 # NVRAM Variante B: eigener NVRAM-Stand für den BCM43362 (EMW3166 auf dem AZ3166)
 
+> **Zurückgestellt (Vermerk 2027-01-01).** Ein eigener NVRAM-Stand wird derzeit nicht gebraucht: Die Firmware liest die Kalibrierdaten aus dem Werksbestand des eigenen Boards, siehe [chip-firmware-extern.md](chip-firmware-extern.md). Die offenen Punkte unten sind nicht bearbeitet.
+
 **Stand:** 2026-12-17 · **Bezug:** ADR-08 E4, DI-02 R2 und F5 · **Datei:** `docs/compliance/nvram-b.params` · **Werkzeug:** `tools/nvram_b.py`
 
 ## 1. Ziel und Regel

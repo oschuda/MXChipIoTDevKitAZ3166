@@ -86,6 +86,7 @@ user <benutzer>
 pattern write homesphere/edge/%c/#
 pattern write homeassistant/sensor/%c/#
 pattern write homeassistant/light/%c/#
+pattern write homeassistant/device_automation/%c/#
 pattern read homesphere/edge/%c/led/+/set
 ```
 Lehnt der Broker das Abonnement ab, laufen die Messwerte weiter, und `status` nennt es in der Zeile `LED:`. Mosquitto kann ein Abonnement auch annehmen und die Befehle trotzdem zurückhalten. Dann bleiben die Zähler bei 0.

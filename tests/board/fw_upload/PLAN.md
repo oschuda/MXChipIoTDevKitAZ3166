@@ -1,5 +1,7 @@
 # Plan: Firmware-Upload in den BCM43362 (Stufe 3, Schritt 2)
 
+> **Historisches Dokument, Stand siehe unten (Vermerk 2027-01-01).** Die Schritte A bis D sind am Board gelaufen, E und F durch den Netzbetrieb der Firmware überholt ([Evidenzregister](../../../docs/evidenz.md), E-080 und E-090). Der Text bleibt als Nachweis unverändert.
+
 Stand: 2026-12-16. **Schritt A (`SCHRITT_A.md`), Schritt B (`SCHRITT_B.md`), Schritt C (`SCHRITT_C.md`, Start der Firmware) und Schritt D (`SCHRITT_D.md`, Treiber mit drei Leseabfragen ohne Funk) sind auf dem Board bestanden, je in einem Lauf. Alle Freigaben dafür sind verbraucht. Der erste Funktest (`SCHRITT_E.md`) ist auf dem Host abgeschlossen. Ebenso Schritt F (`SCHRITT_F.md`, ein WLAN-Join). Beide Board-Läufe sind zurückgestellt, nicht freigegeben und nicht ausgeführt. Die Meilensteine M1 bis M4 sind auf dem Host erledigt (Abschnitt 8). Gesamtstand: `HOST_ABSCHLUSS.md` im Hauptordner.**
 
 **Ziel:** Die Chip-Firmware (213 732 Byte) einmal in das RAM des BCM43362 laden und vollständig zurücklesen. Der ARM-Kern des Chips bleibt dabei im Reset. Schritt C startet danach die Firmware, bis sie sich bereit meldet. Schritt D lässt den Treiber selbst laufen und stellt drei Leseabfragen.

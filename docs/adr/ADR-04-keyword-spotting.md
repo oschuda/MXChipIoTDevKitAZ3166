@@ -2,6 +2,8 @@
 
 **Status:** Vorschlag zur Freigabe · **Stand:** 2026-12-14
 
+> **Stand 2027-01-01: nicht umgesetzt und zurückgestellt.** Mikrofon und Audio-Codec sind nicht in Betrieb.
+
 ## Kontext
 
 Das ELL-Beispiel arbeitet mit englischen Keywords (Speech Commands, 30 Begriffe). Deutsche Befehle brauchen ein eigenes Modell.

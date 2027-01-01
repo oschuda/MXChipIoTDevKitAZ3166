@@ -1,8 +1,8 @@
 # MQTT-Anbindung des Boards (AZ3166): Anleitung
 
-Stand 2026-12-29. Für alle, die das Board an einen MQTT-Broker anbinden, ohne den Firmware-Code zu kennen. Marken: `[BEWIESEN]` (am Host oder im Code geprüft), `[UNBEKANNT]` (noch nicht am Board gesehen).
+Stand 2027-01-01, Firmware 0.13.0. Für alle, die das Board an einen MQTT-Broker anbinden, ohne den Firmware-Code zu kennen. Marken: `[BEWIESEN]` (am Board, am Host oder im Code geprüft), `[UNBEKANNT]` (noch nicht geprüft).
 
-**Kurz:** Das Board ist ein MQTT-**Client**. Es verbindet sich über WLAN mit einem Broker, den Sie betreiben, und schickt dorthin Temperatur und Luftfeuchte. Einen Broker auf dem Board gibt es nicht und kann es nicht geben (kein Platz, keine Implementierung). Ab Firmware 0.5.0 nimmt es Befehle für seine LEDs an, siehe [leds.md](leds.md). MQTT lässt sich seitdem auch abschalten, wenn nur [Modbus](modbus.md) gebraucht wird.
+**Kurz:** Das Board ist ein MQTT-**Client**. Es verbindet sich über WLAN mit einem Broker, den Sie betreiben, und schickt dorthin Temperatur, Luftfeuchte, Luftdruck, Bewegungswerte und Tastendrücke. Einen Broker auf dem Board gibt es nicht und kann es nicht geben (kein Platz, keine Implementierung). Ab Firmware 0.5.0 nimmt es Befehle für seine LEDs an, siehe [leds.md](leds.md). MQTT lässt sich seitdem auch abschalten, wenn nur [Modbus](modbus.md) gebraucht wird.
 
 ## 1. Was das Board schickt
 
@@ -23,9 +23,9 @@ Stand 2026-12-29. Für alle, die das Board an einen MQTT-Broker anbinden, ohne d
 | `homesphere/edge/<id>/led/user`, `…/led/rgb`, `…/led/farbe` | Zustand der LEDs (Firmware ab 0.5.0): `ON`/`OFF` bzw. `R,G,B` | 1 | ja |
 | `homeassistant/light/<id>/led_user/config`, `…/led_rgb/config` | Home-Assistant-Anmeldung der beiden LEDs (Firmware ab 0.5.0) | 1 | ja |
 
-Das Board **abonniert** `homesphere/edge/<id>/led/+/set` (QoS 1). Befehle und Regeln: [leds.md](leds.md).
+Das Board **abonniert** `homesphere/edge/<id>/led/+/set` (QoS 1). Befehle und Regeln: [leds.md](leds.md). Nur wenn eingeschaltet, kommen `…/sys/reboot/set` ([fernneustart.md](fernneustart.md)) und `…/sys/txpower/set` ([sendeleistung.md](sendeleistung.md)) dazu. Den Zustand der Sendeleistung meldet das Board dann auf `…/sys/txpower`.
 
-`[BEWIESEN]` am Host gegen einen Testbroker (17 von 17 Prüfungen). `[UNBEKANNT]`: Ob Home Assistant die Anmeldungen annimmt, und wie sich das Board am echten Funk verhält.
+`[BEWIESEN]` am Board: 11 Stunden unter Last mit einer einzigen Verbindung und ohne Lücke in den Messwerten (0.13.0, [modbus.md](modbus.md)). `[UNBEKANNT]`: Ob Home Assistant die Anmeldungen wie gedacht anzeigt.
 
 ## 2. Was der Broker bieten muss
 
@@ -40,12 +40,12 @@ Das Board **abonniert** `homesphere/edge/<id>/led/+/set` (QoS 1). Befehle und Re
    pattern read homesphere/edge/%c/led/+/set
    ```
    `%c` ist die Client-ID, also die Knotenkennung. Ein Konto, das das Board nur unter seiner eigenen Kennung schreiben lässt, schützt vor Verwechslungen.
-3. **Erreichbar aus dem WLAN**, in dem das Board hängt (Adresse und Port, keine Namensauflösung nötig).
+3. **Erreichbar aus dem WLAN**, in dem das Board hängt (Adresse und Port). Ein Name statt einer Adresse braucht einen DNS-Dienst.
 4. Der Broker sollte retained Nachrichten behalten. Nach einem Neustart eines Brokers ohne Speicher fehlt die Anmeldung für Home Assistant, bis das Board neu verbindet.
 
 ## 3. Was im Board eingestellt wird (Konfigurationssatz)
 
-Der Satz liegt im Flash (Sektor 10) und enthält: Knotenkennung, Land (`DE`), Sendeleistung, WLAN-Name und -Kennwort, Broker (Adresse oder Name) und Port, Benutzer und Kennwort des Brokers, DHCP oder feste IP. Gebaut wird er mit `firmware/tools/config_record.py` **außerhalb des Repos** (Rechte 600). Zugangsdaten gehören nie in Chat, Doku oder Commits. Beispiel mit Platzhaltern:
+Eingestellt wird über die serielle Konsole oder mit MXFlash. Der Satz liegt im Flash (Sektor 10 oder 11) und enthält: Knotenkennung, Land (`DE`), Sendeleistung, WLAN-Name und -Kennwort, Broker (Adresse oder Name) und Port, Benutzer und Kennwort des Brokers, DHCP oder feste IP, dazu die zuschaltbaren Funktionen. Für Entwickler: `firmware/tools/config_record.py` baut ihn auch **außerhalb des Repositorys** (Rechte 600). Zugangsdaten gehören nie in Chat, Doku oder Commits. Beispiel mit Platzhaltern:
 ```
 knoten = <kennung>
 land = DE
@@ -68,13 +68,13 @@ mosquitto_sub -h <BROKER-ADRESSE> -p <PORT> -u <LESE-BENUTZER> -P <KENNWORT> -t 
 ```
 Dann sollten nach dem Einschalten des Boards erscheinen:
 1. `homesphere/edge/<id>/availability online`
-2. alle etwa 3 s `homesphere/edge/<id>/telemetry {"v":1,"t":…,"h":…}`
+2. alle etwa 3 s `homesphere/edge/<id>/telemetry {"v":1,"t":…,"h":…,"p":…,"rssi":…}`
 
 Zum Prüfen des Last Will: Board vom Strom trennen. Nach etwa 45 s (1,5 × Keepalive von 30 s) meldet der Broker `offline`.
 
 ## 5. Wenn nichts ankommt
 
-Ohne angeschlossene Konsole sieht man vom Board nichts. Der Broker-Log hilft:
+Das Display zeigt in der zweiten Zeile rechts `MQ` oder `BI`, sobald der Broker verbunden ist ([leds.md](leds.md)). Mehr nennt `status` auf der Konsole. Auch der Broker-Log hilft:
 
 | Befund im Broker-Log | Bedeutung |
 |---|---|
@@ -89,4 +89,4 @@ Das Board versucht den WLAN-Verbindungsaufbau alle 15 s neu (Wartezeit bis 60 s)
 
 ## 6. Grenzen (heute)
 
-Kein TLS. Befehle nur für die LEDs, nicht für die Konfiguration. Messwerte werden nicht gespeichert: Was während einer Unterbrechung gemessen wird, fehlt beim Broker. Kein automatisches Ablaufen alter Werte in Home Assistant (`expire_after`, nicht entschieden). Mehr Hintergrund und die Host-Prüfung: `docs/mqtt-homeassistant.md`.
+Kein TLS. Befehle nur für die LEDs und, wenn eingeschaltet, für Neustart und Sendeleistung, nie für die übrige Konfiguration. Messwerte werden nicht gespeichert: Was während einer Unterbrechung gemessen wird, fehlt beim Broker. Kein automatisches Ablaufen alter Werte in Home Assistant (`expire_after`, nicht entschieden). Mehr Einzelheiten und der Prüfstand: [mqtt-homeassistant.md](mqtt-homeassistant.md).

@@ -1,5 +1,7 @@
 # Schritt F: einmal mit dem WLAN verbinden, halten, trennen
 
+> **Historisches Dokument, Stand siehe unten (Vermerk 2027-01-01).** Schrittweise Inbetriebnahme des WLAN-Chips. Der Lauf am Board wurde nicht mehr gebraucht, weil der Netzbetrieb Funk und Anmeldung abdeckt ([Evidenzregister](../../../docs/evidenz.md), E-080 und E-090). Der Text bleibt als Nachweis unverändert.
+
 Stand: 2026-12-16, **auf dem Host abgeschlossen. Auf dem Board nicht ausgeführt und nicht freigegeben.** Ein Board-Lauf ist erst nach Auswertung von Schritt E sinnvoll und braucht eine eigene Lizenz- und SWD-Freigabe.
 
 **Ziel:** Drei Fragen am echten Chip beantworten:
