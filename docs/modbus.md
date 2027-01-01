@@ -395,11 +395,30 @@ Ungestörter Lauf mit dem endgültigen Abbild, elf Stunden durchgehend unter Las
 | Stapel, Versorgung | Höchststand 2 608 Byte unverändert, tiefster Wert 3 233 mV |
 
 - **Einstufung: Stufe B.** Lücken, Ausfälle und Fehler erfüllen Stufe A. Der Heap-Höchststand stieg aber nach der ersten Laststunde noch einmal, um 104 Byte zwischen 03:20 und 03:30 Uhr. Das ist nach dem Maßstab eine Warnung und schließt Stufe A aus, bis sie erklärt ist.
-- **Ursache des Anstiegs `[UNBEKANNT]`.** Gegen ein Speicherleck spricht, dass der Höchststand davor gut sieben Stunden und danach über drei Stunden unverändert blieb `[PLAUSIBEL]`. Naheliegend ist ein seltenes Zusammentreffen mehrerer noch unbestätigter Pakete, belegt ist das nicht.
+- **Ursache des Anstiegs:** sehr wahrscheinlich ein leeres Bestätigungspaket, während drei Sendungen noch unbestätigt waren `[PLAUSIBEL]`. Nachgestellt am 2027-01-01, siehe unten.
 - **Nicht geprüft:** IPv6 im Dauerlauf, angeschlossene Gassensoren und der Wechsel des Gruppenschlüssels. Den Schlüssel erneuerte der Router auch in diesem Lauf nie.
+
+### Woher die 104 Byte kommen (2027-01-01)
+
+Der Netzcode von 0.13.0 lief mit 32 Bit, also mit denselben Größen wie am Board, gegen das simulierte Netz aus `tests/host/net_sim`. Nachgebildet waren zwei Gegenstellen mit einer Abfrage je Sekunde und MQTT-Nachrichten gleicher Länge.
+
+| Zustand | Simulation | Board |
+|---|---|---|
+| nur MQTT | 640 Byte | 640 Byte |
+| drei Sendungen zugleich im Speicher (je 640 Byte) | 1 920 Byte | 1 920 Byte |
+| dazu ein leeres Bestätigungspaket (104 Byte) | **2 024 Byte** | **2 024 Byte** |
+| vier Sendungen zugleich | 2 560 Byte | 2 560 Byte (im Störversuch) |
+
+Am Board ist nur die Byte-Zahl sichtbar. Die Zuordnung zu den Zuständen stammt aus der Simulation.
+
+- **Auslöser in der Simulation `[BEWIESEN]`:** Kommt eine Antwort zu spät an, wiederholt die Gegenstelle ihre Anfrage. Das Board bestätigt die Wiederholung sofort mit einem leeren Paket. Liegen dann noch drei Sendungen unbestätigt im Speicher, ergibt das genau 2 024 Byte. In 10 000 zufälligen Störungen von 50 bis 1 500 ms war das 180-mal der Höchststand.
+- **Kein Speicherleck in der Simulation `[BEWIESEN]`:** Nach jeder der 10 000 Störungen war der Heap wieder leer. Keine Anforderung scheiterte.
+- **Störversuch am Board `[BEWIESEN]`:** Der Testrechner verzögerte seine TCP-Pakete zum Board dreimal um 300 ± 100 ms, danach einmal um 150 ± 50 ms mit 5 % Verlust. Der Höchststand sprang in der ersten Störung auf 2 560 Byte und blieb in den drei weiteren dort. 350 Modbus-Anfragen ohne Fehler, kein Ausfall, kein Verbindungsabbruch. Ein Leck ist damit auch am Board nicht zu erkennen.
+- **Nicht direkt belegt:** Vom Zeitpunkt des Anstiegs in der Nacht gibt es keinen Mitschnitt der Netzpakete. Dazu passt, dass die längste Antwortzeit des Laufs (1 303 ms) in dieselbe Stunde fällt.
+- **Reichweite:** Der Höchststand gilt seit dem Start und sinkt nie. Ein Anstieg auf 2 560 oder 2 664 Byte ist bei Störungen im WLAN also zu erwarten. Der größte Wert der Simulation war 3 424 von 8 192 Byte, bei Aussetzern von 7 s.
 
 ### Einstufung und Fernneustart
 
-- **Firmware 0.13.0 hat Stufe B: eingeschränkt, nur für Anlagen, die Ausfälle vertragen.** Das gilt für Messwerte und Anzeige im geprüften Umfang, also ohne IPv6 und ohne Gassensoren, und stützt sich auf ein einziges Board. Für Stufe A fehlt die Erklärung des Heap-Anstiegs. Frühere Fassungen behalten Stufe C. Die früheren Ausfälle sind seit 0.7.2 nicht mehr aufgetreten.
+- **Firmware 0.13.0 hat Stufe B: eingeschränkt, nur für Anlagen, die Ausfälle vertragen.** Das gilt für Messwerte und Anzeige im geprüften Umfang, also ohne IPv6 und ohne Gassensoren, und stützt sich auf ein einziges Board. Der Heap-Anstieg, der Stufe A bisher ausschloss, ist inzwischen nachgestellt. Über die Freigabe von Stufe A ist noch nicht entschieden. Frühere Fassungen behalten Stufe C. Die früheren Ausfälle sind seit 0.7.2 nicht mehr aufgetreten.
 - Der **Fernneustart (Firmware 0.6.0)** bleibt nur für Demo und Test. Er war nicht Teil des langen Laufs. Er ist keine Freigabe für einen kritischen Betrieb und ändert die Einstufung nicht.
 - Er hilft nicht gegen diese Ausfälle: Während eines Ausfalls und bei gesperrtem WLAN erreicht der Befehl das Board nicht.

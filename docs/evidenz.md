@@ -16,7 +16,7 @@ Alle Aussagen „am Board“ stammen von **einem** Testboard (DFR0512). Für and
 
 | ID | Frage | Status |
 |---|---|---|
-| E-072 | Warum stieg im langen Lauf mit 0.13.0 der Heap-Höchststand nach sieben Stunden einmal um 104 Byte? Der Lauf selbst ist bestanden (E-108). Bis zur Klärung gilt Stufe B | `[UNBEKANNT]` |
+| E-072 | Löste in der Nacht wirklich eine wiederholte Anfrage den Heap-Anstieg um 104 Byte aus? Nachgestellt ist er (E-109, E-110), ein Paketmitschnitt von diesem Zeitpunkt fehlt | `[PLAUSIBEL]` |
 | E-073 | Haben andere Boards denselben Werksbestand (Chip-Firmware und Kalibrierdaten)? | `[UNBEKANNT]` |
 | E-074 | Nimmt Home Assistant die Anmeldungen an? Am Broker liegen sie, eine echte Instanz wurde nicht geprüft | `[UNBEKANNT]` |
 | E-075 | Arbeiten die Gassensoren SGP30 und Grove Multichannel am Board? Geprüft nur gegen simulierte Sensoren | `[UNBEKANNT]` |
@@ -73,6 +73,8 @@ Alle Aussagen „am Board“ stammen von **einem** Testboard (DFR0512). Für and
 | E-106 | Kein Objekt unter GPL oder LGPL im Abbild, ausgenommen die GCC-Startobjekte mit Laufzeitausnahme | Build | `[BEWIESEN]` für die Zuordnung, Objekte nicht nachgebaut | [laufzeit-lizenzen.md](compliance/laufzeit-lizenzen.md), Abschnitt 7 |
 | E-107 | Die Firmware des WLAN-Chips und `libwiced_drivers.a` liegen weder im Repository noch in seiner Historie | Host | `[BEWIESEN]` | `git log --all --name-only`, 2027-01-01 |
 | E-108 | 0.13.0 lief 11 h ungestört unter Last: keine Lücke in 13 329 Messwerten, kein Ausfall, 79 234 Modbus-Anfragen ohne Fehler. Ohne IPv6 und ohne Gassensoren. Stufe B wegen E-072 | Real (Board) | `[BEWIESEN]` | 2026-12-31 bis 2027-01-01, [modbus.md](modbus.md) |
+| E-109 | Drei unbestätigte Sendungen und ein leeres Bestätigungspaket belegen genau 2 024 Byte. Nach 10 000 simulierten Störungen war der Heap jedes Mal wieder leer | Host (32 Bit) | `[BEWIESEN]` | 2027-01-01, [modbus.md](modbus.md) |
+| E-110 | Verzögerte Pakete heben den Heap-Höchststand am Board auf die vorhergesagten 2 560 Byte. Drei weitere Störungen erhöhen ihn nicht | Real (Board) | `[BEWIESEN]` | 2027-01-01, [modbus.md](modbus.md) |
 
 ## 2. Überholte Einträge
 

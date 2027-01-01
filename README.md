@@ -13,7 +13,7 @@ Stand der Arbeit, Entscheidungen und Messungen: `PROJEKTPLAN.md` und `docs/`.
 - 0.11.0 mit fernverstellbarer Sendeleistung ist am Host und in einem Kurztest am Board geprüft, der Rückfall nur am Host ([docs/sendeleistung.md](docs/sendeleistung.md)).
 - Mit 0.10.0 geprüft: 1 Stunde unter Last ohne Ausfall (Weg A), Kurzlauf mit Weg B. Mit 0.9.0 liefen 9 Stunden ohne Ausfall des WLAN-Chips, mit zwei Abmeldungen durch den Router.
 - Langer Lauf mit 0.13.0: 11 Stunden unter Last, keine Lücke in den Messwerten, kein Ausfall, 79 234 Modbus-Anfragen ohne Fehler. IPv6 war dabei aus, Gassensoren waren nicht angeschlossen.
-- Offen für Stufe A: Der Höchststand der Netzpuffer stieg nach sieben Stunden einmal um 104 Byte, die Ursache ist nicht geklärt.
+- Der Höchststand der Netzpuffer stieg dabei nach sieben Stunden einmal um 104 Byte. Der Anstieg ist nachgestellt: verspätete und wiederholte Pakete, kein Hinweis auf ein Speicherleck. Über Stufe A ist noch nicht entschieden.
 - Nur für Demo und Test: Fernneustart, fernverstellbare Sendeleistung und IPv6.
 - Der Wechsel des Gruppenschlüssels ist nur am Host gegen `hostapd` geprüft, nicht am Board. Die dritte Nachricht der WPA2-Anmeldung braucht 9,3 ms.
 - Nur WPA2 mit AES. IPv4 immer, IPv6 zuschaltbar für Ping und Modbus. MQTT läuft über IPv4.
