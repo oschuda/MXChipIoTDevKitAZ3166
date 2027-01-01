@@ -4,7 +4,7 @@
 
 ## Stand 2027-01-01 (Firmware 0.13.0)
 
-Die Abschnitte 0 bis 5 stammen vom Dezember 2026 und bleiben als Verlauf stehen. Wo sie abweichen, gilt diese Übersicht.
+Abschnitt 0 wurde am 2027-01-01 berichtigt. Die Abschnitte 0a bis 5 stammen vom Dezember 2026 und bleiben als Verlauf stehen. Wo sie abweichen, gilt diese Übersicht.
 
 **Erledigt oder überholt**
 
@@ -29,19 +29,28 @@ Die Abschnitte 0 bis 5 stammen vom Dezember 2026 und bleiben als Verlauf stehen.
 | Anzeige in einer echten Home-Assistant-Instanz | offen (E-074) |
 | Rückweg zur Herstellerfirmware | nicht erprobt |
 
-**Vermerk in Abschnitt 0 („nicht freigegeben für Dritte“):** Der Projektinhaber hat ihn nicht aufgehoben. Der eigene Code ist seit 2026-12-17 unter MIT veröffentlicht, das Repository ist öffentlich. Ein fertiges Abbild zum Herunterladen gibt es nicht.
+## 0. Was freigegeben ist und was nicht (Vermerk des Projektinhabers, berichtigt 2027-01-01)
 
-## 0. Für privaten Lab- und Heimbetrieb zurückgestellt (Vermerk 2026-12-23, Projektinhaber)
+| Gegenstand | Stand |
+|---|---|
+| Eigener Code und Dokumentation | **freigegeben für Dritte** unter MIT, öffentlich auf GitHub ([LICENSE](../../../LICENSE)) |
+| Mitgelieferte fremde Teile (lwIP, Sensortreiber von ST und andere) | unter ihren eigenen Lizenzen, Texte in [THIRD-PARTY-NOTICES](../../../THIRD-PARTY-NOTICES) |
+| Firmware des WLAN-Chips und Kalibrierdaten | **nicht Teil des Projekts**, liegen nicht bei. Das Projekt sagt dafür keine Rechte zu |
+| Eigene Nutzung des Projektinhabers | Lab- und Heimbetrieb mit WLAN, im Umfang von Stufe A ([modbus.md](../../modbus.md)) |
+| Inverkehrbringen und Verkauf eingerichteter Boards | **nicht freigegeben**, Lizenzfragen und Funkzulassung sind ungeklärt |
+| Funkzulassung (CE, FCC) | nicht beantragt und nicht geprüft |
 
-Das Projekt wird zunächst **nur im privaten Lab- und Heimbetrieb** betrieben. **Nicht freigegeben** sind Weitergabe an Dritte, Inverkehrbringen und jede Funkzulassung. Alle früheren Nachweise und Einträge in den Abschnitten 1 bis 5 bleiben unverändert stehen. Zurückgestellt heißt: **nicht bearbeitet und nicht geklärt**, nicht „erledigt“. Keine Rechtsberatung; die Aussagen unten sind keine Rechtsbewertung.
+Frühere Fassung vom 2026-12-23: Betrieb nur privat, Weitergabe an Dritte insgesamt nicht freigegeben. Für den eigenen Code traf das nicht zu, er steht seit 2026-12-17 unter MIT.
+
+Die folgenden Punkte sind zurückgestellt. Das heißt: **nicht bearbeitet und nicht geklärt**, nicht „erledigt“. Keine Rechtsberatung, die Aussagen sind keine Rechtsbewertung.
 
 | Punkt | Inhalt | Stand für den privaten Einsatz |
 |---|---|---|
-| **Punkt 3: Lizenz/D12, Rechtekette, CE/FCC** | Lizenz der Chip-Firmware (F1 bis F3, D12: keine Anfrage), NVRAM-Einordnung (F4, F5), WICED-Vereinbarung (F6), Rechtekette der MIT-Erteilung und KI-Beteiligung (F15, F16), CE-/FCC-Bezug eigener Firmware und eigenes NVRAM | **für privaten Lab-/Heimbetrieb zurückgestellt**, keine Anfrage, keine Prüfung; nicht freigegeben für Dritte und Funkzulassung; alle Zeilen in Abschnitt 1 bleiben offen |
+| **Punkt 3: Lizenz/D12, Rechtekette, CE/FCC** | Lizenz der Chip-Firmware (F1 bis F3, D12: keine Anfrage), NVRAM-Einordnung (F4, F5), WICED-Vereinbarung (F6), Rechtekette der MIT-Erteilung und KI-Beteiligung (F15, F16), CE-/FCC-Bezug eigener Firmware und eigenes NVRAM | **für privaten Lab-/Heimbetrieb zurückgestellt**, keine Anfrage, keine Prüfung; alle Zeilen in Abschnitt 1 bleiben offen |
 | **NVRAM Gruppe B** (HF-Messung) | Ausgangsleistung je Standard (`sendeleistung`, `kalibrierkurve`), Frequenzgenauigkeit (`takt`), Antennengewinn `ag0`, Reaktion auf belegte Kanäle (`kanalbelegung`), HF-Prüfungen `hf_geprueft` | **für privaten Lab-/Heimbetrieb zurückgestellt, nicht verfügbar**: Messmittel (Leistungsmessung, Spektrumanalysator) und Labor stehen privat nicht zur Verfügung. **Es werden keine HF-Werte eingetragen, geschätzt oder aus Herstellerdateien übernommen** |
 
 Was die Zurückstellung **nicht** ändert:
-- Der Funkbetrieb mit der Herstellerfirmware bleibt **nicht freigegeben** (Gate G-B, D12). Eine Freigabe braucht eine eigene, ausdrückliche Entscheidung mit Ziel.
+- Der Funkbetrieb läuft seit Dezember 2026 im eigenen Netz des Projektinhabers. Die Lizenzfragen zur Chip-Firmware (Gate G-B, D12) sind damit nicht geklärt.
 - Ohne Gruppe B gibt es **keinen verwendbaren eigenen NVRAM** (`nvram_b.py build` bricht ab, siehe `../nvram-variante-b.md` Abschnitt 3). Das ist eine Sperre des NVRAM-Wegs, nicht des Host-Builds (Prüfung 2026-12-23).
 - Die Grenze unter 10 dBm Strahlungsleistung (EN 300 328, `tests/board/fw_upload/NVRAM.md` Punkt 2) bleibt eine Auflage für jeden späteren Funkversuch.
 - Gruppe C (Herstellerdokumentation) bleibt wegen D12 ohne belegte Quelle.
