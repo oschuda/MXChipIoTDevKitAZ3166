@@ -1,10 +1,98 @@
 # Evidenzregister
 
-Stand: 2026-12-14. Statuskennzeichnung nach PROJEKTPLAN.md, Abschnitt 12:
+**Stand:** 2027-01-01, Firmware 0.13.0. Was ist belegt, was nicht, und wo steht der Nachweis?
 
 - `[BEWIESEN]`: durch Build, Test oder reale Hardwaremessung nachgewiesen
 - `[PLAUSIBEL]`: technisch begründet, noch nicht ausreichend getestet
 - `[UNBEKANNT]`: offene Frage ohne ausreichende Evidenz
+
+Aufbau: [1. Heutiger Stand](#1-heutiger-stand) · [2. Überholte Einträge](#2-überholte-einträge) · [3. Protokoll bis 2026-12-15](#3-protokoll-bis-2026-12-15) · [Regel](#regel)
+
+Alle Aussagen „am Board“ stammen von **einem** Testboard (DFR0512). Für andere Boards und Revisionen gelten sie nicht ohne Weiteres.
+
+## 1. Heutiger Stand
+
+### Offen
+
+| ID | Frage | Status |
+|---|---|---|
+| E-072 | Hält Firmware 0.13.0 einen ungestörten Lauf über 8 Stunden unter Last durch? Der Lauf begann am 2026-12-31 um 19:50 Uhr, die Auswertung steht aus. Bis dahin gilt Stufe C | `[UNBEKANNT]` |
+| E-073 | Haben andere Boards denselben Werksbestand (Chip-Firmware und Kalibrierdaten)? | `[UNBEKANNT]` |
+| E-074 | Nimmt Home Assistant die Anmeldungen an? Am Broker liegen sie, eine echte Instanz wurde nicht geprüft | `[UNBEKANNT]` |
+| E-075 | Arbeiten die Gassensoren SGP30 und Grove Multichannel am Board? Geprüft nur gegen simulierte Sensoren | `[UNBEKANNT]` |
+| E-076 | Übersteht die Verbindung am Board einen Wechsel des Gruppenschlüssels? Der Router erneuerte ihn in 9 Stunden nie. Am Host gegen `hostapd` bestanden | `[UNBEKANNT]` am Board |
+| E-077 | Wie stark sinkt die Abstrahlung bei kleinerer Sendeleistung wirklich? | `[UNBEKANNT]` |
+| E-078 | Wie genau ist der Luftdruck? Ein Vergleichsgerät fehlte | `[UNBEKANNT]` |
+| E-079 | IPv6 am Board: Adressen aus Router-Präfixen und die Modbus-Sperre für fremde Netze. Im Testnetz meldet kein Router ein Präfix | `[UNBEKANNT]` am Board, am Host bestanden |
+
+### WLAN: Ausfälle und ihre Behebung
+
+| ID | Aussage | Testart | Status | Nachweis |
+|---|---|---|---|---|
+| E-080 | Der eigene Treiber betreibt den BCM43362 über SDIO. Löst E-015 und E-023 ab | Real (Board) | `[BEWIESEN]` | alle Läufe ab E-081 |
+| E-081 | 0.5.1: 10 Ausfälle des WLAN-Chips in 8 h, immer dieselbe Fehlerfolge. Stufe C | Real (Board) | `[BEWIESEN]` | 2026-12-29, [modbus.md](modbus.md) |
+| E-082 | 0.5.2: Abbruch und Wiederholung holen den Chip nicht zurück, 0 von 31 Ausfällen so erholt, danach WLAN-Sperre | Real (Board) | `[BEWIESEN]` | 2026-12-30, [modbus.md](modbus.md) |
+| E-083 | Die Nähe zum Access Point ist nicht die alleinige Ursache: auch bei 3 bis 5 m fünf Ausfälle in 1 h | Real (Board) | `[BEWIESEN]` | 2026-12-30, [modbus.md](modbus.md) |
+| E-084 | Die Firmware des WLAN-Chips stürzt dabei nicht ab, ihr Speicher bleibt lesbar | Real (Board) | `[BEWIESEN]` | 0.7.1, 2026-12-30, [modbus.md](modbus.md) |
+| E-085 | Ursache: Der Treiber wartete nach dem Schreiben nicht, bis der Chip die Datenleitung DAT0 freigab | Real (Board) | `[PLAUSIBEL]`, stark gestützt | Gegenversuch mit 0.7.2, [modbus.md](modbus.md) |
+| E-086 | Die Behebung wirkt: 0.7.2 lief 8,0 h, davon 4,9 h unter Last, ohne Ausfall und ohne SDIO-Fehler | Real (Board) | `[BEWIESEN]` | 2026-12-30/31, [modbus.md](modbus.md) |
+| E-087 | 0.9.0 lief 9 h unter Last ohne Ausfall des Chips. Der Router meldete das Board zweimal ab, nach je 37 s war es wieder verbunden. Stufe C wegen der Lücken | Real (Board) | `[BEWIESEN]`, Messwerte vor 10:45 Uhr nur `[PLAUSIBEL]` | 2026-12-31, [modbus.md](modbus.md) |
+
+### Firmware des WLAN-Chips und Anmeldung
+
+| ID | Aussage | Testart | Status | Nachweis |
+|---|---|---|---|---|
+| E-088 | Chip-Firmware 5.90.230.24 läuft mit den Kalibrierdaten aus dem Werksbestand, 1 h Last ohne Fehler | Real (Board) | `[BEWIESEN]` | 2026-12-31, [Plan](plan-weitergebbare-chipfirmware.md), Stufen A2 und A3 |
+| E-089 | Chip-Firmware 5.90.230.10 aus dem externen Flash des Boards läuft, 1 h Last bestanden | Real (Board) | `[BEWIESEN]` | 2026-12-31, [Plan](plan-weitergebbare-chipfirmware.md), Stufe A5 |
+| E-090 | Die eigene WPA2-Anmeldung verbindet und weist falsche Kennwörter ab | Real (Board) | `[BEWIESEN]` | 2026-12-31, [Plan](plan-weitergebbare-chipfirmware.md), Stufe B4 |
+| E-091 | Sie besteht sechs Fälle gegen `hostapd` 2.10, auch Schlüsselwechsel und verlorene Nachrichten | Host | `[BEWIESEN]` | `tests/host/hostapd/lauf.sh`, [Plan](plan-weitergebbare-chipfirmware.md), Stufe B2 |
+| E-092 | Nachricht 3 der Anmeldung rechnet 9,3 ms und überschreitet die selbst gesetzte Grenze von 5 ms. Bewusst so belassen | Real (Board) | `[BEWIESEN]` | `tests/board/wpa2/patch.py`, Stufe B4 |
+
+### Funktionen
+
+| ID | Aussage | Testart | Status | Nachweis |
+|---|---|---|---|---|
+| E-093 | Modbus TCP hält Regeln und Verbindungsgrenzen ein: 13 von 13 und 12 von 12 Prüfungen | Real (Board) | `[BEWIESEN]` | 2026-12-29, `tools/modbus_probe.py`, [modbus.md](modbus.md) |
+| E-094 | MQTT und Modbus laufen gleichzeitig ohne Verlust, solange Funk und Broker stehen | Host (Simulator) | `[BEWIESEN]` für den Simulator | `test_edge_net.c`, [modbus.md](modbus.md) |
+| E-095 | Neustart über Konsole, MQTT und Modbus, ohne Neustartschleife bei gespeichertem Befehl | Real (Board) | `[BEWIESEN]` | 2026-12-30, [fernneustart.md](fernneustart.md) |
+| E-096 | Der Chip übernimmt eine neue Sendeleistung im Betrieb und meldet sie gleich zurück, 1 bis 11 dBm | Real (Board) | `[BEWIESEN]` | 2026-12-31, [sendeleistung.md](sendeleistung.md) |
+| E-097 | Der Rückfall auf die letzte bestätigte Sendeleistung wirkt | Host | `[BEWIESEN]` am Host, am Board offen | [sendeleistung.md](sendeleistung.md) |
+| E-098 | Luftdruck, Drehrate und Empfangspegel kommen über MQTT und Modbus an. Taste A liegt an PA4, Taste B an PA10 | Real (Board) | `[BEWIESEN]` | 2026-12-31, [sensoren-tasten.md](sensoren-tasten.md) |
+| E-099 | IPv6 über `fe80::`: 15 von 15 Pings und 20 von 20 Modbus-Abfragen beantwortet, nach dem Ausschalten keine Antwort mehr | Real (Board) | `[BEWIESEN]` | 2026-12-31, [ipv6.md](ipv6.md) |
+| E-100 | Eigene MAC-Adresse: Der Chip nimmt sie vor dem Einschalten des Funks an | Real (Board) | `[BEWIESEN]` | 2026-12-24, [mac-adresse.md](mac-adresse.md) |
+| E-101 | Löschen eines 128-KB-Sektors dauert 0,89 bis 0,90 s, der Watchdog-Abstand bleibt eingehalten (Gate G-F) | Real (Board) | `[BEWIESEN]` | 2026-12-24, [mac-adresse.md](mac-adresse.md) |
+| E-102 | Der Grund des letzten Starts wird seit 0.7.1 auch nach dem Einstecken richtig gemeldet | Real (Board) | `[BEWIESEN]` | 2026-12-30, [fernneustart.md](fernneustart.md) |
+
+### Abbild, Bau und Herkunft
+
+| ID | Aussage | Testart | Status | Nachweis |
+|---|---|---|---|---|
+| E-103 | `phase2.bin` 0.13.0 hat 121 812 Byte, SHA-256 `cd5bb5fc…`. Bis Sektor 5 sind 9 260 Byte frei | Build | `[BEWIESEN]` | [speicherbudget.md](speicherbudget.md) M-14, [SBOM](compliance/dependency-independence/sbom/README.md) |
+| E-104 | Gebaut wird mit GCC 14.2.1 und newlib 4.5.0 unter Ubuntu 25.04. Löst E-044 ab | Real (Host) | `[BEWIESEN]` | `dpkg-query`, 2027-01-01, [abhaengigkeiten.md](abhaengigkeiten.md) |
+| E-105 | Die Stücklisten zu 0.13.0 entsprechen dem Schema CycloneDX 1.5 | Host | `[BEWIESEN]` | [SBOM](compliance/dependency-independence/sbom/README.md) |
+| E-106 | Kein Objekt unter GPL oder LGPL im Abbild, ausgenommen die GCC-Startobjekte mit Laufzeitausnahme | Build | `[BEWIESEN]` für die Zuordnung, Objekte nicht nachgebaut | [laufzeit-lizenzen.md](compliance/laufzeit-lizenzen.md), Abschnitt 7 |
+| E-107 | Die Firmware des WLAN-Chips und `libwiced_drivers.a` liegen weder im Repository noch in seiner Historie | Host | `[BEWIESEN]` | `git log --all --name-only`, 2027-01-01 |
+
+## 2. Überholte Einträge
+
+Diese Einträge aus dem Protokoll beschreiben einen früheren Stand. Sie gelten nicht mehr.
+
+| Eintrag | Damals | Heute |
+|---|---|---|
+| E-005 bis E-009, E-012, E-039, E-040, E-047, E-048, E-060 | Zustand des früheren Entwicklungsrechners (Raspberry Pi 3B+) | Gebaut wird auf einem anderen Rechner (E-104) |
+| E-015, E-023 | SDIO „vermutlich“ | belegt (E-080) |
+| E-014, E-024, E-025 | WICED und NetX Duo aus dem Referenzprojekt | nicht verwendet: eigener Treiber und lwIP |
+| E-020 | digitales Mikrofon | widerlegt: analoges Mikrofon am NAU88C10 |
+| E-030 bis E-032, E-041, E-043 | Skripte und Grundgerüst nicht ausgeführt | seit E-045, E-049 und E-055 ausgeführt |
+| E-033, E-034 | Vektortabelle unvollständig | 113 Einträge (E-063) |
+| E-044, E-045 | GCC 10.3.1, Abbild mit 2 800 Byte | E-104, E-103 |
+| E-049 | RDP-Level 1 | Level 0 (E-052) |
+| E-058 | Watchdog startet nicht | bestanden (E-067) |
+| E-051, E-053, E-059, E-068 | Inhalt des Boards im Dezember | Firmware 0.13.0 (E-103) |
+
+## 3. Protokoll bis 2026-12-15
+
+Unveränderte Einträge in der Reihenfolge ihrer Entstehung. Andere Dokumente verweisen auf ihre Nummern.
 
 | ID | Aussage | Testart | Status | Nachweis (Datum, Befehl, Ausgabe) |
 |---|---|---|---|---|
