@@ -1,5 +1,7 @@
 # HomeSphere.EdgeNode
 
+**Deutsch** · [English](README.en.md)
+
 Bare-Metal-Firmware (C/C++) für das MXChip AZ3166 (STM32F412RG, WLAN-Chip BCM43362). Ziel: ein Edge-Node, der Sensoren (HTS221, LSM6DSL, LIS2MDL, LPS22HB), ein OLED mit eigenem Treiber (Controller SSD1306) und einen eigenen WLAN-Treiber mit lwIP und MQTT betreibt, ohne Cloud-Abhängigkeit, ohne Betriebssystem und ohne STM32-HAL.
 
 Stand der Arbeit, Entscheidungen und Messungen: `PROJEKTPLAN.md` und `docs/`.

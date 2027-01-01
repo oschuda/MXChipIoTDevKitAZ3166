@@ -1,0 +1,43 @@
+# Meldet die Abhaengigkeiten der Firmware an den Dependency Graph von GitHub.
+# GitHub erkennt die direkt eingebundenen C-Quellen nicht von selbst.
+# Liste: docs/compliance/dependency-independence/sbom/github-dependency-graph.json
+# Ohne fremde Actions. Es wird nichts gebaut und nichts am Repository geaendert.
+name: Abhaengigkeiten melden
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  melden:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write   # verlangt die Dependency Submission API
+    steps:
+      - name: Liste lesen und melden
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LISTE: docs/compliance/dependency-independence/sbom/github-dependency-graph.json
+        run: |
+          set -euo pipefail
+          gh api -H 'Accept: application/vnd.github.raw+json' \
+            "repos/$GITHUB_REPOSITORY/contents/$LISTE?ref=$GITHUB_SHA" > liste.json
+          jq -n --slurpfile m liste.json \
+            --arg sha "$GITHUB_SHA" --arg ref "$GITHUB_REF" --arg lauf "$GITHUB_RUN_ID" \
+            --arg repo "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --arg zeit "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '
+            { version: 0, sha: $sha, ref: $ref, scanned: $zeit,
+              job: { id: $lauf, correlator: "abhaengigkeiten-melden",
+                     html_url: "\($repo)/actions/runs/\($lauf)" },
+              detector: { name: "homesphere-edgenode-liste", version: "1.0.0", url: $repo },
+              manifests: $m[0] }' > meldung.json
+          gh api --method POST "repos/$GITHUB_REPOSITORY/dependency-graph/snapshots" \
+            --input meldung.json > antwort.json
+          jq '{result, message}' antwort.json
+          jq -e '.result != "INVALID"' antwort.json > /dev/null

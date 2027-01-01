@@ -7,6 +7,7 @@
 | `edgenode-source.cdx.json` | alle Dateien des Commits mit SHA-256, ohne diesen Ordner |
 | `edgenode-build.cdx.json` | Baurechner, Pakete, Linker-Eingaben, Bauoptionen |
 | `edgenode-runtime.cdx.json` | Anteile in `phase2.bin` mit Größe und Lizenz, dazu die externen Teile |
+| `github-dependency-graph.json` | kein CycloneDX: von Hand gepflegte Kurzliste der Teile im Abbild und der Bauwerkzeuge. Der Workflow `.github/workflows/abhaengigkeiten-melden.yml` meldet sie bei jedem Push auf `main` an GitHub |
 | `nachweise-0.13.0.json` | Eingabe für den Erzeuger: Beiträge aus der Linker-Map, Objekte, Pakete, Prüfsummen |
 
 - **Geprüft** gegen das offizielle CycloneDX-Schema 1.5: kein Fehler, keine doppelten Kennungen, keine offenen Verweise.

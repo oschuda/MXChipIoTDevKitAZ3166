@@ -10,6 +10,7 @@ Marken: `[BEWIESEN]` (Datei, Kopf oder Messung geprüft), `[PLAUSIBEL]`, `[UNBEK
 |---|---|
 | Lizenztexte für die Weitergabe | [THIRD-PARTY-NOTICES](../THIRD-PARTY-NOTICES) |
 | Maschinenlesbare Stücklisten (CycloneDX 1.5) | [sbom/](compliance/dependency-independence/sbom/README.md) |
+| Liste für den Dependency Graph von GitHub | [github-dependency-graph.json](compliance/dependency-independence/sbom/github-dependency-graph.json) |
 | Einzelnachweis der Laufzeitteile | [laufzeit-lizenzen.md](compliance/laufzeit-lizenzen.md) |
 | Firmware des WLAN-Chips | [chip-firmware-extern.md](compliance/chip-firmware-extern.md) |
 
@@ -107,4 +108,5 @@ Die Anforderungen an Sprachdaten für die zurückgestellte Spracherkennung stehe
 - Version festhalten: Paketversion, Commit oder Prüfsumme.
 - Keine Abhängigkeit von Azure oder einer anderen Cloud.
 - Fremde Binärdateien kommen nicht ins Repository.
-- **Bei jeder neuen Firmwareversion** Größen, Versionen und Stand mit der SBOM abgleichen.
+- **Bei jeder neuen Firmwareversion** Größen, Versionen und Stand mit der SBOM und der Liste für GitHub abgleichen.
+- **Der Dependency Graph ersetzt keine Prüfung auf Sicherheitslücken.** Warnungen gibt es dort nur für bestimmte Paketsysteme. Meldungen zu lwIP und newlib von Hand verfolgen.
