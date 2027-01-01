@@ -10,7 +10,7 @@ This is a translation. If it differs from the [German README](README.md), the Ge
 
 **Firmware 0.13.0, level A: released for measured values and display, only within the tested scope.** That means IPv4, MQTT and Modbus TCP, without IPv6 and without gas sensors, tested on one board. The criteria and measurements are in [docs/modbus.md](docs/modbus.md). No level covers safety-related control.
 
-- **The source is at 0.14.0**, which adds status display on the LEDs. It has only been tested on the host so far and is not released ([docs/leds.md](docs/leds.md)). The released 0.13.0 is commit `4cc679f`.
+- **The source is at 0.14.0**, which adds status display on the LEDs. It has been tested on the host and in a short test on the board and is not released yet ([docs/leds.md](docs/leds.md)). The released 0.13.0 is commit `4cc679f`.
 - 0.13.0 with optional IPv6 has been tested on the host and in a short test on the board, there with `fe80::` addresses only ([docs/ipv6.md](docs/ipv6.md)).
 - 0.12.0 with air pressure, angular rate, signal strength, buttons and display pages has been tested on the host and in a short test on the board ([docs/sensoren-tasten.md](docs/sensoren-tasten.md)).
 - 0.11.0 with remotely adjustable transmit power has been tested on the host and in a short test on the board, its automatic fallback on the host only ([docs/sendeleistung.md](docs/sendeleistung.md)).

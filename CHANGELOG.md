@@ -4,7 +4,7 @@ Schema: Semantic Versioning, siehe [docs/versionierung.md](docs/versionierung.md
 
 ## 0.14.0
 
-**Nur für Demo und Test**, am Host geprüft, **noch nicht auf einem Board**. Freigegeben bleibt 0.13.0 (Commit `4cc679f`).
+**Nur für Demo und Test**, am Host und im Kurztest am Board geprüft (2027-01-01), noch ohne langen Lauf. Freigegeben bleibt 0.13.0 (Commit `4cc679f`).
 
 Neu
 - **Statusanzeige mit den drei kleinen LEDs:** Grün (Wi-Fi) zeigt das WLAN, Blau (Azure) MQTT, Gelb (User) Modbus. Dunkel heißt ausgeschaltet, ein kurzer Blitz alle 2 s heißt „wartet auf Verbindung“, Dauerlicht heißt verbunden. Siehe [docs/leds.md](docs/leds.md).

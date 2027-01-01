@@ -32,7 +32,7 @@ void sys_uart_rx_init(sys_ring_t *r);
 const sys_sdio_hw_t *sys_sdio_stm32(sys_sdio_t *sdio, uint32_t (*millis)(void));
 
 /* Benutzer-LED PC13 und RGB-LED PB4 rot, PB3 gruen, PC7 blau per PWM (TIM3 CH1, TIM2 CH2, TIM3 CH2, rund 996 Hz).
- * Polaritaet und Farbzuordnung der Pins sind am Board ungemessen [UNBEKANNT]. Nach sys_led_init() ist alles aus. */
+ * Polaritaet und Farbzuordnung der Pins sind am Board gesehen [BEWIESEN]. Nach sys_led_init() ist alles aus. */
 void sys_led_init(void);
 void sys_led_set(int on);
 void sys_led_net(int wifi, int azure);        /* gruen PB2, blau PC0 */

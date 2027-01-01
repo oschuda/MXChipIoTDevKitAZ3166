@@ -23,7 +23,6 @@ Alle Aussagen „am Board“ stammen von **einem** Testboard (DFR0512). Für and
 | E-076 | Übersteht die Verbindung am Board einen Wechsel des Gruppenschlüssels? Der Router erneuerte ihn in 9 und in 11 Stunden nie. Am Host gegen `hostapd` bestanden | `[UNBEKANNT]` am Board |
 | E-077 | Wie stark sinkt die Abstrahlung bei kleinerer Sendeleistung wirklich? | `[UNBEKANNT]` |
 | E-078 | Wie genau ist der Luftdruck? Ein Vergleichsgerät fehlte | `[UNBEKANNT]` |
-| E-112 | Leuchten die grüne LED (PB2) und die blaue LED (PC0) am Board richtig, und ist die blaue die mit „Azure“ beschriftete? | Pin laut Schaltplan, Zuordnung `[PLAUSIBEL]`, am Board `[UNBEKANNT]` |
 | E-079 | IPv6 am Board: Adressen aus Router-Präfixen und die Modbus-Sperre für fremde Netze. Im Testnetz meldet kein Router ein Präfix | `[UNBEKANNT]` am Board, am Host bestanden |
 
 ### WLAN: Ausfälle und ihre Behebung
@@ -77,6 +76,7 @@ Alle Aussagen „am Board“ stammen von **einem** Testboard (DFR0512). Für and
 | E-109 | Drei unbestätigte Sendungen und ein leeres Bestätigungspaket belegen genau 2 024 Byte. Nach 10 000 simulierten Störungen war der Heap jedes Mal wieder leer | Host (32 Bit) | `[BEWIESEN]` | 2027-01-01, [modbus.md](modbus.md) |
 | E-110 | Verzögerte Pakete heben den Heap-Höchststand am Board auf die vorhergesagten 2 560 Byte. Drei weitere Störungen erhöhen ihn nicht | Real (Board) | `[BEWIESEN]` | 2027-01-01, [modbus.md](modbus.md) |
 | E-111 | 0.14.0: Statusanzeige für WLAN, MQTT und Modbus folgt dem Verbindungsstand, Gelb gehört ab dem ersten Befehl der Gegenstelle | Host | `[BEWIESEN]` | `t_lamps` in `tests/host/test_sys.c`, 2027-01-01, [leds.md](leds.md) |
+| E-112 | Grüne LED an PB2, blaue an PC0, gelbe an PC13, alle leuchten bei hohem Pegel. Die Statusanzeige von 0.14.0 folgt WLAN, MQTT und Modbus, die RGB-LED zeigt Blau und Orange richtig | Real (Board) | `[BEWIESEN]` | Kurztest 2027-01-01, vom Nutzer angesehen, Konsole `status`, [leds.md](leds.md) |
 
 ## 2. Überholte Einträge
 

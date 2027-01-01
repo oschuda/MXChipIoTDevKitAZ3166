@@ -29,7 +29,7 @@ Bis Dezember 2026 diente ein Raspberry Pi 3B+ als Entwicklungsrechner. Seine Inv
 ## 3. Offene Hardwarefragen
 
 - Ist das Magnetometer wirklich ein LIS2MDL? Es antwortet unter 0x1E und liefert Werte, seine Kennung (WHO_AM_I) wertet die Firmware nicht aus.
-- Leuchten die drei Farben der RGB-LED in der richtigen Zuordnung und Helligkeit?
+- Wie gut stimmt die Helligkeit der drei Farben der RGB-LED? Blau und Orange erscheinen am Board richtig, damit passt die Zuordnung der Pins.
 - Mikrofon, Audio-Codec, Infrarot-LED und Sicherheitschip sind nicht in Betrieb.
 
 ## 5. Pinbelegung (aus Zephyr-Board-Definition, REF-001)
@@ -55,7 +55,7 @@ Quelle: Zephyr `az3166_iotdevkit.dts` (Apache-2.0). Status: [BEWIESEN] als Quell
 | LED Rot | PB4 (PWM2, Schaltplan RGB-Block) | | [BEWIESEN] Sichtprüfung Schaltplan |
 | LED Blau | PC7 (PWM3, Schaltplan RGB-Block) | | [BEWIESEN] Sichtprüfung Schaltplan |
 | LED Wi-Fi | PB2 (Schaltplan „LED1“, grün D3), ab Firmware 0.14.0 WLAN-Anzeige | | [BEWIESEN] Sichtprüfung Schaltplan |
-| LED Azure | vermutlich PC0 (Schaltplan „LED3“, blau D4), ab Firmware 0.14.0 MQTT-Anzeige, am Board ungesehen. Die SDK-Angabe PA15 ist falsch, dort liegt **ELink** | | [PLAUSIBEL] |
+| LED Azure | PC0 (Schaltplan „LED3“, blau D4), leuchtet bei hohem Pegel, ab Firmware 0.14.0 MQTT-Anzeige. Die SDK-Angabe PA15 ist falsch, dort liegt **ELink** | | [BEWIESEN] am Board, 2027-01-01 |
 | LED User | PC13 (Schaltplan „LED2“, gelb D5) | | [BEWIESEN] Sichtprüfung Schaltplan. Die frühere Angabe „LED3“ ist falsch. |
 | Taster A | **PA4**, aktiv low. Am Board gemessen (2026-12-31): Beim Drücken geht PA4 auf 0, PB0 bleibt auf 1. Das Pinout-Blatt stimmt, der Schaltplan (PB0/KEY2, K2) nicht ([sensoren-tasten.md](sensoren-tasten.md)) | | [BEWIESEN] am Board |
 | Taster B | PA10, aktiv low, Pull-up | | [BEWIESEN] am Board (2026-12-31) |

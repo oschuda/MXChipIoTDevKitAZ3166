@@ -10,7 +10,7 @@ Stand der Arbeit, Entscheidungen und Messungen: `PROJEKTPLAN.md` und `docs/`.
 
 **Firmware 0.13.0, Stufe A: freigegeben für Messwerte und Anzeige, nur im geprüften Umfang.** Das heißt: IPv4, MQTT und Modbus TCP, ohne IPv6 und ohne Gassensoren, geprüft an einem Board. Maßstab und Messwerte stehen in [docs/modbus.md](docs/modbus.md). Keine Stufe gilt für sicherheitsrelevante Steuerungen.
 
-- **Der Quelltext steht auf 0.14.0** mit Statusanzeige über die LEDs, bisher nur am Host geprüft und nicht freigegeben ([docs/leds.md](docs/leds.md)). Die freigegebene 0.13.0 ist Commit `4cc679f`.
+- **Der Quelltext steht auf 0.14.0** mit Statusanzeige über die LEDs, am Host und in einem Kurztest am Board geprüft, noch nicht freigegeben ([docs/leds.md](docs/leds.md)). Die freigegebene 0.13.0 ist Commit `4cc679f`.
 - 0.13.0 mit zuschaltbarem IPv6 ist am Host und in einem Kurztest am Board geprüft, dort nur mit `fe80::`-Adressen ([docs/ipv6.md](docs/ipv6.md)).
 - 0.12.0 mit Luftdruck, Drehrate, Empfangspegel, Tasten und Displayseiten ist am Host und in einem Kurztest am Board geprüft ([docs/sensoren-tasten.md](docs/sensoren-tasten.md)).
 - 0.11.0 mit fernverstellbarer Sendeleistung ist am Host und in einem Kurztest am Board geprüft, der Rückfall nur am Host ([docs/sendeleistung.md](docs/sendeleistung.md)).

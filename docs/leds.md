@@ -17,7 +17,8 @@ Schalten ab Firmware 0.5.0, Statusanzeige ab 0.14.0. Marken: `[BEWIESEN]` (am Ho
 - Zwei oder drei Blitze der gelben LED bedeuten WLAN-Sperre, siehe unten.
 - Läuft das Netz nicht (keine gültige Konfiguration, Chipfirmware fehlt, Sensorabbruch), sind alle drei dunkel. Ausnahme: eine gelbe LED, die Sie vorher eingeschaltet haben, außer beim Sensorabbruch.
 - MQTT prüft seine Verbindung einmal je Sekunde, so lange kann die blaue LED nachhängen.
-- Am Host geprüft `[BEWIESEN]`. Am Board noch nicht gesehen `[UNBEKANNT]`: Pin und Polarität der grünen und der blauen LED. Dass „LED3“ am Pin PC0 die Azure-LED ist, folgt nur daraus, dass keine andere übrig bleibt `[PLAUSIBEL]`.
+- Am Host geprüft `[BEWIESEN]`. Am Board im Kurztest angesehen (2027-01-01, 0.14.0) `[BEWIESEN]`: Grün und Blau leuchten bei stehender Verbindung, Gelb blitzt ohne Modbus-Gegenstelle und leuchtet mit ihr, nach dem Start wechselt die RGB-LED zwischen Blau und Orange.
+- Nur am Host geprüft: die Anzeige bei ausgefallenem WLAN oder Broker und die Übernahme der gelben LED durch einen Befehl.
 
 ## Schaltbare LEDs
 

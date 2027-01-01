@@ -4,7 +4,7 @@
  * RGB: PB4 rot TIM3_CH1 (AF2), PB3 gruen TIM2_CH2 (AF1), PC7 blau TIM3_CH2 (AF2). Beide Timer laufen mit 16 MHz und denselben
  * Teilern, also gleich schnell: 16 MHz / 63 / 255 = 996 Hz. Vergleichswert 0 = dauernd aus, 255 (groesser als ARR) = dauernd an.
  * PB3 und PB4 sind nach dem Reset JTAG-Pins (JTDO, NJTRST). Umstellen in MODER und AFRL genuegt, SWD (PA13, PA14) bleibt frei.
- * Polaritaet auf dem Board UNGEMESSEN: hier "high = an". Stimmt sie nicht, hier die Konstante aendern.
+ * Polaritaet "high = an" bei allen LEDs, am Board gesehen (2027-01-01). Andere Boardrevision: hier die Konstante aendern.
  */
 #include "sys_hw.h"
 
