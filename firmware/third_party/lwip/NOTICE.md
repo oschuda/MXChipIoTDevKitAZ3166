@@ -1,6 +1,6 @@
 # Fremde Bibliothek: lwIP 2.2.1 (IP, TCP, DHCP, DNS, MQTT-Client)
 
-**Stand:** 2026-12-29 · **Status:** übernommen für den Netzbetrieb (`firmware/net/`), auf dem Host geprüft. **Nicht** im Standardabbild (`phase2.elf`).
+**Stand:** 2027-01-01 · **Status:** übernommen für den Netzbetrieb (`firmware/net/`), auf dem Host geprüft und am Board im Einsatz. Nur im Abbild mit `EDGE_NET_PORT=ON`.
 
 ## Herkunft und Lizenz
 

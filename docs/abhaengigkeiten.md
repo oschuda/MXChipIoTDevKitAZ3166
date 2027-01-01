@@ -1,82 +1,110 @@
 # Externe Abhängigkeiten
 
-Stand: 2026-12-17. Jede externe Komponente bekommt einen Eintrag. Ohne geprüfte Lizenz wird keine Komponente eingesetzt (ADR-08). Die Hinweistexte für eine Weitergabe stehen in `THIRD-PARTY-NOTICES`, die Laufzeitbibliotheken in `docs/compliance/laufzeit-lizenzen.md`. Der eigene Code steht unter MIT (`LICENSE`, ADR-08 E1).
+**Stand:** 2027-01-01, Firmware 0.13.0 (`phase2.bin`, 121 812 Byte, SHA-256 `cd5bb5fc…`).
 
-Lizenzangaben aus GitHub-Metadaten sind `[BEWIESEN]` nur für die Repository-Lizenz. Inhaltliche Prüfung der Lizenzdateien ist separat zu dokumentieren.
+Was steckt in der Firmware, was braucht sie im Betrieb, womit wird gebaut und getestet? Der eigene Code steht unter MIT ([LICENSE](../LICENSE)). Jede externe Komponente bekommt hier einen Eintrag, ohne geprüfte Lizenz wird keine eingesetzt ([ADR-08](adr/ADR-08-lizenzpruefung.md)).
 
-## 1. Referenz-Repositories (nur Lesezugriff, kein Code übernommen)
+Marken: `[BEWIESEN]` (Datei, Kopf oder Messung geprüft), `[PLAUSIBEL]`, `[UNBEKANNT]`.
 
-| Komponente | Zweck | Version | Lizenz | Status |
+| Wofür | Quelle |
+|---|---|
+| Lizenztexte für die Weitergabe | [THIRD-PARTY-NOTICES](../THIRD-PARTY-NOTICES) |
+| Maschinenlesbare Stücklisten (CycloneDX 1.5) | [sbom/](compliance/dependency-independence/sbom/README.md) |
+| Einzelnachweis der Laufzeitteile | [laufzeit-lizenzen.md](compliance/laufzeit-lizenzen.md) |
+| Firmware des WLAN-Chips | [chip-firmware-extern.md](compliance/chip-firmware-extern.md) |
+
+## 1. Fremde Teile im Abbild
+
+Größen aus der Linker-Map von 0.13.0 `[BEWIESEN]`. Texte, die der Linker über Dateigrenzen zusammenlegt (12 319 Byte, eigene und fremde gemischt), sind keiner Komponente zugeordnet.
+
+| Komponente | Version, Herkunft | Lizenz | Flash in Byte | Ort |
 |---|---|---|---|---|
-| `zephyrproject-rtos/zephyr` (Board-Dateien AZ3166) | Referenz Pins, Takt | Stand 2026-12-14 | Apache-2.0 (GitHub-Metadaten) | [BEWIESEN] |
-| `apache/nuttx` (`drivers/wireless/ieee80211/bcm43xxx`) | Referenz WLAN-Treiber, Differenztest (nicht im Repository) | Commit `baa5099495546c2a960ce028f02ab3277ed99ca7`, 23 Dateien mit SHA-256 in `tests/host/nuttx_ref/nuttx.sha256` | Apache-2.0 (SPDX im Kopf) | [BEWIESEN] |
-| Linux `brcmfmac` | Referenz WLAN-Treiber (nur gelesen) | Textvergleich mit Tag `v6.6`; früher gelesene Fassung `[UNBEKANNT]` | ISC (SPDX im Kopf) | [BEWIESEN] für `v6.6` |
-| Infineon `wifi-host-driver` | Referenz WLAN-Treiber (nur gelesen, kein Code übernommen) | Commit `bd99da7b…` | **gemischt:** Apache-2.0 in den Quelldateien, Permissive Binary License 1.0 für Ressourcen, Infineon-EULA als `LICENSE.txt` im Wurzelverzeichnis (`docs/compliance/bcm43362-clean-room.md`, Abschnitt 7) | [BEWIESEN] (Texte), Geltung [UNBEKANNT] |
-| `eclipse-threadx/iot-devkit` | Referenz WLAN-Stack, Sensoren | Stand 2026-12-14 | MIT (GitHub-Metadaten) | [BEWIESEN] |
-| `microsoft/devkit-sdk` | Referenz Audio, NAU88C10 | Stand 2026-12-14 | MIT (GitHub-Metadaten) | [BEWIESEN] |
-| `microsoft/ELL` | Referenz Keyword Spotting | Stand 2026-12-14 | MIT (Lizenzdatei vollständig gelesen) | [BEWIESEN] |
-| `eclipse-threadx/threadx` | Referenz RTOS (ADR-01) | Stand 2026-12-14 | MIT (Lizenzdatei gelesen) | [BEWIESEN] |
-| `eclipse-threadx/netxduo` | Referenz TCP/IP und MQTT (ADR-01, ADR-03) | Stand 2026-12-14 | MIT (Lizenzdatei gelesen) | [BEWIESEN] |
-| `eclipse-threadx/samplex` | Referenz Anwendungsstruktur | Stand 2026-12-14 | MIT (Lizenzdatei gelesen) | [BEWIESEN] |
+| lwIP (IPv4, IPv6, TCP, UDP, DHCP, DNS, MQTT-Client) | 2.2.1, Commit `77dcd25a…` | BSD-3-Clause | 45 386 | `firmware/third_party/lwip/` |
+| HTS221-Treiber (ST) | V1.1, aus `microsoft/devkit-sdk`, Commit `a0267663…` | BSD-3-Clause | 666 | `firmware/third_party/st-mems/` |
+| LSM6DSL-Treiber (ST) | Version `[UNBEKANNT]`, gleiche Quelle | BSD-3-Clause | 400 | `firmware/third_party/st-mems/` |
+| LIS2MDL-Treiber (ST) | `STMicroelectronics/lis2mdl-pid`, Commit nicht vermerkt | BSD-3-Clause | 228 | `firmware/third_party/st-mems/` |
+| newlib (11 Objekte aus `libc_nano.a`) | 4.5.0.20241231 | BSD-artig, je Objekt geprüft | 2 529 | Werkzeugkette, nicht im Repository |
+| GCC-Startobjekte `crtbegin.o`, `crti.o`, `crtn.o` | GCC 14.2.1 | GPL-3.0-or-later mit GCC Runtime Library Exception 3.1 | 168 | Werkzeugkette, nicht im Repository |
 
-## 2. Drittkomponenten im Referenz-Repository (`eclipse-threadx/iot-devkit`)
+- **Eigene Änderungen an lwIP:** vier Fehlerkorrekturen, drei im MQTT-Client und eine im IPv6-Teil. Einzeln beschrieben in [lwip/NOTICE.md](../firmware/third_party/lwip/NOTICE.md).
+- **Eigene Änderung am HTS221-Treiber:** ein Prüfschalter ist abgeschaltet, siehe [st-mems/NOTICE.md](../firmware/third_party/st-mems/NOTICE.md).
+- **Am Board im Einsatz:** alle Teile der Tabelle. Umfang der Prüfungen: [README](../README.md#status).
+- **Nicht im Abbild:** STM32-HAL, CMSIS, ein Betriebssystem, TLS, Cloud-Bibliotheken, vorübersetzte Bibliotheken von Herstellern.
 
-| Komponente | Ort | Lizenz | Entscheidung | Status |
-|---|---|---|---|---|
-| NetX Duo (TCP/IP) | `lib/netxduo/` | MIT (Lizenzdatei `eclipse-threadx/netxduo` gelesen) | Kandidat für ADR-01/02/03 | [BEWIESEN] |
-| WICED SDK (WLAN-Treiber) | `lib/wiced_sdk/inc/`, `CMakeLists.txt` | **Keine LICENSE-Datei** im Verzeichnis | Nur mit Herstellerlizenz | [UNBEKANNT] |
-| WLAN-Firmware 5.90.230.24 (Binär, in `libwiced_drivers.a`) | Mbed OS 6.17.0, externer Bezug | Permissive Binary License 1.0 | **Nicht beigelegt**, nicht gelinkt (Weg B, ADR-08 E3). Offene Fragen: `docs/compliance/chip-firmware-extern.md` | [BEWIESEN] (Lizenztext, Git-Kennungen) |
-| WLAN-Firmware 5.90.230.10 (Binär, 208 660 Byte) | externer Flash des Boards, Werksbestand | Kein Lizenztext vorhanden | **Nicht beigelegt**, das Board liest seinen eigenen Inhalt (Weg A, ADR-08 E3) | [UNBEKANNT] |
-| WLAN-Firmware 5.90.230.38 (Binär, 213 732 Byte) | `lib/wiced_sdk/binary_build/src/43362A2_bin.c` | **Kein Lizenzhinweis** im Blob | **Nicht übernehmen** ohne Einzelfreigabe (ADR-08, Regel 5) | [UNBEKANNT] |
-| Vorkompilierte WICED-Bibliothek (492 828 Byte) | `lib/wiced_sdk/lib/libwiced_sdk_bin.a` | Keine Lizenzdatei | **Nicht übernehmen** ohne Einzelfreigabe (ADR-08, Regel 5) | [UNBEKANNT] |
-| CMSIS Core (GCC) | `lib/stm32cubef4/Drivers/CMSIS/Include/cmsis_gcc.h` | Apache-2.0 (SPDX im Header) | Nutzbar mit Lizenzhinweis | [BEWIESEN] |
-| STM32 HAL und Board-Header | `lib/stm32cubef4/`, `devkit-sdk` | BSD-3-Clause-artig (Header „Neither the name of STMicroelectronics …“) | Nutzbar mit Lizenzhinweis. Für jede Datei vor Übernahme prüfen. | [PLAUSIBEL] (Header gesehen, nicht pro Datei) |
-| ST-Sensortreiber | `lib/mxchip_bsp/stm_sensor/` | vermutlich BSD-3-Clause (aus Kenntnis) | Nur Referenz | [UNBEKANNT] |
-| HTS221-Treiber (`HTS221_driver.c/.h`) | `firmware/third_party/st-mems/` (Quelle: `microsoft/devkit-sdk`, Commit `a026766…`, Pfad `AZ3166/src/libraries/Sensors/src/utility/`) | BSD-3-Clause, STMicroelectronics 2016, vollständiger Kopf | **Übernommen** (2026-12-15), in den Build von `phase2.elf` eingebunden (`firmware/cmake/phase2.cmake`). Details `NOTICE.md` | [BEWIESEN] (Kopf und Hashes) |
-| LSM6DSL-Treiber (`LSM6DSL_acc_gyro_driver.c/.h`) | `firmware/third_party/st-mems/` (gleiche Quelle) | BSD-3-Clause, STMicroelectronics 2016, vollständiger Kopf | **Übernommen** (2026-12-15), in den Build von `phase2.elf` eingebunden (`firmware/cmake/phase2.cmake`). Details `NOTICE.md` | [BEWIESEN] (Kopf und Hashes) |
-| LPS22HB-Treiber (`LPS22HB_driver.c/.h`) | Quelle `microsoft/devkit-sdk`, `AZ3166/src/libraries/Sensors/src/utility/` | Apache-2.0 (MXCHIP, Kopf mit Lizenzverweis) | **Geprüft, nicht übernommen** (Druckpfad vorerst nicht eingebunden). Bindet `mico.h` (MXCHIP-SDK) ein: `MicoI2cInitialize`, `MicoI2cFinalize`, `MicoI2cProbeDevice`, Typ `mico_i2c_device_t`, Konstante `MICO_I2C_NONE`, Logmakros `custom_log`/`custom_log_trace`, Include `mico_common.h`. Der Treiberkern nutzt nur `LPS22HB_io_write`/`LPS22HB_io_read`. Alternative: ST-Quelle `STMicroelectronics/lps22hb-pid` (GitHub-Metadaten BSD-3-Clause, `lps22hb_reg.c`/`.h` vorhanden, LICENSE-Volltext gelesen, Hashes in `st-mems/NOTICE.md`) | [BEWIESEN] (Lizenz, Symbole), Entscheidung offen |
-| LIS2MDL-Treiber | Repo `microsoft/devkit-sdk`: nur `utility/lis2mdl_driver.h`, `.c` fehlt. **Quelle gefunden:** `STMicroelectronics/lis2mdl-pid` (Repo-Wurzel `LICENSE`, `lis2mdl_reg.c` 1482 Zeilen, `lis2mdl_reg.h` 556 Zeilen, Kopf „Copyright (c) 2021 STMicroelectronics“) | BSD-3-Clause (ST), Lizenz-Volltext gelesen (Copyright 2019 STMicroelectronics) | **Übernommen** (2026-12-15) nach `firmware/third_party/st-mems/`, in den Build von `phase2.elf` eingebunden (`firmware/cmake/phase2.cmake`). Register-API ohne MXCHIP-Abhängigkeit. Die Anbindung an die Phase-2-Logik ist erfolgt. Hashes (`lis2mdl_reg.c` `704e3da4…`, `lis2mdl_reg.h` `30eed2bd…`, `LICENSE-ST-lis2mdl-pid.txt` `b54f36a4…`) in `NOTICE.md` | [BEWIESEN] (Lizenz, Hashes) |
-| OLED-Treiber (VGM128064) | Repo `microsoft/devkit-sdk`: `oled.h`, `oledfont.h`, `.c` fehlt | Apache-2.0 (MXCHIP, Kopf) | **Nicht übernommen**, unvollständig. Der Code ruft `ssd1306_Init` auf, dafür keine Quelle | [UNBEKANNT] |
-| Microsoft-Repo-Lizenz (`LICENSE.txt`) | `microsoft/devkit-sdk` | MIT | Gilt für Microsoft-Dateien (`OledDisplay.cpp/.h`, nicht übernommen) | [BEWIESEN] |
-| Displaytreiber (SSD1306) | Eigene Fassung in `firmware/drivers/oled/`, Schrift selbst gezeichnet (`oled_font.art`). Bis 0.9.0: `afiskon/stm32-ssd1306` (MIT, Ursprung 4ilo) in `firmware/third_party/ssd1306/`, danach entfernt | MIT, wie das Projekt | Keine Abhängigkeit mehr | [BEWIESEN] |
-| Arduino-C++-Wrapper (ST `*Sensor.cpp`, Microsoft `OledDisplay.cpp`) | `microsoft/devkit-sdk` | ST-BSD bzw. MS-MIT | **Verbindlich ausgeschlossen** für den Bare-Metal-Pfad: keine Übernahme, keine Abhängigkeit, kein Aufruf aus `firmware/`. Begründung: Der Pfad hat keine Arduino-Laufzeit, die Wrapper hängen an der Arduino-/SDK-Schicht. Festlegung 2026-12-15, die Dateien wurden nicht im Einzelnen gelesen | [BEWIESEN] (Festlegung) |
+**Selbst geschrieben statt übernommen:** WLAN-Treiber und WPA2-Anmeldung, Modbus-TCP-Server, Displaytreiber samt Schrift (seit 0.10.0, vorher `afiskon/stm32-ssd1306`, MIT), Luftdrucktreiber LPS22HB, Treiber für beide Gassensoren, Registerschicht des Prozessors.
 
-## 2a. Übernommen für den Netzbetrieb
+## 2. Im Betrieb nötig, nicht beigelegt
 
-| Komponente | Ort | Lizenz | Entscheidung | Status |
-|---|---|---|---|---|
-| lwIP 2.2.1 (IP, TCP, DHCP, DNS, MQTT-Client) | `firmware/third_party/lwip/`, Commit `77dcd25a…` | BSD-3-Clause | **Übernommen** (2026-12-16, ADR-03 Nachtrag). Zwei eigene Korrekturen in `mqtt.c`. Im Netz-Port von `phase2.elf` (`EDGE_NET_PORT=ON`), nicht im Standardabbild. Prüfsummen und Änderung: `NOTICE.md` | [BEWIESEN] (Lizenz, Hashes), auf dem Board ungetestet |
-
-## 3. Build-Werkzeuge (Ubuntu-Pakete, installiert und geprüft, Stand DI-01/DI-02 2026-12-17)
-
-Binutils 2.38 (GPL-3.0-or-later), CMake 3.22.1, Ninja 1.10.1, Make 4.3 und OpenOCD 0.11.0 sind am Paket belegt. Die Lizenz des Compilers und der Laufzeitobjekte ist in `docs/compliance/laufzeit-lizenzen.md` beschrieben. Offen bleiben `stlink-tools` und `dfu-util` (Installation nicht erhoben).
-
-| Komponente | Version (Candidate) | Lizenz | Entscheidung | Status |
-|---|---|---|---|---|
-| gcc-arm-none-eabi | heute 15:14.2.rel1-1, geprüft an 15:10.3-2021.07-4 | Compiler: GPL-3.0-oder-neuer; Startobjekte `crtbegin.o`, `crti.o`, `crtn.o` mit GCC Runtime Library Exception 3.1 (Quelle der Arm-Version 10.3.1 gelesen, bytegleich zu GCC 10.3.0). Das Paket-Lizenzblatt deckt nur die Paketierung | Werkzeug, nicht im Firmware-Binary, ausgenommen die Startobjekte (168 B). Einzelnachweis: `docs/compliance/laufzeit-lizenzen.md` | [BEWIESEN] für die Quellen, [PLAUSIBEL] für die kompilierten Objekte (nicht verglichen) |
-| libnewlib-arm-none-eabi | heute 4.5.0.20241231-1 (12 Objekte, 2 601 B, siehe `docs/compliance/laufzeit-lizenzen.md`, Abschnitt 7), davor 3.3.0-1.3 | BSD-artig (9 Objekte im Abbild geprüft); `_ctype_` mit vier Bedingungen (Werbeklausel, vorsorglich erfüllt) | 9 Objekte im Abbild (2 261 B), Texte in `THIRD-PARTY-NOTICES`. Quellpaket `newlib` 3.3.0-1.3: zwei Debian-Patches, keiner berührt die 9 Quelldateien. Kompilierte Objekte nicht verglichen | [BEWIESEN] für Quelltextköpfe, [UNBEKANNT] für den Binärvergleich |
-| cmake | 3.22.1-1ubuntu1.22.04.2 | BSD-3-Clause (aus Kenntnis) | Werkzeug | [PLAUSIBEL] |
-| ninja-build | 1.10.1-1 | Apache-2.0 (aus Kenntnis) | Werkzeug | [PLAUSIBEL] |
-| openocd | 0.11.0-1 | GPL-2.0-or-later (aus Kenntnis) | Werkzeug, nicht im Firmware-Binary | [PLAUSIBEL] |
-| stlink-tools | 1.7.0+ds-1 | BSD-3-clause laut Debian-Lizenzblatt (Stand 2026-12-17, `docs/compliance/werkzeuge-und-build.md`) | Werkzeug, installiert, im Projekt nicht benutzt, nicht im Firmware-Binary | [BEWIESEN] (Lizenzblatt) |
-| dfu-util | 0.9-1 | GPL-2.0+ (11 Einträge) und LGPL-3 (2 Einträge) laut Debian-Lizenzblatt | Werkzeug, Fallback, installiert, im Projekt nicht benutzt, nicht im Firmware-Binary | [BEWIESEN] (Lizenzblatt) |
-
-## 4. Test-Werkzeuge
-
-| Komponente | Lizenz | Entscheidung | Status |
+| Teil | Herkunft | Lizenz | Nötig |
 |---|---|---|---|
-| Mosquitto (nur Testbroker in Phase 4, nicht installiert) | EPL-2.0 / EDL-1.0 (aus Kenntnis) | nur nach separater Freigabe | [PLAUSIBEL] |
+| WLAN-Chip-Firmware 5.90.230.10 (Weg A) | externer Flash des eigenen Boards, Werksbestand | kein Lizenztext vorhanden `[UNBEKANNT]` | eine von beiden |
+| WLAN-Chip-Firmware 5.90.230.24 (Weg B) | `libwiced_drivers.a` aus Mbed OS 6.17.0, lädt der Anwender selbst | Permissive Binary License 1.0 für die Bibliothek. Ob sie die Entnahme deckt, ist `[UNBEKANNT]` | eine von beiden |
+| Kalibrierdaten des WLAN-Chips | interner Flash des eigenen Boards | `[UNBEKANNT]` | ja |
+| WLAN mit WPA2 und AES | Router des Anwenders | – | ja |
+| MQTT-Broker (3.1.1, ohne TLS) | Anwender | – | nur für MQTT |
+| DHCP- und DNS-Dienst | Router des Anwenders | – | nur ohne feste Adressen |
 
-## 5. Daten
+Eine dritte, ältere Chip-Firmware (5.90.230.38) wird nicht mitgeliefert und nicht angeboten. Liegt sie aus einer früheren Einrichtung schon auf dem Board, nimmt die Firmware sie noch an (ADR-08, E3).
 
-| Komponente | Lizenz | Entscheidung | Status |
+## 3. Bauwerkzeuge
+
+Baurechner mit Ubuntu 25.04, Versionen am Paket abgefragt am 2027-01-01 `[BEWIESEN]`. Bis auf die Laufzeitteile aus Abschnitt 1 gelangt nichts davon in das Abbild.
+
+| Werkzeug | Paketversion | Lizenz |
+|---|---|---|
+| gcc-arm-none-eabi | 15:14.2.rel1-1 | GPL-3.0-or-later `[PLAUSIBEL]`, das Lizenzblatt des Pakets deckt nur die Paketierung |
+| binutils-arm-none-eabi | 2.42-1ubuntu1+23 | GPL-3.0-or-later, laut Lizenzblatt |
+| libnewlib-arm-none-eabi | 4.5.0.20241231-1 | Sammlung mehrerer Lizenzen, benutzte Objekte einzeln geprüft |
+| cmake | 3.31.6-1ubuntu1 | BSD-3-Clause, mit Teilen unter anderen Lizenzen, laut Lizenzblatt |
+| ninja-build | 1.12.1-1 | Apache-2.0, laut Lizenzblatt |
+| python3 (Hilfsskripte, nur Standardbibliothek) | 3.13.3-1 | PSF-2.0 (aus Kenntnis) `[PLAUSIBEL]` |
+| openocd (nur für Zugriffe über den ST-LINK) | 0.12.0-3build2 | GPL-2.0-or-later, laut Lizenzblatt |
+
+`stlink-tools` und `dfu-util` werden nicht benutzt und sind nicht installiert. Frühere Abbilder entstanden unter Ubuntu 22.04 mit GCC 10.3.1 und newlib 3.3.0, siehe [laufzeit-lizenzen.md](compliance/laufzeit-lizenzen.md).
+
+## 4. Testwerkzeuge
+
+Nur auf dem Testrechner, nie im Abbild.
+
+| Werkzeug | Paketversion | Lizenz | Wofür |
 |---|---|---|---|
-| Common Voice (deutsch), optional für Negativdaten | CC0 laut Projektangabe, nicht geprüft | Vor Nutzung Lizenz am Datensatz selbst prüfen | [UNBEKANNT] |
-| Eigene Keyword-Aufnahmen | eigen | Einwilligung der Sprecher dokumentieren | [BEWIESEN] (Vorgabe) |
+| gcc, g++ mit ASan und UBSan | 4:14.2.0-1ubuntu1 | GPL-3.0-or-later (aus Kenntnis) `[PLAUSIBEL]` | Host-Tests |
+| Mosquitto | 2.0.21-1 | EPL-2.0 oder EDL-1.0, laut Lizenzblatt | Testbroker |
+| hostapd | 2:2.10-24ubuntu0.1 | BSD-3-Clause, laut Lizenzblatt | Gegenstelle für die WPA2-Anmeldung |
+| python3-cryptography | 43.0.0-1ubuntu1 | Apache-2.0, laut Lizenzblatt | Vergleich der eigenen Kryptografie (`test_wpa_crypto.py`) |
+| Apache NuttX (`bcm43xxx`) | Commit `baa50994…`, 23 Dateien mit SHA-256 in `tests/host/nuttx_ref/nuttx.sha256` | Apache-2.0 | Differenztest des WLAN-Treibers, Dateien nicht im Repository |
 
-## 6. Regeln
+## 5. Nur gelesen, kein Code übernommen
 
-- Lizenz vor Einsatz prüfen und hier eintragen.
-- Versionen fixieren, Paketversion oder Hash festhalten.
-- Keine Azure- oder Cloud-Abhängigkeit.
-- Binärdateien (Firmware, vorkompilierte Libs) nur nach ausdrücklicher Lizenzfreigabe.
+Nachweis für den WLAN-Treiber: [bcm43362-clean-room.md](compliance/bcm43362-clean-room.md).
+
+| Quelle | Wofür | Lizenz |
+|---|---|---|
+| Apache NuttX, `bcm43xxx` | WLAN-Treiber | Apache-2.0 (Dateikopf) `[BEWIESEN]` |
+| Linux `brcmfmac` | WLAN-Treiber. Textvergleich mit `v6.6`, früher gelesene Fassung `[UNBEKANNT]` | ISC (Dateikopf) `[BEWIESEN]` für `v6.6` |
+| Infineon `wifi-host-driver`, Commit `bd99da7b…` | WLAN-Treiber | gemischt: Apache-2.0 in den Quelldateien, Permissive Binary License 1.0 für Ressourcen, Infineon-EULA im Wurzelverzeichnis. Geltung `[UNBEKANNT]` |
+| `zephyrproject-rtos/zephyr`, Board-Dateien AZ3166 | Pins, Takt | Apache-2.0 (GitHub-Metadaten) |
+| `microsoft/devkit-sdk` | Sensoren, Vergleich | MIT, mit Fremdteilen |
+| `eclipse-threadx/iot-devkit`, `threadx`, `netxduo`, `samplex` | Aufbau, Alternativen für ADR-01 und ADR-03 | MIT (bei `iot-devkit` nur GitHub-Metadaten) |
+| `microsoft/ELL` | Spracherkennung (ADR-04, nicht umgesetzt) | MIT |
+| STM32-HAL | Reihenfolge von Registerzugriffen | BSD-3-Clause-artig `[PLAUSIBEL]`, nicht je Datei geprüft |
+
+## 6. Geprüft und abgelehnt
+
+| Komponente | Grund |
+|---|---|
+| WICED SDK, `libwiced_sdk_bin.a`, WLAN-Firmware `43362A2_bin.c` (5.90.230.38) aus `eclipse-threadx/iot-devkit` | keine Lizenz dabei |
+| LPS22HB-Treiber von MXCHIP (Apache-2.0) und ST (`lps22hb-pid`, BSD-3-Clause) | der eine hängt am MXCHIP-SDK, statt des anderen gibt es eine eigene Fassung |
+| OLED-Treiber von MXCHIP (Apache-2.0) | unvollständig, die Quelldatei fehlt |
+| Arduino-Klassen aus `microsoft/devkit-sdk` | brauchen die Arduino-Laufzeit |
+| NetX Duo (MIT) | lwIP gewählt ([ADR-03](adr/ADR-03-mqtt-client.md)) |
+
+Die Anforderungen an Sprachdaten für die zurückgestellte Spracherkennung stehen in [ADR-04](adr/ADR-04-keyword-spotting.md). Im Projekt liegen keine Sprachdaten.
+
+## 7. Regeln
+
+- Lizenz vor dem Einsatz prüfen und hier eintragen.
+- Version festhalten: Paketversion, Commit oder Prüfsumme.
+- Keine Abhängigkeit von Azure oder einer anderen Cloud.
+- Fremde Binärdateien kommen nicht ins Repository.
+- **Bei jeder neuen Firmwareversion** Größen, Versionen und Stand mit der SBOM abgleichen.

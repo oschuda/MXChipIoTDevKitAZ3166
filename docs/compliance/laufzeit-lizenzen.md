@@ -167,6 +167,7 @@ are met:
 | `__libc_init_array` | 80 | `misc/init.c` `[BEWIESEN]` | freizügig, CodeSourcery 2004 |
 | **Summe** | **2 601** | 12 Objekte | |
 
+- **Abbild 0.13.0:** `stpcpy` ist nicht mehr enthalten, es bleiben 11 Objekte mit 2 529 Byte (Laufzeit-SBOM). Alle übrigen Größen sind gleich.
 - **Kein Objekt unter GPL oder LGPL.** `libgcc.a`, `libm.a` und `libstdc++` tragen 0 Byte bei.
 - **Die Werbeklausel ist entfallen:** `ctype_.c` hat in newlib 4.5.0 nur noch drei Bedingungen. Abschnitt 4 gilt nur für die alten Abbilder.
 - **Startobjekte:** `crtbegin.o`, `crti.o`, `crtn.o` mit 168 Byte Flash und 28 Byte RAM, wie bisher.

@@ -78,7 +78,8 @@ Die Dateien tragen den Lizenzkopf von STMicroelectronics mit der BSD-3-Clause-Kl
 - Quelle: `STMicroelectronics/lps22hb-pid` (GitHub, BSD-3-Clause). Dateien: `lps22hb_reg.c` (2293 Zeilen, SHA-256 `8b2de13befaef22f12ccee6cd2ea7c019aa5457f555ca02fb8545efaef52ba63`), `lps22hb_reg.h` (684 Zeilen, SHA-256 `f172df27161034aadd58a9290268340586490367bd22bc117f91ce0255c1565a`).
 - Lizenztext `LICENSE` vollständig gelesen: BSD-3-Clause, Copyright (c) 2019 STMicroelectronics. Der Text ist byte-identisch mit der LIS2MDL-Lizenz (SHA-256 `b54f36a4…`).
 - Kopf: „Copyright (c) 2021 STMicroelectronics“, Verweis auf die Lizenzdatei. Keine MICO-Abhängigkeit.
-- **Entscheidung für den Start von Phase 2:** Der Druckpfad bleibt vorerst **nicht aktiv eingebunden**. Die Übernahme ist ein eigener Schritt nach Freigabe. Die MXCHIP-Variante (Apache-2.0, `mico.h`) wird nicht verwendet.
+- **Nachtrag:** Seit Firmware 0.12.0 liest ein eigener Treiber den Sensor (`firmware/app/phase2/lps22.c`, nach dem Datenblatt). Die ST-Quelle bleibt ungenutzt.
+- **Entscheidung für den Start von Phase 2 (überholt):** Der Druckpfad bleibt vorerst **nicht aktiv eingebunden**. Die Übernahme ist ein eigener Schritt nach Freigabe. Die MXCHIP-Variante (Apache-2.0, `mico.h`) wird nicht verwendet.
 
 ## Vollständiger Lizenztext für `lis2mdl_reg.c/.h` (BSD-3-Clause)
 
