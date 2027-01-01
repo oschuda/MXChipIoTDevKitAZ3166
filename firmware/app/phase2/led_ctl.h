@@ -13,13 +13,14 @@ typedef struct {
     uint8_t user;                             /* Benutzer-LED (gelb), 0 oder 1 */
     uint8_t rgb;                              /* RGB-LED, 0 oder 1 */
     uint8_t color[3];                         /* Rot, Gruen, Blau */
+    uint8_t taken;                            /* 1 = gelbe LED wurde geschaltet: Sie zeigt bis zum Neustart nicht mehr Modbus an */
 } led_ctl_t;
 
 typedef enum { LED_IT_USER = 0, LED_IT_RGB, LED_IT_COLOR, LED_ITEMS } led_item_t;
 
 #define LED_TEXT_MAX 12u                      /* "255,255,255" samt Nullbyte */
 
-/* Beide aus, Farbe Weiss */
+/* Beide aus, Farbe Weiss, gelbe LED noch nicht geschaltet */
 void led_ctl_init(led_ctl_t *l);
 
 /* Beide aus, die Farbe bleibt */

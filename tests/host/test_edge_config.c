@@ -516,7 +516,7 @@ static void t_options(void)
     CHECK("Konsole: ohne MAC wieder Fassung 2", strcmp(type("speichern"), "gespeichert\r\n") == 0 && cfg_load(&k_flash, &d) == CFG_OK && zero(d.mac, 6u));
     /* version */
     CHECK("version: Kennung", strstr(type("version"), "Firmware: " EDGE_VERSION_TAG "\r\n") != NULL);
-    CHECK("version: Datensatz und Funktionen", strstr(g_out, "Datensatz: Fassung 2\r\n") != NULL && strstr(g_out, "Funktionen: gassensor multigas mac modbus led fernneustart fernleistung sensoren ipv6\r\n") != NULL);
+    CHECK("version: Datensatz und Funktionen", strstr(g_out, "Datensatz: Fassung 2\r\n") != NULL && strstr(g_out, "Funktionen: gassensor multigas mac modbus led fernneustart fernleistung sensoren ipv6 statusled\r\n") != NULL);
     CHECK("version: Form", strcmp(EDGE_VERSION_TAG, "EDGENODE-FW/" EDGE_VERSION_STRING) == 0);
     CHECK("version: Zahlen passen zum Text", EDGE_VERSION_STRING[0] == (char)('0' + EDGE_VERSION_MAJOR));
     CHECK("version: nur ein Befehl ohne Argument", strstr(type("version x"), "Firmware:") != NULL);   /* Argumente werden ignoriert */

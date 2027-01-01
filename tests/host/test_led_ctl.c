@@ -22,7 +22,10 @@ int main(void)
     uint32_t  i, k;
 
     led_ctl_init(&l);
-    CHECK("Start", l.user == 0u && l.rgb == 0u && l.color[0] == 255u && l.color[1] == 255u && l.color[2] == 255u);
+    CHECK("Start", l.user == 0u && l.rgb == 0u && l.color[0] == 255u && l.color[1] == 255u && l.color[2] == 255u && l.taken == 0u);
+    CHECK("gelb frei", cmd(&l, "rgb", "ON") == 0 && cmd(&l, "farbe", "1,2,3") == 0 && cmd(&l, "user", "on") == -1 && l.taken == 0u);
+    led_ctl_init(&l);
+    CHECK("gelb vergeben", cmd(&l, "user", "OFF") == 0 && l.taken == 1u && l.user == 0u);
     CHECK("gelb", cmd(&l, "user", "ON") == 0 && l.user == 1u && l.rgb == 0u && cmd(&l, "user", "OFF") == 0 && l.user == 0u);
     CHECK("Farbe schaltet nicht ein", cmd(&l, "farbe", "255,128,0") == 0 && l.rgb == 0u && l.color[0] == 255u && l.color[1] == 128u && l.color[2] == 0u);
     CHECK("RGB", cmd(&l, "rgb", "ON") == 0 && l.rgb == 1u && l.user == 0u);

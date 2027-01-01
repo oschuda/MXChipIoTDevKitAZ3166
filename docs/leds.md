@@ -1,6 +1,25 @@
-# LEDs über MQTT und Modbus schalten
+# LEDs: Statusanzeige und Schalten über MQTT und Modbus
 
-Ab Firmware 0.5.0. Marken: `[BEWIESEN]` (am Host oder im Code geprüft), `[UNBEKANNT]` (am Board noch nicht gesehen).
+Schalten ab Firmware 0.5.0, Statusanzeige ab 0.14.0. Marken: `[BEWIESEN]` (am Host oder im Code geprüft), `[UNBEKANNT]` (am Board noch nicht gesehen).
+
+## Was die LEDs bedeuten (ab 0.14.0)
+
+**Grün steht für WLAN, Blau für MQTT, Orange und Gelb für Modbus.**
+
+| LED | dunkel | blitzt kurz alle 2 s | leuchtet |
+|---|---|---|---|
+| Wi-Fi, grün (PB2) | WLAN aus oder gesperrt | verbindet sich | WLAN steht, IP-Adresse vorhanden |
+| Azure, blau (PC0) | MQTT ausgeschaltet | eingeschaltet, kein Broker verbunden | mit dem Broker verbunden |
+| User, gelb (PC13) | Modbus ausgeschaltet | eingeschaltet, keine Gegenstelle verbunden | mindestens eine Gegenstelle verbunden |
+
+- **Die gelbe LED bleibt schaltbar.** Ab dem ersten Befehl (`user/set` oder Coil 0) gilt bis zum nächsten Neustart des Boards nur noch der Befehl, auch nach `OFF`. Befehle für die RGB-LED ändern daran nichts.
+- **Gemeldet wird nur der geschaltete Zustand.** Zeigt die gelbe LED Modbus an, steht in MQTT und in Coil 0 weiter „aus“.
+- Zwei oder drei Blitze der gelben LED bedeuten WLAN-Sperre, siehe unten.
+- Läuft das Netz nicht (keine gültige Konfiguration, Chipfirmware fehlt, Sensorabbruch), sind alle drei dunkel. Ausnahme: eine gelbe LED, die Sie vorher eingeschaltet haben, außer beim Sensorabbruch.
+- MQTT prüft seine Verbindung einmal je Sekunde, so lange kann die blaue LED nachhängen.
+- Am Host geprüft `[BEWIESEN]`. Am Board noch nicht gesehen `[UNBEKANNT]`: Pin und Polarität der grünen und der blauen LED. Dass „LED3“ am Pin PC0 die Azure-LED ist, folgt nur daraus, dass keine andere übrig bleibt `[PLAUSIBEL]`.
+
+## Schaltbare LEDs
 
 | LED | Pin | Steuerung | MQTT | Modbus |
 |---|---|---|---|---|
@@ -14,12 +33,12 @@ Eine Einstellung ist nicht nötig. Die LEDs sind schaltbar, sobald MQTT oder Mod
 - **Ein Zustand für beide Wege.** Der letzte Befehl gilt. Was Modbus ändert, meldet auch MQTT.
 - **Ein/aus und Farbe sind getrennt.** Eine neue Farbe schaltet die LED nicht ein, und Ausschalten vergisst die Farbe nicht.
 - **Dunklere Werte leuchten schwächer.** Einen eigenen Helligkeitswert gibt es nicht: `128,64,0` ist `255,128,0` mit halber Helligkeit.
-- **Nach dem Einschalten** sind beide LEDs aus, die Farbe ist Weiß.
-- **Protokollanzeige:** Nach jedem Start des Netzes (Einschalten, Speichern der Konfiguration) zeigt die RGB-LED 5 s lang, was eingeschaltet ist: **Blau** nur MQTT, **Orange** nur Modbus, **Grün** beides. Sie zeigt die Einstellung, nicht ob die Verbindung steht. Gemeldet wird dabei weiter der geschaltete Zustand. Wer die RGB-LED in dieser Zeit ein- oder ausschaltet oder färbt, beendet die Anzeige sofort. Bleibt die LED dunkel, läuft das Netz nicht (keine gültige Konfiguration, Chipfirmware fehlt).
+- **Nach dem Einschalten** sind beide LEDs ausgeschaltet, die Farbe ist Weiß. Die gelbe zeigt dann Modbus an.
+- **Protokollanzeige:** Nach jedem Start des Netzes (Einschalten, Speichern der Konfiguration) zeigt die RGB-LED 5 s lang, was eingeschaltet ist: **Blau** nur MQTT, **Orange** nur Modbus, **Blau und Orange im Wechsel** (je 0,5 s) beides. Vor 0.14.0 leuchtete sie bei beiden grün. Sie zeigt die Einstellung, nicht ob die Verbindung steht. Gemeldet wird dabei weiter der geschaltete Zustand. Wer die RGB-LED in dieser Zeit ein- oder ausschaltet oder färbt, beendet die Anzeige sofort. Bleibt die LED dunkel, läuft das Netz nicht (keine gültige Konfiguration, Chipfirmware fehlt).
 - **WLAN-Abbruch und Speichern der Konfiguration** ändern nichts an den LEDs.
 - **Sensorabbruch** (E1, E2, E6, E7 auf dem Display) schaltet beide aus und beendet das Netz. Dazu kommt es erst nach drei Fehlern desselben Sensors in Folge oder bei dauerhaft unglaubwürdigen Werten.
 - **WLAN-Sperre:** Ihr Blinkmuster auf der gelben LED hat Vorrang vor Befehlen.
-- Wann welche Farbe leuchtet, entscheidet die Steuerung oder Home Assistant. Das Board blinkt und überblendet nicht von sich aus.
+- Wann welche Farbe leuchtet, entscheidet die Steuerung oder Home Assistant. Außer der Statusanzeige und der Anzeige nach dem Start blinkt das Board nicht von sich aus.
 
 ## Kürzel auf dem Display
 
@@ -36,7 +55,7 @@ ACC -12 30 1001    MQ     verbunden: nur MQTT
 |---|---|---|
 | `MQ` | nur MQTT aktiv | Blau |
 | `MB` | nur Modbus TCP aktiv | Orange |
-| `BI` | bimodal: MQTT und Modbus TCP parallel aktiv | Grün |
+| `BI` | bimodal: MQTT und Modbus TCP parallel aktiv | Blau und Orange im Wechsel (vor 0.14.0: Grün) |
 | `--` | das Netz läuft nicht (keine gültige Konfiguration, Chipfirmware fehlt, Zufallsquelle gestört) | dunkel |
 
 - Kürzel und LED kommen aus derselben Funktion (`mode_index()` in `sys_netapp.c`) und können sich nicht widersprechen. Die Buchstaben zeigen die Einstellung.

@@ -655,11 +655,34 @@ const char *sys_netapp_link_tag(const sys_netapp_t *a)
     return a->st != NA_ON ? "--" : tag[mq | mb << 1];   /* ohne WLAN sind beide Verbindungen schon beendet (ip_port.c) */
 }
 
+/* Statusanzeige: dunkel = ausgeschaltet, kurzer Blitz = eingeschaltet, wartet auf Verbindung, dauernd = verbunden */
+static int lamp(int on, int linked, uint32_t now_ms)
+{
+    return on && (linked || now_ms % SYS_LAMP_PERIOD_MS < SYS_LAMP_FLASH_MS);
+}
+
+/* Gelb zeigt Modbus, bis die LED zum ersten Mal geschaltet wird. Danach gehoert sie der Gegenstelle. */
+static int yellow(const sys_netapp_t *a, uint32_t now_ms)
+{
+    if (a->shared.led.taken) return a->shared.led.user;
+    return lamp(a->st == NA_ON && (a->options & CFG_OPT_MODBUS) != 0u, modbus_tcp_stats()->conns != 0u, now_ms);
+}
+
+static void show_net(sys_netapp_t *a, int locked, uint32_t now_ms)
+{
+    int on = a->st == NA_ON;
+
+    if (a->p.net_led == 0) return;
+    a->p.net_led(a->p.ctx, lamp(on && !locked, ip_port_has_addr(), now_ms),
+                 lamp(on && (a->options & CFG_OPT_MQTT_OFF) == 0u, net_mqtt_state(&a->net.net) == MQTT_ST_CONNECTED, now_ms));
+}
+
 /* Nach jedem Start des Netzes zeigt die RGB-LED kurz, welche Protokolle eingeschaltet sind. Der gemeldete LED-Zustand bleibt
  * davon unberuehrt, und wer die RGB-LED schaltet oder faerbt, sieht das sofort. NULL = keine Anzeige. */
 static const uint8_t *mode_color(sys_netapp_t *a, uint32_t now_ms)
 {
-    static const uint8_t color[3][3] = { { 0u, 0u, 255u }, { 255u, 80u, 0u }, { 0u, 255u, 0u } };     /* MQTT, Modbus, beide */
+    static const uint8_t color[2][3] = { { 0u, 0u, 255u }, { 255u, 80u, 0u } };     /* MQTT, Modbus. Gruen gehoert dem WLAN */
+    unsigned             i = mode_index(a);
 
     if (a->mode == 1u) {
         a->mode = 2u;
@@ -670,7 +693,10 @@ static const uint8_t *mode_color(sys_netapp_t *a, uint32_t now_ms)
                           (led_ctl_diff(&a->mode_led, &a->shared.led) & (1u << LED_IT_RGB | 1u << LED_IT_COLOR)) != 0u)) {
         a->mode = 0u;
     }
-    return a->mode == 0u ? 0 : color[mode_index(a)];
+    if (i == 2u) {                                      /* beide: im Wechsel */
+        i = (now_ms - a->t_mode) / SYS_MODE_SWAP_MS & 1u;
+    }
+    return a->mode == 0u ? 0 : color[i];
 }
 
 unsigned sys_netapp_options(const sys_netapp_t *a) { return a->options; }
@@ -778,6 +804,7 @@ void sys_netapp_step(sys_netapp_t *a, uint32_t now_ms)
         halt_step(a, now_ms);
         led_ctl_off(&a->shared.led);                    /* ein Befehl in diesem Durchlauf aendert nichts */
         show_leds(a, 0, 0);
+        show_net(a, 1, now_ms);                         /* st ist nicht mehr NA_ON: beide dunkel */
         return;
     }
     if (a->st == NA_ON && !sys_rng_ok(a->p.rng)) {      /* Quelle ausgefallen: Netz sofort beenden */
@@ -793,5 +820,6 @@ void sys_netapp_step(sys_netapp_t *a, uint32_t now_ms)
         for (i = 0; i < 3u; i++) { memcpy(a->oled_last[i], lines[i], SYS_LV_LINE); }
         if (a->p.oled != 0) a->p.oled(a->p.ctx, (const char (*)[SYS_LV_LINE])a->oled_last);
     }
-    show_leds(a, locked ? sys_lock_led(locked, reason, now_ms) : a->shared.led.user, mode_color(a, now_ms));
+    show_leds(a, locked ? sys_lock_led(locked, reason, now_ms) : yellow(a, now_ms), mode_color(a, now_ms));
+    show_net(a, locked, now_ms);
 }

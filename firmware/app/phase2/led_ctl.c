@@ -4,7 +4,7 @@
 
 void led_ctl_init(led_ctl_t *l)
 {
-    l->user = l->rgb = 0u;
+    l->user = l->rgb = l->taken = 0u;
     memset(l->color, 255, sizeof l->color);
 }
 
@@ -73,6 +73,9 @@ int led_ctl_command(led_ctl_t *l, const char *name, uint32_t name_len, const uin
         return -1;
     }
     *(it == LED_IT_USER ? &l->user : &l->rgb) = on;
+    if (it == LED_IT_USER) {
+        l->taken = 1u;
+    }
     return 0;
 }
 

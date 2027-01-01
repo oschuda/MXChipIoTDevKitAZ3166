@@ -231,7 +231,7 @@ END_FOR
 
 | Ziel | Funktion | Adresse | Wert |
 |---|---|---|---|
-| gelbe LED | 05 (einzelner Coil) | Coil 0 | ein / aus |
+| gelbe LED (ab 0.14.0 Modbus-Anzeige bis zum ersten Schreiben) | 05 (einzelner Coil) | Coil 0 | ein / aus |
 | RGB-LED | 05 | Coil 1 | ein / aus |
 | Farbe Rot, Grün, Blau | 16 (mehrere Register) | 100 bis 102 | je 0 bis 255 |
 

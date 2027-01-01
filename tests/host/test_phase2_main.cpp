@@ -145,6 +145,7 @@ extern "C" void sys_mem_init(void) { g_mem_init++; }
 extern "C" void sys_mem_read(sys_mem_t *m) { m->flash_used = 1u; m->flash_size = 2u; m->ram_fixed = 3u; m->ram_size = 4u; m->stack_max = 5u; m->stack_size = 6u; }
 static void st_puts(void *, const char *s) { strncat(g_st, s, sizeof g_st - strlen(g_st) - 1u); }
 void sys_led_set(int) {}
+void sys_led_net(int, int) {}
 uint32_t sys_reset_marker_take(void) { return g_cold ? 0u : RS_MARK | RS_MODBUS; }
 void sys_reset_marker_put(uint32_t marker) { g_puts++; g_put = marker; }
 void sys_reset_keep(uint32_t i, uint32_t v) { g_keep[i] = v; }

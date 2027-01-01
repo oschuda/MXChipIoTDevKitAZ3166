@@ -2,6 +2,19 @@
 
 Schema: Semantic Versioning, siehe [docs/versionierung.md](docs/versionierung.md). Neueste Version oben.
 
+## 0.14.0
+
+**Nur für Demo und Test**, am Host geprüft, **noch nicht auf einem Board**. Freigegeben bleibt 0.13.0 (Commit `4cc679f`).
+
+Neu
+- **Statusanzeige mit den drei kleinen LEDs:** Grün (Wi-Fi) zeigt das WLAN, Blau (Azure) MQTT, Gelb (User) Modbus. Dunkel heißt ausgeschaltet, ein kurzer Blitz alle 2 s heißt „wartet auf Verbindung“, Dauerlicht heißt verbunden. Siehe [docs/leds.md](docs/leds.md).
+- Die gelbe LED bleibt schaltbar. Ab dem ersten Befehl über MQTT oder Modbus gilt bis zum Neustart nur noch der Befehl.
+- `version` meldet die Funktion `statusled`.
+
+Geändert
+- **Anzeige nach dem Start:** Sind MQTT und Modbus eingeschaltet, wechselt die RGB-LED zwischen Blau und Orange, bisher leuchtete sie grün. So steht jede Farbe überall für dasselbe.
+- **Gelbe LED:** Ist Modbus eingeschaltet, ist sie nach dem Start nicht mehr dunkel.
+
 ## 0.13.0
 
 **Stufe A: freigegeben** für Messwerte und Anzeige, nur mit IPv4, MQTT und Modbus TCP, ohne IPv6 und ohne Gassensoren. Langer Lauf am 2026-12-31/2027-01-01: 11 Stunden unter Last ohne Lücke und ohne Ausfall, siehe [docs/modbus.md](docs/modbus.md). Der Lauf fand ohne IPv6 statt. IPv6 ist am Board nur im Kurztest geprüft.

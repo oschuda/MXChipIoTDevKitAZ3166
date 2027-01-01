@@ -147,7 +147,19 @@ M = [
     ("halt-led", SY + "sys_netapp.c", "show_leds(a, 0, 0);", "show_leds(a, 1, 0);", "sys"),
     ("halt-led-zustand", SY + "sys_netapp.c", "led_ctl_off(&a->shared.led);                    /* vor halt_step: MQTT meldet das noch */\n        halt_step(a, now_ms);\n        led_ctl_off(&a->shared.led);                    /*", "halt_step(a, now_ms);                    /*", "sys"),
     ("halt-modbus-offen", SY + "sys_netapp.c", "modbus_tcp_stop();                              /*", ";                              /*", "sys"),
-    ("sperre-ohne-vorrang", SY + "sys_netapp.c", "locked ? sys_lock_led(locked, reason, now_ms) : a->shared.led.user", "a->shared.led.user", "sys"),
+    ("sperre-ohne-vorrang", SY + "sys_netapp.c", "locked ? sys_lock_led(locked, reason, now_ms) : yellow(a, now_ms)", "yellow(a, now_ms)", "sys"),
+    ("lampe-blitzt-nicht", SY + "sys_netapp.c", "linked || now_ms % SYS_LAMP_PERIOD_MS < SYS_LAMP_FLASH_MS", "linked", "sys"),
+    ("lampe-ohne-verbindung", SY + "sys_netapp.c", "on && (linked || ", "on && (1 || ", "sys"),
+    ("gelb-gehoert-niemandem", SY + "sys_netapp.c", "if (a->shared.led.taken) return a->shared.led.user;", "", "sys"),
+    ("gelb-ohne-modbus", SY + "sys_netapp.c", "lamp(a->st == NA_ON && (a->options & CFG_OPT_MODBUS) != 0u,", "lamp(a->st == NA_ON,", "sys"),
+    ("gruen-trotz-sperre", SY + "sys_netapp.c", "lamp(on && !locked,", "lamp(on,", "sys"),
+    ("blau-ohne-mqtt", SY + "sys_netapp.c", "lamp(on && (a->options & CFG_OPT_MQTT_OFF) == 0u,", "lamp(on,", "sys"),
+    ("lampen-nach-abbruch", SY + "sys_netapp.c", "        show_net(a, 1, now_ms);  ", "        ", "sys"),
+    ("anzeige-ohne-wechsel", SY + "sys_netapp.c", "(now_ms - a->t_mode) / SYS_MODE_SWAP_MS & 1u", "0u", "sys"),
+    ("gelb-mqtt-nimmt-nicht", "firmware/app/phase2/led_ctl.c", "l->taken = 1u;", ";", "sys"),
+    ("gelb-modbus-nimmt-nicht", "firmware/app/phase2/modbus_pdu.c", "led->taken = 1u;", ";", "mbpdu"),
+    ("lampen-pins-vertauscht", HW + "sys_led.c", "pin(2u, wifi)", "pin(2u, azure)", "hw"),
+    ("lampen-polaritaet", HW + "sys_led.c", "(LED_NET_ACTIVE_LOW != 0)", "0", "hw"),
     ("anzeige-bleibt", SY + "sys_netapp.c", "now_ms - a->t_mode >= SYS_MODE_MS", "0", "sys"),
     ("anzeige-verdeckt-befehl", SY + "sys_netapp.c", "(1u << LED_IT_RGB | 1u << LED_IT_COLOR)", "0u", "sys"),
     ("anzeige-farben", SY + "sys_netapp.c", "(a->options & CFG_OPT_MQTT_OFF) != 0u ? 1u : 2u", "(a->options & CFG_OPT_MQTT_OFF) != 0u ? 2u : 1u", "sys"),
@@ -374,7 +386,7 @@ BUILD = {
   $CF/config_store.c $CF/config_console.c $H/chip_sim/chip_sim.c $H/net_sim/net_sim.c $H/wpa_ap/wpa_ap.c $H/wpa_ap/sim_ap.c $H/test_sys.c "$LWIP"/*.o -lcrypto -o t""",
     "hw": """for f in sys_flash_stm32 sys_sdio_stm32 sys_uart_rx sys_rng_stm32 sys_led sys_qspi_stm32 sys_reset sys_supply_stm32 sys_keys; do
   gcc -std=gnu99 -w -O2 -DSYS_HW_MOCK -include $H/hw_mock/mock_hw.h $INC -c $HW/$f.c -o $f.o || exit 1; done
-gcc -std=gnu99 -w -O2 -DSYS_HW_MOCK -DLED_USER_ACTIVE_LOW=1 -DLED_RGB_ACTIVE_LOW=1 -Dsys_led_init=low_led_init -Dsys_led_set=low_led_set -Dsys_led_rgb=low_led_rgb \
+gcc -std=gnu99 -w -O2 -DSYS_HW_MOCK -DLED_USER_ACTIVE_LOW=1 -DLED_RGB_ACTIVE_LOW=1 -DLED_NET_ACTIVE_LOW=1 -Dsys_led_net=low_led_net -Dsys_led_init=low_led_init -Dsys_led_set=low_led_set -Dsys_led_rgb=low_led_rgb \
   -include $H/hw_mock/mock_hw.h $INC -c $HW/sys_led.c -o sys_led_low.o || exit 1
 gcc -std=c99 -w -O2 $INC $H/test_hw.c $SY/sys_flash.c $SY/sys_sdio.c $SY/sys_ring.c $SY/sys_supply.c $CF/edge_config.c $CF/config_store.c sys_*.o -o t""",
     "p2": """D="-DEDGE_NET_ENABLE=1 -DEDGE_NET_PORT=1 -DEDGE_IWDG_ENABLE=1"

@@ -80,7 +80,7 @@ static struct {
     uint32_t cmd_log[64], arg_log[64], ncmd;
     int data_cmd_seen;
     uint32_t last_m0ar, last_dctrl, last_dmacr, last_dlen, last_par, last_fcr;
-    uint32_t pa9, pc13, bkp;
+    uint32_t pa9, pc13, pc0, pb2, bkp;
     int pll_never;
     uint32_t wr_cyc, wr_err; uint64_t wr_until; int wr_run;          /* Karte nach dem Schreiben belegt, Quittung schlecht */
     /* Verstoesse */
@@ -235,7 +235,9 @@ static void settle(void)
     b = V(A_BSRR_A);
     if (b) { if (b & (1u << 9)) m.pa9 = 1u; if (b & (1u << 25)) m.pa9 = 0u; V(A_BSRR_A) = 0u; }
     b = V(A_BSRR_C);
-    if (b) { if (b & (1u << 13)) m.pc13 = 1u; if (b & (1u << 29)) m.pc13 = 0u; V(A_BSRR_C) = 0u; }
+    if (b) { if (b & (1u << 13)) m.pc13 = 1u; if (b & (1u << 29)) m.pc13 = 0u; if (b & 1u) m.pc0 = 1u; if (b & (1u << 16)) m.pc0 = 0u; V(A_BSRR_C) = 0u; }
+    b = V(0x40020418u);
+    if (b) { if (b & (1u << 2)) m.pb2 = 1u; if (b & (1u << 18)) m.pb2 = 0u; V(0x40020418u) = 0u; }
     if (V(0x40002850u) != m.bkp) {                       /* Backup-Register: Schreiben nur mit Takt von PWR und DBP */
         if ((V(0x40023840u) & 1u << 28) != 0u && (V(0x40007000u) & 1u << 8) != 0u) m.bkp = V(0x40002850u);
         else V(0x40002850u) = m.bkp;
@@ -568,6 +570,7 @@ static void t_rng_led(void)
 /* RGB-LED: Was am Pin herauskommt, rechnet das Modell aus den Timerregistern. Ergebnis je Kanal: leuchtende Takte von 255. */
 void low_led_init(void);
 void low_led_set(int on);
+void low_led_net(int wifi, int azure);
 void low_led_rgb(int on, const uint8_t color[3]);
 
 static uint32_t lit(uint32_t tim, uint32_t ch, int low)
@@ -598,8 +601,8 @@ static void t_rgb(void)
         V(0x4002040Cu) = 0x00000100u; V(0x40020820u) = 0x0C000000u;
         (low ? low_led_init : sys_led_init)(); settle();
         CHECK(rgb_is(low, 0u, 0u, 0u));                       /* nach dem Einrichten dunkel */
-        CHECK(m.pc13 == (uint32_t)low);
-        CHECK(V(0x40020400u) == 0x000A0280u && (V(0x40020400u) >> 6 & 0xFu) == 0xAu);      /* PB3, PB4 AF, sonst nichts geaendert */
+        CHECK(m.pc13 == (uint32_t)low && m.pc0 == (uint32_t)low && m.pb2 == (uint32_t)low && (V(0x40020800u) & 3u) == 1u);
+        CHECK(V(0x40020400u) == 0x000A0290u && (V(0x40020400u) >> 6 & 0xFu) == 0xAu);      /* PB2 Ausgang, PB3, PB4 AF, sonst nichts geaendert */
         CHECK((V(0x40020420u) >> 12 & 0xFFu) == 0x21u && (V(0x40020420u) & ~(0xFFu << 12)) == 0x44400000u);    /* AF1, AF2 */
         CHECK(V(0x40020424u) == 0x44u && V(0x4002040Cu) == 0u);                            /* I2C1 unberuehrt, Pull-up an PB4 aus */
         CHECK((V(0x40020800u) >> 14 & 3u) == 2u && (V(0x40020800u) >> 26 & 3u) == 1u && V(0x40020820u) == 0x2C000000u);     /* PC7 AF2, PC13 Ausgang */
@@ -612,6 +615,10 @@ static void t_rgb(void)
         }
         (low ? low_led_set : sys_led_set)(1); settle(); CHECK(m.pc13 == (low ? 0u : 1u));
         (low ? low_led_set : sys_led_set)(0); settle(); CHECK(m.pc13 == (low ? 1u : 0u));
+        for (i = 0; i < 4u; i++) {                            /* jede fuer sich, die gelbe bleibt */
+            (low ? low_led_net : sys_led_net)((int)(i & 1u), (int)(i >> 1)); settle();
+            CHECK(m.pb2 == ((i & 1u) ^ (uint32_t)low) && m.pc0 == ((i >> 1) ^ (uint32_t)low) && m.pc13 == (uint32_t)low);
+        }
         CHECK(m.viol == 0u);
     }
 }

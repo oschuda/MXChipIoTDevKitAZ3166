@@ -173,6 +173,16 @@ Der Zuwachs an RAM kommt vor allem von vier weiteren Anmeldungen für Home Assis
 
 IPv6 mit MLD kostet in lwIP rund 15 KB. Mit der bisherigen Übersetzung (`-O3` für die meisten eigenen Dateien) wäre das Abbild mit 134 884 Byte schon ohne Bedienung und Anzeige zu groß gewesen. Deshalb gilt `-Os` jetzt für alles außer `sys_aes.c`, `sys_sha1.c` und `sys_sha256.c`. IGMP hätte in der Messung weitere 1 344 Byte gekostet und ist nicht enthalten.
 
+### M-15: Firmware 0.14.0 mit Statusanzeige (2027-01-01, nicht am Board)
+
+| Größe | 0.13.0 | 0.14.0 |
+|---|---|---|
+| `phase2.bin` | 121 812 | 122 200 |
+| frei bis Sektor 5 | 9 260 | 8 872 |
+| fester RAM (`.bss`) | 53 212 | 53 216 |
+
+SHA-256 des Abbilds: `3241702583ed1e9c4a65a3064ee730b60876c60fa1a988aa079e3501abe5f86f`.
+
 ## Überholt: Rechnungen aus der Planung (2026-12-14)
 
 > Diese Rechnungen gingen von ThreadX, NetX Duo, WICED und einer Spracherkennung aus. Nichts davon ist gebaut worden. Sie bleiben nur als Nachweis stehen. Die Abschnitte zu Audio gelten weiter als Ausgangspunkt, falls die Spracherkennung wieder aufgenommen wird ([ADR-04](adr/ADR-04-keyword-spotting.md)).

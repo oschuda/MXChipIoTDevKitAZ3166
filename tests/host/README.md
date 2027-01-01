@@ -51,7 +51,7 @@ Stand 2027-01-01, Firmware 0.13.0. Host-Tests für die Firmware: Anwendungslogik
 | `test_blob_local.sh`, `test_blob_local.c` | Chip-Firmware und NVRAM aus lokalen Dateien, mit erfundenen Daten |
 | `test_chipfw_from_lib.py` | Werkzeug `tools/chipfw_from_lib.py` mit einer selbst gebauten Bibliothek. Aufruf aus `test_blob_local.sh` |
 | `test_layout.py` | Flash-Aufteilung und Watchdog-Budget aus den Quellen |
-| `gegenprobe_sys.py` | baut 285 Fehler ein und erwartet je einen roten Test. Läuft **nicht** in `build.sh`. Ein Namensteil als Angabe wählt aus |
+| `gegenprobe_sys.py` | baut 318 Fehler ein und erwartet je einen roten Test. Läuft **nicht** in `build.sh`. Ein Namensteil als Angabe wählt aus |
 | `nuttx_ref/` | Differenztest desselben Codecs gegen unveränderten NuttX-Code. Braucht `NUTTX_DIR`, läuft **nicht** in `build.sh`. Siehe `nuttx_ref/README.md` |
 | `build.sh` | baut und startet alle Tests zweimal: mit ASan/UBSan (`-O1`) und ohne Sanitizer (`-O2`), unabhängige Teile gleichzeitig (`JOBS`, Vorgabe 3), rund 5 Minuten. Einzelne Teile als Angabe: `sh tests/host/build.sh sys edge_net` |
 

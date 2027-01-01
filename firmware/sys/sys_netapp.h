@@ -10,7 +10,7 @@
  *
  * Sensorabbruch (sys_netapp_halt): "offline" an den Broker, MQTT schliessen, vom WLAN abmelden, dann Strom aus (PA9). In
  * kleinen Schritten in sys_netapp_step, spaetestens nach SYS_HALT_MAX_MS. Bis zum Neustart startet das Netz nicht wieder,
- * die Konsole bleibt bedienbar. Beide LEDs gehen dabei aus: Der Prozessor laeuft weiter, sie blieben sonst stehen.
+ * die Konsole bleibt bedienbar. Alle LEDs gehen dabei aus: Der Prozessor laeuft weiter, sie blieben sonst stehen.
  *
  * Neustart auf Anforderung (Konsole, MQTT, Modbus): SYS_RESTART_MS Zeit fuer die Antwort, dann derselbe Abschaltpfad, dann
  * ports.reset. Kommt spaetestens nach SYS_RESTART_MS + SYS_HALT_MAX_MS, auch wenn Netz oder Chip nicht mehr antworten.
@@ -30,6 +30,9 @@
 #define SYS_HALT_SEND_MS    500u              /* nach dem Senden von "offline" auf den Draht warten */
 #define SYS_RESTART_MS      500u              /* Antwort an MQTT, Modbus und Konsole noch hinauslassen */
 #define SYS_MODE_MS        5000u              /* so lange zeigt die RGB-LED nach dem Start des Netzes das Protokoll */
+#define SYS_MODE_SWAP_MS    500u              /* beide Protokolle: so schnell wechseln Blau und Orange */
+#define SYS_LAMP_PERIOD_MS 2000u              /* Statusanzeige "wartet": ein Blitz je Periode. Die Sperre blitzt zwei- oder dreimal */
+#define SYS_LAMP_FLASH_MS   100u
 #define SYS_HALT_LEAVE_MS  1000u              /* hoechstens so lange auf die Abmeldung warten */
 
 typedef struct {
@@ -40,6 +43,7 @@ typedef struct {
     void     (*puts)(void *ctx, const char *s);                                     /* Konsole */
     int      (*blob)(void *ctx, const uint8_t **fw, uint32_t *fw_len, const uint8_t **nv, uint32_t *nv_len);  /* sys_blob_err_t */
     void     (*led)(void *ctx, int on);                                             /* Benutzer-LED, NULL erlaubt */
+    void     (*net_led)(void *ctx, int wifi, int mqtt);                             /* Wi-Fi-LED gruen, Azure-LED blau, NULL erlaubt */
     void     (*rgb)(void *ctx, int on, const uint8_t color[3]);                     /* RGB-LED, NULL erlaubt */
     void     (*oled)(void *ctx, const char lines[3][SYS_LV_LINE]);                  /* NULL erlaubt */
     void     (*bus_status)(void *ctx, void (*puts)(void *, const char *), void *pctx);     /* letzter Busfehler, NULL erlaubt */

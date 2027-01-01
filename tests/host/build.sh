@@ -140,7 +140,7 @@ hw)
         "$CC_BIN" $MOCK -include "$HERE/hw_mock/mock_hw.h" $INC -c "$HW/$f.c" -o "$WORK/$f.o"
     done
     # dieselbe Datei mit umgekehrter Polaritaet, unter anderen Namen
-    "$CC_BIN" $MOCK -DLED_USER_ACTIVE_LOW=1 -DLED_RGB_ACTIVE_LOW=1 -Dsys_led_init=low_led_init -Dsys_led_set=low_led_set \
+    "$CC_BIN" $MOCK -DLED_USER_ACTIVE_LOW=1 -DLED_RGB_ACTIVE_LOW=1 -DLED_NET_ACTIVE_LOW=1 -Dsys_led_net=low_led_net -Dsys_led_init=low_led_init -Dsys_led_set=low_led_set \
         -Dsys_led_rgb=low_led_rgb -include "$HERE/hw_mock/mock_hw.h" $INC -c "$HW/sys_led.c" -o "$WORK/sys_led_low.o"
     "$CC_BIN" -std=c99 -Wall -Wextra -Werror $O $INC "$HERE/test_hw.c" "$SYS/sys_flash.c" "$SYS/sys_sdio.c" "$SYS/sys_ring.c" "$SYS/sys_supply.c" \
         "$CFG/edge_config.c" "$CFG/config_store.c" "$WORK"/*.o -o "$WORK/t"

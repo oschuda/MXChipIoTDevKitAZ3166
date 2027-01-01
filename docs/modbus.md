@@ -66,7 +66,7 @@ Erscheint statt 70000 der Wert 292552705, vertauscht die Gegenstelle die Wörter
 
 | Coil | Inhalt |
 |---|---|
-| 0 | gelbe Benutzer-LED |
+| 0 | gelbe Benutzer-LED. Ab 0.14.0 zeigt sie Modbus an, bis sie zum ersten Mal geschaltet wird ([leds.md](leds.md)) |
 | 1 | RGB-LED |
 
 ## Funktionen

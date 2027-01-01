@@ -62,4 +62,4 @@ Nach jedem Fall: keine Regelverstöße, weder Kennwörter noch Netzname in irgen
 
 Stand 2026-12-16: 32 eingebaute Fehler in `firmware/net/`, Treiber und den beiden lwIP-Korrekturen. 31 werden erkannt, darunter die zurückgenommene Korrektur der Endlosschleife daran, dass der Test nicht endet. Einer ist wirkungslos: Er überschreibt den freien Speicher nur in anderer Reihenfolge. Zehn blieben zunächst unentdeckt, dafür sind Fälle in n05, n07, n10 und n12 ergänzt, ebenso die Suche nach Kennwörtern im ganzen Speicher.
 
-Heute erledigt das `../gegenprobe_sys.py` für die ganze Firmware mit 285 eingebauten Fehlern.
+Heute erledigt das `../gegenprobe_sys.py` für die ganze Firmware mit 318 eingebauten Fehlern.

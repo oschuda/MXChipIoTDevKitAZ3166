@@ -30,7 +30,7 @@ Dieselbe Prüfsumme ergibt sich nur mit derselben Werkzeugkette ([abhaengigkeite
 | `sys_flash` | `sys_flash_stm32.c` | `cfg_flash_t` für Sektor 10 und 11. Löschen und Programmieren aus dem RAM, Watchdog-Budget (G-F) |
 | `sys_ring` | `sys_uart_rx.c` | Konsolenempfang: USART6 RX (PA12), Interrupt, Ringpuffer 256 Byte |
 | `sys_rng` | `sys_rng_stm32.c` | Zufallsgenerator mit Selbsttest, bleibt nach einem Fehler gesperrt |
-| `sys_lock_view` | `sys_led.c` | Anzeige der Sperre `BCM_ST_LOCKED`, gelbe LED und RGB-LED |
+| `sys_lock_view` | `sys_led.c` | Anzeige der Sperre `BCM_ST_LOCKED`. Der Treiber bedient alle LEDs: grün, blau, gelb und RGB ([leds.md](../../docs/leds.md)) |
 | `sys_blob`, `sys_sha256` | `sys_qspi_stm32.c` (externer Flash, nur lesen) | Firmware und Kalibrierdaten des WLAN-Chips finden und prüfen |
 | `sys_aes`, `sys_sha1` | – | Kryptografie für die eigene WPA2-Anmeldung |
 | `sys_mem` | `sys_mem_stm32.c` | Abbildgröße, feste Daten und Höchststand des Stapels |

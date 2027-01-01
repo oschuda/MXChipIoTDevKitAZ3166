@@ -42,6 +42,8 @@ Beim Schub allein ist also kein Unterschied im Verlust messbar, wohl aber bei kn
 
 Die RGB-LED zeigt nach jedem Start des Netzes 5 s lang die Einstellung (Blau MQTT, Orange Modbus, Grün beide). Eine dauerhafte Anzeige würde mit der Steuerung derselben LED kollidieren. Der gemeldete LED-Zustand bleibt davon unberührt.
 
+**Nachtrag 0.14.0:** Bei beiden Protokollen wechselt die RGB-LED zwischen Blau und Orange, Grün steht jetzt für das WLAN. Die dauerhafte Anzeige übernehmen die drei kleinen LEDs ([leds.md](../leds.md)). Die gelbe zeigt Modbus nur, bis sie zum ersten Mal geschaltet wird.
+
 ## Folgen
 
 - **Keine Anmeldung, keine Verschlüsselung.** Vertretbar nur im vertrauenswürdigen Netz. Hinweise in [modbus.md](../modbus.md).

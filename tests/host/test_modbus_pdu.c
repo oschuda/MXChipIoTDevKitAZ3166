@@ -98,6 +98,9 @@ static void t_coils(void)
     }
     CHECK("01", ex(1u, 0u, 0u, NULL, 0u, 3u) && ex(1u, 0u, 2001u, NULL, 0u, 3u) && ex(1u, 0u, 3u, NULL, 0u, 2u) && ex(1u, 1u, 2u, NULL, 0u, 2u) && ex(1u, 2u, 1u, NULL, 0u, 2u) && ex(1u, 0u, 2000u, NULL, 0u, 2u));
     led_ctl_init(&g_l);
+    g_l.taken = 0u;
+    CHECK("05 gelb frei", (ask(5u, 1u, 0u, NULL, 0u), echo(5u, 1u, 0u)) && g_l.taken == 0u);
+    CHECK("05 gelb vergeben", (ask(5u, 0u, 0u, NULL, 0u), echo(5u, 0u, 0u)) && g_l.taken == 1u && g_l.user == 0u);
     CHECK("05", (ask(5u, 0u, 0xFF00u, NULL, 0u), echo(5u, 0u, 0xFF00u)) && g_l.user == 1u && g_l.rgb == 0u);
     CHECK("05", (ask(5u, 1u, 0xFF00u, NULL, 0u), echo(5u, 1u, 0xFF00u)) && g_l.rgb == 1u);
     CHECK("05", (ask(5u, 0u, 0u, NULL, 0u), echo(5u, 0u, 0u)) && g_l.user == 0u && g_l.rgb == 1u);

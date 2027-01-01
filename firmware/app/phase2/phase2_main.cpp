@@ -103,6 +103,7 @@ int port_blob(void *, const uint8_t **fw, uint32_t *fw_len, const uint8_t **nv, 
 }
 void port_reset(void *, uint32_t marker) { sys_reset_now(marker); }
 void port_led(void *, int on) { sys_led_set(on); }
+void port_net_led(void *, int wifi, int mqtt) { sys_led_net(wifi, mqtt); }
 void port_rgb(void *, int on, const uint8_t color[3]) { sys_led_rgb(on, color); }
 void port_oled(void *, const char lines[3][SYS_LV_LINE])
 {
@@ -272,6 +273,7 @@ void net_port_start()
     ports.puts = port_puts;
     ports.blob = port_blob;
     ports.led = port_led;
+    ports.net_led = port_net_led;
     ports.rgb = port_rgb;
     ports.oled = port_oled;
     ports.bus_status = port_bus_status;

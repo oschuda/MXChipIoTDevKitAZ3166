@@ -35,6 +35,7 @@ const sys_sdio_hw_t *sys_sdio_stm32(sys_sdio_t *sdio, uint32_t (*millis)(void));
  * Polaritaet und Farbzuordnung der Pins sind am Board ungemessen [UNBEKANNT]. Nach sys_led_init() ist alles aus. */
 void sys_led_init(void);
 void sys_led_set(int on);
+void sys_led_net(int wifi, int azure);        /* gruen PB2, blau PC0 */
 void sys_led_rgb(int on, const uint8_t color[3]);
 
 /* Tasten. sys_keys_read: Bit 0 = Taste A (PA4), Bit 1 = Taste B (PA10). 1 = gedrueckt (Pin auf Masse) */

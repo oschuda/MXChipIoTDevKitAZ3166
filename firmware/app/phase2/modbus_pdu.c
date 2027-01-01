@@ -89,6 +89,9 @@ static uint32_t reg(const mb_values_t *v, const led_ctl_t *led, const restart_ct
 static void set_coil(led_ctl_t *led, uint32_t a, uint32_t on)
 {
     *(a == 0u ? &led->user : &led->rgb) = on != 0u ? 1u : 0u;
+    if (a == 0u) {
+        led->taken = 1u;
+    }
 }
 
 uint32_t modbus_pdu(const mb_values_t *v, led_ctl_t *led, restart_ctl_t *restart, txp_ctl_t *txp, const uint8_t *in, uint32_t n, uint8_t out[MB_PDU_MAX])

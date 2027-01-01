@@ -1,5 +1,5 @@
 /*
- * sys_led.c - Benutzer-LED PC13 und RGB-LED (docs/hardware.md, docs/leds.md).
+ * sys_led.c - Benutzer-LED PC13, Wi-Fi-LED PB2, Azure-LED PC0 und RGB-LED (docs/hardware.md, docs/leds.md).
  *
  * RGB: PB4 rot TIM3_CH1 (AF2), PB3 gruen TIM2_CH2 (AF1), PC7 blau TIM3_CH2 (AF2). Beide Timer laufen mit 16 MHz und denselben
  * Teilern, also gleich schnell: 16 MHz / 63 / 255 = 996 Hz. Vergleichswert 0 = dauernd aus, 255 (groesser als ARR) = dauernd an.
@@ -10,6 +10,9 @@
 
 #ifndef LED_USER_ACTIVE_LOW
 #define LED_USER_ACTIVE_LOW 0
+#endif
+#ifndef LED_NET_ACTIVE_LOW                    /* Wi-Fi und Azure */
+#define LED_NET_ACTIVE_LOW  0
 #endif
 #ifndef LED_RGB_ACTIVE_LOW
 #define LED_RGB_ACTIVE_LOW  0
@@ -52,7 +55,9 @@ void sys_led_init(void)
     R(0x40023840u) |= 1u << 1 | 1u << 0;                                          /* APB1ENR: TIM3, TIM2 */
     (void)R(0x40023840u);
     sys_led_set(0);
-    R(GPIOC + MODER) = (R(GPIOC + MODER) & ~(3u << 26)) | (1u << 26);
+    sys_led_net(0, 0);
+    R(GPIOC + MODER) = (R(GPIOC + MODER) & ~(3u << 26 | 3u)) | 1u << 26 | 1u;     /* PC13, PC0 Ausgang */
+    R(GPIOB + MODER) = (R(GPIOB + MODER) & ~(3u << 4)) | 1u << 4;                 /* PB2 Ausgang */
 
     timer_init(TIM2, 0);                                                          /* erst dunkel stellen, dann die Pins umschalten */
     timer_init(TIM3, 1);
@@ -66,6 +71,17 @@ void sys_led_init(void)
 void sys_led_set(int on)
 {
     R(GPIOC + BSRR) = (on != 0) != (LED_USER_ACTIVE_LOW != 0) ? 1u << 13 : 1u << (13u + 16u);
+}
+
+static uint32_t pin(uint32_t n, int on)
+{
+    return (on != 0) != (LED_NET_ACTIVE_LOW != 0) ? 1u << n : 1u << (n + 16u);
+}
+
+void sys_led_net(int wifi, int azure)
+{
+    R(GPIOB + BSRR) = pin(2u, wifi);
+    R(GPIOC + BSRR) = pin(0u, azure);
 }
 
 void sys_led_rgb(int on, const uint8_t color[3])

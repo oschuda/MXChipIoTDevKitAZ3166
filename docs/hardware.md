@@ -54,8 +54,8 @@ Quelle: Zephyr `az3166_iotdevkit.dts` (Apache-2.0). Status: [BEWIESEN] als Quell
 | LED Grün | PB3 (PWM1, Schaltplan RGB-Block) | | [BEWIESEN] Sichtprüfung Schaltplan |
 | LED Rot | PB4 (PWM2, Schaltplan RGB-Block) | | [BEWIESEN] Sichtprüfung Schaltplan |
 | LED Blau | PC7 (PWM3, Schaltplan RGB-Block) | | [BEWIESEN] Sichtprüfung Schaltplan |
-| LED Wi-Fi | PB2 (Schaltplan „LED1“, grün D3) | | [BEWIESEN] Sichtprüfung Schaltplan |
-| LED Azure | PA15: Schaltplan zeigt PA15 als **ELink**, keine LED | | [WIDERSPRUCH] |
+| LED Wi-Fi | PB2 (Schaltplan „LED1“, grün D3), ab Firmware 0.14.0 WLAN-Anzeige | | [BEWIESEN] Sichtprüfung Schaltplan |
+| LED Azure | vermutlich PC0 (Schaltplan „LED3“, blau D4), ab Firmware 0.14.0 MQTT-Anzeige, am Board ungesehen. Die SDK-Angabe PA15 ist falsch, dort liegt **ELink** | | [PLAUSIBEL] |
 | LED User | PC13 (Schaltplan „LED2“, gelb D5) | | [BEWIESEN] Sichtprüfung Schaltplan. Die frühere Angabe „LED3“ ist falsch. |
 | Taster A | **PA4**, aktiv low. Am Board gemessen (2026-12-31): Beim Drücken geht PA4 auf 0, PB0 bleibt auf 1. Das Pinout-Blatt stimmt, der Schaltplan (PB0/KEY2, K2) nicht ([sensoren-tasten.md](sensoren-tasten.md)) | | [BEWIESEN] am Board |
 | Taster B | PA10, aktiv low, Pull-up | | [BEWIESEN] am Board (2026-12-31) |
