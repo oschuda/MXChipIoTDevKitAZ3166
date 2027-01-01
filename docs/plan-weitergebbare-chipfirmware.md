@@ -406,7 +406,7 @@ Nur wenn B4 an der Chip-Firmware scheitert oder die Fassung von 2019 Vorteile ve
 **Ergebnis (2026-12-31): Laststunde bestanden, langer Lauf ohne Fehler der Firmware, aber nicht ungestört.** Neun Stunden Last ohne Chip-Ausfall und ohne SDIO-Fehler. Zwei Abmeldungen kamen vom Router. Werte und Einschränkungen stehen in [modbus.md](modbus.md).
 
 - **Schlüsselwechsel am Board: nicht beobachtet.** Der Router erneuerte den Gruppenschlüssel in neun Stunden nie. Auf einen Versuch mit eigenem Testrouter wurde verzichtet (Entscheidung vom 2026-12-31). Belegt ist der Wechsel nur gegen `hostapd`.
-- Nachtrag 2027-01-01: Der ungestörte Lauf liegt vor, 11 Stunden mit 0.13.0 ohne Lücke und ohne Ausfall. Ergebnis Stufe B, siehe [modbus.md](modbus.md).
+- Nachtrag 2027-01-01: Der ungestörte Lauf liegt vor, 11 Stunden mit 0.13.0 ohne Lücke und ohne Ausfall. Ergebnis Stufe A für den geprüften Umfang, siehe [modbus.md](modbus.md).
 
 ## 6. Risiken
 

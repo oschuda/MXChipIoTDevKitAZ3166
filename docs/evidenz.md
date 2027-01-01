@@ -72,7 +72,7 @@ Alle Aussagen „am Board“ stammen von **einem** Testboard (DFR0512). Für and
 | E-105 | Die Stücklisten zu 0.13.0 entsprechen dem Schema CycloneDX 1.5 | Host | `[BEWIESEN]` | [SBOM](compliance/dependency-independence/sbom/README.md) |
 | E-106 | Kein Objekt unter GPL oder LGPL im Abbild, ausgenommen die GCC-Startobjekte mit Laufzeitausnahme | Build | `[BEWIESEN]` für die Zuordnung, Objekte nicht nachgebaut | [laufzeit-lizenzen.md](compliance/laufzeit-lizenzen.md), Abschnitt 7 |
 | E-107 | Die Firmware des WLAN-Chips und `libwiced_drivers.a` liegen weder im Repository noch in seiner Historie | Host | `[BEWIESEN]` | `git log --all --name-only`, 2027-01-01 |
-| E-108 | 0.13.0 lief 11 h ungestört unter Last: keine Lücke in 13 329 Messwerten, kein Ausfall, 79 234 Modbus-Anfragen ohne Fehler. Ohne IPv6 und ohne Gassensoren. Stufe B wegen E-072 | Real (Board) | `[BEWIESEN]` | 2026-12-31 bis 2027-01-01, [modbus.md](modbus.md) |
+| E-108 | 0.13.0 lief 11 h ungestört unter Last: keine Lücke in 13 329 Messwerten, kein Ausfall, 79 234 Modbus-Anfragen ohne Fehler. Ohne IPv6 und ohne Gassensoren. Stufe A nur für diesen Umfang, nach Klärung des Heap-Anstiegs (E-109, E-110) | Real (Board) | `[BEWIESEN]` | 2026-12-31 bis 2027-01-01, [modbus.md](modbus.md) |
 | E-109 | Drei unbestätigte Sendungen und ein leeres Bestätigungspaket belegen genau 2 024 Byte. Nach 10 000 simulierten Störungen war der Heap jedes Mal wieder leer | Host (32 Bit) | `[BEWIESEN]` | 2027-01-01, [modbus.md](modbus.md) |
 | E-110 | Verzögerte Pakete heben den Heap-Höchststand am Board auf die vorhergesagten 2 560 Byte. Drei weitere Störungen erhöhen ihn nicht | Real (Board) | `[BEWIESEN]` | 2027-01-01, [modbus.md](modbus.md) |
 

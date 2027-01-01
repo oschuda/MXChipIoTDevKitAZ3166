@@ -6,15 +6,15 @@ Stand der Arbeit, Entscheidungen und Messungen: `PROJEKTPLAN.md` und `docs/`.
 
 ## Status
 
-**Firmware 0.13.0, Stufe B: eingeschränkt, nur für Anlagen, die Ausfälle vertragen.** Maßstab und Messwerte stehen in [docs/modbus.md](docs/modbus.md). Keine Stufe gilt für sicherheitsrelevante Steuerungen.
+**Firmware 0.13.0, Stufe A: freigegeben für Messwerte und Anzeige, nur im geprüften Umfang.** Das heißt: IPv4, MQTT und Modbus TCP, ohne IPv6 und ohne Gassensoren, geprüft an einem Board. Maßstab und Messwerte stehen in [docs/modbus.md](docs/modbus.md). Keine Stufe gilt für sicherheitsrelevante Steuerungen.
 
 - 0.13.0 mit zuschaltbarem IPv6 ist am Host und in einem Kurztest am Board geprüft, dort nur mit `fe80::`-Adressen ([docs/ipv6.md](docs/ipv6.md)).
 - 0.12.0 mit Luftdruck, Drehrate, Empfangspegel, Tasten und Displayseiten ist am Host und in einem Kurztest am Board geprüft ([docs/sensoren-tasten.md](docs/sensoren-tasten.md)).
 - 0.11.0 mit fernverstellbarer Sendeleistung ist am Host und in einem Kurztest am Board geprüft, der Rückfall nur am Host ([docs/sendeleistung.md](docs/sendeleistung.md)).
 - Mit 0.10.0 geprüft: 1 Stunde unter Last ohne Ausfall (Weg A), Kurzlauf mit Weg B. Mit 0.9.0 liefen 9 Stunden ohne Ausfall des WLAN-Chips, mit zwei Abmeldungen durch den Router.
 - Langer Lauf mit 0.13.0: 11 Stunden unter Last, keine Lücke in den Messwerten, kein Ausfall, 79 234 Modbus-Anfragen ohne Fehler. IPv6 war dabei aus, Gassensoren waren nicht angeschlossen.
-- Der Höchststand der Netzpuffer stieg dabei nach sieben Stunden einmal um 104 Byte. Der Anstieg ist nachgestellt: verspätete und wiederholte Pakete, kein Hinweis auf ein Speicherleck. Über Stufe A ist noch nicht entschieden.
-- Nur für Demo und Test: Fernneustart, fernverstellbare Sendeleistung und IPv6.
+- Der Höchststand der Netzpuffer stieg dabei nach sieben Stunden einmal um 104 Byte. Der Anstieg ist nachgestellt: verspätete und wiederholte Pakete, kein Hinweis auf ein Speicherleck.
+- Nicht von Stufe A umfasst, nur für Demo und Test: IPv6, Fernneustart und fernverstellbare Sendeleistung. Gassensoren sind am Board ungeprüft.
 - Der Wechsel des Gruppenschlüssels ist nur am Host gegen `hostapd` geprüft, nicht am Board. Die dritte Nachricht der WPA2-Anmeldung braucht 9,3 ms.
 - Nur WPA2 mit AES. IPv4 immer, IPv6 zuschaltbar für Ping und Modbus. MQTT läuft über IPv4.
 
