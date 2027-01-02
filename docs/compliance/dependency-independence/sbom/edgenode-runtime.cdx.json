@@ -2,19 +2,19 @@
  "$schema": "http://cyclonedx.org/schema/bom-1.5.schema.json",
  "bomFormat": "CycloneDX",
  "specVersion": "1.5",
- "serialNumber": "urn:uuid:8cec51ca-5be4-5bb9-a41c-f7aadf72ed1d",
+ "serialNumber": "urn:uuid:a922e724-c36e-5ce2-a281-37db99bbac9c",
  "version": 1,
  "metadata": {
-  "timestamp": "2026-12-31T18:52:34+01:00",
+  "timestamp": "2027-01-02T10:34:50+01:00",
   "component": {
    "type": "firmware",
    "bom-ref": "phase2.bin",
    "name": "phase2.bin (EDGE_NET_PORT=ON)",
-   "version": "0.13.0",
+   "version": "0.14.0",
    "hashes": [
     {
      "alg": "SHA-256",
-     "content": "cd5bb5fc8936fd0a43fa79b2f7c8769337bae214788d6fc666e09ae694dbd0af"
+     "content": "3241702583ed1e9c4a65a3064ee730b60876c60fa1a988aa079e3501abe5f86f"
     }
    ],
    "licenses": [
@@ -44,15 +44,15 @@
    "properties": [
     {
      "name": "edgenode:bytes",
-     "value": "121812"
+     "value": "122200"
     },
     {
      "name": "edgenode:elf-sha-256",
-     "value": "fdc6f677847aedb1c043281a91ca97f3fb9c047604a82fd21d4b72fcc1ce5d58"
+     "value": "73a7f44a68d96d9cfaac8dace7fda38fa0733df0d1fc9d9f981537577b6f6f33"
     },
     {
      "name": "edgenode:elf-bytes",
-     "value": "200096"
+     "value": "200264"
     },
     {
      "name": "edgenode:ladeadresse",
@@ -60,11 +60,11 @@
     },
     {
      "name": "edgenode:ende",
-     "value": "0x0801DBD4"
+     "value": "0x0801DD58"
     },
     {
      "name": "edgenode:status",
-     "value": "Stufe C: nur fuer Demo und Test, 8-Stunden-Lauf offen"
+     "value": "Stufe A als Ausnahme (2027-01-02), nur im geprueften Umfang, siehe docs/modbus.md"
     }
    ],
    "copyright": "Copyright (c) 2026 Erik Denzler, Evolved Digital"
@@ -79,7 +79,7 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "6dd34c976d09964e41ff55749abcf2f389d77e0c9ff1b3bd9cf18d258c8aa728"
+       "content": "4351e1c389f3eb11862803030f84b1af3f6d374d286aed224c937c9152f81036"
       }
      ]
     }
@@ -92,11 +92,11 @@
    },
    {
     "name": "edgenode:git-commit",
-    "value": "c7d62bebe650b2253dc4d8e0c7491dc5da5237efd1b6c552e5c89baf1bd1f2e6"
+    "value": "36f9f7243a10da740c82079ebcc24d84f6b8f1cd5b71f4619284be49450f1b72"
    },
    {
     "name": "edgenode:firmware-version",
-    "value": "0.13.0"
+    "value": "0.14.0"
    }
   ]
  },
@@ -124,7 +124,7 @@
     },
     {
      "name": "edgenode:evidenz",
-     "value": "Linker-Map, SHA-256 25d26ee7d07fe25c46097d58bb7a97370b0c719e726058933b6efb91c37faa75"
+     "value": "Linker-Map, SHA-256 b91b52e6b053c1e5d7b05e075391f40335ed77417f7d016d4b292926969c8b9c"
     }
    ]
   },
@@ -143,15 +143,15 @@
    "properties": [
     {
      "name": "edgenode:flash-bytes",
-     "value": "15684"
+     "value": "15722"
     },
     {
      "name": "edgenode:ram-bytes",
-     "value": "31257"
+     "value": "31261"
     },
     {
      "name": "edgenode:evidenz",
-     "value": "Linker-Map, SHA-256 25d26ee7d07fe25c46097d58bb7a97370b0c719e726058933b6efb91c37faa75"
+     "value": "Linker-Map, SHA-256 b91b52e6b053c1e5d7b05e075391f40335ed77417f7d016d4b292926969c8b9c"
     }
    ],
    "copyright": "Copyright (c) 2026 Erik Denzler, Evolved Digital"
@@ -171,7 +171,7 @@
    "properties": [
     {
      "name": "edgenode:flash-bytes",
-     "value": "13907"
+     "value": "14164"
     },
     {
      "name": "edgenode:ram-bytes",
@@ -179,7 +179,7 @@
     },
     {
      "name": "edgenode:evidenz",
-     "value": "Linker-Map, SHA-256 25d26ee7d07fe25c46097d58bb7a97370b0c719e726058933b6efb91c37faa75"
+     "value": "Linker-Map, SHA-256 b91b52e6b053c1e5d7b05e075391f40335ed77417f7d016d4b292926969c8b9c"
     }
    ],
    "copyright": "Copyright (c) 2026 Erik Denzler, Evolved Digital"
@@ -199,7 +199,7 @@
    "properties": [
     {
      "name": "edgenode:flash-bytes",
-     "value": "12319"
+     "value": "12327"
     },
     {
      "name": "edgenode:ram-bytes",
@@ -207,7 +207,7 @@
     },
     {
      "name": "edgenode:evidenz",
-     "value": "Linker-Map, SHA-256 25d26ee7d07fe25c46097d58bb7a97370b0c719e726058933b6efb91c37faa75"
+     "value": "Linker-Map, SHA-256 b91b52e6b053c1e5d7b05e075391f40335ed77417f7d016d4b292926969c8b9c"
     }
    ]
   },
@@ -234,7 +234,7 @@
     },
     {
      "name": "edgenode:evidenz",
-     "value": "Linker-Map, SHA-256 25d26ee7d07fe25c46097d58bb7a97370b0c719e726058933b6efb91c37faa75"
+     "value": "Linker-Map, SHA-256 b91b52e6b053c1e5d7b05e075391f40335ed77417f7d016d4b292926969c8b9c"
     }
    ],
    "copyright": "Copyright (c) 2026 Erik Denzler, Evolved Digital"
@@ -254,7 +254,7 @@
    "properties": [
     {
      "name": "edgenode:flash-bytes",
-     "value": "7118"
+     "value": "7194"
     },
     {
      "name": "edgenode:ram-bytes",
@@ -262,7 +262,7 @@
     },
     {
      "name": "edgenode:evidenz",
-     "value": "Linker-Map, SHA-256 25d26ee7d07fe25c46097d58bb7a97370b0c719e726058933b6efb91c37faa75"
+     "value": "Linker-Map, SHA-256 b91b52e6b053c1e5d7b05e075391f40335ed77417f7d016d4b292926969c8b9c"
     }
    ],
    "copyright": "Copyright (c) 2026 Erik Denzler, Evolved Digital"
@@ -290,7 +290,7 @@
     },
     {
      "name": "edgenode:evidenz",
-     "value": "Linker-Map, SHA-256 25d26ee7d07fe25c46097d58bb7a97370b0c719e726058933b6efb91c37faa75"
+     "value": "Linker-Map, SHA-256 b91b52e6b053c1e5d7b05e075391f40335ed77417f7d016d4b292926969c8b9c"
     }
    ],
    "copyright": "Copyright (c) 2026 Erik Denzler, Evolved Digital"
@@ -318,7 +318,7 @@
     },
     {
      "name": "edgenode:evidenz",
-     "value": "Linker-Map, SHA-256 25d26ee7d07fe25c46097d58bb7a97370b0c719e726058933b6efb91c37faa75"
+     "value": "Linker-Map, SHA-256 b91b52e6b053c1e5d7b05e075391f40335ed77417f7d016d4b292926969c8b9c"
     }
    ],
    "copyright": "Copyright (c) 2026 Erik Denzler, Evolved Digital"
@@ -346,7 +346,7 @@
     },
     {
      "name": "edgenode:evidenz",
-     "value": "Linker-Map, SHA-256 25d26ee7d07fe25c46097d58bb7a97370b0c719e726058933b6efb91c37faa75"
+     "value": "Linker-Map, SHA-256 b91b52e6b053c1e5d7b05e075391f40335ed77417f7d016d4b292926969c8b9c"
     },
     {
      "name": "edgenode:lizenznachweis",
@@ -377,7 +377,7 @@
     },
     {
      "name": "edgenode:evidenz",
-     "value": "Linker-Map, SHA-256 25d26ee7d07fe25c46097d58bb7a97370b0c719e726058933b6efb91c37faa75"
+     "value": "Linker-Map, SHA-256 b91b52e6b053c1e5d7b05e075391f40335ed77417f7d016d4b292926969c8b9c"
     }
    ],
    "copyright": "Copyright (c) 2026 Erik Denzler, Evolved Digital"
@@ -405,7 +405,7 @@
     },
     {
      "name": "edgenode:evidenz",
-     "value": "Linker-Map, SHA-256 25d26ee7d07fe25c46097d58bb7a97370b0c719e726058933b6efb91c37faa75"
+     "value": "Linker-Map, SHA-256 b91b52e6b053c1e5d7b05e075391f40335ed77417f7d016d4b292926969c8b9c"
     }
    ]
   },
@@ -432,7 +432,7 @@
     },
     {
      "name": "edgenode:evidenz",
-     "value": "Linker-Map, SHA-256 25d26ee7d07fe25c46097d58bb7a97370b0c719e726058933b6efb91c37faa75"
+     "value": "Linker-Map, SHA-256 b91b52e6b053c1e5d7b05e075391f40335ed77417f7d016d4b292926969c8b9c"
     }
    ]
   },
@@ -459,7 +459,7 @@
     },
     {
      "name": "edgenode:evidenz",
-     "value": "Linker-Map, SHA-256 25d26ee7d07fe25c46097d58bb7a97370b0c719e726058933b6efb91c37faa75"
+     "value": "Linker-Map, SHA-256 b91b52e6b053c1e5d7b05e075391f40335ed77417f7d016d4b292926969c8b9c"
     },
     {
      "name": "edgenode:lizenznachweis",
@@ -490,7 +490,7 @@
     },
     {
      "name": "edgenode:evidenz",
-     "value": "Linker-Map, SHA-256 25d26ee7d07fe25c46097d58bb7a97370b0c719e726058933b6efb91c37faa75"
+     "value": "Linker-Map, SHA-256 b91b52e6b053c1e5d7b05e075391f40335ed77417f7d016d4b292926969c8b9c"
     },
     {
      "name": "edgenode:lizenznachweis",
@@ -521,7 +521,7 @@
     },
     {
      "name": "edgenode:evidenz",
-     "value": "Linker-Map, SHA-256 25d26ee7d07fe25c46097d58bb7a97370b0c719e726058933b6efb91c37faa75"
+     "value": "Linker-Map, SHA-256 b91b52e6b053c1e5d7b05e075391f40335ed77417f7d016d4b292926969c8b9c"
     },
     {
      "name": "edgenode:lizenznachweis",
@@ -552,7 +552,7 @@
     },
     {
      "name": "edgenode:evidenz",
-     "value": "Linker-Map, SHA-256 25d26ee7d07fe25c46097d58bb7a97370b0c719e726058933b6efb91c37faa75"
+     "value": "Linker-Map, SHA-256 b91b52e6b053c1e5d7b05e075391f40335ed77417f7d016d4b292926969c8b9c"
     }
    ]
   },
@@ -579,7 +579,7 @@
     },
     {
      "name": "edgenode:evidenz",
-     "value": "Linker-Map, SHA-256 25d26ee7d07fe25c46097d58bb7a97370b0c719e726058933b6efb91c37faa75"
+     "value": "Linker-Map, SHA-256 b91b52e6b053c1e5d7b05e075391f40335ed77417f7d016d4b292926969c8b9c"
     },
     {
      "name": "edgenode:lizenznachweis",
@@ -610,7 +610,7 @@
     },
     {
      "name": "edgenode:evidenz",
-     "value": "Linker-Map, SHA-256 25d26ee7d07fe25c46097d58bb7a97370b0c719e726058933b6efb91c37faa75"
+     "value": "Linker-Map, SHA-256 b91b52e6b053c1e5d7b05e075391f40335ed77417f7d016d4b292926969c8b9c"
     }
    ],
    "copyright": "Copyright (c) 2026 Erik Denzler, Evolved Digital"
@@ -638,11 +638,31 @@
     },
     {
      "name": "edgenode:evidenz",
-     "value": "Linker-Map, SHA-256 25d26ee7d07fe25c46097d58bb7a97370b0c719e726058933b6efb91c37faa75"
+     "value": "Linker-Map, SHA-256 b91b52e6b053c1e5d7b05e075391f40335ed77417f7d016d4b292926969c8b9c"
     },
     {
      "name": "edgenode:lizenznachweis",
      "value": "docs/compliance/laufzeit-lizenzen.md, THIRD-PARTY-NOTICES"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "bom-ref": "run:*linker*",
+   "name": "Ausrichtung und Stapelreserve aus dem Linkerskript",
+   "scope": "required",
+   "properties": [
+    {
+     "name": "edgenode:flash-bytes",
+     "value": "168"
+    },
+    {
+     "name": "edgenode:ram-bytes",
+     "value": "56"
+    },
+    {
+     "name": "edgenode:evidenz",
+     "value": "Linker-Map, SHA-256 b91b52e6b053c1e5d7b05e075391f40335ed77417f7d016d4b292926969c8b9c"
     }
    ]
   },
@@ -669,7 +689,7 @@
     },
     {
      "name": "edgenode:evidenz",
-     "value": "Linker-Map, SHA-256 25d26ee7d07fe25c46097d58bb7a97370b0c719e726058933b6efb91c37faa75"
+     "value": "Linker-Map, SHA-256 b91b52e6b053c1e5d7b05e075391f40335ed77417f7d016d4b292926969c8b9c"
     },
     {
      "name": "edgenode:lizenznachweis",
@@ -700,31 +720,11 @@
     },
     {
      "name": "edgenode:evidenz",
-     "value": "Linker-Map, SHA-256 25d26ee7d07fe25c46097d58bb7a97370b0c719e726058933b6efb91c37faa75"
+     "value": "Linker-Map, SHA-256 b91b52e6b053c1e5d7b05e075391f40335ed77417f7d016d4b292926969c8b9c"
     },
     {
      "name": "edgenode:lizenznachweis",
      "value": "docs/compliance/laufzeit-lizenzen.md, THIRD-PARTY-NOTICES"
-    }
-   ]
-  },
-  {
-   "type": "library",
-   "bom-ref": "run:*linker*",
-   "name": "Ausrichtung und Stapelreserve aus dem Linkerskript",
-   "scope": "required",
-   "properties": [
-    {
-     "name": "edgenode:flash-bytes",
-     "value": "159"
-    },
-    {
-     "name": "edgenode:ram-bytes",
-     "value": "56"
-    },
-    {
-     "name": "edgenode:evidenz",
-     "value": "Linker-Map, SHA-256 25d26ee7d07fe25c46097d58bb7a97370b0c719e726058933b6efb91c37faa75"
     }
    ]
   },
@@ -749,7 +749,7 @@
     },
     {
      "name": "edgenode:evidenz",
-     "value": "Linker-Map, SHA-256 25d26ee7d07fe25c46097d58bb7a97370b0c719e726058933b6efb91c37faa75"
+     "value": "Linker-Map, SHA-256 b91b52e6b053c1e5d7b05e075391f40335ed77417f7d016d4b292926969c8b9c"
     },
     {
      "name": "edgenode:lizenznachweis",
@@ -780,7 +780,7 @@
     },
     {
      "name": "edgenode:evidenz",
-     "value": "Linker-Map, SHA-256 25d26ee7d07fe25c46097d58bb7a97370b0c719e726058933b6efb91c37faa75"
+     "value": "Linker-Map, SHA-256 b91b52e6b053c1e5d7b05e075391f40335ed77417f7d016d4b292926969c8b9c"
     },
     {
      "name": "edgenode:lizenznachweis",
@@ -811,7 +811,7 @@
     },
     {
      "name": "edgenode:evidenz",
-     "value": "Linker-Map, SHA-256 25d26ee7d07fe25c46097d58bb7a97370b0c719e726058933b6efb91c37faa75"
+     "value": "Linker-Map, SHA-256 b91b52e6b053c1e5d7b05e075391f40335ed77417f7d016d4b292926969c8b9c"
     },
     {
      "name": "edgenode:lizenznachweis",
@@ -842,7 +842,7 @@
     },
     {
      "name": "edgenode:evidenz",
-     "value": "Linker-Map, SHA-256 25d26ee7d07fe25c46097d58bb7a97370b0c719e726058933b6efb91c37faa75"
+     "value": "Linker-Map, SHA-256 b91b52e6b053c1e5d7b05e075391f40335ed77417f7d016d4b292926969c8b9c"
     },
     {
      "name": "edgenode:lizenznachweis",
@@ -871,7 +871,7 @@
     },
     {
      "name": "edgenode:evidenz",
-     "value": "Linker-Map, SHA-256 25d26ee7d07fe25c46097d58bb7a97370b0c719e726058933b6efb91c37faa75"
+     "value": "Linker-Map, SHA-256 b91b52e6b053c1e5d7b05e075391f40335ed77417f7d016d4b292926969c8b9c"
     },
     {
      "name": "edgenode:lizenznachweis",
@@ -900,7 +900,7 @@
     },
     {
      "name": "edgenode:evidenz",
-     "value": "Linker-Map, SHA-256 25d26ee7d07fe25c46097d58bb7a97370b0c719e726058933b6efb91c37faa75"
+     "value": "Linker-Map, SHA-256 b91b52e6b053c1e5d7b05e075391f40335ed77417f7d016d4b292926969c8b9c"
     },
     {
      "name": "edgenode:lizenznachweis",
@@ -1304,9 +1304,9 @@
     "run:lib:libc_nano.a(libc_a-strlen.o)",
     "run:own:core",
     "run:lib:libc_nano.a(libc_a-strcpy.o)",
+    "run:*linker*",
     "run:lib:libc_nano.a(libc_a-memset.o)",
     "run:lib:libc_nano.a(libc_a-memchr.o)",
-    "run:*linker*",
     "run:lib:crtbegin.o",
     "run:lib:libc_nano.a(libc_a-memcmp.o)",
     "run:lib:libc_nano.a(libc_a-init.o)",

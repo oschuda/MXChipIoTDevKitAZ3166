@@ -2,15 +2,15 @@
  "$schema": "http://cyclonedx.org/schema/bom-1.5.schema.json",
  "bomFormat": "CycloneDX",
  "specVersion": "1.5",
- "serialNumber": "urn:uuid:f0bd10e2-d4d0-5410-b75a-8f6af15e49f6",
+ "serialNumber": "urn:uuid:c1c8b8b4-40c2-589a-93c1-b537d1f7ee26",
  "version": 1,
  "metadata": {
-  "timestamp": "2026-12-31T18:52:34+01:00",
+  "timestamp": "2027-01-02T10:34:50+01:00",
   "component": {
    "type": "application",
    "bom-ref": "edgenode-source",
    "name": "HomeSphere.EdgeNode",
-   "version": "c7d62be",
+   "version": "36f9f72",
    "licenses": [
     {
      "license": {
@@ -72,7 +72,7 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "6dd34c976d09964e41ff55749abcf2f389d77e0c9ff1b3bd9cf18d258c8aa728"
+       "content": "4351e1c389f3eb11862803030f84b1af3f6d374d286aed224c937c9152f81036"
       }
      ]
     }
@@ -85,15 +85,15 @@
    },
    {
     "name": "edgenode:git-commit",
-    "value": "c7d62bebe650b2253dc4d8e0c7491dc5da5237efd1b6c552e5c89baf1bd1f2e6"
+    "value": "36f9f7243a10da740c82079ebcc24d84f6b8f1cd5b71f4619284be49450f1b72"
    },
    {
     "name": "edgenode:firmware-version",
-    "value": "0.13.0"
+    "value": "0.14.0"
    },
    {
     "name": "edgenode:dateien-in-HEAD",
-    "value": "474"
+    "value": "477"
    },
    {
     "name": "edgenode:stm32-hal",
@@ -119,7 +119,7 @@
    "bom-ref": "own:app-main",
    "name": "app-main",
    "description": "Grundgeruest (edgenode.elf)",
-   "version": "c7d62be",
+   "version": "36f9f72",
    "licenses": [
     {
      "license": {
@@ -164,7 +164,7 @@
    "bom-ref": "own:core",
    "name": "core",
    "description": "Logging-Kern",
-   "version": "c7d62be",
+   "version": "36f9f72",
    "licenses": [
     {
      "license": {
@@ -226,7 +226,7 @@
    "bom-ref": "own:phase2",
    "name": "phase2",
    "description": "Sensorik, Anzeige, Automaten, Discovery",
-   "version": "c7d62be",
+   "version": "36f9f72",
    "licenses": [
     {
      "license": {
@@ -311,13 +311,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "64cfc1f6e9be7acc88afb442c8af6d5affc261166292569c780fd6c021336b15"
+       "content": "fe7682b3867eff62d11ced342fb9bc78f9b9ce7ee8dabba306c95806f2dafcad"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "2659"
+       "value": "2728"
       }
      ]
     },
@@ -328,13 +328,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "4cc0b646ecb53d2c45657aeeede4c67619771bfd57d9e0a1d770dc1940346f1b"
+       "content": "33f4af6d6adce082981ef7d89b2ba91396aed1437536c3b2263a6ddf5d86c91f"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "1615"
+       "value": "1780"
       }
      ]
     },
@@ -413,13 +413,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "9e10d2e8cd4a21c34ce5a3ff96a339cee5468b172526ca4c8d21870406d78f83"
+       "content": "8efd1a352518bbd8d6fae248e4bef08226f1754ba4e286d4050aa95df87b734e"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "7057"
+       "value": "7107"
       }
      ]
     },
@@ -549,13 +549,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "647f6b79e7d5059b03aeca9628e33be8f883c0c91e622ac227c6b3e5f049a41f"
+       "content": "0c3643a55ff892a5345600990c973ef21ace5a0d0a225b8548a8c1924c11d958"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "19130"
+       "value": "19239"
       }
      ]
     },
@@ -747,7 +747,7 @@
    "bom-ref": "own:config",
    "name": "config",
    "description": "Konfiguration, Speicher, Konsole",
-   "version": "c7d62be",
+   "version": "36f9f72",
    "licenses": [
     {
      "license": {
@@ -866,13 +866,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "a7ffbfbe4b32b6bc54b298f9c2966c389b73ddbc6773471371cff3022d54601d"
+       "content": "6071c4132c51b1466f08b38d9f3974ceca56b79927f7f6a09f89cb997a475776"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "1180"
+       "value": "1190"
       }
      ]
     }
@@ -894,7 +894,7 @@
    "bom-ref": "own:bcm43362",
    "name": "bcm43362",
    "description": "WLAN-Hosttreiber und Firmware-Lader",
-   "version": "c7d62be",
+   "version": "36f9f72",
    "licenses": [
     {
      "license": {
@@ -1024,7 +1024,7 @@
    "bom-ref": "own:oled",
    "name": "oled",
    "description": "Displaytreiber und Schrift",
-   "version": "c7d62be",
+   "version": "36f9f72",
    "licenses": [
     {
      "license": {
@@ -1137,7 +1137,7 @@
    "bom-ref": "own:net",
    "name": "net",
    "description": "lwIP-Anbindung, Modbus TCP und Netzbetrieb",
-   "version": "c7d62be",
+   "version": "36f9f72",
    "licenses": [
     {
      "license": {
@@ -1318,7 +1318,7 @@
    "bom-ref": "own:sys",
    "name": "sys",
    "description": "SDIO-Bus, Flash, Zufall, SHA-256, Sperranzeige, Netzanwendung",
-   "version": "c7d62be",
+   "version": "36f9f72",
    "licenses": [
     {
      "license": {
@@ -1335,13 +1335,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "45d0462aa5ea1524628e208dfb1abbcca4ed9ddf20517f0656e6b77d9d1a19af"
+       "content": "dfc387e8222ec2cbea8786880663471ae1b88cbf583eb0957575c378cb779e4e"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "6084"
+       "value": "6884"
       }
      ]
     },
@@ -1522,13 +1522,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "2366f77f34164a0213080f405eb6d0b7cf3d2be988679b8a95c37886a914aa9d"
+       "content": "64487cee415b668f6ad33bb973ed3f4e38c8807168ebb046965adf30e982dedf"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "30732"
+       "value": "31970"
       }
      ]
     },
@@ -1539,13 +1539,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "8cb2345918225918b8a91338f56575235753c7078d89866f5faa9b73c98fb78c"
+       "content": "08a74b7a4f760ca1a4b541106adf1329f5dbf4f2d9f7454a65bed29461ccba26"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "8949"
+       "value": "9358"
       }
      ]
     },
@@ -1771,7 +1771,7 @@
    "bom-ref": "own:platform",
    "name": "platform",
    "description": "STM32F412-Registerschicht, Startcode, Linkerskript",
-   "version": "c7d62be",
+   "version": "36f9f72",
    "licenses": [
     {
      "license": {
@@ -2026,13 +2026,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "9baff63cb745e4d17ae028f6e0b1d97403363c58de5a7b93b807ba668cc271da"
+       "content": "54ec37fdf8ffecbcb02ed1d3e79c94ff95b32db74a7eeda7ad86744b327c86f0"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "2507"
+       "value": "2575"
       }
      ]
     },
@@ -2060,13 +2060,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "d737769a047c2dfa303eff5517093465dd07df333d3d30f734b41c9bb88ea009"
+       "content": "40b5ce3fe15a82de350d23a56cd7f43298a809e817851bf43ba95d55fc6c1b3f"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "3286"
+       "value": "3841"
       }
      ]
     },
@@ -2241,7 +2241,7 @@
    "bom-ref": "own:build",
    "name": "build",
    "description": "CMake- und Toolchain-Dateien",
-   "version": "c7d62be",
+   "version": "36f9f72",
    "licenses": [
     {
      "license": {
@@ -2337,7 +2337,7 @@
    "bom-ref": "own:tools",
    "name": "tools",
    "description": "Hilfsskripte",
-   "version": "c7d62be",
+   "version": "36f9f72",
    "licenses": [
     {
      "license": {
@@ -2637,7 +2637,7 @@
    "bom-ref": "own:config-record",
    "name": "config-record",
    "description": "Datensatz-Werkzeug",
-   "version": "c7d62be",
+   "version": "36f9f72",
    "licenses": [
     {
      "license": {
@@ -2682,7 +2682,7 @@
    "bom-ref": "own:tests-host",
    "name": "tests-host",
    "description": "Host-Tests und Simulatoren",
-   "version": "c7d62be",
+   "version": "36f9f72",
    "licenses": [
     {
      "license": {
@@ -2699,13 +2699,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "7d8b5b37f178601a409a52904a95115988881bca95a794af789650bc18a4c3af"
+       "content": "ab65ea6d41a87f3abfc442b3b9bf5b932c7c4d2ed47382dff949e5346f4c1c6f"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "12140"
+       "value": "10663"
       }
      ]
     },
@@ -2716,13 +2716,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "cf4eaa2531dae1aa3f6735202a285e40495c4ab06a990ece527f2a576b8d224a"
+       "content": "b938ad1ad3bfce8a9d6771c4d06fe0739a3d3637650a3994923bf6fc9d756d8a"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "10733"
+       "value": "10782"
       }
      ]
     },
@@ -2801,13 +2801,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "7c65ca1dc9d82836462da23d68ab51f9adf5acc5870dba674fb6c94025bbab1b"
+       "content": "3afaf124251e3ce0743d3f56680508907a6403dd9dcfce15d7cdf18a9553c97d"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "47012"
+       "value": "48341"
       }
      ]
     },
@@ -2886,13 +2886,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "e2413ba00f3be11eb22f287e7f4ee0dcc79604c9836f8968a93d2df398cd16b4"
+       "content": "dc0d1554ba9626c832238c07f479ec1a54938e7f38b7cd56db9e1961c59dc481"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "4016"
+       "value": "4293"
       }
      ]
     },
@@ -3651,13 +3651,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "b1b8773ae46a2b40b8884ebc4879bb0083f361e5ef15657f3af56f83a15608d0"
+       "content": "dca813d625f97ca06474d53ef799e378d194a8859e4c58953b60990824b61229"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "14513"
+       "value": "14779"
       }
      ]
     },
@@ -3889,13 +3889,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "d69a0cd1bc152df45e954778d35c48ffb0c48e316807b07eb9e153e159ded5b1"
+       "content": "e2771dd37737fabdf684792171e62ad12fcfb43744001cd7bfb837cf5a5cbb94"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "39043"
+       "value": "39053"
       }
      ]
     },
@@ -3923,13 +3923,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "6539a1155557a216418f8e52056d9506e6f934d1df5247c1c46997b5df93ca0f"
+       "content": "bdbb852ff2d2d6c94f48c0c35773c3b39284774b312df687d764b57b5651aafe"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "34234"
+       "value": "34878"
       }
      ]
     },
@@ -3957,13 +3957,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "c92d2ec907c526c4b6cd9dfeea2cbc11fd946f73b4fc71a9cac1d5ed16ec1151"
+       "content": "c93cb606c05e47122643193e4803a9ff8b51d64c7499b3b2ecace1e31326bc59"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "3761"
+       "value": "4023"
       }
      ]
     },
@@ -4008,13 +4008,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "e000fbceeb35a4bec67157ca4c43e52ddafa46edc9edc3da85af3c84c8493565"
+       "content": "91a165a8b7846d74bbc7a36f22cd02cbe2d83ffe05d17f703ba0790800587773"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "16470"
+       "value": "16698"
       }
      ]
     },
@@ -4110,13 +4110,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "057300060771eb3903d5b2f8b9a86f800c0988de9c9215c34d6503feaf7b8755"
+       "content": "17bf515c17e71a9d46e385677535bd68d355920c5034a4061afd7562623f4aa1"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "13226"
+       "value": "13256"
       }
      ]
     },
@@ -4280,13 +4280,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "dcedf3b6c09e7d055f1541a08e88d55a5d77a002a5f581d55216b0b7b8e66702"
+       "content": "1e5934c6dbe45487298d54e61002ef40f9449ba800df293398012166ca46d2a5"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "77858"
+       "value": "82806"
       }
      ]
     },
@@ -4495,7 +4495,7 @@
    "bom-ref": "own:tests-board",
    "name": "tests-board",
    "description": "RAM-Testprogramme fuer das Board",
-   "version": "c7d62be",
+   "version": "36f9f72",
    "licenses": [
     {
      "license": {
@@ -4682,13 +4682,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "12735053a36f15f47df3276f05b2de0f5c6d8c7cfa6f6f7a3bdf9a709b4bcde8"
+       "content": "91e28d38f9974e3b7ea6c08c47831aac4f6fd28c83feb4e6fdb7ffb3c7d0ea33"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "11045"
+       "value": "11365"
       }
      ]
     },
@@ -4699,13 +4699,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "b84b8e07aaf600e02dec0171d5a6b68f9534513f9326edba679f31a7185a471b"
+       "content": "d15a5dae919dc215710b271682fa90182430589f19c02e8928cf2c8f04771eab"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "26985"
+       "value": "27260"
       }
      ]
     },
@@ -4716,13 +4716,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "92ad520f75d0c2685644dd89f845c9965559a34b48c71a9ac155ec533923db91"
+       "content": "1f2bce4bd166bdce2fe05ea97a3e82d115ea45f2f110397113fe0ee373d17175"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "6829"
+       "value": "7079"
       }
      ]
     },
@@ -4733,13 +4733,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "c191c47d94905e938c35bb30bc367e278fbb495aba29a42bdb0959483e55313b"
+       "content": "7a606e7273e184eb8b8b8e511b662a726aba0fcca2c23d49c589868f55b3b08c"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "8887"
+       "value": "9137"
       }
      ]
     },
@@ -4750,13 +4750,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "0bd0aa66b13a4cacaad7637a438f5bbe6a02249445073db7eda3437585630a53"
+       "content": "4bbafbe74fb354ce58daed8268fcb01286aed5fc07eaffad0a8446497550bc50"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "14537"
+       "value": "14787"
       }
      ]
     },
@@ -4767,13 +4767,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "a46526776d7367a0b9efb1cf36067472789b7142d1104b7a7995422225697521"
+       "content": "4e2301d181df2e08e6da90b5d65e3dcd60d5a24e09beb9ac76bc81d659bd63cc"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "15838"
+       "value": "16088"
       }
      ]
     },
@@ -4784,13 +4784,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "876854298151f0379941b0c32f1182e9a32e2cab00d501c9991db5ca3ecaa2f0"
+       "content": "d4a4d807ef48ed5a60689ebc35d8c4095b44777bb0d5cfcd57330296f891ffc2"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "21177"
+       "value": "21492"
       }
      ]
     },
@@ -4801,13 +4801,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "744b210db9541ce87bc0bd52e8171eef9718886a2b8bb6b14178d56baa8f661c"
+       "content": "f03be6bb4772c228ad4642e0fd9a2317ec2297c1b0065da3bd4a3b125f3f1e3c"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "9024"
+       "value": "9339"
       }
      ]
     },
@@ -5107,13 +5107,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "6a1aae214161b57bb1d630423f3979fa755a38e7de64e642ea55e2ff8aa48d6c"
+       "content": "9b98b7ede665b06308192b74bc110f378ef547fb693650bb7177abc96953cd57"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "6790"
+       "value": "7046"
       }
      ]
     },
@@ -5169,7 +5169,7 @@
    "bom-ref": "own:tests-misc",
    "name": "tests-misc",
    "description": "Messstubs und fruehere Versuchsprogramme",
-   "version": "c7d62be",
+   "version": "36f9f72",
    "licenses": [
     {
      "license": {
@@ -5186,13 +5186,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "1e0b49b6812d8044e87bb43c715c72230a7e2930ad874288aac291c2ff1257a6"
+       "content": "406ad70b445075a06a02cef22b30cd6d82b1fc26536bbe23d154c919b5c98292"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "1323"
+       "value": "1614"
       }
      ]
     },
@@ -5419,13 +5419,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "de166ae78761c7ded15484f1b1a916ff78cd262d6018651e2c12df4092ea3b55"
+       "content": "9bc7f088b7ec524fd6a3e96ec84f6875c930ea531a4f1ba969b0cb5e712e5cf7"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "4519"
+       "value": "4537"
       },
       {
        "name": "edgenode:uebersetzt-im-netzabbild",
@@ -7899,9 +7899,26 @@
    "type": "data",
    "bom-ref": "docs-und-sonstiges",
    "name": "Dokumentation und uebrige Dateien",
-   "version": "c7d62be",
+   "version": "36f9f72",
    "scope": "excluded",
    "components": [
+    {
+     "type": "file",
+     "bom-ref": "file:.github/workflows/abhaengigkeiten-melden.yml",
+     "name": ".github/workflows/abhaengigkeiten-melden.yml",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "a590f0ed553416dff4d01d9358f81be6381d1a5064df3e0116ad695d116536a3"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "1848"
+      }
+     ]
+    },
     {
      "type": "file",
      "bom-ref": "file:.gitignore",
@@ -7926,13 +7943,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "2232f93880ead2794e4a4f0f5cf4ba2206367b56943dffd981a3d7c16c9dc507"
+       "content": "a78e9610dae90fa78bc412960c76a51a0e7a1ba44efcd8bcca885e5af1bcc9f2"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "16504"
+       "value": "17870"
       }
      ]
     },
@@ -7943,13 +7960,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "ff167c42a155807017ddd09503e50ffa65dd39eef669bfc2cedbac27a7396adf"
+       "content": "e3dab72737a30c3f55d0b62116aa00d61bfeb279cc1042b75d715f2658cf10c4"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "9265"
+       "value": "9659"
       }
      ]
     },
@@ -7977,13 +7994,30 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "23ccb0fd01b5b34a2584024e0125d1efac386d082faf92c046170c3134da743a"
+       "content": "fb6fbe0848afb685fa507dfd8c527a5e89f535226208d3e8ab816f05bee4ff9e"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "23862"
+       "value": "25762"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:README.en.md",
+     "name": "README.en.md",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "21015f514753cb83d86a584e7833e611c13c6d57a07bb4ea16ec3d876afa6902"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "6390"
       }
      ]
     },
@@ -7994,13 +8028,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "57d0525f58bfc1940eb292e2366c9327b39f33854dc2e231c0af0b4173bc8f13"
+       "content": "0bc249f2fe9aabaa8df94b56eb42dd1c200d50e7c017d350aa3a53056e2253fb"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "4540"
+       "value": "6710"
       }
      ]
     },
@@ -8011,13 +8045,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "8440e86918c6d75563909aefbe63f26788ecf081d0f5cd7d2be4c6b19ead5b33"
+       "content": "058584fac1cf252730c76f1f8fcef1fe6a34e10fe3a458f39f11014bb43a55f8"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "23255"
+       "value": "23241"
       }
      ]
     },
@@ -8028,13 +8062,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "1cc2a3d5c03104bd3a560541f90e9a3ee713b6807faf46566bcc77064453a614"
+       "content": "04958762e45a1a757713242052233f5f906a13744345bea2fc12725dbb177287"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "11117"
+       "value": "8608"
       }
      ]
     },
@@ -8045,13 +8079,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "c499f8c507678b35aeb4bfd1fbdd1a2e937ddb83f82aa75b59b1e0292bea7e63"
+       "content": "e15188dbe4f837863b94b70ac2ce5afbdbe0c27e7fe21670d4dcc95b288af981"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "3735"
+       "value": "4077"
       }
      ]
     },
@@ -8062,13 +8096,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "2634cf062e73d42fdc37ccd0a578711a2b12d5e4c4167b72b08585d5c1455a7e"
+       "content": "68f3fd1d305c4d63f2d77358faa414db55f8a2d8cda0c14c2062f99d5a225be1"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "2114"
+       "value": "2459"
       }
      ]
     },
@@ -8096,13 +8130,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "d37cdb4f83da6059796b6deb3072ac82a04a32cdf32f75327155e14b0ca98f2b"
+       "content": "de78e0a4e06b5db80836fcf3a7435804b8032858c8a1895496e8748c9d8c20e5"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "2666"
+       "value": "2776"
       }
      ]
     },
@@ -8113,13 +8147,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "0346766cd39b0c30a15b3be4591938666952520f47fc5d34efcdb4b9c083de9c"
+       "content": "1048c1a0c1d9108fa5c0053ffba6be2fa924aed404a558afbb0b7f01f88a6587"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "1994"
+       "value": "2285"
       }
      ]
     },
@@ -8130,13 +8164,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "4dd6808573328561c2e79b4f9430085931705e757270f4fcae545d3ba99d8e8f"
+       "content": "f72a54662e5ae741c7181289067bb7966c0f5cb1f6d5a714b8ca24254d9bb2a3"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "14817"
+       "value": "15467"
       }
      ]
     },
@@ -8147,13 +8181,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "c6ab482cf4d0ff1b25c598106843719380df4ddf7393d446dcd576a3ef9f8988"
+       "content": "a3430eee56eef32ae3904b0f26ef8b083a717eb6d8994879b592299d53a32f9d"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "3966"
+       "value": "4252"
       }
      ]
     },
@@ -8164,13 +8198,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "5eda46c6e8c9e586521c00371a92b43c45de77bec5d5b96aac1cf8d6015b7eeb"
+       "content": "a3390168ab0b7570238de20c70296fd5de1495255463ad478e323892638072a8"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "11308"
+       "value": "11332"
       }
      ]
     },
@@ -8181,13 +8215,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "df80afae0e5b98b276078ffa2a57dd6abe7566a49e2b1571c214e193660d5660"
+       "content": "c76e6ea07ea2d1afd6bf5476109269c96f5b5175a1fb7a06cc3f2de30ba135e4"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "5033"
+       "value": "5571"
       }
      ]
     },
@@ -8198,13 +8232,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "b7e23d41bd5abf187cf55ed5ac8dab680ecab719ab303cc8709a119ea0b07cc5"
+       "content": "e261105f9acecf21fdb534af17f5753a92390f8d180e8e85ba8c0aa2bc04fedd"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "13869"
+       "value": "14157"
       }
      ]
     },
@@ -8232,13 +8266,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "5e822c2e4c800d27769cbfc4d3b90a35405642b69b86d9eb5d5ca59fd870cd52"
+       "content": "093fdb06331eaeed9a12b989393f0e98d09fed22fe0639ef34295934cd4714e8"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "19195"
+       "value": "19550"
       }
      ]
     },
@@ -8266,7 +8300,7 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "899a8fe5fda70e46223cdd6c49ba64a56ebdc7d9ef7f570bcea306431e975cb1"
+       "content": "6d38dd22a277d68b76ba8050c4ebd4252fa9e4f296cf89221471eaa6c0441cc3"
       }
      ],
      "properties": [
@@ -8283,13 +8317,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "1b1a0cd0785e67ee63a7be421293ac666bf82706ba46eec96ec7aa2d9282ad66"
+       "content": "64671a511ab213c828402834c07f0b6e7d998573427dabdbe11eecfb3186cb25"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "4302"
+       "value": "4706"
       }
      ]
     },
@@ -8300,13 +8334,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "d1716c1cda9215ce80e3cffd7ccadf3f57476c7c8fd3c9bc449e19df3877709b"
+       "content": "0dc587c2e23d2c1d80c336f4599f8bcf08451fabc055b1d61cac239adddbcf63"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "21483"
+       "value": "21887"
       }
      ]
     },
@@ -8317,13 +8351,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "2be59a14a65867791e9fdd0b1ecb8d418efaa777582ea3fbd64c565f357c38a1"
+       "content": "9c7b7fba989c08f525a06c55f60c5e63461b31b6b88c24f3e4d2574acdbc8928"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "5640"
+       "value": "6044"
       }
      ]
     },
@@ -8334,13 +8368,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "75ed3516499aff5aac6abb632ede32387873d0278b9d491a11623e1077fb97a6"
+       "content": "ddcbf20fcd205abd7c860f24f0d11b8d8ce5c74dd45470da9765472d408f9b32"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "8527"
+       "value": "8931"
       }
      ]
     },
@@ -8351,13 +8385,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "3ae2376e78aed6871d64b2d3ca20c38ecc761e76f6b8795a3ca2376755971f59"
+       "content": "7eb71891e4398efbda594e0ab4334fbd88ede51bae71a283b9410fc070e60074"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "11606"
+       "value": "14247"
       }
      ]
     },
@@ -8521,13 +8555,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "6dd34c976d09964e41ff55749abcf2f389d77e0c9ff1b3bd9cf18d258c8aa728"
+       "content": "0cc4f254018f439b319c6214df8869f89c793a3ba8ba0c88144e9b9974b717f4"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "23040"
+       "value": "23071"
       }
      ]
     },
@@ -8538,13 +8572,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "820c52dafcaf555ea262b8f2cc358cce2717a81ebcc0bba76223d745cd0553f0"
+       "content": "0b237c6cb19b1f7b0608066ffa02f0946da4534ee4d1e89e5efaa9382c62540b"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "14299"
+       "value": "14618"
       }
      ]
     },
@@ -8555,13 +8589,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "3bbcc83985619185b8e6a5418ae204167b5080933292b815b6fa0bdb9385afee"
+       "content": "91cedcbf34e38c93c4cec85384824b8c249531a01394ae88ef8d04ef68f87235"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "4097"
+       "value": "4416"
       }
      ]
     },
@@ -8589,13 +8623,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "653c11673746ea90a2932951248d7e025a231098abeccca1ec88a945c7ae426f"
+       "content": "016f906bf69176d4b5d9f1f794b468b9b981e6fa6b410cb75392bb39be5b015a"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "19401"
+       "value": "19568"
       }
      ]
     },
@@ -8623,13 +8657,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "a9fa0f594272f429a0aa3c04a0107cc35b3db98b8e563dadc35f62d7d91073ee"
+       "content": "4840525fcfca7fa0ce9791f67977f19a869e6edf2bdad510be8d055279a7f3cb"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "18162"
+       "value": "18372"
       }
      ]
     },
@@ -8640,13 +8674,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "c1e39653b8718ab2054a56746f97d9c4c3496ded6769bbe090c568e355874bc4"
+       "content": "646679f9581dcf75ae3cf153ceffd8211e53bd87b44b5b20dde6c06fdb309866"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "6614"
+       "value": "6898"
       }
      ]
     },
@@ -8657,13 +8691,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "82cb3d10be93e4a47a06fe2eafec10fced545899c160e2fd22808a58a0da7046"
+       "content": "2f12404f4d77b24fe4348125fe11a5d38c95b2405a233a8d692ef6b7501075cc"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "9439"
+       "value": "9813"
       }
      ]
     },
@@ -8674,13 +8708,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "b2c332928452066ce12a32c4b5859b2e40c2b743da2bc395455cb85650c1a9d3"
+       "content": "01e45d85f7905a877390dc7de8b35c5bd2c01d485a14cf0e8c39fb2fb80684ff"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "6736"
+       "value": "6859"
       }
      ]
     },
@@ -8691,13 +8725,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "ae4d0c9b5559caeb6f212557f42ac8fbb5552bc114a3f1788eb9170b95fee82b"
+       "content": "c91d6e4c996108a07c266f69e7b60bb6a444f217788e64c7e26dab55c34085fe"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "29756"
+       "value": "40593"
       }
      ]
     },
@@ -8708,13 +8742,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "144735c2e5b33fd067b575e7d2d3e3640956def9b6ca220816eb40eb2cbc43b1"
+       "content": "0500e0209f67d0182ce68d4bb6e9f3d05f637d43a81de592c29e6ad380149a90"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "7733"
+       "value": "7765"
       }
      ]
     },
@@ -8725,13 +8759,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "4d1269ccf16b9b37866f69e52274fa3cfebe1c91a8c40f429d1f32f9ef2f7143"
+       "content": "f37e0346628ae8dd9fd745a4b6ff8afb5b591778e624ee4e9ed4cc7e0bf303d1"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "3783"
+       "value": "3846"
       }
      ]
     },
@@ -8742,13 +8776,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "b7f30cb8f9e43aee1d59c14ff318dcd4929f974f3c4320613e3504646539c159"
+       "content": "499d775dbd11793ea4409ccaba203f0f216dc6d8939749246bac5fcacd1f45e4"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "15789"
+       "value": "16204"
       }
      ]
     },
@@ -8759,13 +8793,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "04e4c72915ec565edc23163492d3714e11c5fe0b2e8f7550fbfe00ad0e6a6b29"
+       "content": "2c7688f4d2f77389de0a51dc4cdb2756e1e52cea9536b53e94d65a802645895f"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "25359"
+       "value": "25854"
       }
      ]
     },
@@ -8793,13 +8827,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "e69d40f725b0157fe3058aa10b8f78c9bf869fc22c38a3365df4bb6bd557d8e0"
+       "content": "321d4b319a1ad42f0a0bcee59fce679b13c7c8f00c2e6aa4b4ff90da37a834d2"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "6860"
+       "value": "8802"
       }
      ]
     },
@@ -8810,13 +8844,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "91d1035cf60ea61e64462f86d201664a9da1074f883dafe58f39daea6d55df56"
+       "content": "9250ce91efdb70f5a401cd0806fdc0fa2ac094dca77b149266c9def633119592"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "2959"
+       "value": "2958"
       }
      ]
     },
@@ -8827,13 +8861,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "e7479da817eb126b169329f99c8a9995d4c7bd249d1763edd9a3caa269237732"
+       "content": "f9d41f98bc0dc2efde4ba234f64dd4ceabd3a39704c08ec01cc583b36542b8dc"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "28047"
+       "value": "35298"
       }
      ]
     },
@@ -8844,13 +8878,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "688fa9cc86bcce02bb77dcf0d177d2814944a3c9be87956a275a6b4a1e444591"
+       "content": "016267e2b45d92380fb779c83a9b3f8531b8507a726ef446ce7d6899649d6050"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "6985"
+       "value": "7667"
       }
      ]
     },
@@ -8861,13 +8895,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "679177a100f48ca9eeb6d0a5497039796333d6936f74b87597aea3019e21e0e9"
+       "content": "359bc33961a76007d71ee4d93a26a55a3ae36e3656bb8eb60757b8ecfbf990ae"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "10463"
+       "value": "5057"
       }
      ]
     },
@@ -8878,13 +8912,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "418f206040dea377321925d0c5ffc1031204649c5f616feb72e31ed562f38b4c"
+       "content": "c68919542d9e4e85773314438c739ba49d4079cb5fafe4e49d63df0fb8e88c5f"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "2839"
+       "value": "2875"
       }
      ]
     },
@@ -8895,13 +8929,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "9a1be4e035f20db3542613bb10da769bf31e8f561801b5ec67ee2821e1ea69c3"
+       "content": "323a2f73b3761a2c0f16a660073bd4f136812b4072d8cbf14fb9ceb613e88a9b"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "4469"
+       "value": "4749"
       }
      ]
     },
@@ -8912,13 +8946,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "83dcc88f3a2704671fe14c0eabe42e3869e0eab2e65cc4ad13029ccfda3530ea"
+       "content": "8d5ca1a29d9f4f8267ad1773a9ffa8daab57fcbd78cc7165577581d12be9b5d5"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "5595"
+       "value": "5838"
       }
      ]
     },
@@ -8929,13 +8963,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "7bdf0443f01118158a2d37c261f76fad2aea7b229d829bf02bd7a253ffefef53"
+       "content": "77a113ac239b81251b4002e7c165fe7a1773ab8e8ad7072808a922983c667aaa"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "304021"
+       "value": "304463"
       }
      ]
     },
@@ -8946,13 +8980,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "c39e4664d98848aefba05f49262ed360f480cf9a6d652526815794ab380b47c5"
+       "content": "7d3c685fed705b4340807e92c27025ca51518f043e2825c737dd15f980a3d5af"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "36683"
+       "value": "37118"
       }
      ]
     },
@@ -8963,13 +8997,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "272e7a2a9f4328e6c62eba3a7c693406ccfdc6cd5e18f7854b9ac9aa00c8192c"
+       "content": "f23231c6be53def3687a10ad07d3dce4606fa1cf6ad70944a7a11ef0c40ca503"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "11788"
+       "value": "12080"
       }
      ]
     },
@@ -8980,13 +9014,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "bb4c51f0dcbf9d8856038d4080ef7f73d4ee4d37ca257c6a123e63788f91af0f"
+       "content": "ec97ab6a799f9a05542add5108add0ad8e86199c34e22df438cf1f36ae0702b9"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "18553"
+       "value": "18818"
       }
      ]
     },
@@ -8997,13 +9031,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "b8a6cd0cd626f084a7e22bdfe8b411c25e216b314c2bf6b7f0a918f5f166f332"
+       "content": "291b122583147130fec71fe36babbca5fc94d17b9c4a1af86afbe0c3ce2aa2c8"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "8674"
+       "value": "8736"
       }
      ]
     },
@@ -9031,13 +9065,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "f709769b5bca7d8d0e4edd32d6118c22f5ff2f35cb649a856bec45c21e7c7044"
+       "content": "def6e9aa813760dd927f7c249ee13a0f68a98429c4b9386fa70eb4864b4ed4d4"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "14257"
+       "value": "16540"
       }
      ]
     },
@@ -9048,13 +9082,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "fb3fd4ac31d9096fba6684b7d80893dcc2aeb5379613b56dcd03c03f0fd6e40f"
+       "content": "de2146b15280549799ae0af5ccc12b76a22b7350a3042c1198d0abddabeb6bf6"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "12423"
+       "value": "13039"
       }
      ]
     },
@@ -9065,13 +9099,30 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "e69add47c70494a95beeb0803200c9378c49e55189d8e5bbec8d3a1503461b9f"
+       "content": "3b1fc7309847c67f23f283929a39280a7e82da8ee7d7463ddd54073d645aeb9f"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "4135"
+       "value": "4524"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "bom-ref": "file:docs/vergleich-iot-devkit.md",
+     "name": "docs/vergleich-iot-devkit.md",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "4dd1869a1d6f6a79cd66ef6263c004b1a3a07a088a759f46e01de4bee654f26d"
+      }
+     ],
+     "properties": [
+      {
+       "name": "edgenode:bytes",
+       "value": "3618"
       }
      ]
     },
@@ -9082,13 +9133,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "8fb4a8736ea7f33f87c7c23f8fd54b2cacd8949740b5cbadd93c8f413291fc88"
+       "content": "8e4cd537c591953d9391ad4adabe37dbc26f233c9f12ce00843e56e9e9388f40"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "3971"
+       "value": "4444"
       }
      ]
     },
@@ -9116,13 +9167,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "b30181b3039c0482cff07bb5a2c2c4788e52b07e532eb9cb480809e3c5844fe3"
+       "content": "79f41fa4b0c745aa922f1ab1221c8b0f7d8e8e195507ce75de1a090a9fa11bc4"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "1528"
+       "value": "1952"
       }
      ]
     },
@@ -9150,13 +9201,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "c7a3c9b2d4d46c8dea55e36df737acfc046eef7b218718592098b6ccf2eeaad2"
+       "content": "a16289a9bc299a633185a065e3937939a626d502399cca3d790ff8a25fbd2d8c"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "9312"
+       "value": "9652"
       }
      ]
     },
@@ -9167,13 +9218,13 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "34f890b1ca4ca6bd0802df11d55695028ac93a93c6d99500de4915772e58dc31"
+       "content": "4937614438c180be1a3af0228f025eee808e69f767ca95635e075db24fe62400"
       }
      ],
      "properties": [
       {
        "name": "edgenode:bytes",
-       "value": "338"
+       "value": "678"
       }
      ]
     }

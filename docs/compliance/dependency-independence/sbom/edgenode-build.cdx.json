@@ -2,15 +2,15 @@
  "$schema": "http://cyclonedx.org/schema/bom-1.5.schema.json",
  "bomFormat": "CycloneDX",
  "specVersion": "1.5",
- "serialNumber": "urn:uuid:e67ca5d7-acf3-59d1-8533-95624343e926",
+ "serialNumber": "urn:uuid:55d78ade-e3ca-596f-b0f0-2863be2fd9e8",
  "version": 1,
  "metadata": {
-  "timestamp": "2026-12-31T18:52:34+01:00",
+  "timestamp": "2027-01-02T10:34:50+01:00",
   "component": {
    "type": "application",
    "bom-ref": "edgenode-build",
    "name": "Bauumgebung HomeSphere.EdgeNode",
-   "version": "c7d62be"
+   "version": "36f9f72"
   },
   "tools": {
    "components": [
@@ -22,7 +22,7 @@
      "hashes": [
       {
        "alg": "SHA-256",
-       "content": "6dd34c976d09964e41ff55749abcf2f389d77e0c9ff1b3bd9cf18d258c8aa728"
+       "content": "4351e1c389f3eb11862803030f84b1af3f6d374d286aed224c937c9152f81036"
       }
      ]
     }
@@ -35,15 +35,15 @@
    },
    {
     "name": "edgenode:git-commit",
-    "value": "c7d62bebe650b2253dc4d8e0c7491dc5da5237efd1b6c552e5c89baf1bd1f2e6"
+    "value": "36f9f7243a10da740c82079ebcc24d84f6b8f1cd5b71f4619284be49450f1b72"
    },
    {
     "name": "edgenode:firmware-version",
-    "value": "0.13.0"
+    "value": "0.14.0"
    },
    {
     "name": "edgenode:cmake-build-type",
-    "value": "Release (C/C++: -O3 -DNDEBUG); lwIP und einzelne eigene Dateien mit -Os oder -O2, siehe firmware/cmake/phase2.cmake"
+    "value": "Release (-DNDEBUG); -Os, ausgenommen die Rechenteile fuer Anmeldung und Pruefsummen, siehe firmware/cmake/phase2.cmake"
    },
    {
     "name": "edgenode:cpu-flags",
