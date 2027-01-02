@@ -234,7 +234,7 @@ for l in NW["libs"]:
 for ref, name, ver, note in (("host:git", "git", "UNBEKANNT", "Versionsverwaltung auf dem Arbeitsplatz"),
                              ("host:python-pc", "Python (Arbeitsplatz)", sys.version.split()[0], "Erzeugung der SBOMs, nicht Teil des Firmware-Baus")):
     bld.append(comp(ref, "application", name, version=ver, licenses=UNKNOWN, scope="excluded", properties=[prop("zweck", note)]))
-opts = [prop("cmake-build-type", "Release (C/C++: -O3 -DNDEBUG); lwIP und einzelne eigene Dateien mit -Os oder -O2, siehe firmware/cmake/phase2.cmake"),
+opts = [prop("cmake-build-type", "Release (-DNDEBUG); -Os, ausgenommen die Rechenteile fuer Anmeldung und Pruefsummen, siehe firmware/cmake/phase2.cmake"),
         prop("cpu-flags", "-mcpu=cortex-m4 -mthumb -mfpu=fpv4-sp-d16 -mfloat-abi=hard -ffunction-sections -fdata-sections"),
         prop("cxx-zusatz", "-fno-exceptions -fno-rtti"), prop("standards", "gnu11, gnu++17"),
         prop("link", "--gc-sections --specs=nano.specs --specs=nosys.specs, eigenes Linkerskript"),
@@ -321,7 +321,7 @@ rroot = comp("phase2.bin", "firmware", "phase2.bin (EDGE_NET_PORT=ON)", version=
              externalReferences=[DOC("THIRD-PARTY-NOTICES", "Lizenztexte der enthaltenen Fremdanteile"),
                                  DOC("docs/compliance/laufzeit-lizenzen.md", "Einzelnachweis der libc_nano-Objekte und der Startobjekte"),
                                  DOC("docs/compliance/wlan-entkopplung.md", "Chip-Firmware und NVRAM sind nicht im Abbild")],
-             properties=[prop("bytes", bin_n), prop("elf-sha-256", elf_h), prop("elf-bytes", elf_n), prop("ladeadresse", "0x08000000"), prop("ende", "0x%08X" % (0x08000000 + bin_n)), prop("status", "Stufe C: nur fuer Demo und Test, 8-Stunden-Lauf offen")])
+             properties=[prop("bytes", bin_n), prop("elf-sha-256", elf_h), prop("elf-bytes", elf_n), prop("ladeadresse", "0x08000000"), prop("ende", "0x%08X" % (0x08000000 + bin_n)), prop("status", "Stufe A als Ausnahme (2027-01-02), nur im geprueften Umfang, siehe docs/modbus.md")])
 r_bom = bom("runtime", rroot, run, deps={"phase2.bin": [c["bom-ref"] for c in run]},
             compositions=[{"aggregate": "complete", "assemblies": [c["bom-ref"] for c in run if c["bom-ref"].startswith("run:")]},
                           {"aggregate": "incomplete", "assemblies": [c["bom-ref"] for c in run if not c["bom-ref"].startswith("run:")]}])

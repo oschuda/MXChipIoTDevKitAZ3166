@@ -1,6 +1,6 @@
 # Externe Abhängigkeiten
 
-**Stand:** 2027-01-01, Firmware 0.13.0 (`phase2.bin`, 121 812 Byte, SHA-256 `cd5bb5fc…`).
+**Stand:** 2027-01-02, Firmware 0.14.0 (`phase2.bin`, 122 200 Byte, SHA-256 `32417025…`).
 
 Was steckt in der Firmware, was braucht sie im Betrieb, womit wird gebaut und getestet? Der eigene Code steht unter MIT ([LICENSE](../LICENSE)). Jede externe Komponente bekommt hier einen Eintrag, ohne geprüfte Lizenz wird keine eingesetzt ([ADR-08](adr/ADR-08-lizenzpruefung.md)).
 
@@ -16,7 +16,7 @@ Marken: `[BEWIESEN]` (Datei, Kopf oder Messung geprüft), `[PLAUSIBEL]`, `[UNBEK
 
 ## 1. Fremde Teile im Abbild
 
-Größen aus der Linker-Map von 0.13.0 `[BEWIESEN]`. Texte, die der Linker über Dateigrenzen zusammenlegt (12 319 Byte, eigene und fremde gemischt), sind keiner Komponente zugeordnet.
+Größen aus der Linker-Map von 0.14.0 `[BEWIESEN]`, bei allen fremden Teilen gleich wie in 0.13.0. Texte, die der Linker über Dateigrenzen zusammenlegt (12 327 Byte, eigene und fremde gemischt), sind keiner Komponente zugeordnet.
 
 | Komponente | Version, Herkunft | Lizenz | Flash in Byte | Ort |
 |---|---|---|---|---|

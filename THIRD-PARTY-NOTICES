@@ -26,7 +26,7 @@ Im Quelltext des Repositorys:
 
 Nur im Binaerabbild (aus der Werkzeugkette gelinkt, nicht im Repository):
 
-  newlib 4.5.0, 12 Objekte aus libc_nano.a  BSD-artig (Abschnitt 5)                 Compiler-Paket
+  newlib 4.5.0, 11 Objekte aus libc_nano.a  BSD-artig (Abschnitt 5)                 Compiler-Paket
   GCC-Startobjekte crtbegin.o, crti.o, crtn.o   GPL-3.0+ mit GCC Runtime Library Exception 3.1 (Abschnitt 6)
 
 Quellen der Pruefung: docs/abhaengigkeiten.md, firmware/third_party/*/NOTICE.md,
@@ -197,10 +197,10 @@ Hier stand bis Firmware 0.9.0 der SSD1306-Treiber (MIT). Seitdem steuert ein eig
 Treiber mit eigener Schrift das Display (firmware/drivers/oled/). Die Nummern der
 uebrigen Abschnitte bleiben, weil andere Dokumente auf sie verweisen.
 
-5. newlib 4.5.0: zwoelf Objekte aus libc_nano.a im Abbild
----------------------------------------------------------
+5. newlib 4.5.0: elf Objekte aus libc_nano.a im Abbild
+------------------------------------------------------
 Quelle: newlib 4.5.0.20241231 (https://sourceware.org/newlib/), installiert als Paket
-libnewlib-arm-none-eabi 4.5.0.20241231-1. Im Abbild stehen 2 601 Byte aus diesen Objekten.
+libnewlib-arm-none-eabi 4.5.0.20241231-1. Im Abbild stehen 2 529 Byte aus diesen Objekten.
 Fruehere, mit GCC 10.3.1 gebaute Abbilder enthielten newlib 3.3.0; dafuer gilt
 docs/compliance/laufzeit-lizenzen.md, Abschnitte 1 bis 4.
 Der Einzelnachweis (Objekt, Quelldatei, Lizenz, Auswirkung) steht in
@@ -211,7 +211,7 @@ docs/compliance/laufzeit-lizenzen.md. Nach den gelesenen Dateikoepfen traegt kei
   strcpy (machine/arm/strcpy.c)                 Copyright (c) 2008 ARM Ltd          Text 5.2
   strlen (machine/arm/strlen-armv7.S)           Linaro 2010-2013 und ARM 2015       Text 5.3, 5.4
   memchr (machine/arm/memchr.S)                 Linaro 2010-2011 und ARM 2015       Text 5.3, 5.4
-  memcmp, memset, memmove, stpcpy, strcat
+  memcmp, memset, memmove, strcat
   (libc/string/*.c)                             ohne eigenen Kopf: Red Hat          Text 5.7
   _ctype_ (libc/ctype/ctype_.c)                 Regents of the University of California  Text 5.5
   __libc_init_array (libc/misc/init.c)          Copyright (C) 2004 CodeSourcery     Text 5.6

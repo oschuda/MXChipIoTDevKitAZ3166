@@ -1,6 +1,6 @@
 # DI-01: Abhängigkeitsanalyse und SBOM
 
-> **Nachtrag 2027-01-01:** Die SBOMs in `sbom/` sind für Firmware 0.13.0 neu erzeugt, siehe [sbom/README.md](sbom/README.md). Der Bericht unten beschreibt weiter den Stand `f9e450c`.
+> **Nachtrag 2027-01-02:** Die SBOMs in `sbom/` sind für Firmware 0.14.0 neu erzeugt, siehe [sbom/README.md](sbom/README.md). Der Bericht unten beschreibt weiter den Stand `f9e450c`.
 
 Projekt HomeSphere.EdgeNode (MXChip AZ3166, STM32F412RG, BCM43362) · Grundlage: Arbeitspaket DI, korrigierte Fassung, Abschnitte 2, 3 und 6
 

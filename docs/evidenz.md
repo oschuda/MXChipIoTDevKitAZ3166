@@ -80,6 +80,7 @@ Alle Aussagen „am Board“ stammen von **einem** Testboard (DFR0512). Für and
 | E-113 | 0.14.0 lief 18,5 h unter Last ohne Ausfall und ohne Verbindungsabbruch, 133 039 Modbus-Anfragen ohne Fehler. Vier Lücken von je 4,6 s im ersten Abschnitt, keine im zweiten. Der Maßstab für Stufe A ist im ersten Abschnitt nicht erfüllt, Stufe A gilt als Ausnahme | Real (Board) | `[BEWIESEN]` | 2027-01-01 bis 2027-01-02, [modbus.md](modbus.md) |
 | E-114 | In allen vier Lücken fehlte ein einzelnes MQTT-Paket und kam rund 1,5 s später an. Modbus lief weiter | Real (Board) | `[BEWIESEN]` | Mitschnitt der Paketköpfe, 2027-01-01, [modbus.md](modbus.md) |
 | E-115 | Die Pakete gingen verloren, weil das WLAN am Abend voll war. Die Auslastung wurde nicht gemessen | Real (Board) | `[PLAUSIBEL]` | Häufung 19:50 bis 20:50 Uhr, Angabe des Projektinhabers, [modbus.md](modbus.md) |
+| E-116 | Die Stücklisten zu 0.14.0 entsprechen dem Schema CycloneDX 1.5. Fremde Teile, ihre Größen und die Werkzeuge sind gleich wie in 0.13.0 | Host | `[BEWIESEN]` | 2027-01-02, [SBOM](compliance/dependency-independence/sbom/README.md) |
 
 ## 2. Überholte Einträge
 
