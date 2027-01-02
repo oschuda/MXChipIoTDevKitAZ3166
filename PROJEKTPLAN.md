@@ -2,8 +2,8 @@
 
 Eigenständige C++-Firmware für das MXChip IoT DevKit AZ3166
 
-**Stand:** 2027-01-01, Firmware 0.13.0
-**Status:** Sensoren, Anzeige, WLAN, MQTT und Modbus TCP laufen am Board. Freigegeben für Messwerte und Anzeige im geprüften Umfang (Stufe A, [README](README.md#status)).
+**Stand:** 2027-01-02, Firmware 0.14.0
+**Status:** Sensoren, Anzeige, WLAN, MQTT und Modbus TCP laufen am Board. Freigegeben für Messwerte und Anzeige im geprüften Umfang (Stufe A, bei 0.14.0 als Ausnahme, [README](README.md#status)).
 **Zielplattform:** MXChip AZ3166 (STM32F412RG, ARM Cortex-M4F, 256 KB RAM, 1 MB Flash)
 **Entwicklungshost:** Raspberry Pi CM4, Ubuntu 25.04 (64 Bit), bis Dezember 2026 ein Raspberry Pi 3B+ ([docs/hardware.md](docs/hardware.md))
 **Zielbetrieb:** Autonom über WLAN, lokale Kommunikation, keine Cloud-Abhängigkeit

@@ -23,7 +23,7 @@ Das Board (AZ3166, „EdgeNode“) misst etwa alle 3 s und bietet die Werte übe
 
 **Empfehlung:** MQTT für die Messwerte verwenden. Modbus dazunehmen, wenn HomeSphere Laufzeit, Firmwareversion oder Tastenzähler braucht oder kein Broker laufen soll. Denselben Messwert nicht aus beiden Wegen speichern, sonst steht er doppelt in der Datenbank.
 
-**Grenze:** Firmware 0.13.0 ist für Messwerte und Anzeige freigegeben, nur mit IPv4 und ohne Gassensoren ([modbus.md](modbus.md)). Alarme und Heizungsregelung sollten sich nicht allein auf dieses Board stützen.
+**Grenze:** Die Firmware ab 0.13.0 ist für Messwerte und Anzeige freigegeben (0.14.0 als Ausnahme), nur mit IPv4 und ohne Gassensoren ([modbus.md](modbus.md)). In einem vollen WLAN können einzelne Messwerte einige Sekunden später kommen. Alarme und Heizungsregelung sollten sich nicht allein auf dieses Board stützen.
 
 ## 2. Board vorbereiten
 

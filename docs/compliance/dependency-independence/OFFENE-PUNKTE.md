@@ -10,7 +10,7 @@ Abschnitt 0 wurde am 2027-01-01 berichtigt. Die Abschnitte 0a bis 5 stammen vom 
 
 | Punkt | Heute |
 |---|---|
-| Funkbetrieb „nicht erprobt“, Board-Läufe gesperrt (0, 0a, 2) | in Betrieb seit Dezember 2026. 0.13.0 hat Stufe A für Messwerte und Anzeige im geprüften Umfang ([modbus.md](../../modbus.md)) |
+| Funkbetrieb „nicht erprobt“, Board-Läufe gesperrt (0, 0a, 2) | in Betrieb seit Dezember 2026. 0.13.0 hat Stufe A für Messwerte und Anzeige im geprüften Umfang, 0.14.0 als Ausnahme ([modbus.md](../../modbus.md)) |
 | F11, Herkunft der Schrift `Font_6x8` | entfallen: seit 0.10.0 eigener Displaytreiber mit eigener Schrift |
 | `ccode`-Widerspruch, NVRAM Variante B mit 69 offenen Punkten | wird derzeit nicht gebraucht: Das Board liest die Kalibrierdaten aus seinem Werksbestand |
 | Laufzeitobjekte und Werkzeugversionen (GCC 10.3.1, newlib 3.3.0) | neu geprüft für GCC 14.2.1 und newlib 4.5.0 ([laufzeit-lizenzen.md](../laufzeit-lizenzen.md), Abschnitt 7) |

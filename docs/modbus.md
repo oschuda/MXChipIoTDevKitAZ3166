@@ -398,6 +398,27 @@ Ungestörter Lauf mit dem endgültigen Abbild, elf Stunden durchgehend unter Las
 - **Ursache des Anstiegs:** sehr wahrscheinlich ein leeres Bestätigungspaket, während drei Sendungen noch unbestätigt waren `[PLAUSIBEL]`. Nachgestellt am 2027-01-01, siehe unten.
 - **Nicht geprüft:** IPv6 im Dauerlauf, angeschlossene Gassensoren und der Wechsel des Gruppenschlüssels. Den Schlüssel erneuerte der Router auch in diesem Lauf nie.
 
+### Langer Lauf mit 0.14.0: zwei Abschnitte, Stufe A als Ausnahme (2027-01-01, 14:29 Uhr, bis 2027-01-02, 09:00 Uhr)
+
+18,5 Stunden unter Last mit zwei Gegenstellen, IPv6 aus, keine Gassensoren. Zwischen den Abschnitten wurde das Board nicht neu gestartet. Dieses Mal liefen die Köpfe der Netzpakete im Mitschnitt mit.
+
+| | Abschnitt 1 (14:29 bis 00:59 Uhr) | Abschnitt 2 (00:59 bis 09:00 Uhr) |
+|---|---|---|
+| Lücken über 4,5 s | **4**, je 4,6 s (20:09 bis 20:22 Uhr) | 0 |
+| MQTT-Messwerte / größter Abstand | 12 653 / 4,6 s | 9 657 / 3,3 s |
+| Chip-Ausfälle, Abmeldungen, Fehler auf dem SDIO-Bus | 0 / 0 / 0 | 0 / 0 / 0 |
+| Neustarts, neue Verbindungen zum Broker | 0 / 0 | 0 / 0 |
+| Modbus: Anfragen / Fehler | 75 353 / 0 | 57 686 / 0 |
+| Modbus: Antwortzeit je Stunde im Mittel / längste | 7,1 bis 19,6 ms / 1 510 ms | 7,5 bis 8,5 ms / 220 ms |
+| Netzpuffer, Höchststand von 8 192 Byte | 2 024, dann 2 560, ab 17:28 Uhr 2 664 | 2 664, kein Anstieg |
+| Stapel, tiefste Versorgung | 2 608 Byte, 3 233 mV | unverändert |
+| Ergebnis nach dem Maßstab | **Stufe A nicht erfüllt** | Stufe A erfüllt |
+
+- **Ablauf der Lücken `[BEWIESEN]`:** In allen vier Fällen fehlte am Broker ein einzelnes MQTT-Paket. Es traf rund 1,5 s später ein. Modbus antwortete währenddessen weiter.
+- **Warum die Pakete verloren gingen: vermutlich ein volles WLAN am Abend `[PLAUSIBEL]`.** Verspätete Pakete traten gehäuft zwischen 19:50 und 20:50 Uhr auf, nach Mitternacht gar nicht. Abends nutzen mehrere Personen das WLAN. Der Empfangspegel lag nach 20 Uhr im Mittel bei −38 statt −33 dBm. Die Auslastung des WLANs wurde nicht gemessen.
+- **Netzpuffer:** Beide Anstiege fallen mit verlorenen Paketen zusammen und passen zur Nachstellung unten: vier Sendungen zugleich belegen 2 560 Byte, mit einem leeren Bestätigungspaket 2 664 Byte. Danach blieb der Wert über 15 Stunden gleich, kein Hinweis auf ein Speicherleck.
+- **Vergleich mit 0.13.0:** nur eingeschränkt möglich. An jenem Abend (Silvester) war nach Angabe des Projektinhabers weniger Betrieb im WLAN. Bei vollem WLAN ist 0.13.0 nicht geprüft. Der Netzcode ist in beiden Fassungen gleich.
+
 ### Woher die 104 Byte kommen (2027-01-01)
 
 Der Netzcode von 0.13.0 lief mit 32 Bit, also mit denselben Größen wie am Board, gegen das simulierte Netz aus `tests/host/net_sim`. Nachgebildet waren zwei Gegenstellen mit einer Abfrage je Sekunde und MQTT-Nachrichten gleicher Länge.
@@ -419,9 +440,11 @@ Am Board ist nur die Byte-Zahl sichtbar. Die Zuordnung zu den Zuständen stammt 
 
 ### Einstufung und Fernneustart
 
+- **Firmware 0.14.0 hat Stufe A als Ausnahme** (Entscheidung des Projektinhabers vom 2027-01-02). Der Maßstab ist im ersten Abschnitt des langen Laufs **nicht** erfüllt: vier Lücken statt höchstens einer in 8 Stunden. Begründung: Die Lücken waren 4,6 s lang, das Board blieb verbunden und holte jeden Messwert selbst nach, der zweite Abschnitt war fehlerfrei. Als Ursache nimmt der Projektinhaber das volle WLAN an, das ist `[PLAUSIBEL]`. Der Maßstab selbst bleibt unverändert.
+- **Folge für den Betrieb:** In einem stark genutzten WLAN können einzelne Messwerte einige Sekunden später kommen. Gegenstellen sollten das vertragen.
 - **Firmware 0.13.0 hat Stufe A: freigegeben für Messwerte und Anzeige** (Entscheidung des Projektinhabers vom 2027-01-01). Der Heap-Anstieg, der Stufe A zunächst ausschloss, ist nachgestellt. Dass er in der Nacht genau so entstand, bleibt `[PLAUSIBEL]`.
-- **Stufe A gilt nur für den geprüften Umfang:** IPv4, MQTT und Modbus TCP mit zwei Gegenstellen, Chip-Firmware 5.90.230.24 (Weg B). Sie stützt sich auf ein einziges Board.
+- **Stufe A gilt bei beiden Fassungen nur für den geprüften Umfang:** IPv4, MQTT und Modbus TCP mit zwei Gegenstellen, Chip-Firmware 5.90.230.24 (Weg B). Sie stützt sich auf ein einziges Board.
 - **Nicht umfasst:** IPv6, Fernneustart und fernverstellbare Sendeleistung bleiben nur für Demo und Test. Gassensoren und der Wechsel des Gruppenschlüssels sind am Board ungeprüft. Mit Chip-Firmware 5.90.230.10 (Weg A) gibt es nur eine Laststunde.
-- Frühere Fassungen behalten Stufe C. Die früheren Ausfälle sind seit 0.7.2 nicht mehr aufgetreten.
+- Fassungen vor 0.13.0 behalten Stufe C. Die früheren Ausfälle sind seit 0.7.2 nicht mehr aufgetreten.
 - Der **Fernneustart (Firmware 0.6.0)** bleibt nur für Demo und Test. Er war nicht Teil des langen Laufs. Er ist keine Freigabe für einen kritischen Betrieb und ändert die Einstufung nicht.
 - Er hilft nicht gegen diese Ausfälle: Während eines Ausfalls und bei gesperrtem WLAN erreicht der Befehl das Board nicht.

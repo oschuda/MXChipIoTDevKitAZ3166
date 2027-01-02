@@ -2,7 +2,7 @@
 
 Das AZ3166 wurde mit dem [IoT DevKit SDK](https://github.com/microsoft/devkit-sdk) von Microsoft bekannt. Dieses Projekt nutzt dieselbe Hardware für einen anderen Zweck. Das SDK ist ein Baukasten für eigene Arduino-Programme mit Azure-Anbindung. HomeSphere.EdgeNode ist eine fertige Firmware für das lokale Netz.
 
-**Stand:** 2027-01-01, Firmware 0.13.0 (Stufe A für Messwerte und Anzeige, nur mit IPv4, MQTT und Modbus TCP, ohne IPv6 und ohne Gassensoren). Dieses Projekt steht in keiner Verbindung zu Microsoft oder MXCHIP.
+**Stand:** 2027-01-02, Firmware 0.14.0 (Stufe A als Ausnahme für Messwerte und Anzeige, nur mit IPv4, MQTT und Modbus TCP, ohne IPv6 und ohne Gassensoren). Dieses Projekt steht in keiner Verbindung zu Microsoft oder MXCHIP.
 
 ## Grundlage
 

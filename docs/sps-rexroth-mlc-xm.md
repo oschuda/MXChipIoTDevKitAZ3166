@@ -4,7 +4,7 @@ Diese Anleitung zeigt, was an einer IndraMotion MLC oder IndraControl XM (Projek
 
 `<IP>` steht überall für die Adresse des Boards im WLAN.
 
-> **Einsatzgrenze:** Firmware 0.13.0 ist für Messwerte und Anzeige freigegeben, nur mit IPv4 und ohne Gassensoren ([modbus.md](modbus.md)). Das Board ist nicht für Sicherheitsfunktionen, Verriegelungen oder Regelkreise geeignet: Die Verbindung läuft über WLAN und darf jederzeit ausfallen.
+> **Einsatzgrenze:** Die Firmware ab 0.13.0 ist für Messwerte und Anzeige freigegeben (0.14.0 als Ausnahme), nur mit IPv4 und ohne Gassensoren ([modbus.md](modbus.md)). Das Board ist nicht für Sicherheitsfunktionen, Verriegelungen oder Regelkreise geeignet: Die Verbindung läuft über WLAN und darf jederzeit ausfallen.
 
 ## 1. Rollen und Verbindungsdaten
 

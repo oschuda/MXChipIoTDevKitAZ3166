@@ -8,15 +8,16 @@ This is a translation. If it differs from the [German README](README.md), the Ge
 
 ## Status
 
-**Firmware 0.13.0, level A: released for measured values and display, only within the tested scope.** That means IPv4, MQTT and Modbus TCP, without IPv6 and without gas sensors, tested on one board. The criteria and measurements are in [docs/modbus.md](docs/modbus.md). No level covers safety-related control.
+**Firmware 0.14.0, level A by exception: released for measured values and display, only within the tested scope.** That means IPv4, MQTT and Modbus TCP, without IPv6 and without gas sensors, tested on one board. The criteria and measurements are in [docs/modbus.md](docs/modbus.md). No level covers safety-related control.
 
-- **The source is at 0.14.0**, which adds status display on the LEDs. It has been tested on the host and in a short test on the board and is not released yet ([docs/leds.md](docs/leds.md)). The released 0.13.0 is commit `4cc679f`.
+- **Why by exception:** during the long run with 0.14.0 (18.5 hours), four measured values arrived late on one evening, with gaps of 4.6 s each. The criteria allow at most one gap in 8 hours. The suspected cause is a busy Wi-Fi network, but this was not measured. There was no failure, and 133,039 Modbus requests completed without an error.
+- 0.14.0 adds status display on the LEDs ([docs/leds.md](docs/leds.md)). 0.13.0 meets the criteria without an exception and is commit `4cc679f`.
 - 0.13.0 with optional IPv6 has been tested on the host and in a short test on the board, there with `fe80::` addresses only ([docs/ipv6.md](docs/ipv6.md)).
 - 0.12.0 with air pressure, angular rate, signal strength, buttons and display pages has been tested on the host and in a short test on the board ([docs/sensoren-tasten.md](docs/sensoren-tasten.md)).
 - 0.11.0 with remotely adjustable transmit power has been tested on the host and in a short test on the board, its automatic fallback on the host only ([docs/sendeleistung.md](docs/sendeleistung.md)).
 - Tested with 0.10.0: 1 hour under load without failure (option A), short run with option B. 0.9.0 ran for 9 hours without a Wi-Fi chip failure, with two disconnects initiated by the router.
 - Long run with 0.13.0: 11 hours under load, no gap in the measured values, no failure, 79,234 Modbus requests without an error. IPv6 was off and no gas sensors were connected.
-- During that run, the peak network buffer usage rose once by 104 bytes after seven hours. The increase has been reproduced: delayed and repeated packets, no sign of a memory leak.
+- In both long runs, the peak network buffer usage still rose after the first hour, to at most 2,664 of 8,192 bytes. The increase has been reproduced: delayed and repeated packets, no sign of a memory leak.
 - Not covered by level A, for demo and test only: IPv6, remote restart and remotely adjustable transmit power. The gas sensors have not been tested on the board.
 - Group key rotation has been tested only on the host against `hostapd`, not on the board. The third message of the WPA2 handshake takes 9.3 ms.
 - WPA2 with AES only. IPv4 is always on, IPv6 can be enabled for ping and Modbus. MQTT uses IPv4.

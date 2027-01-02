@@ -1,6 +1,6 @@
 # Evidenzregister
 
-**Stand:** 2027-01-01, Firmware 0.13.0. Was ist belegt, was nicht, und wo steht der Nachweis?
+**Stand:** 2027-01-02, Firmware 0.14.0. Was ist belegt, was nicht, und wo steht der Nachweis?
 
 - `[BEWIESEN]`: durch Build, Test oder reale Hardwaremessung nachgewiesen
 - `[PLAUSIBEL]`: technisch begründet, noch nicht ausreichend getestet
@@ -77,6 +77,9 @@ Alle Aussagen „am Board“ stammen von **einem** Testboard (DFR0512). Für and
 | E-110 | Verzögerte Pakete heben den Heap-Höchststand am Board auf die vorhergesagten 2 560 Byte. Drei weitere Störungen erhöhen ihn nicht | Real (Board) | `[BEWIESEN]` | 2027-01-01, [modbus.md](modbus.md) |
 | E-111 | 0.14.0: Statusanzeige für WLAN, MQTT und Modbus folgt dem Verbindungsstand, Gelb gehört ab dem ersten Befehl der Gegenstelle | Host | `[BEWIESEN]` | `t_lamps` in `tests/host/test_sys.c`, 2027-01-01, [leds.md](leds.md) |
 | E-112 | Grüne LED an PB2, blaue an PC0, gelbe an PC13, alle leuchten bei hohem Pegel. Die Statusanzeige von 0.14.0 folgt WLAN, MQTT und Modbus, die RGB-LED zeigt Blau und Orange richtig | Real (Board) | `[BEWIESEN]` | Kurztest 2027-01-01, vom Nutzer angesehen, Konsole `status`, [leds.md](leds.md) |
+| E-113 | 0.14.0 lief 18,5 h unter Last ohne Ausfall und ohne Verbindungsabbruch, 133 039 Modbus-Anfragen ohne Fehler. Vier Lücken von je 4,6 s im ersten Abschnitt, keine im zweiten. Der Maßstab für Stufe A ist im ersten Abschnitt nicht erfüllt, Stufe A gilt als Ausnahme | Real (Board) | `[BEWIESEN]` | 2027-01-01 bis 2027-01-02, [modbus.md](modbus.md) |
+| E-114 | In allen vier Lücken fehlte ein einzelnes MQTT-Paket und kam rund 1,5 s später an. Modbus lief weiter | Real (Board) | `[BEWIESEN]` | Mitschnitt der Paketköpfe, 2027-01-01, [modbus.md](modbus.md) |
+| E-115 | Die Pakete gingen verloren, weil das WLAN am Abend voll war. Die Auslastung wurde nicht gemessen | Real (Board) | `[PLAUSIBEL]` | Häufung 19:50 bis 20:50 Uhr, Angabe des Projektinhabers, [modbus.md](modbus.md) |
 
 ## 2. Überholte Einträge
 

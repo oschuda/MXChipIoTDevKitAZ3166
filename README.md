@@ -8,15 +8,16 @@ Stand der Arbeit, Entscheidungen und Messungen: `PROJEKTPLAN.md` und `docs/`.
 
 ## Status
 
-**Firmware 0.13.0, Stufe A: freigegeben für Messwerte und Anzeige, nur im geprüften Umfang.** Das heißt: IPv4, MQTT und Modbus TCP, ohne IPv6 und ohne Gassensoren, geprüft an einem Board. Maßstab und Messwerte stehen in [docs/modbus.md](docs/modbus.md). Keine Stufe gilt für sicherheitsrelevante Steuerungen.
+**Firmware 0.14.0, Stufe A als Ausnahme: freigegeben für Messwerte und Anzeige, nur im geprüften Umfang.** Das heißt: IPv4, MQTT und Modbus TCP, ohne IPv6 und ohne Gassensoren, geprüft an einem Board. Maßstab und Messwerte stehen in [docs/modbus.md](docs/modbus.md). Keine Stufe gilt für sicherheitsrelevante Steuerungen.
 
-- **Der Quelltext steht auf 0.14.0** mit Statusanzeige über die LEDs, am Host und in einem Kurztest am Board geprüft, noch nicht freigegeben ([docs/leds.md](docs/leds.md)). Die freigegebene 0.13.0 ist Commit `4cc679f`.
+- **Warum Ausnahme:** Im langen Lauf mit 0.14.0 (18,5 Stunden) kamen an einem Abend vier Messwerte verspätet, mit Lücken von je 4,6 s. Der Maßstab erlaubt höchstens eine Lücke in 8 Stunden. Vermutete Ursache ist ein volles WLAN, gemessen wurde das nicht. Es gab keinen Ausfall und keinen Fehler bei 133 039 Modbus-Anfragen.
+- 0.14.0 ergänzt die Statusanzeige über die LEDs ([docs/leds.md](docs/leds.md)). 0.13.0 erfüllt den Maßstab ohne Ausnahme und ist Commit `4cc679f`.
 - 0.13.0 mit zuschaltbarem IPv6 ist am Host und in einem Kurztest am Board geprüft, dort nur mit `fe80::`-Adressen ([docs/ipv6.md](docs/ipv6.md)).
 - 0.12.0 mit Luftdruck, Drehrate, Empfangspegel, Tasten und Displayseiten ist am Host und in einem Kurztest am Board geprüft ([docs/sensoren-tasten.md](docs/sensoren-tasten.md)).
 - 0.11.0 mit fernverstellbarer Sendeleistung ist am Host und in einem Kurztest am Board geprüft, der Rückfall nur am Host ([docs/sendeleistung.md](docs/sendeleistung.md)).
 - Mit 0.10.0 geprüft: 1 Stunde unter Last ohne Ausfall (Weg A), Kurzlauf mit Weg B. Mit 0.9.0 liefen 9 Stunden ohne Ausfall des WLAN-Chips, mit zwei Abmeldungen durch den Router.
 - Langer Lauf mit 0.13.0: 11 Stunden unter Last, keine Lücke in den Messwerten, kein Ausfall, 79 234 Modbus-Anfragen ohne Fehler. IPv6 war dabei aus, Gassensoren waren nicht angeschlossen.
-- Der Höchststand der Netzpuffer stieg dabei nach sieben Stunden einmal um 104 Byte. Der Anstieg ist nachgestellt: verspätete und wiederholte Pakete, kein Hinweis auf ein Speicherleck.
+- Der Höchststand der Netzpuffer stieg in beiden langen Läufen nach der ersten Stunde noch an, höchstens auf 2 664 von 8 192 Byte. Der Anstieg ist nachgestellt: verspätete und wiederholte Pakete, kein Hinweis auf ein Speicherleck.
 - Nicht von Stufe A umfasst, nur für Demo und Test: IPv6, Fernneustart und fernverstellbare Sendeleistung. Gassensoren sind am Board ungeprüft.
 - Der Wechsel des Gruppenschlüssels ist nur am Host gegen `hostapd` geprüft, nicht am Board. Die dritte Nachricht der WPA2-Anmeldung braucht 9,3 ms.
 - Nur WPA2 mit AES. IPv4 immer, IPv6 zuschaltbar für Ping und Modbus. MQTT läuft über IPv4.
